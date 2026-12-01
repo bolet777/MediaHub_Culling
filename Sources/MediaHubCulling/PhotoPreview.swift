@@ -2,8 +2,8 @@ import CullingCore
 import CullingMedia
 import SwiftUI
 
-/// Aperçu de la photo sélectionnée, avec son nom. Ni étoiles, ni décision, ni
-/// mot-clé, ni personne, ni analyse (FR-005).
+/// Aperçu de la photo sélectionnée, avec son nom et le bloc « Votre décision »
+/// (slice 002). Ni étoiles, ni mot-clé, ni personne, ni analyse.
 struct PhotoPreview: View {
     @ObservedObject var model: AppModel
     let library: Bibliotheque
@@ -48,14 +48,23 @@ private struct PreviewBody: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        // Défilement de repli : sur une fenêtre basse, le bloc de décision et
+        // les détails restent atteignables au lieu d'être rognés.
+        ScrollView(.vertical, showsIndicators: false) { content }
+            .task(id: "\(photo.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")") {
+                model.preview.show(photo: photo, library: library, root: model.selectedRoot)
+            }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 14) {
             Text("Aperçu")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
 
             imageArea
                 .frame(maxWidth: .infinity)
-                .frame(height: 250)
+                .frame(height: 220)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
@@ -74,6 +83,8 @@ private struct PreviewBody: View {
                         .truncationMode(.head)
                 }
             }
+
+            DecisionPanel(model: model)
 
             if let message {
                 HStack(alignment: .top, spacing: 8) {
@@ -97,12 +108,9 @@ private struct PreviewBody: View {
                     .dateTime.day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR"))
                 ))
             }
-            Spacer(minLength: 0)
         }
         .padding(20)
-        .task(id: "\(photo.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")") {
-            model.preview.show(photo: photo, library: library, root: model.selectedRoot)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

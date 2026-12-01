@@ -2,8 +2,9 @@ import CullingCore
 import SwiftUI
 
 /// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
-/// (`contracts/parcours-bibliotheque.md`). Aucune commande des slices suivantes
-/// n'est présentée.
+/// (`contracts/parcours-bibliotheque.md`), avec les décisions de la slice 002
+/// (`contracts/decisions-photo.md`). Aucune autre commande des slices
+/// suivantes n'est présentée.
 struct LibraryWindow: View {
     @ObservedObject var model: AppModel
 
@@ -24,12 +25,17 @@ struct LibraryWindow: View {
                         WelcomeView(model: model)
                     }
                 } else if let library = model.selectedLibrary {
-                    HStack(spacing: 0) {
-                        LibraryContent(model: model, library: library)
-                        Rectangle().fill(Theme.separator).frame(width: 1)
-                        PhotoPreview(model: model, library: library)
-                            .frame(width: 340)
-                            .background(Theme.panel)
+                    VStack(spacing: 0) {
+                        HStack(spacing: 0) {
+                            LibraryContent(model: model, library: library)
+                            Rectangle().fill(Theme.separator).frame(width: 1)
+                            PhotoPreview(model: model, library: library)
+                                .frame(width: 340)
+                                .background(Theme.panel)
+                        }
+                        Rectangle().fill(Theme.separator).frame(height: 1)
+                        DecisionErrorBanner(model: model)
+                        ShortcutHint()
                     }
                 } else {
                     MessageView(
@@ -276,7 +282,9 @@ private struct LibraryContent: View {
                 rootURL: model.selectedRoot,
                 thumbnails: model.thumbnails,
                 focusToken: model.gridFocusToken,
-                selectedID: $model.selectedPhotoID
+                decisions: model.decisions,
+                selectedID: $model.selectedPhotoID,
+                onDecision: { model.decide($0) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

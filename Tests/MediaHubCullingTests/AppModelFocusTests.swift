@@ -6,7 +6,7 @@ import CullingTestSupport
 import XCTest
 
 /// Double de l'accès aux dossiers : le dossier choisi est lisible tel quel.
-private struct OpenFolderAccess: FolderAccessing {
+struct OpenFolderAccess: FolderAccessing {
     func makeGrant(for url: URL) throws -> BookmarkGrant {
         let path = PathNormalization.canonicalPath(of: url)
         return BookmarkGrant(bookmark: Data(path.utf8), volumeUUID: nil, canonicalPath: path, name: url.lastPathComponent)

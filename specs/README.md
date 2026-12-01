@@ -10,7 +10,7 @@ indicatif : il peut changer selon les résultats et les risques.
 | Ordre | Slice | Spécification |
 |---|---|---|
 | 1 | Choisir un dossier, parcourir ses photos, le retrouver au relancement | [001-browse-library](001-browse-library/spec.md) : clôturée le 2026-12-01, limites non vérifiées dans [verification.md](001-browse-library/verification.md) |
-| 2 | Décisions conserver, rejeter ou à revoir, et leur persistance | à écrire |
+| 2 | Décisions conserver, rejeter ou à revoir, et leur persistance | [002-photo-decisions](002-photo-decisions/spec.md) : clôturée le 2026-12-01 (US1 à US4, 143 tests automatisés verts ; essais manuels validés par l'utilisateur le même jour, à distinguer des tests). Limites ouvertes : rendu réel de la bannière d'erreur et VoiceOver, identité durable, limites de la slice 001 : [verification.md](002-photo-decisions/verification.md) |
 | 3 | Lecture des mots-clés et recherche « Architecture » | à écrire |
 | 4 | Collections manuelles et intelligentes | à écrire |
 | 5 | Personnes issues des métadonnées disponibles | à écrire |
@@ -20,3 +20,14 @@ La première étape de [docs/03-plan.md](../docs/03-plan.md) regroupait plusieur
 de ces usages. Les livrer en slices séparées ne retire pas les décisions
 d'architecture. Les personnes et le moteur Facet restent conditionnés par les
 hypothèses ouvertes de la constitution.
+
+## Suivi des chantiers
+
+Chantiers connus, hors de la slice en cours, à ne pas perdre.
+
+| Chantier | Origine | État | Où c'est décrit |
+|---|---|---|---|
+| **Identité durable des photos** : une photo renommée, déplacée, ou qui disparaît puis revient retrouve sa décision par un rapprochement explicite (empreinte d'image, file « À rapprocher », jamais d'attribution automatique ambiguë) | slice 002 : l'identité actuelle est le chemin (`Photo.id` lié à bibliothèque + chemin relatif) ; une décision d'une photo disparue reste enregistrée mais inerte | **ouvert, non planifié, non résolu par la slice 002** : à écrire comme slice, avant qu'on trie beaucoup de photos réelles. Deux cas à distinguer : un fichier **remplacé sur place** (écrasé, ou supprimé puis recréé sans qu'une découverte l'ait vu absent) garde sa photo et sa décision, même avec un autre contenu ; un fichier **vu absent** puis recréé au même chemin est une nouvelle photo sans décision, l'ancienne décision restant inerte. Aucun rapprochement automatique | [002 `research.md`, section 4](002-photo-decisions/research.md) ; [002 `data-model.md`, « Rôle de `lib_id` et `rel_path` »](002-photo-decisions/data-model.md) ; [docs/03-plan.md](../docs/03-plan.md), étape 2 ; [docs/02-architecture.md](../docs/02-architecture.md), section 7 |
+| Resserrer le retrait des photos disparues (garder la photo décidée, état « absente ») | slice 001 `research.md` section 7, reporté par la slice 002 | ouvert, à décider avec le chantier ci-dessus | [002 `research.md`, section 4](002-photo-decisions/research.md) |
+| Rôle des colonnes `lib_id` et `rel_path` de `cull_decision` : les garder, les compléter ou les retirer | slice 002, validées comme contexte de récupération | à revoir avec le chantier d'identité | [002 `data-model.md`](002-photo-decisions/data-model.md) |
+| Limites non vérifiées de la slice 001 (performances, volumes externes, vraies photos HEIC et WebP, EXIF, orientation) | slice 001 | ouvertes | [001 `verification.md`](001-browse-library/verification.md) |

@@ -26,8 +26,9 @@ public enum CatalogError: Error, Equatable {
 }
 
 /// Catalogue SQLite privé de Culling (WAL), seul propriétaire de ses données.
-/// Il ne crée que `src_root` et `src_asset` dans cette slice
-/// (constitution, principe IV). Il n'écrit jamais dans un dossier de photos.
+/// Il crée `src_root` et `src_asset` (slice 001) et `cull_decision` (slice
+/// 002), sans autre table (constitution, principe IV). Il n'écrit jamais dans
+/// un dossier de photos.
 public final class Catalog: @unchecked Sendable {
     public static let databaseFileName = "catalog.sqlite"
 
@@ -82,6 +83,31 @@ public final class Catalog: @unchecked Sendable {
                     UNIQUE (root_id, rel_path)
                 );
                 CREATE INDEX src_asset_root_order ON src_asset(root_id, rel_path COLLATE NOCASE);
+                """)
+        }
+        migrator.registerMigration("v2-cull-decision") { db in
+            // `asset_id` désigne `src_asset.id` SANS clé étrangère : supprimer
+            // une photo ne doit ni détruire (CASCADE) ni bloquer (RESTRICT) la
+            // décision manuelle de l'utilisateur (`research.md`, section 4).
+            // `src_asset.id` est AUTOINCREMENT : un identifiant supprimé n'est
+            // jamais réattribué, donc une décision orpheline ne peut pas
+            // s'attacher à un autre fichier, même au même chemin.
+            //
+            // `lib_id` et `rel_path` sont une copie de contexte, écrite en même
+            // temps que la décision, d'après la photo référencée. Ils aident à
+            // comprendre une décision orpheline et serviront de point de départ
+            // à un futur rapprochement. Ils ne sont PAS une identité durable,
+            // ne sont jamais lus ni comparés par l'application, et ne
+            // rattachent jamais une décision à un fichier.
+            try db.execute(sql: """
+                CREATE TABLE cull_decision (
+                    asset_id INTEGER PRIMARY KEY,
+                    flag TEXT NOT NULL CHECK (flag IN ('keep', 'maybe', 'reject')),
+                    updated_at REAL NOT NULL,
+                    lib_id INTEGER NOT NULL CHECK (lib_id > 0),
+                    rel_path TEXT NOT NULL
+                        CHECK (length(rel_path) > 0 AND substr(rel_path, 1, 1) <> '/')
+                );
                 """)
         }
         return migrator
@@ -259,6 +285,78 @@ public final class Catalog: @unchecked Sendable {
         ).map(photo(from:))
     }
 
+    // MARK: - Décisions
+
+    /// Décision de la photo, `nil` pour « Sans décision ». Une décision dont la
+    /// photo n'existe plus dans `src_asset` n'est pas lue.
+    public func decision(forPhoto photoId: Int64) throws -> PhotoDecision? {
+        try pool.read { db in
+            try String.fetchOne(db, sql: """
+                SELECT d.flag FROM cull_decision d
+                JOIN src_asset a ON a.id = d.asset_id
+                WHERE d.asset_id = ?
+                """, arguments: [photoId]).flatMap(PhotoDecision.init(rawValue:))
+        }
+    }
+
+    /// Décisions des photos de la bibliothèque, par identifiant de photo.
+    /// Les décisions orphelines (photo disparue de `src_asset`) en sont exclues.
+    public func decisions(inLibrary libraryId: Int64) throws -> [Int64: PhotoDecision] {
+        try pool.read { db in try Self.fetchDecisions(libraryId: libraryId, db: db) }
+    }
+
+    /// Écrit la décision d'une photo (`nil` : « Sans décision », la ligne est
+    /// supprimée) en une seule transaction.
+    ///
+    /// - L'état demandé déjà enregistré ne réécrit rien (`updated_at` intact).
+    /// - Une photo absente de `src_asset` n'écrit rien.
+    /// - `lib_id` et `rel_path` sont recopiés de la photo, dans la même
+    ///   transaction : ils sont donc toujours cohérents avec `asset_id` au
+    ///   moment de l'écriture. Voir la migration `v2-cull-decision` pour leur rôle.
+    @discardableResult
+    public func setDecision(
+        _ decision: PhotoDecision?, forPhoto photoId: Int64, at date: Date = Date()
+    ) throws -> DecisionWriteResult {
+        try pool.write { db in
+            guard let photo = try Row.fetchOne(
+                db, sql: "SELECT root_id, rel_path FROM src_asset WHERE id = ?", arguments: [photoId]
+            ) else { return .photoNotFound }
+            let current = try String.fetchOne(
+                db, sql: "SELECT flag FROM cull_decision WHERE asset_id = ?", arguments: [photoId]
+            )
+            if current == decision?.rawValue { return .unchanged }
+            guard let decision else {
+                try db.execute(sql: "DELETE FROM cull_decision WHERE asset_id = ?", arguments: [photoId])
+                return .changed
+            }
+            try db.execute(sql: """
+                INSERT INTO cull_decision (asset_id, flag, updated_at, lib_id, rel_path)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(asset_id) DO UPDATE SET
+                    flag = excluded.flag,
+                    updated_at = excluded.updated_at,
+                    lib_id = excluded.lib_id,
+                    rel_path = excluded.rel_path
+                """, arguments: [
+                    photoId, decision.rawValue, date.timeIntervalSince1970,
+                    photo["root_id"] as Int64, photo["rel_path"] as String,
+                ])
+            return .changed
+        }
+    }
+
+    private static func fetchDecisions(libraryId: Int64, db: Database) throws -> [Int64: PhotoDecision] {
+        var result: [Int64: PhotoDecision] = [:]
+        for row in try Row.fetchAll(db, sql: """
+            SELECT d.asset_id AS id, d.flag AS flag FROM cull_decision d
+            JOIN src_asset a ON a.id = d.asset_id
+            WHERE a.root_id = ?
+            """, arguments: [libraryId]) {
+            if let value = PhotoDecision(rawValue: row["flag"]) { result[row["id"]] = value }
+        }
+        return result
+    }
+
     // MARK: - Observation (fournie à l'interface sur le thread principal)
 
     public func observeLibraries(
@@ -306,6 +404,24 @@ public final class Catalog: @unchecked Sendable {
             in: pool, scheduling: .async(onQueue: .main),
             onError: { _ in },
             onChange: { photos in MainActor.assumeIsolated { onChange(photos) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    /// Décisions de la bibliothèque affichée. Une valeur n'est publiée que si
+    /// elle diffère de la précédente : la découverte, qui écrit des photos par
+    /// lots, ne provoque donc aucune mise à jour de l'interface.
+    public func observeDecisions(
+        inLibrary libraryId: Int64,
+        onChange: @escaping @MainActor ([Int64: PhotoDecision]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchDecisions(libraryId: libraryId, db: db) }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { decisions in MainActor.assumeIsolated { onChange(decisions) } }
         )
         return CatalogSubscription(cancellable)
     }

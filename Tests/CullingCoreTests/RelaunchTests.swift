@@ -73,10 +73,10 @@ final class RelaunchTests: XCTestCase {
         XCTAssertThrowsError(try store.catalog.addOrUpdateLibrary(path: "/y", name: "y", bookmark: Data(), volumeUUID: nil))
     }
 
-    func testOnlyTheTwoSlicesTablesExist() throws {
+    func testOnlyTheSlicesTablesExist() throws {
         // Constitution, principe IV : une slice ne crée que ses tables.
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
         XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
-                       ["src_asset", "src_root"])
+                       ["cull_decision", "src_asset", "src_root"])
     }
 }

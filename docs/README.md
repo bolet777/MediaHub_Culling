@@ -1,6 +1,6 @@
 # Documentation de MediaHubCulling
 
-État au 2026-12-01 : **étude d'architecture**, seconde passe. La première slice ([specs/001-browse-library](../specs/001-browse-library/spec.md)) est le seul code applicatif : choisir un dossier, parcourir ses photos, les retrouver au relancement. Les mesures à grande échelle de l'étude n'ont pas été faites.
+État au 2026-12-01 : **étude d'architecture**, seconde passe. Deux slices ont du code applicatif : [001-browse-library](../specs/001-browse-library/spec.md) (choisir un dossier, parcourir ses photos, les retrouver au relancement, clôturée) et [002-photo-decisions](../specs/002-photo-decisions/spec.md) (décisions conserver, à revoir, rejeter, pastilles, passage à la suivante : clôturée le 2026-12-01, limites ouvertes dans son `verification.md`). L'identité des photos reste un chemin ; l'identité durable n'est pas résolue. Les mesures à grande échelle de l'étude n'ont pas été faites.
 
 Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes, les collections et les décisions fonctionnent sans analyse IA ; celle-ci est une aide complémentaire.
 

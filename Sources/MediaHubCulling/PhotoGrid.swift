@@ -16,7 +16,12 @@ struct PhotoGrid: NSViewRepresentable {
     let thumbnails: ThumbnailLoader
     /// Change chaque fois que la grille doit reprendre le focus clavier.
     let focusToken: Int
+    /// Décisions de la bibliothèque affichée ; une photo absente est « Sans décision ».
+    let decisions: [Int64: PhotoDecision]
     @Binding var selectedID: Int64?
+    /// Livre une action de décision au modèle ; la photo concernée est celle
+    /// qui est sélectionnée au moment de la frappe.
+    let onDecision: (DecisionAction) -> Void
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -30,9 +35,11 @@ struct PhotoGrid: NSViewRepresentable {
     func updateNSView(_ nsView: PhotoGridView, context: Context) {
         let binding = $selectedID
         nsView.onSelectionChange = { binding.wrappedValue = $0 }
+        nsView.onDecision = onDecision
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
-            thumbnails: thumbnails, selectedID: selectedID, focusToken: focusToken
+            thumbnails: thumbnails, selectedID: selectedID, focusToken: focusToken,
+            decisions: decisions
         )
     }
 }
@@ -86,19 +93,45 @@ enum GridMetrics {
 }
 
 /// `NSCollectionView` qui traite les flèches elle-même : le comportement ne
-/// dépend ni d'une sélection préalable, ni de la version de macOS.
+/// dépend ni d'une sélection préalable, ni de la version de macOS. Elle traite
+/// aussi les raccourcis de décision, mais seulement quand elle est le premier
+/// répondeur : une zone de saisie reçoit donc sa frappe, jamais la grille
+/// (`contracts/decisions-photo.md`).
 final class GridCollectionView: NSCollectionView {
     var onMove: ((GridMove) -> Void)?
+    var onDecision: ((DecisionAction) -> Void)?
+    /// Dit si la fenêtre est la fenêtre principale de l'application active.
+    /// Les tests le remplacent : ils ne rendent pas l'application active.
+    var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
 
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        let blocked: NSEvent.ModifierFlags = [.command, .option, .control]
-        if let move = GridMove(keyCode: event.keyCode), event.modifierFlags.isDisjoint(with: blocked) {
+        if let move = GridMove(keyCode: event.keyCode),
+           event.modifierFlags.isDisjoint(with: DecisionShortcut.blockingModifiers) {
             onMove?(move)
+        } else if let action = decisionAction(for: event) {
+            onDecision?(action)
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    /// L'action de décision que cette frappe déclenche, ou `nil` si elle n'en
+    /// déclenche aucune (touche étrangère, ou garde du contrat non satisfaite).
+    private func decisionAction(for event: NSEvent) -> DecisionAction? {
+        guard let window else { return nil }
+        let environment = DecisionShortcut.Environment(
+            gridIsFirstResponder: window.firstResponder === self,
+            windowIsMainAndActive: windowIsMainAndActive(window),
+            hasAttachedSheet: window.attachedSheet != nil,
+            hasModalPanel: NSApp.modalWindow != nil,
+            hasSelection: !selectionIndexPaths.isEmpty
+        )
+        return DecisionShortcut.action(
+            characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, environment: environment
+        )
     }
 }
 
@@ -108,6 +141,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     /// Appelé de façon synchrone à chaque changement de sélection voulu par la
     /// personne (clic ou flèche), jamais pour un changement appliqué par le modèle.
     var onSelectionChange: ((Int64?) -> Void)?
+    /// Raccourci de décision reçu par la grille (la garde est déjà satisfaite).
+    var onDecision: ((DecisionAction) -> Void)?
 
     private(set) var photos: [Photo] = []
     private var libraryID: Int64?
@@ -115,6 +150,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var thumbnails: ThumbnailLoader?
     private var lastFocusToken: Int?
     private var isApplying = false
+    /// Décisions affichées, par identifiant de photo (absent : « Sans décision »).
+    private(set) var decisions: [Int64: PhotoDecision] = [:]
 
     /// Une grille n'impose aucune taille à SwiftUI : elle remplit la place donnée.
     override var intrinsicContentSize: NSSize {
@@ -138,6 +175,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.onMove = { [weak self] in self?.moveSelection($0) }
+        collectionView.onDecision = { [weak self] in self?.onDecision?($0) }
         documentView = collectionView
         hasVerticalScroller = true
         drawsBackground = false
@@ -174,13 +212,18 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     func apply(
         photos newPhotos: [Photo], libraryID newLibraryID: Int64, rootURL newRoot: URL?,
-        thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?, focusToken: Int
+        thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?, focusToken: Int,
+        decisions newDecisions: [Int64: PhotoDecision] = [:]
     ) {
         isApplying = true
         defer { isApplying = false }
         thumbnails = newThumbnails
         let rootChanged = rootURL != newRoot
         rootURL = newRoot
+        // Avant tout rechargement : une cellule configurée ici lit déjà les
+        // décisions à jour.
+        let previousDecisions = decisions
+        decisions = newDecisions
 
         if libraryID != newLibraryID {
             libraryID = newLibraryID
@@ -191,12 +234,29 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             // L'accès au dossier vient de s'ouvrir ou de se fermer : les
             // cellules doivent refaire leur demande de vignette.
             if rootChanged { collectionView.reloadData() }
+            refreshDecisionBadges(from: previousDecisions)
         }
         applySelection(selectedID)
 
         if lastFocusToken != focusToken {
             lastFocusToken = focusToken
             focusSoon()
+        }
+    }
+
+    /// Met à jour la pastille des seules cellules affichées dont la décision a
+    /// changé. Aucune cellule n'est rechargée : ni vignette ni sélection ne
+    /// bougent. Les cellules hors écran liront la décision quand elles seront
+    /// configurées.
+    private func refreshDecisionBadges(from previous: [Int64: PhotoDecision]) {
+        guard previous != decisions else { return }
+        var changedIDs = Set(decisions.keys).union(previous.keys)
+        changedIDs = changedIDs.filter { previous[$0] != decisions[$0] }
+        for id in changedIDs {
+            guard let index = photos.firstIndex(where: { $0.id == id }),
+                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
+            else { continue }
+            item.updateDecision(decisions[id])
         }
     }
 
@@ -239,7 +299,13 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.selectionIndexPaths.first.flatMap { $0.item < photos.count ? photos[$0.item].id : nil }
     }
 
+    /// Dernière sélection reçue du modèle : seul un changement de photo, pas un
+    /// décalage d'indice dû à l'arrivée de photos, fait défiler la grille.
+    private var appliedSelectionID: Int64?
+
     private func applySelection(_ id: Int64?) {
+        let selectionChanged = id != appliedSelectionID
+        appliedSelectionID = id
         let target: Set<IndexPath>
         if let id, let index = photos.firstIndex(where: { $0.id == id }) {
             target = [IndexPath(item: index, section: 0)]
@@ -248,6 +314,21 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         }
         guard collectionView.selectionIndexPaths != target else { return }
         collectionView.selectionIndexPaths = target
+        // Sélection posée par le modèle (avance après une décision) : la photo
+        // doit être visible. Les sélections de la personne (clic, flèches) ont
+        // déjà posé les mêmes indices, elles ne passent pas ici. Défiler ne
+        // republie rien : `isApplying` coupe l'écho vers le modèle.
+        if selectionChanged, let path = target.first { scrollIntoView(path) }
+    }
+
+    /// Fait défiler le minimum nécessaire pour que la cellule soit entièrement
+    /// visible, avec un peu d'air. Sert aux flèches comme à la sélection posée
+    /// par le modèle. `scrollToItems(.nearestVerticalEdge)` ne faisait défiler
+    /// la grille ni aux flèches ni vers une cellule éloignée dans la fenêtre
+    /// d'essai (`GridScrollTests`) ; le défilement de la vue agit à coup sûr.
+    private func scrollIntoView(_ path: IndexPath) {
+        guard let frame = collectionView.collectionViewLayout?.layoutAttributesForItem(at: path)?.frame else { return }
+        collectionView.scrollToVisible(frame.insetBy(dx: 0, dy: -GridMetrics.spacing))
     }
 
     private var columns: Int { GridMetrics.columns(forWidth: collectionView.bounds.width) }
@@ -262,7 +343,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             collectionView.selectionIndexPaths = [path]
             publishSelection()
         }
-        collectionView.scrollToItems(at: [path], scrollPosition: .nearestVerticalEdge)
+        scrollIntoView(path)
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
@@ -292,7 +373,11 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     ) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: PhotoItem.identifier, for: indexPath)
         guard let cell = item as? PhotoItem, indexPath.item < photos.count, let libraryID else { return item }
-        cell.configure(photo: photos[indexPath.item], libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails)
+        let photo = photos[indexPath.item]
+        cell.configure(
+            photo: photo, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
+            decision: decisions[photo.id]
+        )
         return cell
     }
 
@@ -345,8 +430,21 @@ final class PhotoItem: NSCollectionViewItem {
         didSet { tile.setSelected(isSelected) }
     }
 
-    func configure(photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?) {
+    /// Nombre de fois où la cellule a été configurée (rechargée) et où sa
+    /// pastille a changé. Lus par les tests : changer une décision ne doit
+    /// toucher que la pastille de sa propre cellule.
+    private(set) var configurationCount = 0
+    private(set) var decisionUpdateCount = 0
+
+    /// Pastille actuellement montrée par la cellule, ou `nil` si elle n'en montre pas.
+    var decisionIndicator: DecisionIndicator? { tile.decisionIndicator }
+
+    func configure(
+        photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
+        decision: PhotoDecision? = nil
+    ) {
         cancelLoading()
+        configurationCount += 1
         self.photo = photo
         self.thumbnails = thumbnails
         canDecode = rootURL != nil && photo.state == .present
@@ -356,12 +454,20 @@ final class PhotoItem: NSCollectionViewItem {
             modifiedAt: photo.modifiedAt, fileURL: file
         )
         tile.configure(state: photo.state, toolTip: photo.relativePath)
+        tile.setDecision(decision)
         tile.setSelected(isSelected)
         if let request, let cached = thumbnails?.memoryImage(for: request) {
             tile.setImage(cached.cgImage)
         } else {
             tile.setImage(nil)
         }
+    }
+
+    /// Change la pastille, sans toucher à la vignette ni à la sélection.
+    func updateDecision(_ decision: PhotoDecision?) {
+        guard tile.decision != decision else { return }
+        decisionUpdateCount += 1
+        tile.setDecision(decision)
     }
 
     func startLoading() {
@@ -399,11 +505,20 @@ final class PhotoItem: NSCollectionViewItem {
     }
 }
 
+/// Ce que dit la pastille d'une vignette : son symbole et son libellé
+/// d'accessibilité (la couleur n'est qu'un renfort).
+struct DecisionIndicator: Equatable {
+    var symbol: String
+    var accessibilityLabel: String
+}
+
 /// Vignette arrondie, anneau pêche à la sélection, marque pour une photo
-/// illisible ou indisponible.
+/// illisible ou indisponible, pastille de décision en haut à droite.
 final class TileView: NSView {
     private let imageLayer = CALayer()
     private let badge = NSImageView()
+    private let decisionBadge = NSImageView()
+    private(set) var decision: PhotoDecision?
     private var state: PhotoState = .present
     private var selected = false
     var hasImage: Bool { imageLayer.contents != nil }
@@ -430,9 +545,58 @@ final class TileView: NSView {
             badge.heightAnchor.constraint(equalToConstant: 30),
         ])
         badge.isHidden = true
+
+        // Pastille de décision : petit disque sombre, symbole et liseré teintés.
+        // Discrète (22 pt), au coin, hors du centre où se placent les marques d'état.
+        decisionBadge.imageScaling = .scaleNone
+        decisionBadge.imageAlignment = .alignCenter
+        decisionBadge.wantsLayer = true
+        decisionBadge.layer?.cornerRadius = Self.decisionBadgeSide / 2
+        decisionBadge.layer?.backgroundColor = Theme.nsBadgeBackground.cgColor
+        decisionBadge.layer?.borderWidth = 1.5
+        decisionBadge.translatesAutoresizingMaskIntoConstraints = false
+        decisionBadge.setAccessibilityElement(true)
+        decisionBadge.setAccessibilityRole(.image)
+        decisionBadge.isHidden = true
+        addSubview(decisionBadge)
+        NSLayoutConstraint.activate([
+            decisionBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            decisionBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            decisionBadge.widthAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
+            decisionBadge.heightAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
+        ])
     }
 
+    private static let decisionBadgeSide: CGFloat = 22
+
     required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    /// Montre la pastille de la décision, ou la retire pour « Sans décision ».
+    func setDecision(_ value: PhotoDecision?) {
+        decision = value
+        guard let value else {
+            decisionBadge.isHidden = true
+            decisionBadge.image = nil
+            decisionBadge.setAccessibilityLabel(nil)
+            return
+        }
+        let tint = Theme.nsDecisionTint(value)
+        let symbol = value.action.symbol
+        decisionBadge.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .bold))
+        decisionBadge.contentTintColor = tint
+        decisionBadge.layer?.borderColor = tint.cgColor
+        decisionBadge.setAccessibilityLabel("Décision : \(DecisionPanel.stateText(value))")
+        decisionBadge.isHidden = false
+    }
+
+    var decisionIndicator: DecisionIndicator? {
+        guard !decisionBadge.isHidden, let decision else { return nil }
+        return DecisionIndicator(
+            symbol: decision.action.symbol,
+            accessibilityLabel: decisionBadge.accessibilityLabel() ?? ""
+        )
+    }
 
     override func layout() {
         super.layout()

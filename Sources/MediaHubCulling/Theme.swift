@@ -1,4 +1,5 @@
 import AppKit
+import CullingCore
 import SwiftUI
 
 /// Palette sombre à accents cuivre et pêche, d'après `Maquette/maquette2.png`.
@@ -20,6 +21,21 @@ enum Theme {
     static let nsCard = NSColor(hex: 0x2F2826)
     static let nsPeach = NSColor(hex: 0xF6AE8F)
     static let nsTextSecondary = NSColor(hex: 0xA79A93)
+
+    /// Fond de la pastille de décision : sombre, un peu translucide, pour rester
+    /// lisible sur toute vignette sans cacher la photo.
+    static let nsBadgeBackground = NSColor(srgbRed: 0.11, green: 0.09, blue: 0.08, alpha: 0.86)
+
+    /// Teinte du symbole et du liseré de la pastille. La couleur aide, elle ne
+    /// porte pas l'information : chaque décision a aussi son propre symbole
+    /// (coche, horloge, croix).
+    static func nsDecisionTint(_ decision: PhotoDecision) -> NSColor {
+        switch decision {
+        case .keep: return NSColor(hex: 0x8FD3A4)
+        case .maybe: return NSColor(hex: 0xF2C46D)
+        case .reject: return NSColor(hex: 0xEE8F8F)
+        }
+    }
 }
 
 extension Color {

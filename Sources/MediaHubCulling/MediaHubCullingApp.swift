@@ -67,12 +67,28 @@ final class AppModel: ObservableObject {
     @Published private(set) var selectedLibraryID: Int64?
     @Published private(set) var photos: [Photo] = []
     @Published private(set) var photosLoaded = false
+    /// Décisions des photos de la bibliothèque affichée, telles que le
+    /// catalogue les contient. Une photo absente du dictionnaire est « Sans
+    /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
+    @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
     @Published var selectedPhotoID: Int64?
     @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
     @Published private var sessions: [Int64: FolderSession] = [:]
     @Published var notice: String?
+    /// Échec d'enregistrement d'une décision (FR-019). Affiché par une bannière
+    /// de la fenêtre, **non modale** : pas d'alerte, les raccourcis et les flèches
+    /// continuent d'agir. Effacé par la prochaine décision enregistrée, par un
+    /// changement de bibliothèque ou par la personne.
+    @Published private(set) var decisionError: String?
+    /// Option « Passer à la photo suivante après une décision » (FR-017).
+    /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
+    /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
+    @Published private(set) var advanceAfterDecision: Bool
+
+    /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
+    static let advancePreferenceKey = "advanceAfterDecision"
 
     let thumbnails: ThumbnailLoader
     let preview: PreviewController
@@ -85,23 +101,30 @@ final class AppModel: ObservableObject {
     private let chooseFolder: @MainActor () -> URL?
     private let catalog: Catalog?
     private let access: LibraryAccess?
+    private let preferences: UserDefaults
     private var scope: WorkScope?
     private var librarySubscription: CatalogSubscription?
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
+    private var decisionSubscription: CatalogSubscription?
     private var started = false
     private var observers: [NSObjectProtocol] = []
 
     /// `catalogDirectory` et `cacheDirectory` valent nil pour l'application
-    /// (conteneur sandbox) ; les tests passent des dossiers temporaires.
+    /// (conteneur sandbox) ; les tests passent des dossiers temporaires et une
+    /// suite de préférences temporaire.
     init(
         catalogDirectory: URL? = nil,
         cacheDirectory: URL? = nil,
         folders: FolderAccessing = SystemFolderAccess(),
         previewDecoder: PreviewCoordinator? = nil,
+        preferences: UserDefaults = .standard,
         chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() }
     ) {
         self.chooseFolder = chooseFolder
+        self.preferences = preferences
+        // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
+        advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -144,6 +167,11 @@ final class AppModel: ObservableObject {
     var selectedPhoto: Photo? {
         guard let selectedPhotoID else { return nil }
         return photos.first { $0.id == selectedPhotoID }
+    }
+
+    /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
+    var selectedDecision: PhotoDecision? {
+        selectedPhotoID.flatMap { decisions[$0] }
     }
 
     /// Racine lisible de la bibliothèque affichée, si l'accès est ouvert.
@@ -212,9 +240,12 @@ final class AppModel: ObservableObject {
         scope = nil
         discovery = .idle
         photoSubscription = nil
+        decisionSubscription = nil
+        decisionError = nil
         selectedPhotoID = nil
         photos = []
         photosLoaded = false
+        decisions = [:]
         selectedLibraryID = libraryID
         requestGridFocus()
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
@@ -225,7 +256,73 @@ final class AppModel: ObservableObject {
                 self.selectedPhotoID = nil
             }
         }
+        // Les décisions se lisent sur les photos de la bibliothèque, quel que
+        // soit son état : une bibliothèque absente garde ses décisions lisibles.
+        decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.decisions = decisions
+        }
         refreshAccessAndDiscover(libraryID: libraryID)
+    }
+
+    // MARK: - Décisions
+
+    /// Applique une décision à la photo sélectionnée AU MOMENT DE L'APPEL
+    /// (FR-008) : l'identifiant est capturé ici, avant toute écriture. La
+    /// sélection ne change pas. L'état affiché ne change que par l'observation
+    /// du catalogue (FR-019) ; un échec d'écriture se signale dans `notice`.
+    /// Sans photo sélectionnée, rien ne se passe.
+    ///
+    /// Passage à la suivante (FR-017) : seulement si l'option est activée, après
+    /// « Conserver », « À revoir » ou « Rejeter », et seulement une fois
+    /// l'écriture réussie. « Sans décision », une photo disparue, une erreur
+    /// d'écriture ou la dernière photo de la grille laissent la sélection en place.
+    /// Une décision déjà enregistrée à l'identique (`unchanged`) est une écriture
+    /// réussie : la photo porte bien la décision demandée, on avance.
+    func decide(_ action: DecisionAction) {
+        guard let catalog, let photoID = selectedPhotoID else { return }
+        // Bouton ou touche, le clavier doit rester à la grille.
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.setDecision(action.decision, forPhoto: photoID)
+            decisionError = nil
+            switch result {
+            case .photoNotFound:
+                // La photo a disparu entre la sélection et l'action : rien n'est écrit.
+                if selectedPhotoID == photoID { selectedPhotoID = nil }
+            case .changed, .unchanged:
+                if advanceAfterDecision, action != .clear { selectPhoto(after: photoID) }
+            }
+        } catch {
+            // Ni alerte, ni avance, ni changement de l'état affiché : la photo
+            // garde la décision que le catalogue contient.
+            decisionError = "La décision n'a pas pu être enregistrée : \(error.localizedDescription) La photo garde sa décision précédente."
+        }
+    }
+
+    /// Ferme le message d'erreur de décision.
+    func dismissDecisionError() {
+        decisionError = nil
+        requestGridFocus()
+    }
+
+    /// Sélectionne la photo qui suit `id` dans l'ordre de la grille. Ne fait
+    /// rien si la sélection a quitté `id` entre-temps ou si `id` est la dernière.
+    private func selectPhoto(after id: Int64) {
+        guard selectedPhotoID == id,
+              let index = photos.firstIndex(where: { $0.id == id }),
+              index + 1 < photos.count
+        else { return }
+        selectedPhotoID = photos[index + 1].id
+    }
+
+    /// Change l'option « Passer à la photo suivante » (geste de la personne) et
+    /// la mémorise. Le clavier revient à la grille : un clic sur la case ne doit
+    /// pas priver les raccourcis de leur focus.
+    func setAdvanceAfterDecision(_ value: Bool) {
+        advanceAfterDecision = value
+        preferences.set(value, forKey: Self.advancePreferenceKey)
+        requestGridFocus()
     }
 
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).
@@ -287,6 +384,7 @@ final class AppModel: ObservableObject {
         scope?.cancelAll()
         scope = nil
         photoSubscription = nil
+        decisionSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

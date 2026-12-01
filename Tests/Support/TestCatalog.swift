@@ -1,5 +1,21 @@
 import CullingCore
 import Foundation
+import SQLite3
+
+/// Ligne brute de `cull_decision`, lue sans passer par l'API du catalogue :
+/// les décisions orphelines n'y sont pas filtrées.
+public struct RawDecisionRow: Equatable {
+    public var photoId: Int64
+    public var flag: String
+    public var updatedAt: Double
+    public var libraryId: Int64
+    public var relativePath: String
+}
+
+public enum RawSQLiteError: Error {
+    case open(Int32)
+    case statement(String)
+}
 
 /// Catalogue de test dans un dossier temporaire, séparé de tout catalogue réel.
 public final class TestCatalog {
@@ -20,5 +36,93 @@ public final class TestCatalog {
 
     public func remove() {
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    // MARK: - Photos de test (sans dossier de photos)
+
+    /// Ajoute une bibliothèque fictive (chemin et signet factices : aucun
+    /// dossier réel n'est désigné) et renvoie sa ligne.
+    @discardableResult
+    public func addLibrary(
+        path: String = "/culling-test/library-\(UUID().uuidString)", name: String = "Test"
+    ) throws -> Bibliotheque {
+        try catalog.addOrUpdateLibrary(path: path, name: name, bookmark: Data([1]), volumeUUID: nil)
+    }
+
+    /// Insère `count` photos découvertes dans la bibliothèque, aux chemins
+    /// connus `folder/IMG_0000.jpg`, `folder/IMG_0001.jpg`… et les renvoie
+    /// dans l'ordre du catalogue.
+    @discardableResult
+    public func insertPhotos(
+        _ count: Int, inLibrary libraryId: Int64, folder: String = "p",
+        state: PhotoState = .present
+    ) throws -> [Photo] {
+        let discovered = (0..<count).map { index in
+            DiscoveredPhoto(
+                relativePath: "\(folder)/IMG_\(String(format: "%04d", index)).jpg",
+                fileExtension: "jpg", byteSize: 10 + Int64(index),
+                modifiedAt: Date(timeIntervalSince1970: 1_700_000_000), state: state
+            )
+        }
+        try catalog.upsertPhotos(discovered, inLibrary: libraryId)
+        return try catalog.photos(inLibrary: libraryId)
+    }
+
+    // MARK: - Lecture et écriture brutes du fichier SQLite
+
+    /// Toutes les lignes de `cull_decision`, orphelines comprises.
+    public func rawDecisionRows() throws -> [RawDecisionRow] {
+        try Self.rawDecisionRows(at: catalog.databaseURL)
+    }
+
+    public static func rawDecisionRows(at url: URL) throws -> [RawDecisionRow] {
+        try withDatabase(at: url, flags: SQLITE_OPEN_READONLY) { db in
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(
+                db, "SELECT asset_id, flag, updated_at, lib_id, rel_path FROM cull_decision ORDER BY asset_id",
+                -1, &statement, nil
+            ) == SQLITE_OK else { throw RawSQLiteError.statement(String(cString: sqlite3_errmsg(db))) }
+            defer { sqlite3_finalize(statement) }
+            var rows: [RawDecisionRow] = []
+            while sqlite3_step(statement) == SQLITE_ROW {
+                rows.append(RawDecisionRow(
+                    photoId: sqlite3_column_int64(statement, 0),
+                    flag: String(cString: sqlite3_column_text(statement, 1)),
+                    updatedAt: sqlite3_column_double(statement, 2),
+                    libraryId: sqlite3_column_int64(statement, 3),
+                    relativePath: String(cString: sqlite3_column_text(statement, 4))
+                ))
+            }
+            return rows
+        }
+    }
+
+    /// Exécute une instruction SQL sur le fichier du catalogue de test, par une
+    /// connexion séparée. Sert à vérifier les contraintes du schéma et à
+    /// provoquer un échec d'écriture. Ne jamais l'utiliser sur un catalogue réel.
+    public func rawExecute(_ sql: String) throws {
+        try Self.rawExecute(sql, at: catalog.databaseURL)
+    }
+
+    public static func rawExecute(_ sql: String, at url: URL) throws {
+        try withDatabase(at: url, flags: SQLITE_OPEN_READWRITE) { db in
+            var message: UnsafeMutablePointer<CChar>?
+            guard sqlite3_exec(db, sql, nil, nil, &message) == SQLITE_OK else {
+                let text = message.map { String(cString: $0) } ?? "erreur SQLite"
+                sqlite3_free(message)
+                throw RawSQLiteError.statement(text)
+            }
+        }
+    }
+
+    private static func withDatabase<T>(
+        at url: URL, flags: Int32, _ body: (OpaquePointer?) throws -> T
+    ) throws -> T {
+        var db: OpaquePointer?
+        let code = sqlite3_open_v2(url.path, &db, flags, nil)
+        defer { sqlite3_close(db) }
+        guard code == SQLITE_OK else { throw RawSQLiteError.open(code) }
+        sqlite3_exec(db, "PRAGMA foreign_keys = ON", nil, nil, nil)
+        return try body(db)
     }
 }
