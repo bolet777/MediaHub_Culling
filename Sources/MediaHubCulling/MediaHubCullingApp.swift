@@ -77,6 +77,22 @@ struct KeywordFilter: Equatable {
     var displayText: String { components.joined(separator: " › ") }
 }
 
+/// Feuille de nom d'une collection (slice 004) : création depuis le filtre actif, ou
+/// renommage. Le message d'erreur est affiché dans la feuille, qui reste ouverte.
+struct CollectionDraft: Equatable {
+    enum Mode: Equatable {
+        /// Enregistrer le filtre actif : composantes du mot-clé, bibliothèque affichée.
+        case create(libraryID: Int64, components: [String])
+        case rename(id: Int64)
+    }
+
+    let mode: Mode
+    var name: String
+    /// « Mot-clé : Lieux › Architecture » (création) ; vide pour un renommage.
+    let ruleText: String
+    var message: String?
+}
+
 /// Limite le nombre de rapports de progression vers l'acteur principal.
 private final class ProgressThrottle: @unchecked Sendable {
     private let lock = NSLock()
@@ -117,6 +133,17 @@ final class AppModel: ObservableObject {
     @Published private(set) var isKeywordListOpen = false
     /// Mots-clés de la bibliothèque, lus seulement tant que la liste est ouverte.
     @Published private(set) var libraryKeywords: [LibraryKeyword] = []
+    /// Collections intelligentes de la bibliothèque affichée, avec leur nombre (slice 004).
+    /// Lues dans le catalogue ; jamais une copie de photos.
+    @Published private(set) var collections: [CollectionSummary] = []
+    /// Collection **sélectionnée** : son filtre est appliqué ET la personne l'a choisie dans la
+    /// barre latérale (ou vient de la créer). Un filtre ordinaire (liste des mots-clés) la
+    /// laisse à `nil`. Toute autre façon de changer ou de retirer le filtre l'efface.
+    @Published private(set) var activeCollectionID: Int64?
+    /// Feuille de nom ouverte (création ou renommage), `nil` sinon.
+    @Published private(set) var collectionDraft: CollectionDraft?
+    /// Suppression en attente de confirmation, `nil` sinon. Rien n'est supprimé avant.
+    @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
     @Published private(set) var keywordSearchText = ""
     /// Décisions des photos de la bibliothèque affichée, telles que le
@@ -183,6 +210,7 @@ final class AppModel: ObservableObject {
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
     private var keywordListSubscription: CatalogSubscription?
+    private var collectionSubscription: CatalogSubscription?
     /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
     private var filteredPhotoIDs: Set<Int64> = []
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
@@ -241,8 +269,10 @@ final class AppModel: ObservableObject {
     /// est ouverte : le retour dans la fenêtre ou une décision par bouton ne doit
     /// pas reprendre le focus au champ de recherche pendant la saisie. L'ouverture
     /// et la fermeture de la liste, elles, le rendent à la grille.
+    /// Même règle tant qu'une feuille de nom ou une confirmation de suppression est
+    /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     func requestGridFocus() {
-        guard !isKeywordListOpen else { return }
+        guard !isKeywordListOpen, collectionDraft == nil, pendingCollectionDeletion == nil else { return }
         gridFocusToken &+= 1
     }
 
@@ -383,6 +413,12 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.keywordReadLimits = limits
         }
+        // Collections intelligentes de CETTE bibliothèque : une seule observation pour la liste
+        // et les nombres. Une relance de la même bibliothèque la recrée sans vider la liste.
+        collectionSubscription = catalog.observeCollections(inLibrary: libraryID) { [weak self] summaries in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.collections = summaries
+        }
         // Les décisions se lisent sur les photos de la bibliothèque, quel que
         // soit son état : une bibliothèque absente garde ses décisions lisibles.
         decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
@@ -444,8 +480,18 @@ final class AppModel: ObservableObject {
 
     /// Applique le filtre de ce chemin : il remplace le précédent. La sélection
     /// est vidée si sa photo n'est pas dans la grille filtrée. Rend le clavier à la grille.
+    ///
+    /// Un filtre choisi ainsi (liste des mots-clés, bloc de la photo) est un filtre
+    /// **ordinaire** : il remplace une collection active, qui n'est pas modifiée.
     func applyKeywordFilter(pathKey: String, components: [String]) {
-        guard let catalog, let libraryID = selectedLibraryID else { return }
+        if applyFilter(pathKey: pathKey, components: components) { activeCollectionID = nil }
+    }
+
+    /// Le filtre lui-même, partagé avec les collections (une collection **applique** son
+    /// filtre : même code, même observation). `false` : rien n'a changé.
+    @discardableResult
+    private func applyFilter(pathKey: String, components: [String]) -> Bool {
+        guard let catalog, let libraryID = selectedLibraryID else { return false }
         let filter = KeywordFilter(pathKey: pathKey, components: components)
         let ids: [Int64]
         do {
@@ -453,7 +499,7 @@ final class AppModel: ObservableObject {
         } catch {
             // Pas de filtre à moitié appliqué : la grille reste telle quelle.
             keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
-            return
+            return false
         }
         filterSubscription = nil
         keywordFilter = filter
@@ -469,11 +515,14 @@ final class AppModel: ObservableObject {
         }
         closeKeywordList()
         requestGridFocus()
+        return true
     }
 
     /// Retire le filtre : la bibliothèque entière revient, la sélection est
-    /// conservée (sa photo est visible).
+    /// conservée (sa photo est visible). Une collection active n'est plus active
+    /// (elle n'est pas modifiée).
     func clearKeywordFilter() {
+        activeCollectionID = nil
         guard keywordFilter != nil else { return }
         filterSubscription = nil
         keywordFilter = nil
@@ -492,6 +541,7 @@ final class AppModel: ObservableObject {
         isKeywordListOpen = false
         libraryKeywords = []
         keywordSearchText = ""
+        resetCollectionState()
     }
 
     func toggleKeywordList() {
@@ -530,6 +580,172 @@ final class AppModel: ObservableObject {
     /// Lignes de la liste : tous les mots-clés, ou ceux dont un composant contient le texte.
     var visibleLibraryKeywords: [LibraryKeyword] {
         KeywordListSearch.filter(libraryKeywords, by: keywordSearchText)
+    }
+
+    // MARK: - Collections intelligentes (slice 004)
+
+    private func resetCollectionState() {
+        collectionSubscription = nil
+        collections = []
+        activeCollectionID = nil
+        collectionDraft = nil
+        pendingCollectionDeletion = nil
+    }
+
+    /// La collection sélectionnée, telle que la barre latérale la montre.
+    var activeCollection: CollectionSummary? {
+        activeCollectionID.flatMap { id in collections.first { $0.id == id } }
+    }
+
+    /// Les nombres de la barre latérale peuvent encore changer : photos à trouver ou à lire.
+    var areCollectionCountsProvisional: Bool {
+        if activeRun != nil { return true }
+        if case .running = discovery { return true }
+        if case .running = keywordIndexing { return true }
+        return false
+    }
+
+    /// « Enregistrer comme collection… » : offert quand un filtre est actif **et** que la vue
+    /// n'est pas déjà une collection. On ne crée jamais une collection sans règle.
+    var canSaveCollection: Bool {
+        catalog != nil && selectedLibraryID != nil && keywordFilter != nil && activeCollectionID == nil
+    }
+
+    /// Relit la liste et les nombres tout de suite après une écriture : l'interface n'attend
+    /// pas l'observation pour montrer la collection créée, renommée ou supprimée.
+    private func refreshCollectionsNow() {
+        guard let catalog, let libraryID = selectedLibraryID,
+              let summaries = try? catalog.collectionSummaries(inLibrary: libraryID) else { return }
+        collections = summaries
+    }
+
+    /// Ouvre la feuille de création : nom proposé (dernier composant du chemin), règle rappelée.
+    func beginSavingCollection() {
+        guard canSaveCollection, collectionDraft == nil,
+              let libraryID = selectedLibraryID, let filter = keywordFilter else { return }
+        collectionDraft = CollectionDraft(
+            mode: .create(libraryID: libraryID, components: filter.components),
+            name: filter.components.last ?? "", ruleText: CollectionRule.keyword(components: filter.components).displayText,
+            message: nil
+        )
+    }
+
+    /// Ouvre la feuille de renommage, nom actuel pré-rempli.
+    func beginRenamingCollection(id: Int64) {
+        guard collectionDraft == nil, let collection = collections.first(where: { $0.id == id })?.collection else { return }
+        collectionDraft = CollectionDraft(mode: .rename(id: id), name: collection.name, ruleText: "", message: nil)
+    }
+
+    /// La saisie change : l'ancien message d'erreur ne vaut plus.
+    func setCollectionDraftName(_ name: String) {
+        guard collectionDraft != nil else { return }
+        collectionDraft?.name = name
+        collectionDraft?.message = nil
+    }
+
+    /// Annuler la feuille : rien n'est créé, le filtre reste tel quel.
+    func cancelCollectionDraft() {
+        guard collectionDraft != nil else { return }
+        collectionDraft = nil
+        requestGridFocus()
+    }
+
+    /// Valide la feuille. Un nom refusé laisse la feuille **ouverte** avec son message ;
+    /// un échec du catalogue la ferme avec un message non modal. Rien n'est jamais fait à moitié.
+    func submitCollectionDraft() {
+        guard let catalog, let draft = collectionDraft else { return }
+        do {
+            switch draft.mode {
+            case let .create(libraryID, components):
+                guard libraryID == selectedLibraryID else {
+                    collectionDraft = nil
+                    return
+                }
+                let created = try catalog.createSmartCollection(
+                    libraryID: libraryID, name: draft.name, components: components
+                )
+                collectionDraft = nil
+                refreshCollectionsNow()
+                // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
+                if keywordFilter?.pathKey == created.rule.pathKey { activeCollectionID = created.id }
+            case let .rename(id):
+                try catalog.renameCollection(id: id, to: draft.name)
+                collectionDraft = nil
+                refreshCollectionsNow()
+            }
+            requestGridFocus()
+        } catch let error as CollectionError {
+            switch error {
+            case .notFound:
+                collectionDraft = nil
+                keywordError = "Cette collection n'existe plus."
+                refreshCollectionsNow()
+                requestGridFocus()
+            case .emptyRule:
+                collectionDraft = nil
+                keywordError = "La collection n'a pas pu être enregistrée : aucun mot-clé à enregistrer."
+                requestGridFocus()
+            case .emptyName, .nameTooLong, .nameTaken:
+                collectionDraft?.message = CollectionText.message(for: error)
+            }
+        } catch {
+            collectionDraft = nil
+            switch draft.mode {
+            case .create:
+                keywordError = "La collection n'a pas pu être enregistrée : \(error.localizedDescription) Rien n'a été créé ; vos photos et vos décisions ne sont pas touchées."
+            case .rename:
+                keywordError = "La collection n'a pas pu être renommée : \(error.localizedDescription) Son nom n'a pas changé."
+            }
+            requestGridFocus()
+        }
+    }
+
+    /// Affiche une collection : applique le filtre de sa règle (mêmes photos, même ordre,
+    /// même sélection, mêmes pastilles) et la marque active. Une règle non reconnue n'est
+    /// jamais évaluée : rien ne se passe.
+    func selectCollection(id: Int64) {
+        guard let summary = collections.first(where: { $0.id == id }),
+              case let .keyword(components) = summary.collection.rule,
+              let pathKey = summary.collection.rule.pathKey else { return }
+        if applyFilter(pathKey: pathKey, components: components) { activeCollectionID = id }
+    }
+
+    /// Quitte la collection : toute la bibliothèque, sélection conservée si sa photo y est.
+    /// Sans collection active (un simple filtre, par exemple), ne fait rien.
+    func leaveCollection() {
+        guard activeCollectionID != nil else { return }
+        clearKeywordFilter()
+    }
+
+    /// Demande la suppression : une confirmation s'affiche, rien n'est supprimé avant.
+    func requestCollectionDeletion(id: Int64) {
+        guard let collection = collections.first(where: { $0.id == id })?.collection else { return }
+        pendingCollectionDeletion = collection
+    }
+
+    func cancelCollectionDeletion() {
+        guard pendingCollectionDeletion != nil else { return }
+        pendingCollectionDeletion = nil
+        requestGridFocus()
+    }
+
+    /// Supprime la collection confirmée, et elle seule : photos, décisions, mots-clés et fichiers
+    /// ne sont pas touchés. Si elle était active, toute la bibliothèque revient.
+    func confirmCollectionDeletion() {
+        guard let catalog, let collection = pendingCollectionDeletion else { return }
+        pendingCollectionDeletion = nil
+        do {
+            try catalog.deleteCollection(id: collection.id)
+        } catch CollectionError.notFound {
+            // Déjà disparue : le résultat voulu est atteint.
+        } catch {
+            keywordError = "La collection « \(collection.name) » n'a pas pu être supprimée : \(error.localizedDescription) Elle est conservée."
+            requestGridFocus()
+            return
+        }
+        if activeCollectionID == collection.id { clearKeywordFilter() }
+        refreshCollectionsNow()
+        requestGridFocus()
     }
 
     // MARK: - Décisions
@@ -727,6 +943,7 @@ final class AppModel: ObservableObject {
         filterSubscription = nil
         limitsSubscription = nil
         keywordListSubscription = nil
+        collectionSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

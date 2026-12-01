@@ -3,7 +3,7 @@ Trier et retrouver ses photos, avec une assistance IA facultative
 
 ## Status
 
-Architecture study, Spec Kit working frame, and two slices.
+Architecture study, Spec Kit working frame, and four slices.
 [001-browse-library](specs/001-browse-library/spec.md): choose a folder, browse
 its photos in a grid, preview one, find the library again after a relaunch.
 [002-photo-decisions](specs/002-photo-decisions/spec.md): keep, review or reject a
@@ -22,6 +22,17 @@ ever written. "Actualiser" (⌘R) re-reads keywords after another tool changed t
 331 automated tests in total (2 skipped by design). The user validated milestone 1 and story 2 by hand on 2026-12-01
 (the first trial of story 2 had failed on a layout defect, since fixed). The refresh (story 3) was accepted by the user on the basis of the automated tests; its manual
 procedure ([quickstart](specs/003-photo-keywords/quickstart.md), section 5) was **not run**, so it is not claimed as manually validated.
+[004-smart-collections](specs/004-smart-collections/spec.md): a keyword filter can be
+saved as a smart collection of the displayed library ("Enregistrer comme collection…"),
+listed in the sidebar with its rule and count, shown in one click (exactly the filter's photos),
+renamed and deleted with a confirmation. A collection stores a rule, never photos; deleting one
+touches no file and no sorting decision. Closed on 2026-12-01: covered by 397 automated tests (2 skipped by design) and by five manual
+checks the user performed and passed the same day (add the demo folder, create the collection
+with 8 photos, reopen it with navigation and `P`, keep it after quit and relaunch, rename then
+delete without losing photos or decisions), kept separate in
+[verification](specs/004-smart-collections/verification.md). The optional refresh trial (8 to 7 photos)
+was **not** done by hand. `Scripts/demo-library.sh`
+prepares a throwaway demo folder under `/tmp`.
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

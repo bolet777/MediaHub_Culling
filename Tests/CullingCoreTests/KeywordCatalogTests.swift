@@ -46,8 +46,8 @@ final class KeywordCatalogTests: XCTestCase {
     func testMigrationAddsExactlyTheFourSourceTablesAndKeepsDecisionsUntouched() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["cull_decision", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"],
-                       "une seule famille ajoutée (`src_`), aucune table `cull_` nouvelle")
+        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"],
+                       "les quatre tables `src_` de la slice 003, plus `cull_collection` de la slice 004")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
         try store.catalog.setDecision(.reject, forPhoto: photos[3].id, at: Date(timeIntervalSince1970: 1_700_000_200))

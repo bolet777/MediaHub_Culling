@@ -351,4 +351,111 @@ final class KeywordGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.count, KeywordFixtures.photoCount, "grille pleine, jamais vidée")
         XCTAssertEqual(scrollView.documentVisibleRect.origin.y, before, accuracy: 1, "la grille n'est pas ramenée en haut par l'actualisation")
     }
+
+    // MARK: - Collections (slice 004)
+
+    /// Crée « Architecture » depuis le filtre, puis revient à la bibliothèque entière.
+    private func makeCollection() async -> Int64 {
+        await filter()
+        model.beginSavingCollection()
+        model.submitCollectionDraft()
+        let id = model.activeCollectionID!
+        model.leaveCollection()
+        await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
+        return id
+    }
+
+    private func openCollection(_ id: Int64) async {
+        model.selectCollection(id: id)
+        await waitUntil { self.grid.photos.count == 8 }
+        await settle()
+        _ = grid.focusGrid()
+    }
+
+    func testACollectionGridIsExactlyTheFilterGridWithItsArrowsKeysAndAutomaticAdvance() async {
+        let id = await makeCollection()
+        model.clearKeywordFilter()
+        await filter()
+        let filterIDs = grid.photos.map(\.id)
+        model.clearKeywordFilter()
+        await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
+
+        model.setAdvanceAfterDecision(true)
+        await openCollection(id)
+        XCTAssertEqual(grid.photos.map(\.id), filterIDs, "même grille que le filtre : mêmes photos, même ordre")
+        XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), model.displayedPhotoCount)
+        XCTAssertEqual(model.collections.first?.photoCount, 8, "compteur de la barre latérale = grille")
+
+        // Flèches : jamais hors de la collection.
+        for _ in 0..<12 { pressRight() }
+        XCTAssertEqual(model.selectedPhotoID, filterIDs.last)
+        for _ in 0..<12 { pressLeft() }
+        XCTAssertEqual(model.selectedPhotoID, filterIDs.first)
+        XCTAssertEqual(grid.selectedID, model.selectedPhotoID)
+        XCTAssertEqual(model.selectedPhoto?.id, filterIDs.first, "l'aperçu suit la sélection")
+
+        // Touche de décision : décide la photo sélectionnée et avance dans la collection.
+        type("p")
+        await waitUntil { self.model.selectedPhotoID == filterIDs[1] }
+        await waitUntil { self.model.decisions[filterIDs[0]] == .keep }
+        XCTAssertEqual(model.selectedPhotoID, filterIDs[1])
+        XCTAssertEqual(model.selectedPhoto?.id, filterIDs[1], "l'aperçu suit l'avance")
+        XCTAssertEqual(model.decisions, [filterIDs[0]: .keep])
+        let hidden = Set(model.photos.map(\.id)).subtracting(filterIDs)
+        XCTAssertTrue(hidden.allSatisfy { model.decisions[$0] == nil })
+        XCTAssertEqual(model.activeCollectionID, id, "décider ne quitte pas la collection")
+        XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la collection")
+    }
+
+    func testEnteringACollectionClearsAHiddenSelectionAndLeavingKeepsAVisibleOne() async throws {
+        let id = await makeCollection()
+        let hidden = try XCTUnwrap(model.photos.first { $0.relativePath == "sans-mot-cle.jpg" })
+        grid.collectionView.selectionIndexPaths = [IndexPath(item: model.photos.firstIndex { $0.id == hidden.id }!, section: 0)]
+        grid.collectionView(grid.collectionView, didSelectItemsAt: grid.collectionView.selectionIndexPaths)
+        XCTAssertEqual(model.selectedPhotoID, hidden.id)
+
+        await openCollection(id)
+        XCTAssertNil(model.selectedPhotoID)
+        XCTAssertNil(grid.selectedID, "la grille n'a plus de sélection")
+        XCTAssertNil(model.selectedPhoto, "l'aperçu est vide")
+        _ = grid.focusGrid()
+        type("p")
+        await settle()
+        XCTAssertEqual(model.decisions, [:], "aucune photo masquée ne reçoit de décision")
+
+        let visible = try XCTUnwrap(model.displayedPhotos.first { $0.relativePath == "gothique.tiff" })
+        selectInGrid(visible.id)
+        model.leaveCollection()
+        await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
+        await settle()
+        XCTAssertEqual(model.selectedPhotoID, visible.id, "la photo est toujours là : sélection conservée")
+        XCTAssertEqual(grid.selectedID, visible.id)
+        XCTAssertEqual(grid.photos.map(\.id), model.photos.map(\.id))
+    }
+
+    func testARefreshInsideACollectionFollowsTheFilesAndDeletingTheActiveCollectionBringsTheLibraryBack() async throws {
+        let id = await makeCollection()
+        await openCollection(id)
+        let target = try XCTUnwrap(model.displayedPhotos.first { $0.relativePath == "gothique.tiff" })
+        selectInGrid(target.id)
+        try KeywordFixtures.mutateForRefresh(library)
+
+        model.refresh()
+        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await settle()
+        XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
+        XCTAssertEqual(model.collections.first?.photoCount, 7)
+        XCTAssertEqual(grid.selectedID, target.id, "la grille garde la sélection")
+        _ = grid.focusGrid()
+        type("p")
+        await waitUntil { self.model.decisions[target.id] == .keep }
+        XCTAssertEqual(model.decisions, [target.id: .keep])
+
+        model.requestCollectionDeletion(id: id)
+        model.confirmCollectionDeletion()
+        await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
+        XCTAssertEqual(grid.photos.map(\.id), model.photos.map(\.id))
+        XCTAssertEqual(grid.selectedID, target.id, "la sélection reste visible")
+        XCTAssertEqual(model.decisions, [target.id: .keep], "supprimer la collection ne touche pas aux décisions")
+    }
 }

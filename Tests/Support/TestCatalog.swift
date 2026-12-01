@@ -101,7 +101,12 @@ public final class TestCatalog {
     /// absente), par une connexion séparée en lecture seule. Sert à comparer des
     /// tables octet par octet avant et après une opération.
     public func rawQuery(_ sql: String) throws -> [[String]] {
-        try Self.withDatabase(at: catalog.databaseURL, flags: SQLITE_OPEN_READONLY) { db in
+        try Self.rawQuery(sql, at: catalog.databaseURL)
+    }
+
+    /// Même lecture sur le fichier d'un catalogue de test ouvert par un modèle de l'application.
+    public static func rawQuery(_ sql: String, at url: URL) throws -> [[String]] {
+        try withDatabase(at: url, flags: SQLITE_OPEN_READONLY) { db in
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
                 throw RawSQLiteError.statement(String(cString: sqlite3_errmsg(db)))

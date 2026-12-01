@@ -1,0 +1,194 @@
+import Foundation
+
+// Slice 004 : collections intelligentes par mot-clé. Types purs (aucun accès base
+// ni fichier). Une collection enregistre **une règle**, jamais une photo
+// (`specs/004-smart-collections/data-model.md`, `contracts/regle-collection.md`).
+
+/// Type d'une collection. Cette slice n'écrit que `smart` ; `manual` est réservé à
+/// la slice suivante (la contrainte `CHECK` de la table l'accepte déjà).
+public enum CollectionKind: String, Sendable, Equatable {
+    case smart
+    case manual
+}
+
+public enum CollectionError: Error, Equatable {
+    /// Nom vide, ou composé seulement d'espaces ou de caractères invisibles.
+    case emptyName
+    /// Plus de 80 caractères après retrait des espaces de bord.
+    case nameTooLong
+    /// Un autre nom de la bibliothèque a la même clé (casse et forme Unicode ignorées).
+    case nameTaken
+    case notFound
+    /// Mot-clé sans composante utilisable : on ne crée jamais une collection sans règle.
+    case emptyRule
+}
+
+// MARK: - Nom
+
+/// Nom d'une collection : normalisation, clé d'unicité et validation.
+///
+/// - **Normalisation** : espaces et retours à la ligne de bord retirés, forme NFC.
+///   Les espaces internes, la casse et les accents sont conservés.
+/// - **Validité** : 1 à 80 caractères Unicode, dont au moins un caractère visible.
+/// - **Doublons** : deux noms sont le même nom s'ils ont la même clé, c'est-à-dire
+///   la même suite de caractères en NFC et en minuscules. « architecture »,
+///   « Architecture » et « ARCHITECTURE » sont un seul nom ; « Architecture » et
+///   « Architécture » (accent) sont deux noms. L'unicité vaut **par bibliothèque**.
+///   Rien n'est suffixé automatiquement : le nom pris est refusé, et la personne choisit.
+public enum CollectionName {
+    public static let maxLength = 80
+
+    /// Nom normalisé (sans validation).
+    public static func normalized(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+    }
+
+    /// Clé d'unicité : le nom normalisé, en minuscules, accents conservés.
+    public static func key(of name: String) -> String {
+        normalized(name).lowercased().precomposedStringWithCanonicalMapping
+    }
+
+    /// Un nom normalisé sans aucun caractère visible (espaces, contrôles et
+    /// caractères de mise en forme invisibles seulement) est vide.
+    private static func hasVisibleCharacter(_ name: String) -> Bool {
+        name.unicodeScalars.contains { scalar in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .spaceSeparator, .lineSeparator, .paragraphSeparator,
+                 .unassigned, .privateUse, .surrogate:
+                return false
+            default:
+                return true
+            }
+        }
+    }
+
+    /// Valide `raw` et renvoie le nom à enregistrer et sa clé.
+    public static func validate(_ raw: String) throws -> (name: String, key: String) {
+        let name = normalized(raw)
+        guard !name.isEmpty, hasVisibleCharacter(name) else { throw CollectionError.emptyName }
+        // Compté en caractères Unicode : c'est ce que mesure la contrainte de la table.
+        guard name.unicodeScalars.count <= maxLength else { throw CollectionError.nameTooLong }
+        return (name, key(of: name))
+    }
+}
+
+// MARK: - Règle
+
+/// Règle d'une collection intelligente. Seule la version 1 est reconnue : un
+/// mot-clé (chemin), descendants compris (`contracts/regle-collection.md`).
+public enum CollectionRule: Equatable, Sendable {
+    /// Règle reconnue : composantes du chemin du mot-clé, orthographe d'origine.
+    case keyword(components: [String])
+    /// Autre version, autre champ, plusieurs règles, valeur invalide… Conservée,
+    /// jamais évaluée, jamais réécrite.
+    case unrecognized
+
+    public static let currentVersion = 1
+
+    /// Clé du mot-clé (celle du filtre), `nil` pour une règle non reconnue.
+    public var pathKey: String? {
+        guard case let .keyword(components) = self else { return nil }
+        return KeywordNormalization.key(of: components)
+    }
+
+    /// « Mot-clé : Lieux › Architecture » ; « Règle non reconnue » sinon.
+    public var displayText: String {
+        guard case let .keyword(components) = self else { return "Règle non reconnue" }
+        return "Mot-clé : " + components.joined(separator: " › ")
+    }
+
+    /// Composantes utilisables : non vides une fois normalisées.
+    static func isUsable(_ components: [String]) -> Bool {
+        !components.isEmpty && components.allSatisfy { !KeywordNormalization.comparisonForm($0).isEmpty }
+    }
+
+    /// JSON canonique de la règle (clés triées, sans espaces) : deux collections de
+    /// même règle ont le même texte.
+    public static func canonicalJSON(components: [String]) -> String {
+        let rule: [String: Any] = [
+            "descendants": true, "field": "file.tag", "op": "is", "value": components,
+        ]
+        let root: [String: Any] = ["match": "all", "rules": [rule], "version": currentVersion]
+        // Un dictionnaire de chaînes, de nombres et de booléens : l'encodage ne peut pas échouer.
+        let data = try! JSONSerialization.data(
+            withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes]
+        )
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Reconnaît une règle enregistrée. **Strict** : tout ce qui n'est pas exactement
+    /// la forme de la version 1 est non reconnu, y compris une clé en plus.
+    public static func parse(version: Int, json: String) -> CollectionRule {
+        guard version == currentVersion,
+              let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
+              let root = object as? [String: Any],
+              Set(root.keys) == ["version", "match", "rules"],
+              isInteger(root["version"], equalTo: currentVersion),
+              root["match"] as? String == "all",
+              let rules = root["rules"] as? [Any], rules.count == 1,
+              let rule = rules[0] as? [String: Any],
+              Set(rule.keys) == ["field", "op", "value", "descendants"],
+              rule["field"] as? String == "file.tag",
+              rule["op"] as? String == "is",
+              isTrue(rule["descendants"]),
+              let value = rule["value"] as? [Any],
+              case let components = value.compactMap({ $0 as? String }),
+              components.count == value.count,
+              isUsable(components)
+        else { return .unrecognized }
+        return .keyword(components: components)
+    }
+
+    private static func isBoolean(_ value: Any?) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return CFGetTypeID(number) == CFBooleanGetTypeID()
+    }
+
+    private static func isTrue(_ value: Any?) -> Bool {
+        isBoolean(value) && (value as? NSNumber)?.boolValue == true
+    }
+
+    private static func isInteger(_ value: Any?, equalTo expected: Int) -> Bool {
+        guard let number = value as? NSNumber, !isBoolean(value) else { return false }
+        return number.intValue == expected && number.doubleValue == Double(expected)
+    }
+}
+
+// MARK: - Collection
+
+/// Une collection du catalogue. Elle ne contient aucune photo : ses photos sont
+/// celles que sa règle trouve à chaque instant.
+public struct PhotoCollection: Equatable, Sendable, Identifiable {
+    public let id: Int64
+    public let libraryID: Int64
+    public var name: String
+    public let kind: CollectionKind
+    public let rule: CollectionRule
+    public let createdAt: Date
+
+    public init(
+        id: Int64, libraryID: Int64, name: String, kind: CollectionKind,
+        rule: CollectionRule, createdAt: Date
+    ) {
+        self.id = id
+        self.libraryID = libraryID
+        self.name = name
+        self.kind = kind
+        self.rule = rule
+        self.createdAt = createdAt
+    }
+}
+
+/// Une collection et son nombre de photos : celui du filtre de sa règle.
+public struct CollectionSummary: Equatable, Sendable, Identifiable {
+    public let collection: PhotoCollection
+    /// `nil` pour une règle non reconnue (jamais évaluée).
+    public let photoCount: Int?
+
+    public var id: Int64 { collection.id }
+
+    public init(collection: PhotoCollection, photoCount: Int?) {
+        self.collection = collection
+        self.photoCount = photoCount
+    }
+}

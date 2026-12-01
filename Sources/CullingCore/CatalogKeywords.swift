@@ -282,12 +282,16 @@ extension Catalog {
         try pool.read { db in try Self.fetchPhotoIDs(libraryId: libraryId, pathKey: pathKey, db: db) }
     }
 
+    /// La requête du filtre. Une collection intelligente (slice 004) en tire son
+    /// contenu **et** son nombre (`COUNT` de celle-ci) : une seule source de vérité.
+    static let photoIDsSQL = """
+        SELECT a.id FROM src_tag t JOIN src_asset a ON a.id = t.asset_id
+        WHERE a.root_id = ? AND t.path_key = ?
+        ORDER BY a.rel_path COLLATE NOCASE, a.rel_path
+        """
+
     static func fetchPhotoIDs(libraryId: Int64, pathKey: String, db: Database) throws -> [Int64] {
-        try Int64.fetchAll(db, sql: """
-            SELECT a.id FROM src_tag t JOIN src_asset a ON a.id = t.asset_id
-            WHERE a.root_id = ? AND t.path_key = ?
-            ORDER BY a.rel_path COLLATE NOCASE, a.rel_path
-            """, arguments: [libraryId, pathKey])
+        try Int64.fetchAll(db, sql: photoIDsSQL, arguments: [libraryId, pathKey])
     }
 
     /// Photos qui portent ce chemin ou l'un de ses descendants, publiées seulement

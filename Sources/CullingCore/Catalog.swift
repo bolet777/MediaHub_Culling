@@ -27,8 +27,9 @@ public enum CatalogError: Error, Equatable {
 
 /// Catalogue SQLite privé de Culling (WAL), seul propriétaire de ses données.
 /// Il crée `src_root` et `src_asset` (slice 001), `cull_decision` (slice
-/// 002) et les quatre tables `src_` de lecture des mots-clés (slice 003,
-/// `CatalogKeywords.swift`), sans autre table (constitution, principe IV). Il n'écrit jamais dans
+/// 002), les quatre tables `src_` de lecture des mots-clés (slice 003,
+/// `CatalogKeywords.swift`) et `cull_collection` (slice 004, `CatalogCollections.swift`),
+/// sans autre table (constitution, principe IV). Il n'écrit jamais dans
 /// un dossier de photos.
 public final class Catalog: @unchecked Sendable {
     public static let databaseFileName = "catalog.sqlite"
@@ -114,6 +115,9 @@ public final class Catalog: @unchecked Sendable {
         }
         migrator.registerMigration("v3-src-keywords") { db in
             try Self.createKeywordTables(in: db)
+        }
+        migrator.registerMigration("v4-cull-collection") { db in
+            try Self.createCollectionTable(in: db)
         }
         return migrator
     }

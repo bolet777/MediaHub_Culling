@@ -63,6 +63,7 @@ struct LibraryWindow: View {
         }
         .toolbarBackground(Theme.toolbar, for: .windowToolbar)
         .toolbarBackground(.visible, for: .windowToolbar)
+        .modifier(CollectionDialogs(model: model))
         .alert(
             "MediaHubCulling",
             isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
@@ -95,10 +96,20 @@ private struct SidebarView: View {
                         SidebarRow(
                             library: library,
                             count: model.photoCounts[library.id] ?? 0,
-                            isSelected: library.id == model.selectedLibraryID
+                            // Une collection sélectionnée prend la surbrillance : jamais deux lignes.
+                            isSelected: library.id == model.selectedLibraryID && model.activeCollectionID == nil
                         ) {
-                            model.select(libraryID: library.id)
+                            // Cliquer la bibliothèque déjà affichée quitte la collection active
+                            // (sans effet sur un simple filtre) ; une autre bibliothèque s'affiche.
+                            if library.id == model.selectedLibraryID {
+                                model.leaveCollection()
+                            } else {
+                                model.select(libraryID: library.id)
+                            }
                         }
+                    }
+                    if model.selectedLibrary != nil, model.fatalError == nil {
+                        CollectionSection(model: model)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -169,6 +180,7 @@ private struct SidebarRow: View {
         }
         .buttonStyle(.plain)
         .help(library.lastPath)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private var symbol: String {

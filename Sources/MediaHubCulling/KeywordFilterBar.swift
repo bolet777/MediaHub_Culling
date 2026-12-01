@@ -96,10 +96,25 @@ struct KeywordFilterBar: View {
                 .accessibilityLabel(model.isKeywordListOpen ? "Fermer la liste des mots-clés" : "Mots-clés : ouvrir la liste")
                 .help("Liste des mots-clés de la bibliothèque")
 
-                if let filter = model.keywordFilter {
+                if let collection = model.activeCollection {
+                    activeCollection(collection)
+                } else if let filter = model.keywordFilter {
                     activeFilter(filter)
                 }
                 Spacer(minLength: 0)
+            }
+            if model.canSaveCollection {
+                // Seule porte de création d'une collection : le filtre actif (hors collection).
+                Button { model.beginSavingCollection() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
+                        Text(CollectionText.save).lineLimit(1)
+                    }
+                }
+                .buttonStyle(QuietButtonStyle())
+                .focusable(false)
+                .accessibilityLabel("Enregistrer le filtre \(model.keywordFilter?.displayText ?? "") comme collection intelligente")
+                .help("Enregistrer ce filtre comme collection intelligente de la bibliothèque")
             }
             if model.keywordFilter != nil, let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -122,10 +137,50 @@ struct KeywordFilterBar: View {
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.keywordFilter) { _, new in
+            // Une collection annonce elle-même (ci-dessous) : pas deux annonces pour un geste.
+            guard model.activeCollectionID == nil else { return }
             Self.announce(KeywordFilterText.announcement(
                 new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
             ))
         }
+        .onChange(of: model.activeCollectionID) { old, new in
+            if new != nil, let name = model.activeCollection?.collection.name {
+                Self.announce(CollectionText.announcement(
+                    name: name, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
+                ))
+            } else if new == nil, old != nil, model.keywordFilter == nil {
+                Self.announce(CollectionText.leftAnnouncement(total: model.libraryPhotoCount))
+            }
+        }
+    }
+
+    /// Collection sélectionnée : « Collection : Architecture · 8 photos sur 29 » et « Quitter la
+    /// collection ». Même grille, mêmes limites que le filtre de sa règle.
+    private func activeCollection(_ collection: CollectionSummary) -> some View {
+        let text = CollectionText.bar(
+            name: collection.collection.name, shown: model.displayedPhotoCount,
+            total: model.libraryPhotoCount, partial: model.isFilterResultPartial
+        )
+        return HStack(spacing: 8) {
+            Text(text)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .accessibilityLabel(text)
+            Button { model.leaveCollection() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
+                    Text(CollectionText.leave)
+                }
+            }
+            .buttonStyle(QuietButtonStyle())
+            .focusable(false)
+            .accessibilityLabel("Quitter la collection \(collection.collection.name)")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 3)
+        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func activeFilter(_ filter: KeywordFilter) -> some View {
