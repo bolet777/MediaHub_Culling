@@ -60,3 +60,25 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# macOS
+.DS_Store
+
+# SwiftPM / IDE locaux
+.swiftpm/
+*.xcodeproj/xcuserdata/
+.idea/
+.vscode/
+
+# Catalogues et caches locaux de Culling, secrets, temporaires
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+*.log
+*.tmp

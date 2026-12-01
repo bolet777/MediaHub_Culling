@@ -1,0 +1,342 @@
+import CullingCore
+import SwiftUI
+
+/// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
+/// (`contracts/parcours-bibliotheque.md`). Aucune commande des slices suivantes
+/// n'est présentée.
+struct LibraryWindow: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        NavigationSplitView {
+            SidebarView(model: model)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 300)
+        } detail: {
+            Group {
+                if let message = model.fatalError {
+                    MessageView(
+                        symbol: "exclamationmark.triangle", title: "Catalogue indisponible", detail: message
+                    )
+                } else if model.libraries.isEmpty {
+                    if model.isRestoring {
+                        ProgressView().controlSize(.small).tint(Theme.peach)
+                    } else {
+                        WelcomeView(model: model)
+                    }
+                } else if let library = model.selectedLibrary {
+                    HStack(spacing: 0) {
+                        LibraryContent(model: model, library: library)
+                        Rectangle().fill(Theme.separator).frame(width: 1)
+                        PhotoPreview(model: model, library: library)
+                            .frame(width: 340)
+                            .background(Theme.panel)
+                    }
+                } else {
+                    MessageView(
+                        symbol: "folder", title: "Choisissez une bibliothèque",
+                        detail: "Sélectionnez un dossier dans la barre latérale."
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.addFolder()
+                } label: {
+                    Label("Ajouter un dossier", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(PeachButtonStyle())
+                .disabled(model.fatalError != nil)
+                .help("Choisir un dossier de photos à ajouter (⌘O)")
+            }
+        }
+        .toolbarBackground(Theme.toolbar, for: .windowToolbar)
+        .toolbarBackground(.visible, for: .windowToolbar)
+        .alert(
+            "MediaHubCulling",
+            isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
+        ) {
+            Button("OK") { model.notice = nil }
+        } message: {
+            Text(model.notice ?? "")
+        }
+    }
+}
+
+// MARK: - Barre latérale
+
+private struct SidebarView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("BIBLIOTHÈQUES")
+                .font(.system(size: 10.5, weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(Theme.textTertiary)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
+
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(model.libraries) { library in
+                        SidebarRow(
+                            library: library,
+                            count: model.photoCounts[library.id] ?? 0,
+                            isSelected: library.id == model.selectedLibraryID
+                        ) {
+                            model.select(libraryID: library.id)
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+            }
+
+            Spacer(minLength: 0)
+            Rectangle().fill(Theme.separator).frame(height: 1)
+            Button {
+                model.addFolder()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                        .foregroundStyle(Theme.peach)
+                    Text("Ajouter un dossier")
+                        .foregroundStyle(Theme.textPrimary.opacity(0.9))
+                    Spacer()
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.fatalError != nil)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.sidebar.ignoresSafeArea())
+    }
+}
+
+private struct SidebarRow: View {
+    let library: Bibliotheque
+    let count: Int
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13))
+                    .frame(width: 18)
+                    .foregroundStyle(library.state == .online ? Theme.textSecondary : Theme.peach)
+                Text(library.name)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                if library.state == .online {
+                    Text(count.formatted(.number.locale(Locale(identifier: "fr_FR"))))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textSecondary)
+                } else {
+                    Text(library.state == .missing ? "Absente" : "Inaccessible")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Theme.peach)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(isSelected ? Theme.selectedRow : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(library.lastPath)
+    }
+
+    private var symbol: String {
+        switch library.state {
+        case .online: return "folder"
+        case .missing: return "externaldrive.badge.xmark"
+        case .inaccessible: return "lock"
+        }
+    }
+}
+
+// MARK: - Centre
+
+private struct LibraryContent: View {
+    @ObservedObject var model: AppModel
+    let library: Bibliotheque
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if library.state != .online { banner }
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(library.name)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+            HStack(spacing: 8) {
+                if case let .running(found) = model.discovery {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                        .frame(width: 14, height: 14)
+                    Text("Recherche des photos… \(Format.photoCount(max(found, model.photos.count))) trouvées")
+                } else {
+                    Text(Format.photoCount(model.photos.count))
+                    if library.state != .online && !model.photos.isEmpty {
+                        Text("· indisponibles")
+                    }
+                }
+            }
+            .font(.system(size: 12.5))
+            .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+    }
+
+    private var banner: some View {
+        let missing = library.state == .missing
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: missing ? "externaldrive.badge.xmark" : "lock.fill")
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.peach)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(missing ? "Dossier absent" : "Dossier inaccessible")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(missing
+                     ? "Le dossier « \(library.name) » est introuvable : disque débranché, dossier déplacé ou supprimé. Les photos déjà connues restent listées comme indisponibles. Rebranchez le disque ou remettez le dossier à sa place."
+                     : "macOS n'autorise plus la lecture du dossier « \(library.name) ». Choisissez-le de nouveau pour rouvrir l'accès. Les photos déjà connues restent listées comme indisponibles.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(library.lastPath)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 8) {
+                    Button("Réessayer") { model.retry(libraryID: library.id) }
+                    Button("Choisir le dossier…") { model.addFolder() }
+                }
+                .buttonStyle(QuietButtonStyle())
+                .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.copper.opacity(0.5), lineWidth: 1))
+        .padding(.horizontal, 24)
+        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !model.photosLoaded {
+            Color.clear
+        } else if model.photos.isEmpty {
+            if library.state == .online {
+                if case .running = model.discovery {
+                    MessageView(symbol: "magnifyingglass", title: "Recherche des photos…", detail: nil, showsProgress: true)
+                } else {
+                    MessageView(
+                        symbol: "photo.on.rectangle", title: "Aucune photo prise en charge",
+                        detail: "Ce dossier ne contient aucune photo JPEG, HEIC, PNG, TIFF, GIF ou WebP. Les fichiers RAW ne sont pas pris en charge dans cette version."
+                    )
+                }
+            } else {
+                Spacer()
+            }
+        } else {
+            PhotoGrid(
+                photos: model.photos,
+                libraryID: library.id,
+                rootURL: model.selectedRoot,
+                thumbnails: model.thumbnails,
+                focusToken: model.gridFocusToken,
+                selectedID: $model.selectedPhotoID
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+        }
+    }
+}
+
+// MARK: - Accueil et messages
+
+private struct WelcomeView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "photo.stack")
+                .font(.system(size: 46, weight: .light))
+                .foregroundStyle(Theme.copper)
+            Text("Aucune bibliothèque")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Choisissez un dossier de photos pour les parcourir. MediaHubCulling le lit sans jamais le modifier.")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 380)
+            Button("Choisir un dossier…") { model.addFolder() }
+                .buttonStyle(PeachButtonStyle())
+                .padding(.top, 4)
+        }
+        .padding(40)
+    }
+}
+
+struct MessageView: View {
+    let symbol: String
+    let title: String
+    let detail: String?
+    var showsProgress = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if showsProgress {
+                ProgressView().controlSize(.regular)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 38, weight: .light))
+                    .foregroundStyle(Theme.copper)
+            }
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 360)
+            }
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

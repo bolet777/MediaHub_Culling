@@ -1,13 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: non ratifiée → 1.0.0
-- Bump: ratification initiale. Le fichier ne contenait que le gabarit.
-- Modified principles: aucun
-- Added sections: Core Principles (I à VI), Contraintes techniques et hypothèses ouvertes, Méthode de travail, Governance
-- Removed sections: aucune. Les placeholders du gabarit sont remplacés.
-- Follow-up TODOs: aucun
--->
-
 # Constitution de MediaHubCulling
 
 ## Core Principles
@@ -97,7 +87,7 @@ pas :
 - La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
 - Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
 - L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit, en lecture seule (`docs/02-architecture.md`, section 4).
-- La maquette de référence est `Maquette/maquette1.png`. Les ajustements sont ceux de `docs/02-architecture.md`, section 5. `Maquette/maquette2.png` n'est pas la référence : l'étude le constate et ne l'a pas utilisée.
+- La référence visuelle validée est `Maquette/maquette2.png` : style Mac sombre, accents cuivre et pêche, interface épurée. Elle fixe l'apparence ; elle n'ajoute aucune fonction. Le périmètre fonctionnel reste celui des slices, et les ajustements structurels restent ceux de `docs/02-architecture.md`, section 5, établis d'abord d'après `Maquette/maquette1.png`, la première maquette, qui n'est plus la référence visuelle.
 
 Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
 décisions, et elles NE DOIVENT PAS bloquer une slice qui n'en dépend pas :
@@ -115,8 +105,8 @@ slice qui ouvre le catalogue.
 
 Spec Kit est le cadre léger des agents. `docs/` conserve l'étude
 d'architecture et ses justifications. Cette constitution contient les règles
-durables. Les documents sous `specs/` décrivent les slices. `Maquette/` sert
-de référence visuelle. Ces documents se référencent. Ils NE DOIVENT PAS être
+durables. Les documents sous `specs/` décrivent les slices. `Maquette/` contient
+les maquettes ; la référence visuelle est `maquette2.png`. Ces documents se référencent. Ils NE DOIVENT PAS être
 recopiés au point de former une seconde étude.
 
 Pour chaque slice :
@@ -160,4 +150,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

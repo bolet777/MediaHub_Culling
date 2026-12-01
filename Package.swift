@@ -1,0 +1,43 @@
+// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: "MediaHubCulling",
+    platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "MediaHubCulling", targets: ["MediaHubCulling"]),
+    ],
+    dependencies: [
+        // Catalogue SQLite privé (research.md, section 1). Licence MIT.
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
+    ],
+    targets: [
+        // Modèle, catalogue, accès aux dossiers choisis.
+        .target(
+            name: "CullingCore",
+            dependencies: [.product(name: "GRDB", package: "GRDB.swift")]
+        ),
+        // Découverte, vignettes, aperçus. Aucune dépendance au-delà de ImageIO.
+        .target(name: "CullingMedia", dependencies: ["CullingCore"]),
+        // Application : SwiftUI pour la structure, AppKit pour la grille.
+        .executableTarget(
+            name: "MediaHubCulling",
+            dependencies: ["CullingCore", "CullingMedia"]
+        ),
+        // Fabrique d'images et de dossiers temporaires, réservée aux tests.
+        .target(name: "CullingTestSupport", dependencies: ["CullingCore"], path: "Tests/Support"),
+        .testTarget(
+            name: "CullingCoreTests",
+            dependencies: ["CullingCore", "CullingTestSupport"]
+        ),
+        // Comportement de l'application : clavier de la grille, aperçu, focus.
+        .testTarget(
+            name: "MediaHubCullingTests",
+            dependencies: ["MediaHubCulling", "CullingMedia", "CullingCore", "CullingTestSupport"]
+        ),
+        .testTarget(
+            name: "CullingMediaTests",
+            dependencies: ["CullingMedia", "CullingCore", "CullingTestSupport"]
+        ),
+    ]
+)

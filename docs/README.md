@@ -1,6 +1,6 @@
 # Documentation de MediaHubCulling
 
-État au 2026-12-01 : **étude d'architecture**, seconde passe. Le dépôt ne contient encore aucun code applicatif. Aucun prototype n'a été exécuté.
+État au 2026-12-01 : **étude d'architecture**, seconde passe. La première slice ([specs/001-browse-library](../specs/001-browse-library/spec.md)) est le seul code applicatif : choisir un dossier, parcourir ses photos, les retrouver au relancement. Les mesures à grande échelle de l'étude n'ont pas été faites.
 
 Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes, les collections et les décisions fonctionnent sans analyse IA ; celle-ci est une aide complémentaire.
 
@@ -10,7 +10,7 @@ Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes,
 | [02-architecture.md](02-architecture.md) | Architecture recommandée : place dans la suite, lecture de MediaHub sans écriture, barre latérale, catalogue, identité des photos, mots-clés, personnes, collections, moteur Facet, contrats, limites |
 | [03-plan.md](03-plan.md) | Premier parcours utile, étapes, performance, tests temporaires, vérifications à faire plus tard, estimation, licences, décisions, synthèse |
 
-Lecture rapide : la synthèse est à la fin de [03-plan.md](03-plan.md). La maquette de référence est `Maquette/maquette1.png` ; les ajustements proposés sont dans [02-architecture.md](02-architecture.md), section 5.
+Lecture rapide : la synthèse est à la fin de [03-plan.md](03-plan.md). La référence visuelle validée est `Maquette/maquette2.png` ; les ajustements proposés, établis d'abord d'après `Maquette/maquette1.png`, sont dans [02-architecture.md](02-architecture.md), section 5.
 
 Les slices de réalisation sont dans [../specs/README.md](../specs/README.md). Les règles durables sont dans la constitution (`.specify/memory/constitution.md`). Cette étude n'y est pas recopiée.
 

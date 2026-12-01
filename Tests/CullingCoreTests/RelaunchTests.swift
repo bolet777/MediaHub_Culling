@@ -1,0 +1,82 @@
+import CullingTestSupport
+import XCTest
+@testable import CullingCore
+
+final class RelaunchTests: XCTestCase {
+    private var library: TemporaryLibrary!
+    private var store: TestCatalog!
+
+    override func setUpWithError() throws {
+        library = try TemporaryLibrary()
+        store = try TestCatalog()
+    }
+
+    override func tearDown() {
+        library.remove()
+        store.remove()
+    }
+
+    private func photo(_ path: String, _ ext: String = "jpg", state: PhotoState = .present) -> DiscoveredPhoto {
+        DiscoveredPhoto(relativePath: path, fileExtension: ext, byteSize: 42,
+                        modifiedAt: Date(timeIntervalSince1970: 1_700_000_000), state: state)
+    }
+
+    func testReopeningTheCatalogKeepsLibrariesAndPhotosWithTheSameIdentifiers() throws {
+        let other = try TemporaryLibrary()
+        defer { other.remove() }
+        let access = LibraryAccess(catalog: store.catalog)
+        let first = try access.add(folder: library.root)
+        let second = try access.add(folder: other.root)
+        try store.catalog.upsertPhotos(
+            [photo("a/one.jpg"), photo("b/two.png", "png"), photo("c.heic", "heic", state: .unreadable)],
+            inLibrary: first.id
+        )
+        let before = try store.catalog.photos(inLibrary: first.id)
+
+        // Fermeture et réouverture de la base, comme un relancement.
+        let reopened = try store.reopen()
+
+        XCTAssertEqual(try reopened.libraries().map(\.id).sorted(), [first.id, second.id].sorted())
+        XCTAssertEqual(try reopened.library(id: first.id), first)
+        XCTAssertEqual(try reopened.photos(inLibrary: first.id), before)
+        XCTAssertEqual(try reopened.photos(inLibrary: first.id).map(\.id), before.map(\.id))
+        XCTAssertEqual(try reopened.photoCount(inLibrary: second.id), 0)
+    }
+
+    func testStoredBookmarkReopensTheFolderWithoutAnotherChoice() throws {
+        let access = LibraryAccess(catalog: store.catalog)
+        let added = try access.add(folder: library.root)
+        XCTAssertFalse(added.bookmark.isEmpty)
+
+        let reopened = try store.reopen()
+        let stored = try XCTUnwrap(reopened.library(id: added.id))
+        let session = try LibraryAccess(catalog: reopened).reopen(stored)
+
+        let opened = try XCTUnwrap(session, "le signet conservé doit rouvrir le dossier")
+        XCTAssertEqual(PathNormalization.canonicalPath(of: opened.url), stored.lastPath)
+        XCTAssertEqual(try reopened.library(id: added.id)?.state, .online)
+        opened.stop()
+    }
+
+    func testCatalogLivesOutsideThePhotoFolder() throws {
+        let access = LibraryAccess(catalog: store.catalog)
+        _ = try access.add(folder: library.root)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: library.root.path), [])
+        XCTAssertFalse(store.catalog.databaseURL.path.hasPrefix(library.root.path))
+    }
+
+    func testInvalidRowsAreRefused() throws {
+        let lib = try store.catalog.addOrUpdateLibrary(path: "/x", name: "x", bookmark: Data([1]), volumeUUID: nil)
+        XCTAssertThrowsError(try store.catalog.upsertPhotos([photo("a.cr2", "cr2")], inLibrary: lib.id))
+        XCTAssertThrowsError(try store.catalog.upsertPhotos([photo("/abs.jpg")], inLibrary: lib.id))
+        XCTAssertThrowsError(try store.catalog.addOrUpdateLibrary(path: "/y", name: "", bookmark: Data([1]), volumeUUID: nil))
+        XCTAssertThrowsError(try store.catalog.addOrUpdateLibrary(path: "/y", name: "y", bookmark: Data(), volumeUUID: nil))
+    }
+
+    func testOnlyTheTwoSlicesTablesExist() throws {
+        // Constitution, principe IV : une slice ne crée que ses tables.
+        let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
+        XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
+                       ["src_asset", "src_root"])
+    }
+}

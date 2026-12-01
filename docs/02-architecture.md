@@ -236,7 +236,7 @@ Deux précisions :
 
 ### Correspondance avec la maquette
 
-Référence : `Maquette/maquette1.png`. Aucune nouvelle maquette n'est produite ici ; le tableau indique ce qui change par rapport à elle.
+Référence visuelle validée : `Maquette/maquette2.png` (voir la constitution, version 2.0.0). Le tableau ci-dessous a été établi d'abord d'après `Maquette/maquette1.png`, la première maquette ; `maquette2.png` lui est cohérente (voir plus bas). Aucune nouvelle maquette n'est produite ici ; le tableau indique ce qui change par rapport à elles.
 
 | Élément de la maquette | Donnée ou composant | Ajustement proposé |
 |---|---|---|
@@ -259,7 +259,7 @@ Référence : `Maquette/maquette1.png`. Aucune nouvelle maquette n'est produite 
 
 Changement de fond par rapport à la maquette : le panneau de droite ne doit pas donner l'impression que l'application est vide sans IA. Sans analyse, il montre la décision, les mots-clés, les personnes et les informations de prise de vue.
 
-Un fichier `Maquette/maquette2.png` est apparu dans le dépôt pendant cette passe. Il n'a pas servi de référence. Il est cohérent avec le tableau ci-dessus sur les bibliothèques, la ligne « Mot-clé : Architecture » et la section Personnes ; il n'a pas de section « À trier ». Ses portraits ronds dans « Personnes » supposent une zone de visage exploitable : un nom sans zone n'aura qu'une initiale.
+`Maquette/maquette2.png` est apparue dans le dépôt après la rédaction de ce tableau. Elle est depuis la référence visuelle validée (style, couleurs, apparence) ; elle n'élargit pas le périmètre fonctionnel. Elle est cohérente avec le tableau ci-dessus sur les bibliothèques, la ligne « Mot-clé : Architecture » et la section Personnes ; elle n'a pas de section « À trier ». Ses portraits ronds dans « Personnes » supposent une zone de visage exploitable : un nom sans zone n'aura qu'une initiale.
 
 ### Difficultés identifiées
 

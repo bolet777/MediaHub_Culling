@@ -1,0 +1,338 @@
+import Foundation
+import GRDB
+
+/// Annule une observation du catalogue quand elle est libérée ou annulée.
+public final class CatalogSubscription: @unchecked Sendable {
+    private var cancellable: AnyDatabaseCancellable?
+
+    fileprivate init(_ cancellable: AnyDatabaseCancellable) {
+        self.cancellable = cancellable
+    }
+
+    public func cancel() {
+        cancellable?.cancel()
+        cancellable = nil
+    }
+
+    deinit { cancel() }
+}
+
+public enum CatalogError: Error, Equatable {
+    case emptyName
+    case emptyBookmark
+    case emptyPath
+    case unsupportedExtension(String)
+    case invalidRelativePath(String)
+}
+
+/// Catalogue SQLite privé de Culling (WAL), seul propriétaire de ses données.
+/// Il ne crée que `src_root` et `src_asset` dans cette slice
+/// (constitution, principe IV). Il n'écrit jamais dans un dossier de photos.
+public final class Catalog: @unchecked Sendable {
+    public static let databaseFileName = "catalog.sqlite"
+
+    private let pool: DatabasePool
+    public let databaseURL: URL
+
+    /// Ouvre ou crée `catalog.sqlite` dans `directory` et applique les migrations.
+    public init(directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        databaseURL = directory.appendingPathComponent(Self.databaseFileName)
+        var configuration = Configuration()
+        configuration.foreignKeysEnabled = true
+        pool = try DatabasePool(path: databaseURL.path, configuration: configuration)
+        try Self.migrator.migrate(pool)
+    }
+
+    /// Dossier du catalogue : Application Support de l'application. Sous la
+    /// sandbox, c'est le conteneur propre à Culling.
+    public static func defaultDirectory() throws -> URL {
+        let base = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+        )
+        return base.appendingPathComponent("MediaHubCulling", isDirectory: true)
+    }
+
+    // MARK: - Migrations
+
+    private static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1-src-root-src-asset") { db in
+            try db.execute(sql: """
+                CREATE TABLE src_root (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL CHECK (kind IN ('folder')),
+                    name TEXT NOT NULL CHECK (length(name) > 0),
+                    bookmark BLOB NOT NULL CHECK (length(bookmark) > 0),
+                    volume_uuid TEXT,
+                    last_path TEXT NOT NULL UNIQUE CHECK (length(last_path) > 0),
+                    state TEXT NOT NULL CHECK (state IN ('online', 'missing', 'inaccessible'))
+                );
+                CREATE TABLE src_asset (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    root_id INTEGER NOT NULL REFERENCES src_root(id) ON DELETE CASCADE,
+                    rel_path TEXT NOT NULL
+                        CHECK (length(rel_path) > 0 AND substr(rel_path, 1, 1) <> '/'),
+                    ext TEXT NOT NULL
+                        CHECK (ext IN ('jpg','jpeg','heic','heif','png','tif','tiff','gif','webp')),
+                    size INTEGER NOT NULL CHECK (size >= 0),
+                    mtime REAL NOT NULL,
+                    state TEXT NOT NULL CHECK (state IN ('present', 'unreadable', 'unavailable')),
+                    UNIQUE (root_id, rel_path)
+                );
+                CREATE INDEX src_asset_root_order ON src_asset(root_id, rel_path COLLATE NOCASE);
+                """)
+        }
+        return migrator
+    }
+
+    // MARK: - Bibliothèques
+
+    public func libraries() throws -> [Bibliotheque] {
+        try pool.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM src_root ORDER BY name COLLATE NOCASE, id")
+                .map(Self.library(from:))
+        }
+    }
+
+    public func library(id: Int64) throws -> Bibliotheque? {
+        try pool.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM src_root WHERE id = ?", arguments: [id])
+                .map(Self.library(from:))
+        }
+    }
+
+    public func library(atPath path: String) throws -> Bibliotheque? {
+        let normalized = PathNormalization.nfc(path)
+        return try pool.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM src_root WHERE last_path = ?", arguments: [normalized])
+                .map(Self.library(from:))
+        }
+    }
+
+    /// Ajoute une bibliothèque. Un second ajout du même `lastPath` met à jour
+    /// la ligne existante (nom, signet, volume), la remet `online`, et conserve
+    /// son identifiant et ses photos.
+    @discardableResult
+    public func addOrUpdateLibrary(
+        path: String, name: String, bookmark: Data, volumeUUID: String?
+    ) throws -> Bibliotheque {
+        let lastPath = PathNormalization.nfc(path)
+        guard !lastPath.isEmpty else { throw CatalogError.emptyPath }
+        guard !name.isEmpty else { throw CatalogError.emptyName }
+        guard !bookmark.isEmpty else { throw CatalogError.emptyBookmark }
+        return try pool.write { db in
+            try db.execute(sql: """
+                INSERT INTO src_root (kind, name, bookmark, volume_uuid, last_path, state)
+                VALUES ('folder', ?, ?, ?, ?, 'online')
+                ON CONFLICT(last_path) DO UPDATE SET
+                    name = excluded.name,
+                    bookmark = excluded.bookmark,
+                    volume_uuid = excluded.volume_uuid
+                """, arguments: [PathNormalization.nfc(name), bookmark, volumeUUID, lastPath])
+            let row = try Row.fetchOne(
+                db, sql: "SELECT * FROM src_root WHERE last_path = ?", arguments: [lastPath]
+            )!
+            let library = Self.library(from: row)
+            try Self.apply(state: .online, to: library.id, in: db)
+            return try Row.fetchOne(
+                db, sql: "SELECT * FROM src_root WHERE id = ?", arguments: [library.id]
+            ).map(Self.library(from:))!
+        }
+    }
+
+    public func updateBookmark(_ bookmark: Data, forLibrary id: Int64) throws {
+        guard !bookmark.isEmpty else { throw CatalogError.emptyBookmark }
+        try pool.write { db in
+            try db.execute(sql: "UPDATE src_root SET bookmark = ? WHERE id = ?", arguments: [bookmark, id])
+        }
+    }
+
+    /// Change l'état d'une bibliothèque (`data-model.md`, transitions).
+    /// `missing` et `inaccessible` rendent ses photos `unavailable` sans les
+    /// supprimer. `online` rend `present` les photos `unavailable` ; la
+    /// découverte réconcilie ensuite.
+    public func setState(_ state: LibraryState, forLibrary id: Int64) throws {
+        try pool.write { db in try Self.apply(state: state, to: id, in: db) }
+    }
+
+    private static func apply(state: LibraryState, to id: Int64, in db: Database) throws {
+        try db.execute(sql: "UPDATE src_root SET state = ? WHERE id = ?", arguments: [state.rawValue, id])
+        switch state {
+        case .online:
+            try db.execute(
+                sql: "UPDATE src_asset SET state = 'present' WHERE root_id = ? AND state = 'unavailable'",
+                arguments: [id]
+            )
+        case .missing, .inaccessible:
+            try db.execute(
+                sql: "UPDATE src_asset SET state = 'unavailable' WHERE root_id = ?",
+                arguments: [id]
+            )
+        }
+    }
+
+    // MARK: - Photos
+
+    /// Écrit un lot : insère ou met à jour par (bibliothèque, chemin relatif).
+    /// Les identifiants des photos déjà connues sont conservés.
+    public func upsertPhotos(_ photos: [DiscoveredPhoto], inLibrary libraryId: Int64) throws {
+        for photo in photos {
+            let ext = photo.fileExtension.lowercased()
+            guard SupportedFormats.isSupported(extension: ext) else {
+                throw CatalogError.unsupportedExtension(photo.fileExtension)
+            }
+            guard !photo.relativePath.isEmpty, !photo.relativePath.hasPrefix("/") else {
+                throw CatalogError.invalidRelativePath(photo.relativePath)
+            }
+        }
+        try pool.write { db in
+            let statement = try db.makeStatement(sql: """
+                INSERT INTO src_asset (root_id, rel_path, ext, size, mtime, state)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(root_id, rel_path) DO UPDATE SET
+                    ext = excluded.ext,
+                    size = excluded.size,
+                    mtime = excluded.mtime,
+                    state = excluded.state
+                """)
+            for photo in photos {
+                try statement.execute(arguments: [
+                    libraryId,
+                    PathNormalization.nfc(photo.relativePath),
+                    photo.fileExtension.lowercased(),
+                    photo.byteSize,
+                    photo.modifiedAt.timeIntervalSince1970,
+                    photo.state.rawValue,
+                ])
+            }
+        }
+    }
+
+    /// Supprime les photos de la bibliothèque dont le chemin n'est pas dans
+    /// `seen`. À n'appeler qu'après une découverte complète d'une bibliothèque
+    /// `online` (`contracts/parcours-bibliotheque.md`). Renvoie le nombre retiré.
+    @discardableResult
+    public func removePhotos(inLibrary libraryId: Int64, notIn seen: Set<String>) throws -> Int {
+        try pool.write { db in
+            let known = try String.fetchAll(
+                db, sql: "SELECT rel_path FROM src_asset WHERE root_id = ?", arguments: [libraryId]
+            )
+            let stale = known.filter { !seen.contains($0) }
+            for chunk in stride(from: 0, to: stale.count, by: 500) {
+                let slice = Array(stale[chunk ..< min(chunk + 500, stale.count)])
+                let marks = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                try db.execute(
+                    sql: "DELETE FROM src_asset WHERE root_id = ? AND rel_path IN (\(marks))",
+                    arguments: StatementArguments([libraryId] + slice)
+                )
+            }
+            return stale.count
+        }
+    }
+
+    public func photos(inLibrary libraryId: Int64) throws -> [Photo] {
+        try pool.read { db in try Self.fetchPhotos(libraryId: libraryId, db: db) }
+    }
+
+    public func photo(id: Int64) throws -> Photo? {
+        try pool.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM src_asset WHERE id = ?", arguments: [id])
+                .map(Self.photo(from:))
+        }
+    }
+
+    public func photoCount(inLibrary libraryId: Int64) throws -> Int {
+        try pool.read { db in
+            try Int.fetchOne(
+                db, sql: "SELECT COUNT(*) FROM src_asset WHERE root_id = ?", arguments: [libraryId]
+            ) ?? 0
+        }
+    }
+
+    private static func fetchPhotos(libraryId: Int64, db: Database) throws -> [Photo] {
+        try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM src_asset WHERE root_id = ? ORDER BY rel_path COLLATE NOCASE, rel_path",
+            arguments: [libraryId]
+        ).map(photo(from:))
+    }
+
+    // MARK: - Observation (fournie à l'interface sur le thread principal)
+
+    public func observeLibraries(
+        onChange: @escaping @MainActor ([Bibliotheque]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation.tracking { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM src_root ORDER BY name COLLATE NOCASE, id")
+                .map(Self.library(from:))
+        }
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { libraries in MainActor.assumeIsolated { onChange(libraries) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    /// Nombre de photos connues par bibliothèque (barre latérale).
+    public func observePhotoCounts(
+        onChange: @escaping @MainActor ([Int64: Int]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation.tracking { db -> [Int64: Int] in
+            var counts: [Int64: Int] = [:]
+            for row in try Row.fetchAll(db, sql: "SELECT root_id, COUNT(*) AS n FROM src_asset GROUP BY root_id") {
+                counts[row["root_id"]] = row["n"]
+            }
+            return counts
+        }
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { counts in MainActor.assumeIsolated { onChange(counts) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    public func observePhotos(
+        inLibrary libraryId: Int64,
+        onChange: @escaping @MainActor ([Photo]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation.tracking { db in
+            try Self.fetchPhotos(libraryId: libraryId, db: db)
+        }
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { photos in MainActor.assumeIsolated { onChange(photos) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    // MARK: - Lignes
+
+    private static func library(from row: Row) -> Bibliotheque {
+        Bibliotheque(
+            id: row["id"],
+            kind: LibraryKind(rawValue: row["kind"]) ?? .folder,
+            name: row["name"],
+            bookmark: row["bookmark"],
+            volumeUUID: row["volume_uuid"],
+            lastPath: row["last_path"],
+            state: LibraryState(rawValue: row["state"]) ?? .inaccessible
+        )
+    }
+
+    private static func photo(from row: Row) -> Photo {
+        Photo(
+            id: row["id"],
+            libraryId: row["root_id"],
+            relativePath: row["rel_path"],
+            fileExtension: row["ext"],
+            byteSize: row["size"],
+            modifiedAt: Date(timeIntervalSince1970: row["mtime"]),
+            state: PhotoState(rawValue: row["state"]) ?? .unavailable
+        )
+    }
+}
