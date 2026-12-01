@@ -1,0 +1,163 @@
+<!--
+Sync Impact Report
+- Version change: non ratifiée → 1.0.0
+- Bump: ratification initiale. Le fichier ne contenait que le gabarit.
+- Modified principles: aucun
+- Added sections: Core Principles (I à VI), Contraintes techniques et hypothèses ouvertes, Méthode de travail, Governance
+- Removed sections: aucune. Les placeholders du gabarit sont remplacés.
+- Follow-up TODOs: aucun
+-->
+
+# Constitution de MediaHubCulling
+
+## Core Principles
+
+### I. Trier et retrouver avant l'analyse
+
+MediaHubCulling sert d'abord à trier et à retrouver des photos. Une fonction
+d'analyse ou d'intelligence artificielle DOIT rester une aide facultative,
+ajoutée seulement après qu'un parcours utile existe sans elle. Une slice DOIT
+produire un usage que l'on peut essayer. Elle NE DOIT PAS se limiter à une
+couche technique sans résultat visible.
+
+**Rationale** : c'est l'objectif produit de l'étude (`docs/README.md`,
+`docs/03-plan.md`).
+
+### II. Application native et autonome
+
+L'application DOIT être une application macOS native écrite en Swift. Le
+partage entre SwiftUI et AppKit DOIT suivre `docs/02-architecture.md`,
+section 5 : SwiftUI pour la structure, AppKit pour la grille, le zoom et le
+clavier lorsque ces interactions existent. L'application DOIT rester
+utilisable sans MediaHubUI, sans MediaHub_Timeline et sans Facet. Toute
+intégration avec une autre application ou un moteur DOIT être facultative,
+explicite, et son absence NE DOIT PAS empêcher le reste de fonctionner.
+
+**Rationale** : le dépôt DOIT compiler et servir seul. L'étude écarte une
+dépendance de compilation vers le paquet MediaHub.
+
+### III. Originaux intacts et collections virtuelles
+
+Par défaut, l'application NE DOIT PAS modifier, supprimer, renommer ni
+réorganiser les originaux, les sidecars, ni les fichiers `.mediahub/`. Une
+collection DOIT être virtuelle : elle référence des photos et NE DOIT PAS les
+copier ni les déplacer. Une écriture dans un dossier de photos, y compris un
+export, exige une décision explicite. Une slice de lecture NE DOIT PAS se
+l'autoriser.
+
+**Rationale** : les dossiers de photos restent sous la responsabilité de
+MediaHub et de la personne qui les possède (`docs/02-architecture.md`,
+sections 3 et 4).
+
+### IV. Catalogue propre et données non confondues
+
+Le catalogue et les caches de Culling DOIVENT lui appartenir. Ils DOIVENT
+rester séparés des données de MediaHub, de Timeline, de Facet et de digiKam.
+Une donnée lue dans un fichier, une décision manuelle et un résultat
+d'analyse DOIVENT rester distincts. Une actualisation, un import ou une
+analyse NE DOIT PAS écraser une décision manuelle. Les mots-clés, les
+personnes et les résultats d'analyse DOIVENT conserver leur provenance
+lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
+prévu par l'étude, suit la même séparation. Une slice NE DOIT créer que les
+tables et les caches qu'elle utilise.
+
+**Rationale** : familles `src_`, `dk_`, `ai_` et `cull_` de
+`docs/02-architecture.md`, section 6.
+
+### V. Lectures externes et interface réactive
+
+L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
+L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
+sources, ni lire le conteneur privé d'une autre application. Le travail lourd
+DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
+progression et DOIT pouvoir être annulé lorsque l'utilisateur quitte le
+contexte ou ferme l'application.
+
+**Rationale** : une lecture ne doit ni adopter un dossier ni figer la fenêtre
+(`docs/02-architecture.md`, sections 4 et 5).
+
+### VI. Essais proportionnés sur données temporaires
+
+Les tests automatisés DOIVENT utiliser des données synthétiques ou un dossier
+temporaire créé pour le test. Ils NE DOIVENT PAS ouvrir les bibliothèques, les
+images, les sidecars ni le catalogue digiKam réels. Un test DOIT vérifier un
+comportement attendu ou un risque identifié. Il NE DOIT PAS recopier
+l'implémentation, ni être ajouté sans nouveau risque. L'essai manuel d'une
+slice et les futurs essais à grande échelle DOIVENT rester distingués.
+
+**Rationale** : `docs/03-plan.md`, sections 3 et 4. Aucune mesure à grande
+échelle n'a encore été faite.
+
+## Contraintes techniques et hypothèses ouvertes
+
+Décisions acquises. Elles s'appliquent tant qu'un constat ne les contredit
+pas :
+
+- macOS, Swift, ImageIO et SQLite forment le socle (`docs/03-plan.md`, section 10).
+- La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
+- Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
+- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit, en lecture seule (`docs/02-architecture.md`, section 4).
+- La maquette de référence est `Maquette/maquette1.png`. Les ajustements sont ceux de `docs/02-architecture.md`, section 5. `Maquette/maquette2.png` n'est pas la référence : l'étude le constate et ne l'a pas utilisée.
+
+Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
+décisions, et elles NE DOIVENT PAS bloquer une slice qui n'en dépend pas :
+
+- Moteur Facet : révision à épingler, profil de modèles, et accord préalable pour une installation Python temporaire (`docs/03-plan.md`, sections 7 et 8).
+- Licences des modèles : conditions d'usage et de diffusion rapportées par Facet. L'étude ne constitue pas un avis juridique.
+- Formats des métadonnées de personnes : la présence de noms et de zones dans les fichiers réels n'est pas établie. Régions MWG, régions Microsoft, branche de mots-clés ou instantané digiKam restent des voies conditionnelles (`docs/02-architecture.md`, section 6 ; `docs/03-plan.md`, section 5).
+- Lecture ImageIO des structures XMP imbriquées, empreinte d'image et seuils de performance : hypothèses à trancher par des essais ultérieurs.
+
+Le choix entre GRDB et le module SQLite du système reste un choix
+d'implémentation. L'étude recommande GRDB. Il se tranche dans le plan de la
+slice qui ouvre le catalogue.
+
+## Méthode de travail
+
+Spec Kit est le cadre léger des agents. `docs/` conserve l'étude
+d'architecture et ses justifications. Cette constitution contient les règles
+durables. Les documents sous `specs/` décrivent les slices. `Maquette/` sert
+de référence visuelle. Ces documents se référencent. Ils NE DOIVENT PAS être
+recopiés au point de former une seconde étude.
+
+Pour chaque slice :
+
+1. décrire l'usage attendu et ses limites ;
+2. définir des critères de réussite observables ;
+3. préparer un plan et des tâches proportionnés à cet usage ;
+4. réaliser le travail et les tests adaptés ;
+5. présenter un résultat concret à essayer.
+
+L'agent DOIT trancher les choix d'implémentation courants et avancer jusqu'aux
+critères de réussite. Une question NE DOIT porter que sur une décision produit
+réellement bloquante.
+
+Une correction mineure NE DOIT PAS imposer un cycle documentaire complet. Une
+évolution importante DOIT garder une spécification, un plan et une validation
+traçables.
+
+Les étapes de `docs/03-plan.md` peuvent être livrées en plusieurs slices.
+Découper une étape ne retire pas une décision d'architecture. Le report DOIT
+être écrit dans la slice, avec la référence à l'étude.
+
+## Governance
+
+Cette constitution l'emporte sur les habitudes de travail pour les règles
+qu'elle énonce. Elle ne remplace pas l'étude. Un écart entre une slice et
+`docs/` DOIT être signalé, avec une résolution proposée. Il NE DOIT PAS être
+transformé en silence en nouvelle décision.
+
+Un amendement se fait dans ce fichier, en version semver. MAJOR si une règle
+change de sens, MINOR si une règle est ajoutée, PATCH pour une clarification.
+La date d'amendement est le jour du changement. Le rapport de synchronisation
+en tête de fichier aide la relecture. Il est retiré avant un commit de cette
+constitution.
+
+Chaque plan de slice DOIT montrer comment il respecte les principes
+applicables. `/speckit-analyze` contrôle la cohérence avant une
+implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
+`/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`.
+
+L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
+tenu dans `specs/README.md` et peut changer selon les résultats.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
