@@ -74,9 +74,10 @@ final class RelaunchTests: XCTestCase {
     }
 
     func testOnlyTheSlicesTablesExist() throws {
-        // Constitution, principe IV : une slice ne crée que ses tables.
+        // Constitution, principe IV : une slice ne crée que ses tables. La slice 003
+        // ajoute quatre tables `src_` (mots-clés lus), aucune table `cull_`.
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
         XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
-                       ["cull_decision", "src_asset", "src_root"])
+                       ["cull_decision", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"])
     }
 }

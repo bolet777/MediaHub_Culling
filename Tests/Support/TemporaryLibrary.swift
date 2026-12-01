@@ -46,6 +46,30 @@ public final class TemporaryLibrary {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
+    /// Dossier choisi par l'appelant, vide ou à créer. Sert à fabriquer à la main
+    /// un dossier de fixtures pour l'essai manuel : `remove()` ne doit pas être
+    /// appelé sur un tel dossier par un test.
+    public init(emptyFolder root: URL) throws {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory) {
+            let content = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            guard isDirectory.boolValue, content.isEmpty else { throw TemporaryLibraryError.folderNotEmpty(root.path) }
+        }
+        self.root = root
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    /// Dossier de fixtures **déjà exporté** par l'essai manuel (story 3 : appliquer les
+    /// modifications documentées). Ne crée rien ; l'appelant vérifie que le dossier est
+    /// bien un export de fixtures. `remove()` ne doit pas être appelé sur un tel dossier.
+    public init(existingFolder root: URL) throws {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw TemporaryLibraryError.folderMissing(root.path)
+        }
+        self.root = root
+    }
+
     public func remove() {
         try? FileManager.default.removeItem(at: root)
     }
@@ -154,4 +178,8 @@ public final class TemporaryLibrary {
 public enum TemporaryLibraryError: Error {
     case encoderUnavailable(String)
     case contextUnavailable
+    case folderNotEmpty(String)
+    case folderMissing(String)
+    /// Le dossier ne ressemble pas à un export de fixtures, ou a déjà été modifié.
+    case notAFixtureFolder(String)
 }

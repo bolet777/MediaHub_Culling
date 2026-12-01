@@ -11,9 +11,25 @@ public enum DiscoveryOutcome: Equatable, Sendable {
     case failed(String)
 }
 
+/// Un fichier `.xmp` vu pendant le parcours (nom, taille, date). Ce n'est pas
+/// une photo : `SupportedFormats` et `src_asset` ne le connaissent pas.
+public struct SidecarFile: Sendable, Equatable {
+    /// Chemin relatif au dossier de la bibliothèque, forme NFC.
+    public var relativePath: String
+    public var size: Int64
+    public var mtime: Double
+
+    public init(relativePath: String, size: Int64, mtime: Double) {
+        self.relativePath = relativePath
+        self.size = size
+        self.mtime = mtime
+    }
+}
+
 /// Découverte annulable, par lots, des photos d'une bibliothèque `online`
 /// (`contracts/parcours-bibliotheque.md`). Lecture seule : rien n'est écrit
-/// dans le dossier de photos.
+/// dans le dossier de photos. Elle énumère aussi les sidecars `.xmp`, sans les
+/// compter comme photos (slice 003).
 public struct LibraryDiscovery: Sendable {
     public let catalog: Catalog
     public let batchSize: Int
@@ -30,11 +46,29 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> DiscoveryOutcome {
+        scan(library: library, root: root, progress: progress).outcome
+    }
+
+    /// Comme `run`, et rend aussi les sidecars `.xmp` vus pendant le parcours.
+    public func runCollectingSidecars(
+        library: Bibliotheque,
+        root: URL,
+        progress: @Sendable (Int) -> Void
+    ) async -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
         scan(library: library, root: root, progress: progress)
     }
 
     private func scan(
         library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void
+    ) -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
+        var sidecars: [SidecarFile] = []
+        let outcome = scanPhotos(library: library, root: root, progress: progress, sidecars: &sidecars)
+        return (outcome, sidecars)
+    }
+
+    private func scanPhotos(
+        library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void,
+        sidecars: inout [SidecarFile]
     ) -> DiscoveryOutcome {
         let fileManager = FileManager.default
 
@@ -82,6 +116,18 @@ public struct LibraryDiscovery: Sendable {
                       let values = try? url.resourceValues(forKeys: Set(keys)),
                       values.isRegularFile == true else { continue }
                 let ext = url.pathExtension.lowercased()
+                if ext == "xmp" {
+                    // Un sidecar n'est jamais une photo : on le note pour la lecture des mots-clés.
+                    if let relative = Self.relativePath(of: url, prefixes: prefixes) {
+                        sidecars.append(SidecarFile(
+                            relativePath: PathNormalization.nfc(relative),
+                            size: Int64(values.fileSize ?? 0),
+                            mtime: (values.contentModificationDate ?? Date(timeIntervalSince1970: 0))
+                                .timeIntervalSince1970
+                        ))
+                    }
+                    continue
+                }
                 guard SupportedFormats.isSupported(extension: ext),
                       let relative = Self.relativePath(of: url, prefixes: prefixes) else { continue }
 
@@ -104,6 +150,9 @@ public struct LibraryDiscovery: Sendable {
 
         // Complet et sans erreur de lecture : les photos non revues ont disparu.
         // Si un sous-dossier n'a pas pu être lu, on ne supprime rien.
+        // Une découverte annulée entre-temps (une plus récente la remplace) ne retire rien :
+        // sa liste de fichiers vus est plus ancienne que celle de la nouvelle.
+        if Task.isCancelled { return .cancelled(found: found) }
         var removed = 0
         if !hadErrors {
             do { removed = try catalog.removePhotos(inLibrary: library.id, notIn: seen) } catch {

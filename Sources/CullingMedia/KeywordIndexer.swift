@@ -1,0 +1,162 @@
+import CullingCore
+import Foundation
+
+public enum KeywordIndexOutcome: Sendable, Equatable {
+    /// `read` : photos lues et rangées ; `failedPhotos` : photos dont un fichier n'a pas pu être lu (elles sont rangées « non lues ») ;
+    /// `notReread` : photos à relire dont le fichier n'était plus accessible au moment de la lecture (disparu depuis la découverte) :
+    /// rien n'est écrit pour elles, leurs mots-clés enregistrés, s'il y en a, datent de la lecture précédente.
+    case completed(read: Int, failedPhotos: Int, notReread: Int = 0)
+    /// Arrêtée : les photos déjà rangées restent, aucune n'est à moitié écrite.
+    case cancelled(read: Int)
+    /// Le catalogue n'a pas pu écrire ; la lecture s'arrête, les photos déjà rangées restent.
+    case catalogFailed(read: Int, message: String)
+}
+
+/// Seconde phase de lecture, après la découverte et hors de l'acteur principal.
+public protocol KeywordIndexing: Sendable {
+    /// `progress(done, total)` : photos lues sur photos à lire.
+    func run(
+        library: Bibliotheque,
+        root: URL,
+        sidecarFiles: [SidecarFile],
+        retryUnreadable: Bool,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome
+}
+
+/// Lit les mots-clés des photos d'une bibliothèque `online` et les range, une
+/// photo par transaction (`contracts/lecture-mots-cles.md`, section 9). Ne
+/// relit que les photos dont l'image ou le sidecar ont changé. Lecture seule sur
+/// le dossier de photos.
+public struct KeywordIndexer: KeywordIndexing {
+    public let catalog: Catalog
+    public let reader: KeywordMetadataReading
+    public let batchSize: Int
+
+    public init(catalog: Catalog, reader: KeywordMetadataReading = MetadataReader(), batchSize: Int = 20) {
+        self.catalog = catalog
+        self.reader = reader
+        self.batchSize = max(1, batchSize)
+    }
+
+    public func run(
+        library: Bibliotheque,
+        root: URL,
+        sidecarFiles: [SidecarFile],
+        retryUnreadable: Bool = false,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome {
+        let photos: [Photo]
+        let pending: [Photo]
+        let observations: [Int64: [SidecarObservation]]
+        do {
+            photos = try catalog.photos(inLibrary: library.id)
+            observations = SidecarMatcher.attach(photos: photos, sidecars: sidecarFiles)
+            pending = try catalog.photosNeedingKeywordRead(
+                inLibrary: library.id, sidecars: observations, retryUnreadable: retryUnreadable
+            )
+        } catch {
+            return .catalogFailed(read: 0, message: String(describing: error))
+        }
+
+        var done = 0
+        var failed = 0
+        var notReread = 0
+        progress(0, pending.count)
+        for (index, photo) in pending.enumerated() {
+            if Task.isCancelled { return .cancelled(read: done) }
+            // Rien n'est écrit tant que la photo n'est pas lue en entier.
+            guard let read = readPhoto(photo, root: root, observations: observations[photo.id] ?? []) else {
+                // Le fichier a disparu depuis la découverte : la découverte suivante s'en charge.
+                // Compté, pour que l'actualisation dise que ces photos n'ont pas été relues.
+                notReread += 1
+                progress(index + 1, pending.count)
+                continue
+            }
+            if Task.isCancelled { return .cancelled(read: done) }
+            do {
+                switch try catalog.writeKeywordRead(read, forPhoto: photo.id) {
+                case .written:
+                    done += 1
+                    if read.imageStatus == .unreadable || read.sidecars.contains(where: { $0.state == .unreadable }) { failed += 1 }
+                case .photoNotFound:
+                    break
+                case .stale:
+                    // Une lecture plus récente de cette photo est déjà rangée : on ne l'écrase pas.
+                    break
+                }
+            } catch {
+                return .catalogFailed(read: done, message: String(describing: error))
+            }
+            progress(index + 1, pending.count)
+        }
+        return .completed(read: done, failedPhotos: failed, notReread: notReread)
+    }
+
+    /// Lit une photo et ses sidecars. Taille et date sont relevées **avant** la
+    /// lecture : un fichier modifié pendant la lecture sera relu à la passe suivante.
+    private func readPhoto(_ photo: Photo, root: URL, observations: [SidecarObservation]) -> PhotoKeywordRead? {
+        // L'instant de début sert à refuser, au rangement, une lecture plus ancienne
+        // que celle que le catalogue contient déjà.
+        let startedAt = Date()
+        let imageURL = root.appendingPathComponent(photo.relativePath)
+        guard let imageStat = FileStat(url: imageURL) else { return nil }
+        let image = reader.readImage(at: imageURL, fileExtension: photo.fileExtension)
+
+        var records: [SidecarRecord] = []
+        var keywords = image.status == .read ? image.keywords : []
+        for observation in observations.sorted(by: { $0.relativePath < $1.relativePath }) {
+            switch observation.role {
+            case .ambiguous:
+                records.append(record(observation, .ambiguous))
+            case .superseded:
+                records.append(record(observation, .superseded))
+            case .retained:
+                let url = root.appendingPathComponent(observation.relativePath)
+                guard let stat = FileStat(url: url) else {
+                    records.append(record(observation, .unreadable))
+                    continue
+                }
+                switch reader.readSidecar(at: url) {
+                case let .ok(values):
+                    keywords.append(contentsOf: values)
+                    records.append(SidecarRecord(
+                        relativePath: observation.relativePath, naming: observation.naming,
+                        size: stat.size, mtime: stat.mtime, state: .ok
+                    ))
+                case .unreadable:
+                    records.append(SidecarRecord(
+                        relativePath: observation.relativePath, naming: observation.naming,
+                        size: stat.size, mtime: stat.mtime, state: .unreadable
+                    ))
+                }
+            }
+        }
+        return PhotoKeywordRead(
+            imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
+            sidecars: records, keywords: keywords, iptcNotRead: image.iptcPossiblyUnread, readAt: startedAt
+        )
+    }
+
+    private func record(_ observation: SidecarObservation, _ state: SidecarState) -> SidecarRecord {
+        SidecarRecord(
+            relativePath: observation.relativePath, naming: observation.naming,
+            size: observation.size, mtime: observation.mtime, state: state
+        )
+    }
+}
+
+/// Taille et date de modification d'un fichier, relevées de la même façon que la
+/// découverte (mêmes clés de ressource) : ainsi, un fichier inchangé donne les
+/// mêmes valeurs et n'est pas relu.
+struct FileStat {
+    var size: Int64
+    var mtime: Double
+
+    init?(url: URL) {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+              values.isRegularFile == true else { return nil }
+        size = Int64(values.fileSize ?? 0)
+        mtime = (values.contentModificationDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
+    }
+}

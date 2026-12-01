@@ -21,6 +21,7 @@ struct MediaHubCullingApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Ajouter un dossier…") { model.addFolder() }
                     .keyboardShortcut("o", modifiers: .command)
+                RefreshMenuItem(model: model)
             }
         }
     }
@@ -57,6 +58,40 @@ enum DiscoveryStatus: Equatable {
     case running(found: Int)
 }
 
+/// Lecture des mots-clés après la découverte (slice 003). Elle ne retient jamais
+/// la grille : les photos sont affichées avant, pendant et après.
+enum KeywordIndexingStatus: Equatable {
+    case idle
+    case running(done: Int, total: Int)
+}
+
+/// Filtre par mot-clé de la bibliothèque affichée (slice 003, story 2). Un seul
+/// à la fois, jamais mémorisé : il vaut pour la bibliothèque affichée et pour la
+/// session. Identifié par la clé de comparaison du chemin (casse et Unicode
+/// ignorés, accents conservés), pas par son orthographe affichée.
+struct KeywordFilter: Equatable {
+    let pathKey: String
+    /// Orthographe affichée, telle que la liste ou le bloc la donnaient au choix.
+    let components: [String]
+
+    var displayText: String { components.joined(separator: " › ") }
+}
+
+/// Limite le nombre de rapports de progression vers l'acteur principal.
+private final class ProgressThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = Date.distantPast
+
+    func shouldReport(done: Int, total: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = Date()
+        guard done == 0 || done >= total || now.timeIntervalSince(last) >= 0.15 else { return false }
+        last = now
+        return true
+    }
+}
+
 /// État de l'application : bibliothèques, photos de la bibliothèque affichée,
 /// sélection et découverte en cours. Le travail lourd tourne hors de l'acteur
 /// principal ; ce modèle ne reçoit que des résultats.
@@ -65,13 +100,32 @@ final class AppModel: ObservableObject {
     @Published private(set) var libraries: [Bibliotheque] = []
     @Published private(set) var photoCounts: [Int64: Int] = [:]
     @Published private(set) var selectedLibraryID: Int64?
+    /// **Toutes** les photos de la bibliothèque affichée, filtre ou pas. C'est le
+    /// total de « n photos sur N ». La grille, la sélection, les flèches et
+    /// l'avance travaillent sur `displayedPhotos`.
     @Published private(set) var photos: [Photo] = []
+    /// Les photos de la grille : `photos` sans filtre, sinon celles qui portent le
+    /// mot-clé (ou un descendant), dans l'ordre de la grille.
+    @Published private(set) var displayedPhotos: [Photo] = []
     @Published private(set) var photosLoaded = false
+    /// Filtre actif de la bibliothèque affichée (`nil` : bibliothèque entière).
+    @Published private(set) var keywordFilter: KeywordFilter?
+    /// Limites de lecture connues dans la bibliothèque affichée : la barre d'un
+    /// filtre actif signale des résultats potentiellement incomplets.
+    @Published private(set) var keywordReadLimits = KeywordReadLimits()
+    /// La liste des mots-clés est ouverte au-dessus de la grille.
+    @Published private(set) var isKeywordListOpen = false
+    /// Mots-clés de la bibliothèque, lus seulement tant que la liste est ouverte.
+    @Published private(set) var libraryKeywords: [LibraryKeyword] = []
+    /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
+    @Published private(set) var keywordSearchText = ""
     /// Décisions des photos de la bibliothèque affichée, telles que le
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
-    @Published var selectedPhotoID: Int64?
+    @Published var selectedPhotoID: Int64? {
+        didSet { if oldValue != selectedPhotoID { selectionChangedForKeywords() } }
+    }
     @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
@@ -82,6 +136,24 @@ final class AppModel: ObservableObject {
     /// continuent d'agir. Effacé par la prochaine décision enregistrée, par un
     /// changement de bibliothèque ou par la personne.
     @Published private(set) var decisionError: String?
+    /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
+    @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
+    /// Échec d'écriture de la lecture des mots-clés : message non modal, jamais une alerte.
+    @Published private(set) var keywordError: String?
+    /// Découverte et lecture de la bibliothèque affichée en cours, et d'où elles viennent
+    /// (`nil` : aucune). Posé **de façon synchrone** au lancement et levé à la toute fin,
+    /// entre la découverte et la lecture comprises : une demande d'actualisation qui
+    /// arrive entre les deux phases est donc ignorée, jamais doublée.
+    @Published private(set) var activeRun: LibraryRunKind?
+    /// Les mots-clés affichés viennent-ils de la dernière lecture réussie ?
+    /// Remis à « à jour » seulement par une lecture qui va au bout ; un échec le
+    /// marque « ancien » avec sa cause, jamais « aucun mot-clé ».
+    @Published private(set) var keywordFreshness: KeywordFreshness = .current
+    /// Bilan de la dernière actualisation (fermable). Effacé par la suivante et par un changement de bibliothèque.
+    @Published private(set) var refreshReport: KeywordRefreshReport?
+    /// Ce que le catalogue contient pour `keywordInfoPhotoID`, jamais pour une autre photo.
+    @Published private var keywordInfo: PhotoKeywordInfo = .pending
+    private var keywordInfoPhotoID: Int64?
     /// Option « Passer à la photo suivante après une décision » (FR-017).
     /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
     /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
@@ -107,6 +179,13 @@ final class AppModel: ObservableObject {
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
     private var decisionSubscription: CatalogSubscription?
+    private var keywordSubscription: CatalogSubscription?
+    private var filterSubscription: CatalogSubscription?
+    private var limitsSubscription: CatalogSubscription?
+    private var keywordListSubscription: CatalogSubscription?
+    /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
+    private var filteredPhotoIDs: Set<Int64> = []
+    private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
     private var started = false
     private var observers: [NSObjectProtocol] = []
 
@@ -119,9 +198,11 @@ final class AppModel: ObservableObject {
         folders: FolderAccessing = SystemFolderAccess(),
         previewDecoder: PreviewCoordinator? = nil,
         preferences: UserDefaults = .standard,
+        keywordIndexer: (@Sendable (Catalog) -> any KeywordIndexing)? = nil,
         chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() }
     ) {
         self.chooseFolder = chooseFolder
+        makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
         self.preferences = preferences
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
         advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
@@ -156,7 +237,12 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Redonne le clavier à la grille. Sans effet tant que la liste des mots-clés
+    /// est ouverte : le retour dans la fenêtre ou une décision par bouton ne doit
+    /// pas reprendre le focus au champ de recherche pendant la saisie. L'ouverture
+    /// et la fermeture de la liste, elles, le rendent à la grille.
     func requestGridFocus() {
+        guard !isKeywordListOpen else { return }
         gridFocusToken &+= 1
     }
 
@@ -172,6 +258,32 @@ final class AppModel: ObservableObject {
     /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
     var selectedDecision: PhotoDecision? {
         selectedPhotoID.flatMap { decisions[$0] }
+    }
+
+    /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
+    /// précédente : tant que le catalogue n'a pas répondu pour CETTE photo, la
+    /// réponse est « pas encore lus », quelle que soit la lenteur de la lecture.
+    var selectedKeywordInfo: PhotoKeywordInfo {
+        guard let selectedPhotoID, keywordInfoPhotoID == selectedPhotoID else { return .pending }
+        return keywordInfo
+    }
+
+    private func selectionChangedForKeywords() {
+        keywordSubscription = nil
+        keywordInfo = .pending
+        keywordInfoPhotoID = nil
+        guard let catalog, let id = selectedPhotoID else { return }
+        keywordSubscription = catalog.observeKeywordInfo(forPhoto: id) { [weak self] info in
+            guard let self, self.selectedPhotoID == id else { return }
+            self.keywordInfo = info
+            self.keywordInfoPhotoID = id
+        }
+    }
+
+    /// Ferme le message d'erreur de lecture des mots-clés.
+    func dismissKeywordError() {
+        keywordError = nil
+        requestGridFocus()
     }
 
     /// Racine lisible de la bibliothèque affichée, si l'accès est ouvert.
@@ -233,17 +345,29 @@ final class AppModel: ObservableObject {
 
     /// Affiche une bibliothèque. L'ancienne découverte et ses vignettes
     /// s'arrêtent ; la nouvelle démarre si le dossier est lisible.
-    func select(libraryID: Int64, restart: Bool = false) {
+    func select(libraryID: Int64, restart: Bool = false, retryUnreadable: Bool = false) {
         guard let catalog else { return }
         if libraryID == selectedLibraryID, !restart { return }
+        if libraryID != selectedLibraryID {
+            // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
+            // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
+            resetKeywordFilterState()
+            keywordFreshness = .current
+        }
         scope?.cancelAll()
         scope = nil
+        activeRun = nil
+        refreshReport = nil
         discovery = .idle
+        keywordIndexing = .idle
+        keywordError = nil
         photoSubscription = nil
         decisionSubscription = nil
         decisionError = nil
+        limitsSubscription = nil
         selectedPhotoID = nil
         photos = []
+        displayedPhotos = []
         photosLoaded = false
         decisions = [:]
         selectedLibraryID = libraryID
@@ -252,9 +376,12 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.photos = photos
             self.photosLoaded = true
-            if let id = self.selectedPhotoID, !photos.contains(where: { $0.id == id }) {
-                self.selectedPhotoID = nil
-            }
+            // Recalcule la grille et vide la sélection si sa photo n'y est plus.
+            self.recomputeDisplayedPhotos()
+        }
+        limitsSubscription = catalog.observeKeywordReadLimits(inLibrary: libraryID) { [weak self] limits in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.keywordReadLimits = limits
         }
         // Les décisions se lisent sur les photos de la bibliothèque, quel que
         // soit son état : une bibliothèque absente garde ses décisions lisibles.
@@ -262,7 +389,147 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.decisions = decisions
         }
-        refreshAccessAndDiscover(libraryID: libraryID)
+        refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: retryUnreadable, kind: .opening)
+    }
+
+    // MARK: - Actualisation
+
+    /// Une actualisation est possible : une bibliothèque est affichée et aucune
+    /// découverte ni lecture n'est en cours.
+    var canRefresh: Bool {
+        catalog != nil && fatalError == nil && selectedLibraryID != nil && activeRun == nil
+    }
+
+    /// « Actualiser » (⌘R) : relance la découverte et la lecture de la bibliothèque
+    /// affichée **sans** vider les photos, la sélection ni le filtre. Les fichiers
+    /// inchangés ne sont pas relus ; ceux dont la lecture avait échoué sont retentés.
+    /// Une demande pendant une découverte ou une lecture en cours est ignorée : il n'y
+    /// a jamais deux tâches de lecture pour une bibliothèque affichée.
+    func refresh() {
+        guard canRefresh, let libraryID = selectedLibraryID else { return }
+        keywordError = nil
+        scope?.cancelAll()
+        refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: true, kind: .refresh)
+        requestGridFocus()
+    }
+
+    /// Ferme le bilan de la dernière actualisation.
+    func dismissRefreshReport() {
+        refreshReport = nil
+        requestGridFocus()
+    }
+
+    // MARK: - Filtre par mot-clé
+
+    /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
+    /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
+    private func recomputeDisplayedPhotos() {
+        displayedPhotos = keywordFilter == nil ? photos : photos.filter { filteredPhotoIDs.contains($0.id) }
+        if let id = selectedPhotoID, !displayedPhotos.contains(where: { $0.id == id }) {
+            selectedPhotoID = nil
+        }
+    }
+
+    /// Photos de la grille et photos de la bibliothèque : « n photos sur N ».
+    var displayedPhotoCount: Int { displayedPhotos.count }
+    var libraryPhotoCount: Int { photos.count }
+
+    /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
+    var isFilterResultPartial: Bool {
+        guard keywordFilter != nil else { return false }
+        if case .running = discovery { return true }
+        if case .running = keywordIndexing { return true }
+        return false
+    }
+
+    /// Applique le filtre de ce chemin : il remplace le précédent. La sélection
+    /// est vidée si sa photo n'est pas dans la grille filtrée. Rend le clavier à la grille.
+    func applyKeywordFilter(pathKey: String, components: [String]) {
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        let filter = KeywordFilter(pathKey: pathKey, components: components)
+        let ids: [Int64]
+        do {
+            ids = try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey)
+        } catch {
+            // Pas de filtre à moitié appliqué : la grille reste telle quelle.
+            keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
+            return
+        }
+        filterSubscription = nil
+        keywordFilter = filter
+        filteredPhotoIDs = Set(ids)
+        recomputeDisplayedPhotos()
+        // Le filtre reste exact pendant que la lecture ou une actualisation avance.
+        filterSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.keywordFilter == filter else { return }
+            let updated = Set(ids)
+            guard updated != self.filteredPhotoIDs else { return }
+            self.filteredPhotoIDs = updated
+            self.recomputeDisplayedPhotos()
+        }
+        closeKeywordList()
+        requestGridFocus()
+    }
+
+    /// Retire le filtre : la bibliothèque entière revient, la sélection est
+    /// conservée (sa photo est visible).
+    func clearKeywordFilter() {
+        guard keywordFilter != nil else { return }
+        filterSubscription = nil
+        keywordFilter = nil
+        filteredPhotoIDs = []
+        recomputeDisplayedPhotos()
+        requestGridFocus()
+    }
+
+    /// Retire filtre, liste, recherche et limites : changement de bibliothèque.
+    private func resetKeywordFilterState() {
+        filterSubscription = nil
+        keywordFilter = nil
+        filteredPhotoIDs = []
+        keywordReadLimits = KeywordReadLimits()
+        keywordListSubscription = nil
+        isKeywordListOpen = false
+        libraryKeywords = []
+        keywordSearchText = ""
+    }
+
+    func toggleKeywordList() {
+        isKeywordListOpen ? closeKeywordList() : openKeywordList()
+    }
+
+    /// Ouvre la liste des mots-clés de la bibliothèque (lue maintenant, puis tenue
+    /// à jour tant qu'elle est ouverte). Le clavier reste à la grille ; la saisie
+    /// commence au clic dans le champ de recherche.
+    func openKeywordList() {
+        guard let catalog, let libraryID = selectedLibraryID, !isKeywordListOpen else { return }
+        keywordSearchText = ""
+        libraryKeywords = (try? catalog.keywords(inLibrary: libraryID)) ?? []
+        isKeywordListOpen = true
+        keywordListSubscription = catalog.observeKeywords(inLibrary: libraryID) { [weak self] keywords in
+            guard let self, self.selectedLibraryID == libraryID, self.isKeywordListOpen else { return }
+            self.libraryKeywords = keywords
+        }
+        gridFocusToken &+= 1
+    }
+
+    /// Ferme la liste et rend le clavier à la grille. Le texte de recherche est effacé.
+    func closeKeywordList() {
+        guard isKeywordListOpen else { return }
+        isKeywordListOpen = false
+        keywordListSubscription = nil
+        libraryKeywords = []
+        keywordSearchText = ""
+        requestGridFocus()
+    }
+
+    func setKeywordSearchText(_ text: String) {
+        keywordSearchText = text
+    }
+
+    /// Lignes de la liste : tous les mots-clés, ou ceux dont un composant contient le texte.
+    var visibleLibraryKeywords: [LibraryKeyword] {
+        KeywordListSearch.filter(libraryKeywords, by: keywordSearchText)
     }
 
     // MARK: - Décisions
@@ -306,14 +573,15 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    /// Sélectionne la photo qui suit `id` dans l'ordre de la grille. Ne fait
+    /// Sélectionne la photo qui suit `id` dans la grille **affichée** (jamais une
+    /// photo masquée par le filtre). Ne fait
     /// rien si la sélection a quitté `id` entre-temps ou si `id` est la dernière.
     private func selectPhoto(after id: Int64) {
         guard selectedPhotoID == id,
-              let index = photos.firstIndex(where: { $0.id == id }),
-              index + 1 < photos.count
+              let index = displayedPhotos.firstIndex(where: { $0.id == id }),
+              index + 1 < displayedPhotos.count
         else { return }
-        selectedPhotoID = photos[index + 1].id
+        selectedPhotoID = displayedPhotos[index + 1].id
     }
 
     /// Change l'option « Passer à la photo suivante » (geste de la personne) et
@@ -326,33 +594,93 @@ final class AppModel: ObservableObject {
     }
 
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).
+    /// Geste explicite : les fichiers dont la lecture des mots-clés avait échoué sont retentés.
     func retry(libraryID: Int64) {
-        select(libraryID: libraryID, restart: true)
+        select(libraryID: libraryID, restart: true, retryUnreadable: true)
     }
 
-    private func refreshAccessAndDiscover(libraryID: Int64) {
+    private func refreshAccessAndDiscover(libraryID: Int64, retryUnreadable: Bool, kind: LibraryRunKind) {
         guard let catalog, let access, let library = try? catalog.library(id: libraryID) else { return }
         let scope = WorkScope()
         self.scope = scope
+        activeRun = kind
+        refreshReport = nil
         discovery = .running(found: 0)
         let model = self
+        let indexer = makeKeywordIndexer(catalog)
         scope.launch(priority: .userInitiated) {
-            var session: FolderSession? = await model.currentSession(libraryID)
-            if session == nil || library.state != .online {
-                session = try? access.reopen(library)
-                await model.store(session, for: libraryID)
+            func run() async {
+                var session: FolderSession? = await model.currentSession(libraryID)
+                if session == nil || library.state != .online {
+                    session = try? access.reopen(library)
+                    await model.store(session, for: libraryID)
+                }
+                guard let session, !Task.isCancelled else {
+                    await model.discoveryEnded(libraryID: libraryID, scope: scope)
+                    return
+                }
+                let result = await LibraryDiscovery(catalog: catalog).runCollectingSidecars(
+                    library: library, root: session.url
+                ) { found in
+                    Task { @MainActor in model.discoveryProgress(found, libraryID: libraryID, scope: scope) }
+                }
+                // La grille est déjà complète : la lecture des mots-clés vient après et ne la retient pas.
+                await model.discoveryEnded(libraryID: libraryID, scope: scope, outcome: result.outcome)
+                guard case .completed = result.outcome, !Task.isCancelled else { return }
+                await model.keywordIndexingStarted(libraryID: libraryID, scope: scope)
+                let throttle = ProgressThrottle()
+                let outcome = await indexer.run(
+                    library: library, root: session.url, sidecarFiles: result.sidecars, retryUnreadable: retryUnreadable
+                ) { done, total in
+                    guard throttle.shouldReport(done: done, total: total) else { return }
+                    Task { @MainActor in model.keywordProgress(done: done, total: total, libraryID: libraryID, scope: scope) }
+                }
+                await model.keywordIndexingEnded(libraryID: libraryID, outcome: outcome, scope: scope)
             }
-            guard let session, !Task.isCancelled else {
-                await model.discoveryEnded(libraryID: libraryID)
-                return
-            }
-            let outcome = await LibraryDiscovery(catalog: catalog).run(
-                library: library, root: session.url
-            ) { found in
-                Task { @MainActor in model.discoveryProgress(found, libraryID: libraryID) }
-            }
-            await model.discoveryEnded(libraryID: libraryID, outcome: outcome)
+            await run()
+            await model.runFinished(libraryID: libraryID, scope: scope)
         }
+    }
+
+    /// Tous les rappels d'une découverte ou d'une lecture vérifient la portée de
+    /// travail : un résultat d'une lecture arrêtée par un changement de bibliothèque
+    /// ou une relance, reçu après coup ou dans le désordre, ne peut rien changer à
+    /// l'état de la suivante.
+    private func keywordIndexingStarted(libraryID: Int64, scope: WorkScope) {
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
+        keywordIndexing = .running(done: 0, total: 0)
+    }
+
+    private func keywordProgress(done: Int, total: Int, libraryID: Int64, scope: WorkScope) {
+        guard libraryID == selectedLibraryID, self.scope === scope, case .running = keywordIndexing else { return }
+        keywordIndexing = .running(done: done, total: total)
+    }
+
+    private func keywordIndexingEnded(libraryID: Int64, outcome: KeywordIndexOutcome, scope: WorkScope) {
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
+        keywordIndexing = .idle
+        switch outcome {
+        case let .completed(read, failed, notReread):
+            // Une lecture qui va au bout rend les données à jour, sauf pour les photos
+            // dont le fichier n'était plus là : leurs mots-clés datent d'avant.
+            keywordFreshness = notReread > 0 ? .stale(.filesNotReread(notReread)) : .current
+            if activeRun == .refresh {
+                refreshReport = KeywordRefreshReport(reread: read, unreadablePhotos: failed, notReread: notReread)
+            }
+        case let .catalogFailed(read, message):
+            keywordFreshness = .stale(.readStopped(read: read))
+            keywordError = "La lecture des mots-clés s'est arrêtée : \(message). Les \(read) photos déjà lues gardent leurs mots-clés ; vos décisions ne sont pas touchées."
+        case .cancelled:
+            // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
+            keywordFreshness = .stale(.readStopped(read: 0))
+        }
+    }
+
+    /// Fin de la tâche de lecture de cette portée, quelle que soit la sortie
+    /// (dossier introuvable, découverte échouée, lecture finie ou arrêtée).
+    private func runFinished(libraryID: Int64, scope: WorkScope) {
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
+        activeRun = nil
     }
 
     private func currentSession(_ id: Int64) -> FolderSession? { sessions[id] }
@@ -362,17 +690,27 @@ final class AppModel: ObservableObject {
         sessions[id] = session
     }
 
-    private func discoveryProgress(_ found: Int, libraryID: Int64) {
-        guard libraryID == selectedLibraryID, case .running = discovery else { return }
+    private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
+        guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
         discovery = .running(found: found)
     }
 
-    private func discoveryEnded(libraryID: Int64, outcome: DiscoveryOutcome? = nil) {
-        guard libraryID == selectedLibraryID else { return }
+    /// `outcome` vaut nil quand le dossier n'a pas pu être ouvert : rien n'a été comparé ni relu.
+    private func discoveryEnded(libraryID: Int64, scope: WorkScope, outcome: DiscoveryOutcome? = nil) {
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
         if case .cancelled = outcome { return }
         discovery = .idle
-        if case let .failed(message) = outcome {
+        switch outcome {
+        case nil:
+            let state = (try? catalog?.library(id: libraryID))?.state ?? .missing
+            keywordFreshness = .stale(.libraryUnavailable(state == .online ? .missing : state))
+        case let .unavailable(state):
+            keywordFreshness = .stale(.libraryUnavailable(state))
+        case let .failed(message):
+            keywordFreshness = .stale(.discoveryFailed(message))
             notice = "La découverte des photos a échoué : \(message)"
+        case .completed, .cancelled:
+            break
         }
     }
 
@@ -385,6 +723,10 @@ final class AppModel: ObservableObject {
         scope = nil
         photoSubscription = nil
         decisionSubscription = nil
+        keywordSubscription = nil
+        filterSubscription = nil
+        limitsSubscription = nil
+        keywordListSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

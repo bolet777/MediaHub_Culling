@@ -5,7 +5,7 @@ import GRDB
 public final class CatalogSubscription: @unchecked Sendable {
     private var cancellable: AnyDatabaseCancellable?
 
-    fileprivate init(_ cancellable: AnyDatabaseCancellable) {
+    init(_ cancellable: AnyDatabaseCancellable) {
         self.cancellable = cancellable
     }
 
@@ -26,13 +26,15 @@ public enum CatalogError: Error, Equatable {
 }
 
 /// Catalogue SQLite privé de Culling (WAL), seul propriétaire de ses données.
-/// Il crée `src_root` et `src_asset` (slice 001) et `cull_decision` (slice
-/// 002), sans autre table (constitution, principe IV). Il n'écrit jamais dans
+/// Il crée `src_root` et `src_asset` (slice 001), `cull_decision` (slice
+/// 002) et les quatre tables `src_` de lecture des mots-clés (slice 003,
+/// `CatalogKeywords.swift`), sans autre table (constitution, principe IV). Il n'écrit jamais dans
 /// un dossier de photos.
 public final class Catalog: @unchecked Sendable {
     public static let databaseFileName = "catalog.sqlite"
 
-    private let pool: DatabasePool
+    /// Visible dans le module pour `CatalogKeywords.swift` (extension de la slice 003).
+    let pool: DatabasePool
     public let databaseURL: URL
 
     /// Ouvre ou crée `catalog.sqlite` dans `directory` et applique les migrations.
@@ -109,6 +111,9 @@ public final class Catalog: @unchecked Sendable {
                         CHECK (length(rel_path) > 0 AND substr(rel_path, 1, 1) <> '/')
                 );
                 """)
+        }
+        migrator.registerMigration("v3-src-keywords") { db in
+            try Self.createKeywordTables(in: db)
         }
         return migrator
     }
@@ -277,7 +282,7 @@ public final class Catalog: @unchecked Sendable {
         }
     }
 
-    private static func fetchPhotos(libraryId: Int64, db: Database) throws -> [Photo] {
+    static func fetchPhotos(libraryId: Int64, db: Database) throws -> [Photo] {
         try Row.fetchAll(
             db,
             sql: "SELECT * FROM src_asset WHERE root_id = ? ORDER BY rel_path COLLATE NOCASE, rel_path",

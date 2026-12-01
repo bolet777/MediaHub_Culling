@@ -39,7 +39,7 @@ final class DecisionGridTests: XCTestCase {
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
-            chooseFolder: { nil }
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
         )
         await model.start()?.value
 

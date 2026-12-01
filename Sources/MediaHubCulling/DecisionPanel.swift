@@ -141,6 +141,10 @@ private struct DecisionButton: View {
     }
 }
 
+/// Pas de `.fixedSize(vertical: true)` sur le texte d'une bannière : elle occupe
+/// toute la largeur de la fenêtre, et ce modificateur ferait exiger à la fenêtre
+/// des milliers de points de haut (`KeywordLayoutTests`).
+///
 /// Message d'échec d'enregistrement d'une décision (FR-019). Une bannière dans
 /// la fenêtre, pas une alerte : elle ne retient ni la fenêtre ni le clavier, les
 /// raccourcis et les flèches continuent d'agir. Le texte est lu tel quel par
@@ -157,7 +161,6 @@ struct DecisionErrorBanner: View {
                 Text(message)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityLabel("Erreur. \(message)")
                 Spacer(minLength: 8)
@@ -223,6 +226,45 @@ struct ShortcutHint: View {
             Text(text)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+/// Message d'échec de la lecture des mots-clés : même forme que la bannière de
+/// décision (non modale, lue par VoiceOver, fermée par la croix). Elle ne dit
+/// rien des décisions, qui ne sont jamais touchées par cette lecture.
+struct KeywordErrorBanner: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if let message = model.keywordError {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.peach)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Erreur. \(message)")
+                Spacer(minLength: 8)
+                Button { model.dismissKeywordError() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(4)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityLabel("Fermer le message d'erreur")
+                .help("Fermer")
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.copper.opacity(0.6)).frame(height: 1) }
         }
     }
 }

@@ -125,6 +125,13 @@ Une correction mineure NE DOIT PAS imposer un cycle documentaire complet. Une
 évolution importante DOIT garder une spécification, un plan et une validation
 traçables.
 
+**Commit par slice.** Chaque slice terminée, testée et validée manuellement DOIT
+faire l'objet d'un commit local dédié avant de passer à la suivante. Le commit
+n'est créé qu'après la validation de la personne qui essaie la slice ; une slice
+encore en cours n'est pas commitée. Les builds, caches, catalogues et données
+personnelles NE DOIVENT PAS y entrer (`.gitignore`). Aucun push sans demande
+explicite.
+
 Les étapes de `docs/03-plan.md` peuvent être livrées en plusieurs slices.
 Découper une étape ne retire pas une décision d'architecture. Le report DOIT
 être écrit dans la slice, avec la référence à l'étude.
@@ -150,4 +157,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

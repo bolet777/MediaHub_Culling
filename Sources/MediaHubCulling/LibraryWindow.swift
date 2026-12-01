@@ -35,6 +35,7 @@ struct LibraryWindow: View {
                         }
                         Rectangle().fill(Theme.separator).frame(height: 1)
                         DecisionErrorBanner(model: model)
+                        KeywordErrorBanner(model: model)
                         ShortcutHint()
                     }
                 } else {
@@ -189,6 +190,10 @@ private struct LibraryContent: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if library.state != .online { banner }
+            if model.photosLoaded, !model.photos.isEmpty {
+                KeywordRefreshStatusLine(model: model)
+                KeywordFilterBar(model: model)
+            }
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -201,7 +206,8 @@ private struct LibraryContent: View {
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
             HStack(spacing: 8) {
-                if case let .running(found) = model.discovery {
+                // Pendant une actualisation, la grille et son compte restent : sa progression a sa propre ligne.
+                if case let .running(found) = model.discovery, model.activeRun != .refresh {
                     ProgressView()
                         .controlSize(.small)
                         .scaleEffect(0.7)
@@ -212,10 +218,32 @@ private struct LibraryContent: View {
                     if library.state != .online && !model.photos.isEmpty {
                         Text("· indisponibles")
                     }
+                    if case let .running(done, total) = model.keywordIndexing, model.activeRun != .refresh {
+                        ProgressView()
+                            .controlSize(.small)
+                            .scaleEffect(0.7)
+                            .frame(width: 14, height: 14)
+                        Text(total > 0 ? "· Lecture des mots-clés… \(done) sur \(total)" : "· Lecture des mots-clés…")
+                    }
                 }
             }
             .font(.system(size: 12.5))
             .foregroundStyle(Theme.textSecondary)
+            if let refresh = KeywordRefreshText.progress(
+                model.activeRun, discovery: model.discovery, indexing: model.keywordIndexing
+            ) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                        .frame(width: 14, height: 14)
+                    Text(refresh)
+                }
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(refresh)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 20)
@@ -275,9 +303,18 @@ private struct LibraryContent: View {
             } else {
                 Spacer()
             }
+        } else if model.displayedPhotos.isEmpty, model.keywordFilter != nil {
+            // Filtre sans résultat : la barre reste, le filtre n'est pas retiré seul.
+            VStack(spacing: 14) {
+                MessageView(symbol: "tag.slash", title: KeywordFilterText.noResult, detail: nil)
+                Button("Retirer le filtre") { model.clearKeywordFilter() }
+                    .buttonStyle(QuietButtonStyle())
+                    .focusable(false)
+                    .padding(.bottom, 40)
+            }
         } else {
             PhotoGrid(
-                photos: model.photos,
+                photos: model.displayedPhotos,
                 libraryID: library.id,
                 rootURL: model.selectedRoot,
                 thumbnails: model.thumbnails,

@@ -48,7 +48,8 @@ final class DecisionSelectionTests: XCTestCase {
     private func makeModel(folders access: FolderAccessing = OpenFolderAccess()) async -> AppModel {
         let model = AppModel(
             catalogDirectory: catalogDirectory, cacheDirectory: support.appendingPathComponent("cache"),
-            folders: access, preferences: preferences, chooseFolder: { nil }
+            folders: access, preferences: preferences,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
         )
         models.append(model)
         await model.start()?.value
@@ -625,7 +626,7 @@ final class DecisionSelectionTests: XCTestCase {
         let other = AppModel(
             catalogDirectory: catalogDirectory, cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName + "-other")!,
-            chooseFolder: { nil }
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
         )
         models.append(other)
         defer { UserDefaults().removePersistentDomain(forName: preferencesName + "-other") }

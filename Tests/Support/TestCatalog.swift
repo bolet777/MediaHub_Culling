@@ -97,6 +97,26 @@ public final class TestCatalog {
         }
     }
 
+    /// Résultat d'une requête, colonnes lues comme du texte (`NULL` pour une valeur
+    /// absente), par une connexion séparée en lecture seule. Sert à comparer des
+    /// tables octet par octet avant et après une opération.
+    public func rawQuery(_ sql: String) throws -> [[String]] {
+        try Self.withDatabase(at: catalog.databaseURL, flags: SQLITE_OPEN_READONLY) { db in
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+                throw RawSQLiteError.statement(String(cString: sqlite3_errmsg(db)))
+            }
+            defer { sqlite3_finalize(statement) }
+            var rows: [[String]] = []
+            while sqlite3_step(statement) == SQLITE_ROW {
+                rows.append((0..<sqlite3_column_count(statement)).map { column in
+                    sqlite3_column_text(statement, column).map { String(cString: $0) } ?? "NULL"
+                })
+            }
+            return rows
+        }
+    }
+
     /// Exécute une instruction SQL sur le fichier du catalogue de test, par une
     /// connexion séparée. Sert à vérifier les contraintes du schéma et à
     /// provoquer un échec d'écriture. Ne jamais l'utiliser sur un catalogue réel.
