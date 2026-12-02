@@ -38,19 +38,31 @@ struct DecisionPanel: View {
     /// l'ordre de focus clavier, comme les boutons : un clic ne doit pas retirer
     /// le clavier à la grille. Le réglage rend d'ailleurs le focus à la grille.
     private var advanceToggle: some View {
-        Toggle(isOn: Binding(
-            get: { model.advanceAfterDecision },
-            set: { model.setAdvanceAfterDecision($0) }
-        )) {
-            Text("Passer à la photo suivante après une décision")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+        // Slice 010 : pendant la comparaison l'option est grisée ET n'agit pas (`AppModel.decide`) ; sa valeur
+        // enregistrée n'est pas touchée et reprend son effet au retour à la grille.
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(isOn: Binding(
+                get: { model.advanceAfterDecision },
+                set: { model.setAdvanceAfterDecision($0) }
+            )) {
+                Text("Passer à la photo suivante après une décision")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(.checkbox)
+            .focusable(false)
+            .disabled(model.isComparing)
+            .help(model.isComparing
+                ? CompareText.advanceDisabledHelp
+                : "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ».")
+            if model.isComparing {
+                Text(CompareText.advanceDisabled)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+            }
         }
-        .toggleStyle(.checkbox)
-        .focusable(false)
         .padding(.top, 2)
-        .help("Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ».")
     }
 
     private var stateLine: some View {

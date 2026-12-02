@@ -441,10 +441,18 @@ struct PhotoArea: View {
     let library: Bibliotheque
 
     var body: some View {
-        if model.isViewerOpen {
-            PhotoViewer(model: model, viewer: model.viewer, library: library)
+        if model.isComparing {
+            PhotoComparison(model: model, comparison: model.comparison, library: library)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.isViewerOpen {
+            VStack(spacing: 0) {
+                CompareMarkBanner(model: model, inViewer: true)
+                PhotoViewer(model: model, viewer: model.viewer, library: library)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            VStack(spacing: 0) {
+                CompareMarkBanner(model: model, inViewer: false)
             PhotoGrid(
                 photos: model.displayedPhotos,
                 libraryID: library.id,
@@ -454,10 +462,13 @@ struct PhotoArea: View {
                 decisions: model.decisions,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },
-                onOpenViewer: { model.openViewer() }
+                onOpenViewer: { model.openViewer() },
+                onCompare: { model.markOrCompare() },
+                onCancelMark: { model.cancelCompareMark() }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            }
         }
     }
 }

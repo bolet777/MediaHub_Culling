@@ -31,7 +31,8 @@ struct PhotoViewer: View {
                     onClose: { model.closeViewer() },
                     onToggleActual: { viewer.toggleActual(aim: $0) },
                     onDecision: { model.decide($0) },
-                    onZoneChange: { viewer.updateZone($0) }
+                    onZoneChange: { viewer.updateZone($0) },
+                    onCompare: { model.markOrCompare() }
                 )
                 ViewerPlaceholder(level: viewer.level)
                     .allowsHitTesting(false)
@@ -50,7 +51,7 @@ struct PhotoViewer: View {
 }
 
 /// Message au centre quand il n'y a pas d'image à montrer (illisible, indisponible, disparue) ou qu'elle charge.
-private struct ViewerPlaceholder: View {
+struct ViewerPlaceholder: View {
     let level: ViewerLevel
 
     var body: some View {
@@ -207,7 +208,7 @@ struct ViewerBar: View {
         case .provisional: return "photo"
         case .fitted: return "arrow.down.right.and.arrow.up.left"
         case .actual: return "magnifyingglass"
-        case .actualRefused, .actualFailed, .unreadable, .gone: return "exclamationmark.triangle"
+        case .actualRefused, .actualRefusedBudget, .actualFailed, .unreadable, .gone: return "exclamationmark.triangle"
         case .unavailable: return "externaldrive.badge.xmark"
         }
     }
@@ -216,7 +217,7 @@ struct ViewerBar: View {
 private extension ViewerLevel {
     var isProblem: Bool {
         switch self {
-        case .actualRefused, .actualFailed, .unreadable, .unavailable, .gone: return true
+        case .actualRefused, .actualRefusedBudget, .actualFailed, .unreadable, .unavailable, .gone: return true
         default: return false
         }
     }

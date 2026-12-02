@@ -87,6 +87,19 @@
 # Mêmes garde-fous que `--years` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien symbolique,
 # vérifications refaites par le code Swift avant la première écriture). Rien d'autre n'est supprimé.
 #
+# Slice 010 (comparer deux photos) :
+#   Scripts/demo-library.sh --compare [dossier]
+#                                            crée /tmp/culling-demo-compare (ou ce dossier) : des prises proches (nette et
+#                                            légèrement adoucie), deux tailles, un paysage et un portrait EXIF 6, cinq
+#                                            voisines distinguables par leur nombre de barres, et des fichiers qui échouent
+#                                            (0 octet, un bon, un à supprimer). Aucune grande image : elles viennent de `grandes`.
+#   Scripts/demo-library.sh --compare-move [dossier] disparition|grandes
+#                                            disparition : supprime UNE fois prise-5-a-supprimer.jpg
+#                                            grandes     : ajoute UNE fois grande-6a.png (48 Mpx) et grande-6b.png (56 Mpx),
+#                                                          dont la somme dépasse le budget partagé de 100 millions
+# Mêmes garde-fous que `--viewer` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien symbolique,
+# vérifications refaites par le code Swift avant la première écriture). Rien d'autre n'est supprimé.
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -105,6 +118,7 @@ DEFAULT_PEOPLE_TARGET="/tmp/culling-demo-people"
 DEFAULT_YEARS_TARGET="/tmp/culling-demo-years"
 DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
 DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
+DEFAULT_COMPARE_TARGET="/tmp/culling-demo-compare"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -139,8 +153,23 @@ elif [ "${1:-}" = "--viewer" ]; then
 elif [ "${1:-}" = "--viewer-move" ]; then
     mode="viewer-move"
     shift
+elif [ "${1:-}" = "--compare" ]; then
+    mode="compare"
+    shift
+elif [ "${1:-}" = "--compare-move" ]; then
+    mode="compare-move"
+    shift
 fi
 step=""
+if [ "$mode" = "compare-move" ]; then
+    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --compare-move [dossier] disparition|grandes"
+    step="${@: -1}"
+    case "$step" in
+        disparition|grandes) ;;
+        *) die "étape inconnue « $step » : disparition ou grandes." ;;
+    esac
+    if [ "$#" -eq 2 ]; then set -- "$1"; else set --; fi
+fi
 if [ "$mode" = "viewer-move" ]; then
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --viewer-move [dossier] disparition|grande"
     step="${@: -1}"
@@ -166,6 +195,7 @@ case "$mode" in
     years|years-refresh) default="$DEFAULT_YEARS_TARGET" ;;
     relocation|relocation-move) default="$DEFAULT_RELOCATION_TARGET" ;;
     viewer|viewer-move) default="$DEFAULT_VIEWER_TARGET" ;;
+    compare|compare-move) default="$DEFAULT_COMPARE_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -196,7 +226,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -207,6 +237,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     echo "Création de la démonstration dans $target …"
     if [ "$mode" = "people" ]; then
         if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "compare" ]; then
+        if ! out="$(CULLING_EXPORT_COMPARE="$target" swift test --filter "CompareFixtureExportTests/testExportCompareFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -233,6 +268,15 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     [ -n "$(ls -A "$target" 2>/dev/null)" ] || die "la démonstration n'a pas été créée."
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
+    if [ "$mode" = "compare" ]; then
+        echo "Démonstration prête : $target ($count fichiers)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
+        echo "Sélectionnez prise-1a.jpg, appuyez sur C, sélectionnez prise-1b.jpg, appuyez sur C : la comparaison s'ouvre."
+        echo "Étapes à appliquer UNE fois chacune, puis Actualiser (⌘R) :"
+        echo "  Scripts/demo-library.sh --compare-move $target disparition   (supprime prise-5-a-supprimer.jpg)"
+        echo "  Scripts/demo-library.sh --compare-move $target grandes       (ajoute grande-6a.png 48 Mpx et grande-6b.png 56 Mpx)"
+        exit 0
+    fi
     if [ "$mode" = "viewer" ]; then
         echo "Démonstration prête : $target ($count fichiers)."
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
@@ -320,6 +364,22 @@ elif [ "$mode" = "relocation-move" ]; then
     esac
     cd "$ROOT"
     if ! out="$(CULLING_RELOCATION_MOVE="$target" CULLING_RELOCATION_STEP="$step" swift test --filter "RelocationFixtureExportTests/testMoveRelocationFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "compare-move" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    cd "$ROOT"
+    if ! out="$(CULLING_COMPARE_MOVE="$target" CULLING_COMPARE_STEP="$step" swift test --filter "CompareFixtureExportTests/testMoveCompareFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi

@@ -14,6 +14,8 @@ enum ViewerLevel: Equatable {
     /// 100 % : image décodée sans réduction, dessinée à zoom 1, un pixel d'image par pixel physique.
     case actual
     case actualRefused(pixels: Int, limit: Int)
+    /// Slice 010 : les deux pleines résolutions dépasseraient le budget **partagé** de la comparaison.
+    case actualRefusedBudget(requested: Int, others: Int, total: Int)
     case actualFailed
     /// ImageIO ne trouve pas d'image dans le fichier.
     case unreadable
@@ -99,6 +101,7 @@ enum ViewerText {
         case .loadingFull: return loadingFull
         case .actual: return "100 %"
         case let .actualRefused(pixels, limit): return refusedTooLarge(pixels: pixels, limit: limit)
+        case let .actualRefusedBudget(requested, others, total): return CompareText.budgetRefusal(requested: requested, others: others, total: total)
         case .actualFailed: return fullFailed
         case .unreadable: return unreadableTitle
         case .unavailable: return unavailableTitle
@@ -115,7 +118,7 @@ enum ViewerText {
         case .unreadable: return unreadableDetail
         case let .unavailable(denied): return denied ? unavailableDenied : unavailableAbsent
         case .gone: return nil
-        case .loading, .actualRefused, .actualFailed: return nil
+        case .loading, .actualRefused, .actualRefusedBudget, .actualFailed: return nil
         }
     }
 

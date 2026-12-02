@@ -46,6 +46,8 @@ final class ViewerController: ObservableObject {
         case loading
         case ready
         case refused(pixels: Int, limit: Int)
+        /// Slice 010 : budget partagé dépassé ; rien n'a été décodé.
+        case refusedBudget(requested: Int, others: Int, total: Int)
         case failed
     }
 
@@ -172,7 +174,7 @@ final class ViewerController: ObservableObject {
         provisional = nil
         cachedThumbnail = nil
         fit = nil
-        full = nil
+        dropFull()
         fitStatus = .idle
         fullStatus = .notRequested
     }
@@ -294,6 +296,8 @@ final class ViewerController: ObservableObject {
                 return
             } catch let ViewerLoadError.tooLarge(pixels, limit) {
                 self.finishFull(.refused(pixels: pixels, limit: limit), id: id, token: token)
+            } catch let ViewerLoadError.budgetRefused(requested, others, total) {
+                self.finishFull(.refusedBudget(requested: requested, others: others, total: total), id: id, token: token)
             } catch {
                 self.finishFull(.failed, id: id, token: token)
             }
@@ -302,7 +306,12 @@ final class ViewerController: ObservableObject {
 
     /// Idem pour la pleine résolution (demandée, même photo, même génération).
     func publishFull(_ result: ViewerFullImage, id: Int64, token: Int) {
-        guard !Task.isCancelled, photoID == id, fullToken == token, isActualRequested else { return }
+        guard !Task.isCancelled, photoID == id, fullToken == token, isActualRequested else {
+            // Résultat périmé : il n'est jamais retenu, donc son billet du budget partagé est rendu tout de suite.
+            loader.release(result.reservation)
+            return
+        }
+        dropFull()
         full = result
         fullStatus = .ready
         record(.init(photoID: id, lane: .full))
@@ -317,8 +326,14 @@ final class ViewerController: ObservableObject {
         fullToken &+= 1
         fullTask?.cancel()
         fullTask = nil
-        full = nil
+        dropFull()
         fullStatus = .notRequested
+    }
+
+    /// Lâche la pleine résolution et rend son billet du budget partagé (slice 010 ; sans effet hors comparaison).
+    private func dropFull() {
+        if let ticket = full?.reservation { loader.release(ticket) }
+        full = nil
     }
 
     private func record(_ publication: Publication) {
@@ -365,6 +380,8 @@ final class ViewerController: ObservableObject {
             switch fullStatus {
             case .loading: return .loadingFull
             case let .refused(pixels, limit): return .actualRefused(pixels: pixels, limit: limit)
+            case let .refusedBudget(requested, others, total):
+                return .actualRefusedBudget(requested: requested, others: others, total: total)
             case .failed: return .actualFailed
             case .ready: return .actual
             case .notRequested: return actualImage != nil ? .actual : .loadingFull

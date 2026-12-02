@@ -18,6 +18,24 @@ final class ViewerCanvasView: NSView {
     var onToggleActual: ((ViewerPoint?) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
     var onZoneChange: ((ViewerZone) -> Void)?
+    /// Slice 010. `C` (marquer ou comparer) ; Tab et Maj + Tab (autre volet) ; clic sur un volet inactif (activer).
+    var onCompare: (() -> Void)?
+    var onSwitchPane: (() -> Void)?
+    var onActivate: (() -> Void)?
+    /// Volet actif de la comparaison. **Un volet inactif ne reçoit pas le clavier** et ne se déplace ni ne zoome :
+    /// le premier clic l'active, **sans rien faire d'autre** (ni glisser, ni zoom, même en double-clic). La vue
+    /// agrandie seule (009) est toujours « active ».
+    var isActivePane = true {
+        didSet {
+            guard isActivePane != oldValue else { return }
+            if isActivePane {
+                // Le clavier suit tout de suite : pas de fenêtre où une frappe irait à l'ancien volet actif.
+                _ = focusCanvas()
+            } else {
+                dragStart = nil
+            }
+        }
+    }
     /// Dit si la fenêtre est la fenêtre principale de l'application active (remplacé par les tests).
     var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
     /// Une photo est sélectionnée (toujours vrai tant que la vue est ouverte ; la garde le vérifie quand même).
@@ -35,7 +53,7 @@ final class ViewerCanvasView: NSView {
     private var dragStart: (point: NSPoint, origin: ViewerPoint)?
 
     override var isFlipped: Bool { true }
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { isActivePane }
     override var isOpaque: Bool { true }
 
     override init(frame frameRect: NSRect) {
@@ -137,7 +155,9 @@ final class ViewerCanvasView: NSView {
 
     @discardableResult
     func focusCanvas() -> Bool {
-        guard let window else { return false }
+        // Un volet inactif n'accepte pas le clavier : lui proposer le focus ferait perdre le focus au volet actif
+        // (la fenêtre se prend elle-même quand le nouveau répondeur refuse).
+        guard isActivePane, let window else { return false }
         if window.firstResponder === self { return true }
         return window.makeFirstResponder(self)
     }
@@ -217,12 +237,18 @@ final class ViewerCanvasView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard canPan else { return }
+        guard isActivePane, canPan else { return }
         let factor = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
         pan(by: Double(event.scrollingDeltaX) * factor, Double(event.scrollingDeltaY) * factor)
     }
 
     override func mouseDown(with event: NSEvent) {
+        // Volet inactif : le clic l'active et ne fait RIEN d'autre (ni glisser, ni zoom, double-clic compris).
+        guard isActivePane else {
+            dragStart = nil
+            onActivate?()
+            return
+        }
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
         if event.clickCount == 2 {
@@ -274,6 +300,8 @@ final class ViewerCanvasView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
+        // Un volet inactif n'agit jamais : il ne doit pas non plus laisser passer une frappe encore en route.
+        guard isActivePane else { return }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if let move = GridMove(keyCode: event.keyCode), flags.isDisjoint(with: DecisionShortcut.blockingModifiers) {
             if flags.contains(.shift) {
@@ -296,6 +324,17 @@ final class ViewerCanvasView: NSView {
             return
         }
         if let environment = environment() {
+            if let key = DecisionShortcut.compareKey(
+                keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
+                isRepeat: event.isARepeat, environment: environment
+            ) {
+                switch key {
+                case .mark:
+                    if let onCompare { onCompare(); return }
+                case .switchPane:
+                    if let onSwitchPane { onSwitchPane(); return }
+                }
+            }
             if let key = DecisionShortcut.viewerKey(
                 keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
                 isRepeat: event.isARepeat, environment: environment
@@ -334,6 +373,11 @@ struct ViewerCanvas: NSViewRepresentable {
     let onToggleActual: (ViewerPoint?) -> Void
     let onDecision: (DecisionAction) -> Void
     let onZoneChange: (ViewerZone) -> Void
+    /// Slice 010 : tous facultatifs ; la vue agrandie seule n'en passe aucun (sauf `onCompare`).
+    var isActive = true
+    var onCompare: (() -> Void)?
+    var onSwitchPane: (() -> Void)?
+    var onActivate: (() -> Void)?
 
     func makeNSView(context: Context) -> ViewerCanvasView { ViewerCanvasView() }
 
@@ -347,6 +391,10 @@ struct ViewerCanvas: NSViewRepresentable {
         nsView.onToggleActual = onToggleActual
         nsView.onDecision = onDecision
         nsView.onZoneChange = onZoneChange
+        nsView.onCompare = onCompare
+        nsView.onSwitchPane = onSwitchPane
+        nsView.onActivate = onActivate
+        nsView.isActivePane = isActive
         nsView.setDescription(description)
         nsView.apply(plan: plan, focusToken: focusToken)
     }

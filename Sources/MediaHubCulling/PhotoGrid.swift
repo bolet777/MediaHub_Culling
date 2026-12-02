@@ -24,6 +24,10 @@ struct PhotoGrid: NSViewRepresentable {
     let onDecision: (DecisionAction) -> Void
     /// Espace ou double-clic sur une vignette : ouvrir la vue agrandie (slice 009).
     var onOpenViewer: () -> Void = {}
+    /// `C` (slice 010) : marquer la photo sélectionnée ou ouvrir la comparaison, sous la garde des décisions.
+    var onCompare: () -> Void = {}
+    /// Échap : retirer la marque « à comparer » ; répond `true` s'il y en avait une (sinon Échap ne fait rien ici).
+    var onCancelMark: () -> Bool = { false }
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -39,6 +43,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onSelectionChange = { binding.wrappedValue = $0 }
         nsView.onDecision = onDecision
         nsView.onOpenViewer = onOpenViewer
+        nsView.onCompare = onCompare
+        nsView.onCancelMark = onCancelMark
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, focusToken: focusToken,
@@ -105,6 +111,10 @@ final class GridCollectionView: NSCollectionView {
     var onDecision: ((DecisionAction) -> Void)?
     /// Espace ou double-clic sur une vignette, **sous la garde des décisions** (slice 009).
     var onOpenViewer: (() -> Void)?
+    /// Slice 010 : `C` et Échap (avec une marque), sous la même garde que les décisions. Tab n'est **jamais** pris
+    /// par la grille : la navigation normale dans les contrôles reste intacte.
+    var onCompare: (() -> Void)?
+    var onCancelMark: (() -> Bool)?
     /// Dit si la fenêtre est la fenêtre principale de l'application active.
     /// Les tests le remplacent : ils ne rendent pas l'application active.
     var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
@@ -119,6 +129,8 @@ final class GridCollectionView: NSCollectionView {
             onDecision?(action)
         } else if opensViewer(event) {
             onOpenViewer?()
+        } else if handleCompareKey(event) {
+            // prise : marque posée, retirée ou comparaison ouverte
         } else {
             super.keyDown(with: event)
         }
@@ -133,6 +145,29 @@ final class GridCollectionView: NSCollectionView {
             hasModalPanel: NSApp.modalWindow != nil,
             hasSelection: !selectionIndexPaths.isEmpty
         )
+    }
+
+    /// `C` (marquer ou comparer) ou Échap avec une marque (l'annuler), sous la garde des décisions. Répond `true`
+    /// si la frappe a été prise ; Échap sans marque n'est pas prise (il garde son comportement habituel).
+    private func handleCompareKey(_ event: NSEvent) -> Bool {
+        guard let window,
+              let environment = guardEnvironment(gridIsFirstResponder: window.firstResponder === self) else { return false }
+        if let key = DecisionShortcut.compareKey(
+            keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, environment: environment
+        ), key == .mark, let onCompare {
+            onCompare()
+            return true
+        }
+        if let onCancelMark,
+           DecisionShortcut.viewerKey(
+               keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
+               isRepeat: event.isARepeat, environment: environment
+           ) == .escape {
+            // Lu à la frappe, jamais d'une copie : une marque posée à l'instant est annulée par Échap tout de suite.
+            return onCancelMark()
+        }
+        return false
     }
 
     /// Espace ouvre la vue agrandie, sous la même garde que les décisions. Échap et Z ne font rien ici.
@@ -192,6 +227,14 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onOpenViewer: (() -> Void)? {
         get { collectionView.onOpenViewer }
         set { collectionView.onOpenViewer = newValue }
+    }
+    var onCompare: (() -> Void)? {
+        get { collectionView.onCompare }
+        set { collectionView.onCompare = newValue }
+    }
+    var onCancelMark: (() -> Bool)? {
+        get { collectionView.onCancelMark }
+        set { collectionView.onCancelMark = newValue }
     }
 
     private(set) var photos: [Photo] = []

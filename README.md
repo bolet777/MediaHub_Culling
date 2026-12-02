@@ -97,9 +97,15 @@ one physical screen pixel, full resolution decoded on demand and never an enlarg
 figures above 100 megapixels), pan, and keep deciding with `P` `R` `X` `U` on the photo shown. **Implemented and tested on 2026-12-02: 944 automated tests
 (17 skipped by design), six mutations detected; the user performed five manual checks and passed them the same day (open and return, navigation, zoom and panning, small images and orientations, decisions and unreadable files; no further detail given, kept separate from the tests). The slice is closed and committed locally.**
 Reserves kept: Retina zoom exactness not measured by hand, memory use, colour (the sidebar look is not validated), non-integer display scales, VoiceOver, macOS full screen, real photos, end-to-end performance;
-a truncated JPEG is shown without a warning ([verification](specs/009-photo-viewer/verification.md)). Comparing two shots is the
-next slice and is **not** built. `Scripts/demo-library.sh --viewer` prepares the demo folder (`--viewer-move … disparition|grande`
+a truncated JPEG is shown without a warning ([verification](specs/009-photo-viewer/verification.md)). `Scripts/demo-library.sh --viewer` prepares the demo folder (`--viewer-move … disparition|grande`
 changes it, once per step).
+[010-photo-comparison](specs/010-photo-comparison/spec.md): compare two shots side by side. `C` marks the selected photo (Esc cancels the mark),
+`C` on another photo opens two panes; one pane is **active** (border and the word "Active") and it is the selected photo: `P` `R` `X` `U`, `Z`, panning and the
+arrows act on it only, Tab or a click switches the active pane (the click moves and zooms nothing), the arrows replace the active photo skipping the other one.
+No automatic advance while comparing (the option keeps its value and is greyed). Both panes share a memory budget of 100 megapixels: a second 100 % that would exceed it is refused
+with figures, before any decoding. **Implemented and tested automatically on 2026-12-02: 1,041 tests (26 skipped by design), four mutations detected, memory measured on a
+64 GB machine (peaks of about 730 to 950 MB for two 48-megapixel images; the pixel budget is not a guarantee of real memory). The user performed five manual checks and passed them the same day (open and leave, zoom and pane activation, decisions without automatic advance, independence of the valid pane, layout at the minimum width; no further detail given, kept separate from the tests; the disappearance and large-image steps are not claimed as tried by hand). The slice is closed and committed locally.** Not verified: real rendering, colour, non-integer display scales, VoiceOver, narrow panes, real photos
+([verification](specs/010-photo-comparison/verification.md)). `Scripts/demo-library.sh --compare` prepares the demo folder (`--compare-move … disparition|grandes` changes it, once per step).
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

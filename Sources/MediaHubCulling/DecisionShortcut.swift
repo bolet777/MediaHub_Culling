@@ -61,6 +61,13 @@ enum ViewerKey: Equatable {
     case space, escape, zoom
 }
 
+/// Les touches de la comparaison de deux photos (slice 010) : `C` marque ou ouvre, Tab (ou Maj + Tab) change la
+/// photo active. Ajoutées **sans toucher** `P` `R` `X` `U`, Espace, Échap ni Z.
+enum CompareKey: Equatable {
+    case mark
+    case switchPane(reverse: Bool)
+}
+
 /// Correspondance touche vers action, et garde du contrat
 /// (`contracts/decisions-photo.md`, « Raccourcis : quand ils agissent »).
 /// Pure : la garde ne dépend que des valeurs qu'on lui passe, donc se teste
@@ -133,6 +140,25 @@ enum DecisionShortcut {
     ) -> ViewerKey? {
         guard isAllowed(modifiers: modifiers, isRepeat: isRepeat, environment: environment) else { return nil }
         return viewerKey(keyCode: keyCode, characters: characters)
+    }
+
+    /// Touche de la comparaison (slice 010) : `C` (selon la lettre produite) et Tab (code 48). Sans la garde.
+    static func compareKey(keyCode: UInt16, characters: String?) -> CompareKey? {
+        if keyCode == 48 { return .switchPane(reverse: false) }
+        return characters?.lowercased() == "c" ? .mark : nil
+    }
+
+    /// Touche de la comparaison, **sous la même garde** que les décisions : sans répétition, sans Commande, Contrôle
+    /// ni Option, la vue qui porte le clavier est le premier répondeur (jamais un champ de saisie), fenêtre
+    /// principale, ni feuille ni panneau modal, une photo sélectionnée. **Contrôle + Tab n'est donc jamais pris** :
+    /// il reste au système pour sortir de la zone de comparaison. Maj + Tab va dans l'autre sens.
+    static func compareKey(
+        keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags, isRepeat: Bool, environment: Environment
+    ) -> CompareKey? {
+        guard isAllowed(modifiers: modifiers, isRepeat: isRepeat, environment: environment),
+              let key = compareKey(keyCode: keyCode, characters: characters) else { return nil }
+        if case .switchPane = key { return .switchPane(reverse: modifiers.contains(.shift)) }
+        return key
     }
 
     /// État réel d'une fenêtre : fenêtre principale de l'application active.
