@@ -3,7 +3,7 @@ Trier et retrouver ses photos, avec une assistance IA facultative
 
 ## Status
 
-Architecture study, Spec Kit working frame, and five slices.
+Architecture study, Spec Kit working frame, and six slices.
 [001-browse-library](specs/001-browse-library/spec.md): choose a folder, browse
 its photos in a grid, preview one, find the library again after a relaunch.
 [002-photo-decisions](specs/002-photo-decisions/spec.md): keep, review or reject a
@@ -46,6 +46,19 @@ selected, persistence after relaunch, rename, delete without losing photos or de
 separate in [verification](specs/005-manual-collections/verification.md). The optional missing-photo
 scenario was **not** tried by hand. `Scripts/demo-library.sh --vanish`
 changes three named photos of a demo folder it created, to try the missing-photo case.
+[006-people-from-metadata](specs/006-people-from-metadata/spec.md): the names of people already written in
+the files (MWG and Microsoft face regions, IPTC "person shown") are read in the background with the keywords,
+from the image and from its `.xmp` sidecar, with their source. A "PERSONNES" sidebar section lists them with
+counters, one click shows exactly their photos, and a "Personnes" block in the right panel shows the names of
+the selected photo. A keyword is never a person; no recognition is done, no file is written, and no face
+geometry is stored. JPEG, TIFF and PNG are read fully; HEIC loses the MWG names (reported as "Lecture des noms
+de personnes potentiellement incomplète", never as "no person"); GIF and WebP are read through their sidecars
+only. **Closed on 2026-12-02: covered by 606 automated tests (5 skipped by design), checked by 16 mutations,
+and by five manual checks the user performed and passed the same day**, kept separate in
+[verification](specs/006-people-from-metadata/verification.md). The people refresh was **not** tried by hand;
+compatibility with real digiKam files is **not** verified (synthetic fixtures only); HEIF is only tested
+through an adapted fixture. `Scripts/demo-library.sh --people` prepares the demo folder (`--people-refresh`
+changes two named files, once).
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

@@ -80,6 +80,6 @@ final class RelaunchTests: XCTestCase {
         // une seule table `cull_member` (appartenances des collections manuelles).
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
         XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
-                       ["cull_collection", "cull_decision", "cull_member", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"])
+                       ["cull_collection", "cull_decision", "cull_member", "src_asset", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"])
     }
 }

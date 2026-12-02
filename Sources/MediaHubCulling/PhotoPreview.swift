@@ -3,8 +3,8 @@ import CullingMedia
 import SwiftUI
 
 /// Aperçu de la photo sélectionnée, avec son nom, le bloc « Votre décision »
-/// (slice 002) et les mots-clés lus (slice 003, lecture seule). Ni étoiles, ni
-/// personne, ni analyse.
+/// (slice 002), les mots-clés lus (slice 003) et les personnes lues (slice 006), en lecture seule.
+/// Ni étoiles, ni reconnaissance, ni analyse.
 struct PhotoPreview: View {
     @ObservedObject var model: AppModel
     let library: Bibliotheque
@@ -92,6 +92,9 @@ private struct PreviewBody: View {
 
             Rectangle().fill(Theme.separator).frame(height: 1)
             KeywordPanel(model: model)
+
+            Rectangle().fill(Theme.separator).frame(height: 1)
+            PersonPanel(model: model)
 
             if let message {
                 HStack(alignment: .top, spacing: 8) {

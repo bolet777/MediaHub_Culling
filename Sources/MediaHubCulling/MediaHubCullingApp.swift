@@ -77,6 +77,14 @@ struct KeywordFilter: Equatable {
     var displayText: String { components.joined(separator: " › ") }
 }
 
+/// Personne dont la vue est affichée (slice 006) : identifiée par sa forme de comparaison, comme un
+/// filtre l'est par la clé de son chemin. `displayName` suit l'orthographe la plus fréquente de la
+/// bibliothèque tant que la personne y figure, puis reste celle de la dernière liste.
+struct ActivePerson: Equatable {
+    let nameKey: String
+    var displayName: String
+}
+
 /// Feuille de nom d'une collection (slice 004) : création depuis le filtre actif, ou
 /// renommage. Le message d'erreur est affiché dans la feuille, qui reste ouverte.
 struct CollectionDraft: Equatable {
@@ -159,6 +167,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
     @Published private(set) var keywordSearchText = ""
+    /// Personnes de la bibliothèque affichée (slice 006) : une ligne par nom inscrit dans les fichiers,
+    /// nombre de photos, lues dans le catalogue ; jamais une copie de photos.
+    @Published private(set) var people: [LibraryPerson] = []
+    /// Limites de lecture des personnes (photos non lues, lecture potentiellement incomplète).
+    @Published private(set) var peopleReadLimits = PeopleReadLimits()
+    /// La section « Personnes » montre toutes ses lignes (dépliant sur place).
+    @Published private(set) var isPeopleListExpanded = false
+    /// Vue d'une personne : **exclusive** (ni filtre, ni collection). `nil` : aucune.
+    @Published private(set) var activePerson: ActivePerson?
     /// Décisions des photos de la bibliothèque affichée, telles que le
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
@@ -199,6 +216,9 @@ final class AppModel: ObservableObject {
     /// Ce que le catalogue contient pour `keywordInfoPhotoID`, jamais pour une autre photo.
     @Published private var keywordInfo: PhotoKeywordInfo = .pending
     private var keywordInfoPhotoID: Int64?
+    /// Ce que le catalogue contient pour les personnes de `peopleInfoPhotoID`, jamais pour une autre photo.
+    @Published private var peopleInfo: PhotoPeopleInfo = .pending
+    private var peopleInfoPhotoID: Int64?
     /// Option « Passer à la photo suivante après une décision » (FR-017).
     /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
     /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
@@ -233,6 +253,12 @@ final class AppModel: ObservableObject {
     private var memberSubscription: CatalogSubscription?
     private var membershipSubscription: CatalogSubscription?
     private var membershipPhotoID: Int64?
+    private var peopleSubscription: CatalogSubscription?
+    private var peopleLimitsSubscription: CatalogSubscription?
+    private var personSubscription: CatalogSubscription?
+    private var peopleInfoSubscription: CatalogSubscription?
+    /// Photos de la bibliothèque qui portent le nom de la personne affichée.
+    private var personPhotoIDs: Set<Int64> = []
     /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
     private var filteredPhotoIDs: Set<Int64> = []
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
@@ -321,10 +347,27 @@ final class AppModel: ObservableObject {
         return keywordInfo
     }
 
+    /// Personnes de la photo sélectionnée. Jamais celles d'une sélection précédente : tant que le
+    /// catalogue n'a pas répondu pour CETTE photo, la réponse est « pas encore lues ».
+    var selectedPeopleInfo: PhotoPeopleInfo {
+        guard let selectedPhotoID, peopleInfoPhotoID == selectedPhotoID else { return .pending }
+        return peopleInfo
+    }
+
     private func selectionChangedForKeywords() {
         keywordSubscription = nil
         keywordInfo = .pending
         keywordInfoPhotoID = nil
+        peopleInfoSubscription = nil
+        peopleInfo = .pending
+        peopleInfoPhotoID = nil
+        if let catalog, let id = selectedPhotoID {
+            peopleInfoSubscription = catalog.observePeopleInfo(forPhoto: id) { [weak self] info in
+                guard let self, self.selectedPhotoID == id else { return }
+                self.peopleInfo = info
+                self.peopleInfoPhotoID = id
+            }
+        }
         guard let catalog, let id = selectedPhotoID else { return }
         keywordSubscription = catalog.observeKeywordInfo(forPhoto: id) { [weak self] info in
             guard let self, self.selectedPhotoID == id else { return }
@@ -418,6 +461,8 @@ final class AppModel: ObservableObject {
         decisionSubscription = nil
         decisionError = nil
         limitsSubscription = nil
+        peopleSubscription = nil
+        peopleLimitsSubscription = nil
         selectedPhotoID = nil
         photos = []
         displayedPhotos = []
@@ -435,6 +480,20 @@ final class AppModel: ObservableObject {
         limitsSubscription = catalog.observeKeywordReadLimits(inLibrary: libraryID) { [weak self] limits in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.keywordReadLimits = limits
+        }
+        // Personnes de CETTE bibliothèque (slice 006) : liste, nombres et limites de lecture.
+        peopleSubscription = catalog.observePeople(inLibrary: libraryID) { [weak self] people in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.people = people
+            // La vue ouverte garde l'orthographe la plus fréquente ; une personne disparue garde la sienne.
+            if let active = self.activePerson, let current = people.first(where: { $0.nameKey == active.nameKey }),
+               current.displayName != active.displayName {
+                self.activePerson?.displayName = current.displayName
+            }
+        }
+        peopleLimitsSubscription = catalog.observePeopleReadLimits(inLibrary: libraryID) { [weak self] limits in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.peopleReadLimits = limits
         }
         // Collections intelligentes de CETTE bibliothèque : une seule observation pour la liste
         // et les nombres. Une relance de la même bibliothèque la recrée sans vider la liste.
@@ -497,6 +556,8 @@ final class AppModel: ObservableObject {
             displayedPhotos = photos.filter { filteredPhotoIDs.contains($0.id) }
         } else if let members = memberPhotoIDs {
             displayedPhotos = photos.filter { members.contains($0.id) }
+        } else if activePerson != nil {
+            displayedPhotos = photos.filter { personPhotoIDs.contains($0.id) }
         } else {
             displayedPhotos = photos
         }
@@ -511,7 +572,7 @@ final class AppModel: ObservableObject {
 
     /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
     var isFilterResultPartial: Bool {
-        guard keywordFilter != nil else { return false }
+        guard keywordFilter != nil || activePerson != nil else { return false }
         if case .running = discovery { return true }
         if case .running = keywordIndexing { return true }
         return false
@@ -543,6 +604,7 @@ final class AppModel: ObservableObject {
         // Vue exclusive : un filtre ou une collection intelligente remplace une collection manuelle.
         memberSubscription = nil
         memberPhotoIDs = nil
+        clearPersonScope()
         filterSubscription = nil
         keywordFilter = filter
         filteredPhotoIDs = Set(ids)
@@ -566,7 +628,7 @@ final class AppModel: ObservableObject {
     func clearKeywordFilter() {
         // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
         // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
-        guard keywordFilter != nil || memberPhotoIDs != nil else {
+        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil else {
             activeCollectionID = nil
             return
         }
@@ -583,12 +645,26 @@ final class AppModel: ObservableObject {
         filteredPhotoIDs = []
         memberSubscription = nil
         memberPhotoIDs = nil
+        clearPersonScope()
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
+    /// Retire la vue d'une personne (sans recalculer la grille : l'appelant le fait, en une fois).
+    private func clearPersonScope() {
+        personSubscription = nil
+        activePerson = nil
+        personPhotoIDs = []
+    }
+
     /// Retire filtre, liste, recherche et limites : changement de bibliothèque.
     private func resetKeywordFilterState() {
+        clearPersonScope()
+        peopleSubscription = nil
+        peopleLimitsSubscription = nil
+        people = []
+        peopleReadLimits = PeopleReadLimits()
+        isPeopleListExpanded = false
         filterSubscription = nil
         keywordFilter = nil
         filteredPhotoIDs = []
@@ -799,7 +875,7 @@ final class AppModel: ObservableObject {
     /// Quitte la collection : toute la bibliothèque, sélection conservée si sa photo y est.
     /// Sans collection active (un simple filtre, par exemple), ne fait rien.
     func leaveCollection() {
-        guard activeCollectionID != nil else { return }
+        guard activeCollectionID != nil || activePerson != nil else { return }
         clearKeywordFilter()
     }
 
@@ -917,6 +993,7 @@ final class AppModel: ObservableObject {
         filterSubscription = nil
         keywordFilter = nil
         filteredPhotoIDs = []
+        clearPersonScope()
         memberSubscription = nil
         memberPhotoIDs = Set(ids)
         activeCollectionID = id
@@ -1015,6 +1092,74 @@ final class AppModel: ObservableObject {
         }
         refreshCollectionsNow()
         requestGridFocus()
+    }
+
+    // MARK: - Personnes (slice 006)
+
+    /// Les nombres de la section peuvent encore changer : photos à trouver ou à lire.
+    var arePeopleCountsProvisional: Bool { areCollectionCountsProvisional }
+
+    /// Lignes de la section : les personnes de la bibliothèque, plus la personne **affichée** si plus
+    /// aucune photo ne porte son nom (elle reste à « 0 » jusqu'à la sortie de sa vue).
+    var peopleRows: [LibraryPerson] {
+        guard let active = activePerson, !people.contains(where: { $0.nameKey == active.nameKey }) else { return people }
+        return LibraryPerson.sort(people + [LibraryPerson(nameKey: active.nameKey, displayName: active.displayName, photoCount: 0)])
+    }
+
+    /// Nombre de lignes montrées avant le dépliant.
+    static let collapsedPeopleRowCount = 8
+
+    /// Lignes réellement montrées : huit, ou toutes une fois la liste dépliée.
+    var visiblePeopleRows: [LibraryPerson] {
+        let rows = peopleRows
+        return isPeopleListExpanded ? rows : Array(rows.prefix(Self.collapsedPeopleRowCount))
+    }
+
+    func togglePeopleList() {
+        isPeopleListExpanded.toggle()
+        requestGridFocus()
+    }
+
+    /// Affiche la vue d'une personne : la grille montre exactement les photos de son nombre.
+    /// **Vue exclusive** : le filtre, la collection intelligente ou la collection manuelle affichés
+    /// sont remplacés. La sélection est conservée si sa photo est dans la vue. Le clavier reste à la grille.
+    func selectPerson(nameKey: String, displayName: String) {
+        guard let catalog, let libraryID = selectedLibraryID, !nameKey.isEmpty else { return }
+        let ids: [Int64]
+        do {
+            ids = try catalog.photoIDs(inLibrary: libraryID, withPerson: nameKey)
+        } catch {
+            // Pas de vue à moitié appliquée : la grille reste telle quelle.
+            keywordError = "La personne n'a pas pu être affichée : \(error.localizedDescription)"
+            return
+        }
+        filterSubscription = nil
+        keywordFilter = nil
+        filteredPhotoIDs = []
+        memberSubscription = nil
+        memberPhotoIDs = nil
+        activeCollectionID = nil
+        personSubscription = nil
+        activePerson = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
+        personPhotoIDs = Set(ids)
+        recomputeDisplayedPhotos()
+        // La vue reste exacte pendant que la lecture ou une actualisation avance.
+        personSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withPerson: nameKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.activePerson?.nameKey == nameKey else { return }
+            let updated = Set(ids)
+            guard updated != self.personPhotoIDs else { return }
+            self.personPhotoIDs = updated
+            self.recomputeDisplayedPhotos()
+        }
+        closeKeywordList()
+        requestGridFocus()
+    }
+
+    /// « Quitter la personne » : toute la bibliothèque, sélection conservée si sa photo y est (elle y est).
+    /// Sans vue de personne, ne fait rien.
+    func leavePerson() {
+        guard activePerson != nil else { return }
+        leaveActiveScope()
     }
 
     // MARK: - Décisions
@@ -1216,6 +1361,10 @@ final class AppModel: ObservableObject {
         manualCollectionSubscription = nil
         memberSubscription = nil
         membershipSubscription = nil
+        peopleSubscription = nil
+        peopleLimitsSubscription = nil
+        personSubscription = nil
+        peopleInfoSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

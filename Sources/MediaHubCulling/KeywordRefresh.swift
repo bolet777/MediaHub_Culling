@@ -55,8 +55,8 @@ enum KeywordRefreshText {
         guard kind == .refresh else { return nil }
         if case let .running(done, total) = indexing {
             return total > 0
-                ? "Actualisation : lecture des mots-clés, \(done) sur \(total)"
-                : "Actualisation : lecture des mots-clés…"
+                ? "Actualisation : lecture des mots-clés et des personnes, \(done) sur \(total)"
+                : "Actualisation : lecture des mots-clés et des personnes…"
         }
         if case let .running(found) = discovery {
             return found > 0

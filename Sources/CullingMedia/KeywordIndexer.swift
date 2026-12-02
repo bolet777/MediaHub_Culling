@@ -101,7 +101,10 @@ public struct KeywordIndexer: KeywordIndexing {
         let startedAt = Date()
         let imageURL = root.appendingPathComponent(photo.relativePath)
         guard let imageStat = FileStat(url: imageURL) else { return nil }
-        let image = reader.readImage(at: imageURL, fileExtension: photo.fileExtension)
+        let imageRead = reader.readImageWithPeople(at: imageURL, fileExtension: photo.fileExtension)
+        let image = imageRead.keywords
+        // Personnes : `nil` dès qu'une source lue n'a pas pu les rendre (lecteur qui ne les lit pas).
+        var people: PeopleExtraction? = image.status == .read ? imageRead.people : PeopleExtraction()
 
         var records: [SidecarRecord] = []
         var keywords = image.status == .read ? image.keywords : []
@@ -117,9 +120,11 @@ public struct KeywordIndexer: KeywordIndexing {
                     records.append(record(observation, .unreadable))
                     continue
                 }
-                switch reader.readSidecar(at: url) {
+                let sidecarRead = reader.readSidecarWithPeople(at: url)
+                switch sidecarRead.keywords {
                 case let .ok(values):
                     keywords.append(contentsOf: values)
+                    if let sidecarPeople = sidecarRead.people { people?.formUnion(sidecarPeople) } else { people = nil }
                     records.append(SidecarRecord(
                         relativePath: observation.relativePath, naming: observation.naming,
                         size: stat.size, mtime: stat.mtime, state: .ok
@@ -134,7 +139,7 @@ public struct KeywordIndexer: KeywordIndexing {
         }
         return PhotoKeywordRead(
             imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
-            sidecars: records, keywords: keywords, iptcNotRead: image.iptcPossiblyUnread, readAt: startedAt
+            sidecars: records, keywords: keywords, iptcNotRead: image.iptcPossiblyUnread, people: people, readAt: startedAt
         )
     }
 

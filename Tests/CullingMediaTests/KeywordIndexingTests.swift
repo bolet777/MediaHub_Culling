@@ -230,6 +230,16 @@ final class KeywordIndexingTests: XCTestCase {
             return inner.readImage(at: url, fileExtension: fileExtension)
         }
         func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
+        // Slice 006 : la voie réelle de l'indexeur lit aussi les personnes ; le double doit la transmettre (et compter
+        // l'appel comme `readImage`), sinon ses photos resteraient « à lire » pour leurs personnes.
+        func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
+            calls.append(1)
+            if calls.all.count == after { withUnsafeCurrentTask { $0?.cancel() } }
+            return inner.readImageWithPeople(at: url, fileExtension: fileExtension)
+        }
+        func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
+            inner.readSidecarWithPeople(at: url)
+        }
     }
 
     func testCancellationLeavesWholePhotosOnlyAndTheNextRunFinishes() async throws {

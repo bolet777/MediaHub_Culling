@@ -449,6 +449,16 @@ Deux raisons de ne pas confondre mot-clé et personne. D'abord, un mot-clé ne d
 - digiKam, dans son code actuel, exprime les zones dans le repère de l'image stockée, avant orientation. D'autres logiciels et d'anciennes versions peuvent différer. Contrôle prévu : si les dimensions de référence correspondent à l'image stockée, le repère est connu ; si elles correspondent à l'image tournée, la zone est convertie ; sinon la zone est marquée « géométrie incertaine » et n'est pas dessinée. Le nom reste utilisable dans tous les cas.
 - Une image dont l'orientation EXIF change après coup garde ses noms ; ses zones sont recalculées ou marquées incertaines.
 
+#### Réalisation (slice 006, clôturée le 2026-12-02) : écarts avec ce qui précède
+
+Ce que la slice 006 a construit diffère de l'esquisse ci-dessus (détail : `specs/006-people-from-metadata/research.md`, section 11) :
+
+- **deux tables** `src_person` (un nom, sa provenance, `region` valide, invalide ou nom seul) et `src_person_read` (l'état de lecture de la photo), et **aucune colonne de géométrie** : les coordonnées sont lues pour juger la zone, puis oubliées ; une slice qui dessinera les zones relira les fichiers ;
+- pas de rapprochement MWG et Microsoft par recouvrement : on compte **par nom, une fois par photo** ;
+- section « Personnes » **toujours présente** (état vide ou de lecture), non conditionnelle ;
+- HEIC : ImageIO ne rend pas le nom MWG ; la photo porte « Lecture des noms de personnes potentiellement incomplète » et les noms des autres structures et du sidecar sont conservés ; HEIF n'est testé que par une fixture adaptée ; GIF et WebP : sidecars seuls ;
+- vérifié sur des **fixtures synthétiques** : la compatibilité avec des fichiers réels de digiKam n'est pas établie.
+
 #### Lecture facultative du catalogue digiKam
 
 À n'envisager que si la vérification montre que les fichiers ne contiennent pas les personnes. Trois voies :

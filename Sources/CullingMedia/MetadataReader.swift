@@ -7,6 +7,21 @@ import ImageIO
 public protocol KeywordMetadataReading: Sendable {
     func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult
     func readSidecar(at url: URL) -> SidecarKeywordResult
+    /// Mots-clés **et** personnes d'une image en **une** ouverture du fichier (slice 006). Les doubles qui ne lisent
+    /// pas les personnes gardent l'implémentation par défaut : `people == nil`, la photo reste « à lire » pour elles.
+    func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?)
+    /// Mots-clés et personnes d'un sidecar, lus **une** fois.
+    func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?)
+}
+
+extension KeywordMetadataReading {
+    public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
+        (readImage(at: url, fileExtension: fileExtension), nil)
+    }
+
+    public func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
+        (readSidecar(at: url), nil)
+    }
 }
 
 public struct ImageKeywordResult: Sendable, Equatable {
@@ -50,43 +65,75 @@ public struct MetadataReader: KeywordMetadataReading {
     // MARK: - Image
 
     public func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult {
+        readImageWithPeople(at: url, fileExtension: fileExtension).keywords
+    }
+
+    /// Formats d'image dont ImageIO ne rend pas le nom des régions MWG (essai T002 : HEIC, et HEIF par une fixture adaptée).
+    static func isHEIFFamily(extension ext: String, typeIdentifier: String?) -> Bool {
+        ["heic", "heif"].contains(ext) || (typeIdentifier.map { $0 == "public.heic" || $0 == "public.heif" } ?? false)
+    }
+
+    public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         let ext = fileExtension.lowercased()
-        // GIF et WebP : les mots-clés intégrés ne sont pas lus (décision conservée).
-        if ext == "gif" || ext == "webp" { return ImageKeywordResult(status: .unsupported) }
+        // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; leurs sidecars le sont.
+        if ext == "gif" || ext == "webp" { return (ImageKeywordResult(status: .unsupported), PeopleExtraction()) }
         guard ImageDecoder.isReadable(url),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else { return ImageKeywordResult(status: .unreadable) }
+        else { return (ImageKeywordResult(status: .unreadable), PeopleExtraction()) }
         guard let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else {
-            return ImageKeywordResult(status: .read)
+            return (ImageKeywordResult(status: .read), PeopleExtraction())
         }
         let extracted = Self.extract(from: metadata, container: .image, mapIPTC: true)
-        return ImageKeywordResult(
+        let result = ImageKeywordResult(
             status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC
         )
+        // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par le même
+        // extracteur que celui des sidecars (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
+        // « aucune personne » : la lecture est déclarée potentiellement incomplète.
+        let typeIdentifier = CGImageSourceGetType(source) as String?
+        let reliable = !Self.isHEIFFamily(extension: ext, typeIdentifier: typeIdentifier)
+        let people: PeopleExtraction
+        if let packet = CGImageMetadataCreateXMPData(metadata, nil) as Data?,
+           let extraction = PeopleXMPExtractor.extract(from: packet, container: .image, mwgNamesReliable: reliable) {
+            people = extraction
+        } else {
+            people = PeopleExtraction(regionsNotInterpreted: true)
+        }
+        return (result, people)
     }
 
     // MARK: - Sidecar
 
     public func readSidecar(at url: URL) -> SidecarKeywordResult {
+        readSidecarWithPeople(at: url).keywords
+    }
+
+    /// Le fichier est lu **une** fois : ses octets, validés en entier, servent aux mots-clés (ImageIO) et aux
+    /// personnes (extracteur pur).
+    public func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
         let data: Data
         do {
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size > 0 else { return .unreadable("fichier vide") }
-            guard size <= Self.maxSidecarBytes else { return .unreadable("fichier trop volumineux") }
+            guard size > 0 else { return (.unreadable("fichier vide"), nil) }
+            guard size <= Self.maxSidecarBytes else { return (.unreadable("fichier trop volumineux"), nil) }
             data = try Data(contentsOf: url)
         } catch {
-            return .unreadable("lecture impossible")
+            return (.unreadable("lecture impossible"), nil)
         }
-        guard !data.isEmpty else { return .unreadable("fichier vide") }
+        guard !data.isEmpty else { return (.unreadable("fichier vide"), nil) }
         // ImageIO tire un résultat partiel d'un sidecar tronqué (`research.md`,
         // section 1) : le XML doit d'abord être bien formé EN ENTIER.
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false
-        guard parser.parse() else { return .unreadable("XML mal formé ou tronqué") }
+        guard parser.parse() else { return (.unreadable("XML mal formé ou tronqué"), nil) }
         guard let metadata = CGImageMetadataCreateFromXMPData(data as CFData) else {
-            return .unreadable("métadonnées XMP illisibles")
+            return (.unreadable("métadonnées XMP illisibles"), nil)
         }
-        return .ok(Self.extract(from: metadata, container: .sidecar, mapIPTC: false).keywords)
+        let keywords = Self.extract(from: metadata, container: .sidecar, mapIPTC: false).keywords
+        // Un paquet que l'extracteur refuse (trop profond) ne conclut pas « aucune personne ».
+        let people = PeopleXMPExtractor.extract(from: data, container: .sidecar)
+            ?? PeopleExtraction(regionsNotInterpreted: true)
+        return (.ok(keywords), people)
     }
 
     // MARK: - Extraction

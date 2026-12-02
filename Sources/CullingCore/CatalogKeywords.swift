@@ -91,6 +91,7 @@ extension Catalog {
            !read.sidecars.contains(where: { $0.state == .ok }) {
             throw KeywordCatalogError.invalidRead("valeurs d'un sidecar qui n'est pas retenu")
         }
+        try Self.validatePeople(read)
         let consolidation = KeywordConsolidator.consolidate(read.keywords)
         let assigned = consolidation.assigned
         let source: String
@@ -152,6 +153,8 @@ extension Catalog {
                         tag.sources.contains(.image) ? 1 : 0, tag.sources.contains(.sidecar) ? 1 : 0,
                     ])
             }
+            // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
+            try Self.writePeople(read, photoID: photoID, db: db)
             return .written
         }
     }
@@ -160,7 +163,7 @@ extension Catalog {
     /// Les photos, les décisions et le reste du catalogue ne sont pas touchés.
     public func clearKeywordIndex(inLibrary libraryId: Int64) throws {
         try pool.write { db in
-            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag"] {
+            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read"] {
                 try db.execute(sql: """
                     DELETE FROM \(table) WHERE asset_id IN (SELECT id FROM src_asset WHERE root_id = ?)
                     """, arguments: [libraryId])
@@ -378,8 +381,11 @@ extension Catalog {
             func signature(_ path: String, _ naming: SidecarNaming, _ size: Int64, _ mtime: Double, _ role: SidecarRole) -> String {
                 "\(path)|\(naming.rawValue)|\(size)|\(mtime)|\(role.rawValue)"
             }
+            // Slice 006 : une photo dont les personnes n'ont jamais été lues est à relire, une fois.
+            let withoutPeople = try Self.fetchPhotoIDsWithoutPeopleRead(libraryId: libraryId, db: db)
             return photos.filter { photo in
                 guard let row = meta[photo.id] else { return true }
+                if withoutPeople.contains(photo.id) { return true }
                 let size: Int64 = row["image_size"]
                 let mtime: Double = row["image_mtime"]
                 if size != photo.byteSize || mtime != photo.modifiedAt.timeIntervalSince1970 { return true }

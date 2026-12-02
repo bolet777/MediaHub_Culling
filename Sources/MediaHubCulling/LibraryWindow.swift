@@ -98,9 +98,10 @@ private struct SidebarView: View {
                             count: model.photoCounts[library.id] ?? 0,
                             // Une collection sélectionnée prend la surbrillance : jamais deux lignes.
                             isSelected: library.id == model.selectedLibraryID && model.activeCollectionID == nil
+                                && model.activePerson == nil
                         ) {
-                            // Cliquer la bibliothèque déjà affichée quitte la collection active
-                            // (sans effet sur un simple filtre) ; une autre bibliothèque s'affiche.
+                            // Cliquer la bibliothèque déjà affichée quitte la collection ou la personne
+                            // actives (sans effet sur un simple filtre) ; une autre bibliothèque s'affiche.
                             if library.id == model.selectedLibraryID {
                                 model.leaveCollection()
                             } else {
@@ -111,6 +112,7 @@ private struct SidebarView: View {
                     if model.selectedLibrary != nil, model.fatalError == nil {
                         ManualCollectionSection(model: model)
                         CollectionSection(model: model)
+                        PeopleSection(model: model)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -236,7 +238,7 @@ private struct LibraryContent: View {
                             .controlSize(.small)
                             .scaleEffect(0.7)
                             .frame(width: 14, height: 14)
-                        Text(total > 0 ? "· Lecture des mots-clés… \(done) sur \(total)" : "· Lecture des mots-clés…")
+                        Text(total > 0 ? "· Lecture des mots-clés et des personnes… \(done) sur \(total)" : "· Lecture des mots-clés et des personnes…")
                     }
                 }
             }
@@ -321,6 +323,15 @@ private struct LibraryContent: View {
             VStack(spacing: 14) {
                 MessageView(symbol: "tag.slash", title: KeywordFilterText.noResult, detail: nil)
                 Button("Retirer le filtre") { model.clearKeywordFilter() }
+                    .buttonStyle(QuietButtonStyle())
+                    .focusable(false)
+                    .padding(.bottom, 40)
+            }
+        } else if model.displayedPhotos.isEmpty, model.activePerson != nil {
+            // Personne sans photo : la vue reste, elle ne se ferme jamais seule.
+            VStack(spacing: 14) {
+                MessageView(symbol: "person.crop.circle.badge.questionmark", title: PeopleText.noPhoto, detail: nil)
+                Button(PeopleText.leave) { model.leavePerson() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)

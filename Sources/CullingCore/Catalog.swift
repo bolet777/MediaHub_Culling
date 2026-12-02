@@ -122,6 +122,9 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v5-cull-member") { db in
             try Self.createMemberTable(in: db)
         }
+        migrator.registerMigration("v6-src-person") { db in
+            try Self.createPeopleTables(in: db)
+        }
         return migrator
     }
 

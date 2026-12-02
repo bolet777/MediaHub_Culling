@@ -100,6 +100,8 @@ struct KeywordFilterBar: View {
                     activeCollection(collection)
                 } else if let manual = model.activeManualCollection {
                     ManualCollectionBar(model: model, summary: manual)
+                } else if let person = model.activePerson {
+                    PersonBar(model: model, person: person)
                 } else if let filter = model.keywordFilter {
                     activeFilter(filter)
                 }
@@ -155,6 +157,15 @@ struct KeywordFilterBar: View {
                 ))
             } else if new == nil, old != nil, model.keywordFilter == nil {
                 Self.announce(CollectionText.leftAnnouncement(total: model.libraryPhotoCount))
+            }
+        }
+        .onChange(of: model.activePerson?.nameKey) { old, new in
+            if new != nil, let person = model.activePerson {
+                Self.announce(PeopleText.announcement(
+                    name: person.displayName, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
+                ))
+            } else if new == nil, old != nil, model.keywordFilter == nil, model.activeCollectionID == nil {
+                Self.announce(PeopleText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
     }

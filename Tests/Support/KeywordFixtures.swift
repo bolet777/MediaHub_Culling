@@ -389,25 +389,42 @@ public enum KeywordFixtures {
     ]
 
     /// Chemin canonique (`realpath`) : Foundation retire `/private` de `/private/tmp`, ce qui fausserait la comparaison.
-    private static func canonicalPath(_ path: String) -> String? {
+    static func canonicalPath(_ path: String) -> String? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)
     }
 
     /// Dossiers où `vanishForMembership` accepte de travailler : les répertoires temporaires du système.
-    private static func isInsideTemporaryDirectory(_ url: URL) -> Bool {
+    static func isInsideTemporaryDirectory(_ url: URL) -> Bool {
         guard let path = canonicalPath(url.path) else { return false }
         let bases = ["/tmp", "/var/folders", NSTemporaryDirectory()].compactMap(canonicalPath)
         return bases.contains { path.hasPrefix($0 + "/") }
     }
 
-    private static func isSymbolicLink(_ url: URL) -> Bool {
+    static func isSymbolicLink(_ url: URL) -> Bool {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeSymbolicLink
     }
 
-    private static func isRegularFile(_ url: URL) -> Bool {
+    static func isRegularFile(_ url: URL) -> Bool {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
+    }
+
+    /// Les gardes communes de tout changement appliqué à un dossier de démonstration : refuse, **avant
+    /// d'écrire quoi que ce soit**, un lien symbolique, un dossier hors des répertoires temporaires, un dossier sans
+    /// le marqueur posé par le script (ou au contenu différent, ou qui n'est pas un fichier ordinaire) et une
+    /// bibliothèque déjà ouverte (`.mediahub`).
+    static func requireDemoFolder(_ library: TemporaryLibrary) throws {
+        func refuse(_ reason: String) -> TemporaryLibraryError {
+            TemporaryLibraryError.notAFixtureFolder("\(library.root.path) : \(reason)")
+        }
+        guard !isSymbolicLink(library.root) else { throw refuse("lien symbolique") }
+        guard isInsideTemporaryDirectory(library.root) else { throw refuse("hors des répertoires temporaires") }
+        let marker = library.url(demoMarkerName)
+        guard !isSymbolicLink(marker), isRegularFile(marker),
+              let content = try? String(contentsOf: marker, encoding: .utf8), content == demoMarkerContent
+        else { throw refuse("ce n'est pas un dossier de démonstration créé par le script") }
+        guard !FileManager.default.fileExists(atPath: library.url(".mediahub").path) else { throw refuse("bibliothèque, pas une démonstration") }
     }
 
     /// Simule un autre outil qui **supprime**, **renomme** et **réécrit en place** trois photos nommées
@@ -423,13 +440,7 @@ public enum KeywordFixtures {
         func refuse(_ reason: String) -> TemporaryLibraryError {
             TemporaryLibraryError.notAFixtureFolder("\(library.root.path) : \(reason)")
         }
-        guard !isSymbolicLink(library.root) else { throw refuse("lien symbolique") }
-        guard isInsideTemporaryDirectory(library.root) else { throw refuse("hors des répertoires temporaires") }
-        let marker = library.url(demoMarkerName)
-        guard !isSymbolicLink(marker), isRegularFile(marker),
-              let content = try? String(contentsOf: marker, encoding: .utf8), content == demoMarkerContent
-        else { throw refuse("ce n'est pas un dossier de démonstration créé par le script") }
-        guard !manager.fileExists(atPath: library.url(".mediahub").path) else { throw refuse("bibliothèque, pas une démonstration") }
+        try requireDemoFolder(library)
         guard !manager.fileExists(atPath: library.url(vanishRenamedTo).path) else { throw refuse("déjà modifié") }
         for name in [vanishDeleted, vanishRenamedFrom, vanishRewritten] {
             let url = library.url(name)

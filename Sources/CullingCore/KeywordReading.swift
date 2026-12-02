@@ -87,6 +87,9 @@ public struct PhotoKeywordRead: Sendable, Equatable {
     /// L'image porte un XMP et un bloc IPTC, et les mots-clés IPTC ne sont pas lus :
     /// la lecture est **potentiellement incomplète**. Sans effet pour une image non lue.
     public var iptcNotRead: Bool
+    /// Noms de personnes lus (slice 006). `nil` : l'appelant ne lit pas les personnes ; rien n'est alors
+    /// rangé pour elles et la photo reste « à lire » pour ses personnes.
+    public var people: PeopleExtraction?
     /// Instant où la lecture de cette photo a **commencé** (avant l'ouverture du
     /// moindre fichier). Sert à refuser l'écriture d'une lecture plus ancienne que
     /// celle que le catalogue contient déjà (`Catalog.writeKeywordRead`).
@@ -94,9 +97,11 @@ public struct PhotoKeywordRead: Sendable, Equatable {
 
     public init(
         imageSize: Int64, imageMTime: Double, imageStatus: ImageMetadataStatus,
-        sidecars: [SidecarRecord], keywords: [RawKeyword], iptcNotRead: Bool = false, readAt: Date = Date()
+        sidecars: [SidecarRecord], keywords: [RawKeyword], iptcNotRead: Bool = false,
+        people: PeopleExtraction? = nil, readAt: Date = Date()
     ) {
         self.iptcNotRead = iptcNotRead
+        self.people = people
         self.imageSize = imageSize
         self.imageMTime = imageMTime
         self.imageStatus = imageStatus

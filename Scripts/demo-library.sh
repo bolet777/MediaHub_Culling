@@ -25,6 +25,19 @@
 # n'accepte aucun autre nom de fichier ; les vérifications sont faites ici, puis refaites par le code Swift
 # avant la première écriture (`KeywordFixtures.vanishForMembership`).
 #
+# Slice 006 (personnes lues dans les métadonnées) :
+#   Scripts/demo-library.sh --people [dossier]
+#                                            crée /tmp/culling-demo-people (ou ce dossier) : 29 photos
+#                                            synthétiques avec des noms de personnes inventés (régions MWG,
+#                                            Microsoft, IPTC PersonInImage, sidecars, cas limites)
+#   Scripts/demo-library.sh --people-refresh [dossier]
+#                                            applique UNE fois, à ce dossier, deux changements d'un « autre
+#                                            outil » : nom-complet.jpg est réécrit sans personne et
+#                                            sans-metadonnees.jpg.xmp est ajouté (nom « Sophie »)
+# Mêmes garde-fous que `--vanish` : dossier temporaire créé par le script (marqueur), refus d'un dossier non
+# vide, d'un lien symbolique ou hors des répertoires temporaires ; deux fichiers nommés, une seule fois ; rien
+# n'est supprimé. Les fixtures prouvent ce qu'elles contiennent, pas la lecture de vrais fichiers digiKam.
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -39,6 +52,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEFAULT_TARGET="/tmp/culling-demo-collections"
+DEFAULT_PEOPLE_TARGET="/tmp/culling-demo-people"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -49,9 +63,19 @@ if [ "${1:-}" = "--refresh" ]; then
 elif [ "${1:-}" = "--vanish" ]; then
     mode="vanish"
     shift
+elif [ "${1:-}" = "--people" ]; then
+    mode="people"
+    shift
+elif [ "${1:-}" = "--people-refresh" ]; then
+    mode="people-refresh"
+    shift
 fi
 [ "$#" -le 1 ] || die "un seul dossier attendu."
-target="${1:-$DEFAULT_TARGET}"
+default="$DEFAULT_TARGET"
+case "$mode" in
+    people|people-refresh) default="$DEFAULT_PEOPLE_TARGET" ;;
+esac
+target="${1:-$default}"
 
 # Chemin absolu sans suivre de lien : on ne résout que le dossier parent, qui doit exister.
 case "$target" in
@@ -80,7 +104,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -89,7 +113,12 @@ if [ "$mode" = "create" ]; then
     fi
     cd "$ROOT"
     echo "Création de la démonstration dans $target …"
-    if ! out="$(CULLING_EXPORT_FIXTURES="$target" swift test --filter "KeywordFixtureExportTests/testExportFixturesWhenAskedTo" 2>&1)"; then
+    if [ "$mode" = "people" ]; then
+        if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif ! out="$(CULLING_EXPORT_FIXTURES="$target" swift test --filter "KeywordFixtureExportTests/testExportFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:|failed" >&2 || true
         die "la création a échoué."
     fi
@@ -98,6 +127,12 @@ if [ "$mode" = "create" ]; then
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
     echo "Démonstration prête : $target ($count fichiers, 29 photos)."
+    if [ "$mode" = "people" ]; then
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez-le, attendez la fin de la lecture."
+        echo "La section PERSONNES montre Thomas 8, Camille 7, Sophie 5, Éloïse 2, Camille Durand 1."
+        echo "Pour voir la lecture suivre les fichiers : Scripts/demo-library.sh --people-refresh $target puis Actualiser (⌘R)."
+        exit 0
+    fi
     echo "Dans l'application : « Ajouter un dossier… », choisissez-le, attendez la fin de la lecture des mots-clés,"
     echo "puis Filtrer par mot-clé › Lieux › Architecture (8 photos) › Enregistrer comme collection…"
     echo "Pour voir la collection suivre les fichiers (8 → 7) : Scripts/demo-library.sh --refresh $target puis Actualiser."
@@ -118,6 +153,26 @@ elif [ "$mode" = "vanish" ]; then
     done
     cd "$ROOT"
     if ! out="$(CULLING_VANISH_FIXTURES="$target" swift test --filter "KeywordFixtureExportTests/testVanishFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "people-refresh" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    for name in nom-complet.jpg sans-metadonnees.jpg; do
+        [ ! -L "$target/$name" ] || die "refus : $name est un lien symbolique. Rien n'a été changé."
+        [ -f "$target/$name" ] || die "refus : $name manque dans \"$target\". Rien n'a été changé."
+    done
+    cd "$ROOT"
+    if ! out="$(CULLING_PEOPLE_REFRESH="$target" swift test --filter "PeopleFixtureExportTests/testRefreshPeopleFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi
