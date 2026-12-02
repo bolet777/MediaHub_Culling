@@ -4,8 +4,8 @@ import Foundation
 // ni fichier). Une collection enregistre **une règle**, jamais une photo
 // (`specs/004-smart-collections/data-model.md`, `contracts/regle-collection.md`).
 
-/// Type d'une collection. Cette slice n'écrit que `smart` ; `manual` est réservé à
-/// la slice suivante (la contrainte `CHECK` de la table l'accepte déjà).
+/// Type d'une collection : `smart` (slice 004, une règle) ou `manual` (slice 005, des
+/// appartenances dans `cull_member`).
 public enum CollectionKind: String, Sendable, Equatable {
     case smart
     case manual
@@ -21,6 +21,13 @@ public enum CollectionError: Error, Equatable {
     case notFound
     /// Mot-clé sans composante utilisable : on ne crée jamais une collection sans règle.
     case emptyRule
+    /// Slice 005 : on n'ajoute de photo qu'à une collection **manuelle** ; une collection
+    /// intelligente ne stocke jamais de photo.
+    case notManual
+    /// Slice 005 : la photo n'existe pas (ou plus) dans le catalogue. Rien n'est écrit.
+    case photoNotFound
+    /// Slice 005 : la photo appartient à une autre bibliothèque que la collection. Rien n'est écrit.
+    case photoInOtherLibrary
 }
 
 // MARK: - Nom
@@ -190,5 +197,49 @@ public struct CollectionSummary: Equatable, Sendable, Identifiable {
     public init(collection: PhotoCollection, photoCount: Int?) {
         self.collection = collection
         self.photoCount = photoCount
+    }
+}
+
+// MARK: - Collections manuelles (slice 005)
+
+/// Résultat de l'ajout d'une photo à une collection manuelle. Une photo déjà membre n'est
+/// pas une erreur : rien ne change, ni la date ni le chemin copié.
+public enum MemberAddResult: Equatable, Sendable {
+    case added
+    case alreadyMember
+}
+
+public enum MemberRemoveResult: Equatable, Sendable {
+    case removed
+    case notAMember
+}
+
+/// Membre introuvable : l'appartenance existe mais la photo n'est plus dans le catalogue
+/// de la bibliothèque. `relativePath` est la copie de contexte écrite à l'ajout : elle sert
+/// **seulement** à le nommer, jamais à le rattacher à un fichier.
+public struct MissingMember: Equatable, Sendable {
+    public let assetID: Int64
+    public let relativePath: String
+
+    public init(assetID: Int64, relativePath: String) {
+        self.assetID = assetID
+        self.relativePath = relativePath
+    }
+}
+
+/// Une collection manuelle, le nombre de ses photos **présentes** (celles que la grille
+/// montre) et ses membres introuvables (conservés, non comptés, oubliables).
+public struct ManualCollectionSummary: Equatable, Sendable, Identifiable {
+    public let collection: PhotoCollection
+    public let presentCount: Int
+    public let missing: [MissingMember]
+
+    public var id: Int64 { collection.id }
+    public var missingCount: Int { missing.count }
+
+    public init(collection: PhotoCollection, presentCount: Int, missing: [MissingMember]) {
+        self.collection = collection
+        self.presentCount = presentCount
+        self.missing = missing
     }
 }

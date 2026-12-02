@@ -1,8 +1,8 @@
 #!/bin/bash
 # Prépare un dossier de démonstration TEMPORAIRE pour essayer les collections
-# intelligentes (slice 004) : 29 photos synthétiques (jamais de vraie image) avec
-# des mots-clés XMP, IPTC et sidecars. L'application l'ouvre ensuite comme
-# n'importe quelle bibliothèque (« Ajouter un dossier »).
+# intelligentes (slice 004) et manuelles (slice 005) : 29 photos synthétiques
+# (jamais de vraie image) avec des mots-clés XMP, IPTC et sidecars. L'application
+# l'ouvre ensuite comme n'importe quelle bibliothèque (« Ajouter un dossier »).
 #
 #   Scripts/demo-library.sh                  crée /tmp/culling-demo-collections
 #   Scripts/demo-library.sh /tmp/mon-essai   crée ce dossier (sous /tmp ou $TMPDIR)
@@ -10,6 +10,20 @@
 #                                            applique UNE fois les modifications d'un
 #                                            « autre outil » au dossier de démonstration
 #                                            (pour voir une collection passer de 8 à 7)
+#   Scripts/demo-library.sh --vanish [dossier]
+#                                            applique UNE fois, au dossier de démonstration,
+#                                            trois changements d'un « autre outil » (pour voir
+#                                            des photos introuvables dans une collection manuelle) :
+#                                              - gothique.tiff est supprimé ;
+#                                              - branche-a.jpg est renommé branche-a-renommee.jpg ;
+#                                              - reunion-commune.jpg est réécrit au même chemin.
+#
+# `--vanish` supprime et renomme UNIQUEMENT ces trois fichiers nommés, et seulement dans un dossier
+# de démonstration créé par ce script : celui-ci y pose, à la création, le marqueur
+# `.culling-demo-fixtures`. Sans ce marqueur, ou avec un autre contenu, ou si le dossier ou l'un des trois
+# fichiers est un lien symbolique, il refuse sans rien changer. Il ne supprime jamais un dossier et
+# n'accepte aucun autre nom de fichier ; les vérifications sont faites ici, puis refaites par le code Swift
+# avant la première écriture (`KeywordFixtures.vanishForMembership`).
 #
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
@@ -31,6 +45,9 @@ die() { echo "demo-library.sh : $*" >&2; exit 1; }
 mode="create"
 if [ "${1:-}" = "--refresh" ]; then
     mode="refresh"
+    shift
+elif [ "${1:-}" = "--vanish" ]; then
+    mode="vanish"
     shift
 fi
 [ "$#" -le 1 ] || die "un seul dossier attendu."
@@ -84,6 +101,28 @@ if [ "$mode" = "create" ]; then
     echo "Dans l'application : « Ajouter un dossier… », choisissez-le, attendez la fin de la lecture des mots-clés,"
     echo "puis Filtrer par mot-clé › Lieux › Architecture (8 photos) › Enregistrer comme collection…"
     echo "Pour voir la collection suivre les fichiers (8 → 7) : Scripts/demo-library.sh --refresh $target puis Actualiser."
+    echo "Pour les collections manuelles : rangez des photos de Lieux › Architecture dans une collection, puis"
+    echo "Scripts/demo-library.sh --vanish $target et Actualiser : trois photos introuvables ou changées."
+elif [ "$mode" = "vanish" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    for name in gothique.tiff branche-a.jpg reunion-commune.jpg; do
+        [ ! -L "$target/$name" ] || die "refus : $name est un lien symbolique. Rien n'a été changé."
+        [ -f "$target/$name" ] || die "refus : $name manque dans \"$target\" (déjà modifié ?). Rien n'a été changé."
+    done
+    cd "$ROOT"
+    if ! out="$(CULLING_VANISH_FIXTURES="$target" swift test --filter "KeywordFixtureExportTests/testVanishFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
 else
     [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
     cd "$ROOT"

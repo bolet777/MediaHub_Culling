@@ -13,8 +13,8 @@ extension Catalog {
         // `library_id` désigne `src_root.id` SANS clé étrangère, comme `cull_decision.asset_id` :
         // une bibliothèque ne peut pas être retirée aujourd'hui, et le sort des collections à ce
         // retrait se décidera avec cette fonction, jamais par une cascade silencieuse.
-        // `kind = 'manual'` est réservé à la slice suivante : SQLite ne sait pas élargir un
-        // `CHECK` sans reconstruire la table. Cette slice n'écrit que `smart`.
+        // `kind = 'manual'` était réservé en 004 (SQLite ne sait pas élargir un `CHECK`
+        // sans reconstruire la table) ; la slice 005 l'écrit (`CatalogMembers.swift`).
         try db.execute(sql: """
             CREATE TABLE cull_collection (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -132,7 +132,7 @@ extension Catalog {
 
     // MARK: - Interne
 
-    private static func nameKeyExists(
+    static func nameKeyExists(
         _ key: String, inLibrary libraryID: Int64, excluding id: Int64?, db: Database
     ) throws -> Bool {
         try Int.fetchOne(db, sql: """
@@ -140,7 +140,7 @@ extension Catalog {
             """, arguments: [libraryID, key, id]) != nil
     }
 
-    private static func fetchCollection(id: Int64, db: Database) throws -> PhotoCollection? {
+    static func fetchCollection(id: Int64, db: Database) throws -> PhotoCollection? {
         try Row.fetchOne(db, sql: "SELECT * FROM cull_collection WHERE id = ?", arguments: [id])
             .flatMap(collection(from:))
     }
@@ -170,7 +170,7 @@ extension Catalog {
         }
     }
 
-    private static func collection(from row: Row) -> PhotoCollection? {
+    static func collection(from row: Row) -> PhotoCollection? {
         guard let kind = CollectionKind(rawValue: row["kind"]) else { return nil }
         let rule: CollectionRule
         if let version: Int = row["rule_version"], let json: String = row["rule_json"] {

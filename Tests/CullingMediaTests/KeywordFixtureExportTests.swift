@@ -14,6 +14,13 @@ import XCTest
 /// export de fixtures intact (fichiers attendus absents, `.mediahub`, déjà modifié).
 ///
 ///     CULLING_MUTATE_FIXTURES=/tmp/culling-refresh-fixtures swift test --filter KeywordFixtureExportTests
+///
+/// Slice 005 : avec `CULLING_VANISH_FIXTURES=<dossier de démonstration>`, supprime, renomme et réécrit
+/// en place trois photos **nommées** (`KeywordFixtures.vanishChanges`), pour l'essai manuel des
+/// collections manuelles. Il n'agit que sur un dossier créé par `Scripts/demo-library.sh` (marqueur) et
+/// refuse tout autre dossier avant d'écrire quoi que ce soit (`VanishFixturesTests`).
+///
+///     CULLING_VANISH_FIXTURES=/tmp/culling-demo-collections swift test --filter KeywordFixtureExportTests
 final class KeywordFixtureExportTests: XCTestCase {
     func testExportFixturesWhenAskedTo() throws {
         guard let path = ProcessInfo.processInfo.environment["CULLING_EXPORT_FIXTURES"], !path.isEmpty else {
@@ -21,6 +28,8 @@ final class KeywordFixtureExportTests: XCTestCase {
         }
         let library = try TemporaryLibrary(emptyFolder: URL(fileURLWithPath: path, isDirectory: true))
         try KeywordFixtures.populate(library)
+        // Marqueur d'un dossier de démonstration : sans lui, `vanishForMembership` refuse le dossier.
+        try KeywordFixtures.writeDemoMarker(in: library)
         print("Fixtures écrites dans \(library.root.path) (\(KeywordFixtures.photoCount) photos)")
     }
 
@@ -32,5 +41,15 @@ final class KeywordFixtureExportTests: XCTestCase {
         try KeywordFixtures.mutateForRefresh(library)
         print("Fixtures modifiées dans \(library.root.path) :")
         KeywordFixtures.refreshMutations.forEach { print(" - \($0)") }
+    }
+
+    func testVanishFixturesWhenAskedTo() throws {
+        guard let path = ProcessInfo.processInfo.environment["CULLING_VANISH_FIXTURES"], !path.isEmpty else {
+            throw XCTSkip("CULLING_VANISH_FIXTURES n'est pas défini : rien n'est supprimé, renommé ni réécrit.")
+        }
+        let library = try TemporaryLibrary(existingFolder: URL(fileURLWithPath: path, isDirectory: true))
+        try KeywordFixtures.vanishForMembership(library)
+        print("Fixtures modifiées dans \(library.root.path) :")
+        KeywordFixtures.vanishChanges.forEach { print(" - \($0)") }
     }
 }

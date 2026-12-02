@@ -98,6 +98,8 @@ struct KeywordFilterBar: View {
 
                 if let collection = model.activeCollection {
                     activeCollection(collection)
+                } else if let manual = model.activeManualCollection {
+                    ManualCollectionBar(model: model, summary: manual)
                 } else if let filter = model.keywordFilter {
                     activeFilter(filter)
                 }
@@ -115,6 +117,9 @@ struct KeywordFilterBar: View {
                 .focusable(false)
                 .accessibilityLabel("Enregistrer le filtre \(model.keywordFilter?.displayText ?? "") comme collection intelligente")
                 .help("Enregistrer ce filtre comme collection intelligente de la bibliothèque")
+            }
+            if let manual = model.activeManualCollection, manual.missingCount > 0 {
+                MissingMembersNotice(model: model, summary: manual)
             }
             if model.keywordFilter != nil, let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -144,7 +149,7 @@ struct KeywordFilterBar: View {
             ))
         }
         .onChange(of: model.activeCollectionID) { old, new in
-            if new != nil, let name = model.activeCollection?.collection.name {
+            if new != nil, let name = model.activeCollection?.collection.name ?? model.activeManualCollection?.collection.name {
                 Self.announce(CollectionText.announcement(
                     name: name, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
                 ))

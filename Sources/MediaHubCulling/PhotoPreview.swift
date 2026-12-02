@@ -88,6 +88,9 @@ private struct PreviewBody: View {
             DecisionPanel(model: model)
 
             Rectangle().fill(Theme.separator).frame(height: 1)
+            CollectionMembershipPanel(model: model)
+
+            Rectangle().fill(Theme.separator).frame(height: 1)
             KeywordPanel(model: model)
 
             if let message {

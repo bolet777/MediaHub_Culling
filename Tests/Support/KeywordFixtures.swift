@@ -362,6 +362,87 @@ public enum KeywordFixtures {
                   to: "architecture-ambigue.jpg", in: library, modified: later)
     }
 
+    // MARK: - Disparitions pour les collections manuelles (slice 005)
+
+    /// Fichier posé **à la création** du dossier de démonstration par `Scripts/demo-library.sh`
+    /// (`testExportFixturesWhenAskedTo`). `vanishForMembership` ne travaille que sur un dossier qui le
+    /// porte : une vraie bibliothèque, un dossier de photos quelconque ou un export ancien n'en ont pas.
+    /// Fichier caché, sans extension d'image : l'application ne le lit pas comme une photo.
+    public static let demoMarkerName = ".culling-demo-fixtures"
+    public static let demoMarkerContent = "culling-demo-fixtures v1 : dossier de démonstration jetable créé par Scripts/demo-library.sh ; photos synthétiques seulement.\n"
+
+    public static func writeDemoMarker(in library: TemporaryLibrary) throws {
+        try Data(demoMarkerContent.utf8).write(to: library.url(demoMarkerName))
+    }
+
+    /// Les trois fichiers **nommés** que `vanishForMembership` touche, tous dans « Lieux › Architecture ».
+    public static let vanishDeleted = "gothique.tiff"
+    public static let vanishRenamedFrom = "branche-a.jpg"
+    public static let vanishRenamedTo = "branche-a-renommee.jpg"
+    public static let vanishRewritten = "reunion-commune.jpg"
+
+    /// Ce que `vanishForMembership` fait, en une phrase par changement (repris par `quickstart.md`).
+    public static let vanishChanges: [String] = [
+        "\(vanishDeleted) : le fichier est supprimé",
+        "\(vanishRenamedFrom) : le fichier est renommé en \(vanishRenamedTo)",
+        "\(vanishRewritten) : l'image est réécrite au même chemin (mêmes mots-clés, autre contenu)",
+    ]
+
+    /// Chemin canonique (`realpath`) : Foundation retire `/private` de `/private/tmp`, ce qui fausserait la comparaison.
+    private static func canonicalPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    /// Dossiers où `vanishForMembership` accepte de travailler : les répertoires temporaires du système.
+    private static func isInsideTemporaryDirectory(_ url: URL) -> Bool {
+        guard let path = canonicalPath(url.path) else { return false }
+        let bases = ["/tmp", "/var/folders", NSTemporaryDirectory()].compactMap(canonicalPath)
+        return bases.contains { path.hasPrefix($0 + "/") }
+    }
+
+    private static func isSymbolicLink(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeSymbolicLink
+    }
+
+    private static func isRegularFile(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
+    }
+
+    /// Simule un autre outil qui **supprime**, **renomme** et **réécrit en place** trois photos nommées
+    /// d'un dossier de démonstration (collections manuelles : photo disparue, renommée, remplacée).
+    ///
+    /// Elle n'agit que sur un dossier de démonstration **reconnu**, créé par le script : elle refuse tout
+    /// autre dossier **avant d'écrire quoi que ce soit** — dossier hors des répertoires temporaires, lien
+    /// symbolique (le dossier ou l'un des trois fichiers), marqueur absent ou différent, `.mediahub`
+    /// présent (signe d'une bibliothèque réelle, même garde que `mutateForRefresh`), fichier attendu manquant ou irrégulier,
+    /// modification déjà appliquée. Elle n'enlève jamais un dossier et ne supprime qu'**un** fichier nommé.
+    public static func vanishForMembership(_ library: TemporaryLibrary) throws {
+        let manager = FileManager.default
+        func refuse(_ reason: String) -> TemporaryLibraryError {
+            TemporaryLibraryError.notAFixtureFolder("\(library.root.path) : \(reason)")
+        }
+        guard !isSymbolicLink(library.root) else { throw refuse("lien symbolique") }
+        guard isInsideTemporaryDirectory(library.root) else { throw refuse("hors des répertoires temporaires") }
+        let marker = library.url(demoMarkerName)
+        guard !isSymbolicLink(marker), isRegularFile(marker),
+              let content = try? String(contentsOf: marker, encoding: .utf8), content == demoMarkerContent
+        else { throw refuse("ce n'est pas un dossier de démonstration créé par le script") }
+        guard !manager.fileExists(atPath: library.url(".mediahub").path) else { throw refuse("bibliothèque, pas une démonstration") }
+        guard !manager.fileExists(atPath: library.url(vanishRenamedTo).path) else { throw refuse("déjà modifié") }
+        for name in [vanishDeleted, vanishRenamedFrom, vanishRewritten] {
+            let url = library.url(name)
+            guard !isSymbolicLink(url) else { throw refuse("\(name) est un lien symbolique") }
+            guard isRegularFile(url) else { throw refuse("\(name) manque ou n'est pas un fichier") }
+        }
+        // Tout est vérifié : seulement alors, trois changements, sur trois noms fixes.
+        try manager.removeItem(at: library.url(vanishDeleted))
+        try manager.moveItem(at: library.url(vanishRenamedFrom), to: library.url(vanishRenamedTo))
+        try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture", "Paris"]), shade: 0.86), to: vanishRewritten, in: library,
+                  modified: Date(timeIntervalSinceNow: 5))
+    }
+
     /// Les photos que le filtre attend pour un mot-clé (`plan.md`, comptes de référence).
     public static let filterExpectations: [(keyword: [String], photos: Set<String>)] = [
         (["Lieux", "Architecture"], [

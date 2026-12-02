@@ -28,6 +28,9 @@ enum CollectionText {
         case .nameTaken: return nameTaken
         case .notFound: return "Cette collection n'existe plus."
         case .emptyRule: return "Aucun mot-clé à enregistrer."
+        case .notManual: return "Cette collection est intelligente : on n'y range pas de photo."
+        case .photoNotFound: return "Cette photo n'existe plus dans la bibliothèque."
+        case .photoInOtherLibrary: return "Cette photo n'est pas de la bibliothèque de la collection."
         }
     }
 
@@ -203,8 +206,12 @@ struct CollectionNameSheet: View {
             if case .rename = draft?.mode { return true }
             return false
         }()
+        let isManual: Bool = {
+            if case .createManual = draft?.mode { return true }
+            return false
+        }()
         VStack(alignment: .leading, spacing: 12) {
-            Text(isRename ? CollectionText.renameTitle : CollectionText.createTitle)
+            Text(isRename ? CollectionText.renameTitle : (isManual ? ManualCollectionText.createTitle : CollectionText.createTitle))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             VStack(alignment: .leading, spacing: 5) {
@@ -287,7 +294,25 @@ struct CollectionDialogs: ViewModifier {
                 Button(CollectionText.delete, role: .destructive) { model.confirmCollectionDeletion() }
                 Button(CollectionText.cancelButton, role: .cancel) { model.cancelCollectionDeletion() }
             } message: {
-                Text(CollectionText.deletionMessage)
+                Text(model.isDeletionPendingForManualCollection
+                     ? ManualCollectionText.deletionMessage : CollectionText.deletionMessage)
             }
+            // Deux confirmations sur la même vue : la seconde est attachée à un support distinct,
+            // sinon SwiftUI n'en présenterait qu'une.
+            .background(
+                Color.clear.confirmationDialog(
+                    ManualCollectionText.forgetTitle(model.activeManualCollection?.missingCount ?? 0),
+                    isPresented: Binding(
+                        get: { model.pendingMissingForgetID != nil },
+                        set: { if !$0 { model.cancelForgetMissingMembers() } }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button(ManualCollectionText.forget, role: .destructive) { model.confirmForgetMissingMembers() }
+                    Button(CollectionText.cancelButton, role: .cancel) { model.cancelForgetMissingMembers() }
+                } message: {
+                    Text(ManualCollectionText.forgetMessage)
+                }
+            )
     }
 }

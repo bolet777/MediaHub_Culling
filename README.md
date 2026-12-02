@@ -3,7 +3,7 @@ Trier et retrouver ses photos, avec une assistance IA facultative
 
 ## Status
 
-Architecture study, Spec Kit working frame, and four slices.
+Architecture study, Spec Kit working frame, and five slices.
 [001-browse-library](specs/001-browse-library/spec.md): choose a folder, browse
 its photos in a grid, preview one, find the library again after a relaunch.
 [002-photo-decisions](specs/002-photo-decisions/spec.md): keep, review or reject a
@@ -33,6 +33,19 @@ delete without losing photos or decisions), kept separate in
 [verification](specs/004-smart-collections/verification.md). The optional refresh trial (8 to 7 photos)
 was **not** done by hand. `Scripts/demo-library.sh`
 prepares a throwaway demo folder under `/tmp`.
+[005-manual-collections](specs/005-manual-collections/spec.md): a photo can be put, one at a time,
+into manual collections of its library (a "Collections" block in the right panel, a "COLLECTIONS" sidebar
+section above the smart ones), shown in one click (exactly its members), removed (the neighbor photo is
+selected), renamed and deleted with a confirmation. A membership moves no file and changes no decision.
+Photos that vanish from the folder stay listed as missing, with their old path, and can be forgotten after
+a confirmation; nothing is matched automatically (a renamed file is a new photo), and a file replaced in
+place keeps its memberships (declared limit). **Closed on 2026-12-01: covered by 486 automated tests
+(3 skipped by design) and by seven manual checks the user performed and passed the same day
+(create and add three photos, keyboard after the menu, open and leave, remove with the neighbor
+selected, persistence after relaunch, rename, delete without losing photos or decisions)**, kept
+separate in [verification](specs/005-manual-collections/verification.md). The optional missing-photo
+scenario was **not** tried by hand. `Scripts/demo-library.sh --vanish`
+changes three named photos of a demo folder it created, to try the missing-photo case.
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

@@ -41,7 +41,8 @@ final class CollectionCatalogTests: XCTestCase {
     private func schema() throws -> [[String]] {
         try store.rawQuery("""
             SELECT name, sql FROM sqlite_master
-            WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%' AND name NOT LIKE '%collection%' ORDER BY name
+            WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%' AND name NOT LIKE '%collection%'
+              AND name NOT LIKE '%member%' ORDER BY name
             """)
     }
 
@@ -52,8 +53,8 @@ final class CollectionCatalogTests: XCTestCase {
     func testMigrationAddsOnlyTheCollectionTableAndLeavesTheEarlierSchemaIdentical() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"],
-                       "une seule table ajoutée")
+        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "cull_member", "src_asset", "src_keyword", "src_meta", "src_root", "src_sidecar", "src_tag"],
+                       "la table de la 004 est cull_collection ; cull_member vient de la 005")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
         let kept = try dump(["cull_decision", "src_asset", "src_root"])

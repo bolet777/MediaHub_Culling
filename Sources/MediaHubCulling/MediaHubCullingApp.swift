@@ -83,12 +83,15 @@ struct CollectionDraft: Equatable {
     enum Mode: Equatable {
         /// Enregistrer le filtre actif : composantes du mot-clé, bibliothèque affichée.
         case create(libraryID: Int64, components: [String])
+        /// Slice 005 : collection **manuelle**, vide, ou avec la photo sélectionnée à l'ouverture
+        /// (capturée ici, comme une décision capture sa photo) : créée et remplie en une transaction.
+        case createManual(libraryID: Int64, addingPhotoID: Int64?)
         case rename(id: Int64)
     }
 
     let mode: Mode
     var name: String
-    /// « Mot-clé : Lieux › Architecture » (création) ; vide pour un renommage.
+    /// « Mot-clé : Lieux › Architecture » (création d'une intelligente) ; vide sinon.
     let ruleText: String
     var message: String?
 }
@@ -140,6 +143,16 @@ final class AppModel: ObservableObject {
     /// barre latérale (ou vient de la créer). Un filtre ordinaire (liste des mots-clés) la
     /// laisse à `nil`. Toute autre façon de changer ou de retirer le filtre l'efface.
     @Published private(set) var activeCollectionID: Int64?
+    /// Collections **manuelles** de la bibliothèque affichée (slice 005) : nombre de photos
+    /// présentes (exact, jamais provisoire) et membres introuvables, lus dans le catalogue.
+    @Published private(set) var manualCollections: [ManualCollectionSummary] = []
+    /// Photos présentes de la collection **manuelle** affichée : la portée de la grille.
+    /// Non nil **seulement** quand la collection active est manuelle ; alors `keywordFilter == nil`.
+    @Published private(set) var memberPhotoIDs: Set<Int64>?
+    /// Collections manuelles qui contiennent la photo sélectionnée (jamais celles d'une autre photo).
+    @Published private(set) var membershipCollectionIDs: Set<Int64> = []
+    /// Oubli des membres introuvables en attente de confirmation (identifiant de la collection).
+    @Published private(set) var pendingMissingForgetID: Int64?
     /// Feuille de nom ouverte (création ou renommage), `nil` sinon.
     @Published private(set) var collectionDraft: CollectionDraft?
     /// Suppression en attente de confirmation, `nil` sinon. Rien n'est supprimé avant.
@@ -151,7 +164,12 @@ final class AppModel: ObservableObject {
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
     @Published var selectedPhotoID: Int64? {
-        didSet { if oldValue != selectedPhotoID { selectionChangedForKeywords() } }
+        didSet {
+            if oldValue != selectedPhotoID {
+                selectionChangedForKeywords()
+                selectionChangedForMembership()
+            }
+        }
     }
     @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
@@ -211,6 +229,10 @@ final class AppModel: ObservableObject {
     private var limitsSubscription: CatalogSubscription?
     private var keywordListSubscription: CatalogSubscription?
     private var collectionSubscription: CatalogSubscription?
+    private var manualCollectionSubscription: CatalogSubscription?
+    private var memberSubscription: CatalogSubscription?
+    private var membershipSubscription: CatalogSubscription?
+    private var membershipPhotoID: Int64?
     /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
     private var filteredPhotoIDs: Set<Int64> = []
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
@@ -272,7 +294,8 @@ final class AppModel: ObservableObject {
     /// Même règle tant qu'une feuille de nom ou une confirmation de suppression est
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     func requestGridFocus() {
-        guard !isKeywordListOpen, collectionDraft == nil, pendingCollectionDeletion == nil else { return }
+        guard !isKeywordListOpen, collectionDraft == nil, pendingCollectionDeletion == nil,
+              pendingMissingForgetID == nil else { return }
         gridFocusToken &+= 1
     }
 
@@ -419,6 +442,16 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.collections = summaries
         }
+        // Collections manuelles de CETTE bibliothèque : liste, nombres et introuvables en une observation.
+        manualCollectionSubscription = catalog.observeManualCollections(inLibrary: libraryID) { [weak self] summaries in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.manualCollections = summaries
+            // Collection active supprimée ailleurs : on ne reste pas sur une portée sans collection.
+            if self.memberPhotoIDs != nil, let id = self.activeCollectionID,
+               !summaries.contains(where: { $0.id == id }) {
+                self.leaveActiveScope()
+            }
+        }
         // Les décisions se lisent sur les photos de la bibliothèque, quel que
         // soit son état : une bibliothèque absente garde ses décisions lisibles.
         decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
@@ -460,7 +493,13 @@ final class AppModel: ObservableObject {
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
     private func recomputeDisplayedPhotos() {
-        displayedPhotos = keywordFilter == nil ? photos : photos.filter { filteredPhotoIDs.contains($0.id) }
+        if keywordFilter != nil {
+            displayedPhotos = photos.filter { filteredPhotoIDs.contains($0.id) }
+        } else if let members = memberPhotoIDs {
+            displayedPhotos = photos.filter { members.contains($0.id) }
+        } else {
+            displayedPhotos = photos
+        }
         if let id = selectedPhotoID, !displayedPhotos.contains(where: { $0.id == id }) {
             selectedPhotoID = nil
         }
@@ -501,6 +540,9 @@ final class AppModel: ObservableObject {
             keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
             return false
         }
+        // Vue exclusive : un filtre ou une collection intelligente remplace une collection manuelle.
+        memberSubscription = nil
+        memberPhotoIDs = nil
         filterSubscription = nil
         keywordFilter = filter
         filteredPhotoIDs = Set(ids)
@@ -522,11 +564,25 @@ final class AppModel: ObservableObject {
     /// conservée (sa photo est visible). Une collection active n'est plus active
     /// (elle n'est pas modifiée).
     func clearKeywordFilter() {
+        // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
+        // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
+        guard keywordFilter != nil || memberPhotoIDs != nil else {
+            activeCollectionID = nil
+            return
+        }
+        leaveActiveScope()
+    }
+
+    /// Quitte la portée de la grille, quelle qu'elle soit (filtre, collection intelligente ou
+    /// manuelle) : la bibliothèque entière revient, en **une seule** recomputation, la
+    /// sélection est conservée si sa photo y est (elle y est).
+    private func leaveActiveScope() {
         activeCollectionID = nil
-        guard keywordFilter != nil else { return }
         filterSubscription = nil
         keywordFilter = nil
         filteredPhotoIDs = []
+        memberSubscription = nil
+        memberPhotoIDs = nil
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
@@ -586,15 +642,29 @@ final class AppModel: ObservableObject {
 
     private func resetCollectionState() {
         collectionSubscription = nil
+        manualCollectionSubscription = nil
+        memberSubscription = nil
+        membershipSubscription = nil
+        membershipPhotoID = nil
         collections = []
+        manualCollections = []
+        memberPhotoIDs = nil
+        membershipCollectionIDs = []
         activeCollectionID = nil
         collectionDraft = nil
         pendingCollectionDeletion = nil
+        pendingMissingForgetID = nil
     }
 
-    /// La collection sélectionnée, telle que la barre latérale la montre.
+    /// La collection **intelligente** sélectionnée, telle que la barre latérale la montre.
     var activeCollection: CollectionSummary? {
         activeCollectionID.flatMap { id in collections.first { $0.id == id } }
+    }
+
+    /// La collection **manuelle** affichée (slice 005). Au plus une des deux collections actives existe.
+    var activeManualCollection: ManualCollectionSummary? {
+        guard memberPhotoIDs != nil else { return nil }
+        return activeCollectionID.flatMap { id in manualCollections.first { $0.id == id } }
     }
 
     /// Les nombres de la barre latérale peuvent encore changer : photos à trouver ou à lire.
@@ -614,9 +684,9 @@ final class AppModel: ObservableObject {
     /// Relit la liste et les nombres tout de suite après une écriture : l'interface n'attend
     /// pas l'observation pour montrer la collection créée, renommée ou supprimée.
     private func refreshCollectionsNow() {
-        guard let catalog, let libraryID = selectedLibraryID,
-              let summaries = try? catalog.collectionSummaries(inLibrary: libraryID) else { return }
-        collections = summaries
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        if let summaries = try? catalog.collectionSummaries(inLibrary: libraryID) { collections = summaries }
+        if let manual = try? catalog.manualCollectionSummaries(inLibrary: libraryID) { manualCollections = manual }
     }
 
     /// Ouvre la feuille de création : nom proposé (dernier composant du chemin), règle rappelée.
@@ -632,7 +702,7 @@ final class AppModel: ObservableObject {
 
     /// Ouvre la feuille de renommage, nom actuel pré-rempli.
     func beginRenamingCollection(id: Int64) {
-        guard collectionDraft == nil, let collection = collections.first(where: { $0.id == id })?.collection else { return }
+        guard collectionDraft == nil, let collection = knownCollection(id: id) else { return }
         collectionDraft = CollectionDraft(mode: .rename(id: id), name: collection.name, ruleText: "", message: nil)
     }
 
@@ -668,6 +738,16 @@ final class AppModel: ObservableObject {
                 refreshCollectionsNow()
                 // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
                 if keywordFilter?.pathKey == created.rule.pathKey { activeCollectionID = created.id }
+            case let .createManual(libraryID, photoID):
+                guard libraryID == selectedLibraryID else {
+                    collectionDraft = nil
+                    return
+                }
+                // Créée **et** remplie en une transaction ; elle n'est pas affichée d'office.
+                try catalog.createManualCollection(libraryID: libraryID, name: draft.name, addingPhotoID: photoID)
+                collectionDraft = nil
+                refreshCollectionsNow()
+                refreshMembershipNow()
             case let .rename(id):
                 try catalog.renameCollection(id: id, to: draft.name)
                 collectionDraft = nil
@@ -685,13 +765,19 @@ final class AppModel: ObservableObject {
                 collectionDraft = nil
                 keywordError = "La collection n'a pas pu être enregistrée : aucun mot-clé à enregistrer."
                 requestGridFocus()
+            case .photoNotFound, .photoInOtherLibrary, .notManual:
+                // Rien n'a été créé : la photo a disparu entre l'ouverture de la feuille et la validation.
+                collectionDraft = nil
+                keywordError = "La collection n'a pas été créée : \(CollectionText.message(for: error)) Rien n'a été créé."
+                refreshCollectionsNow()
+                requestGridFocus()
             case .emptyName, .nameTooLong, .nameTaken:
                 collectionDraft?.message = CollectionText.message(for: error)
             }
         } catch {
             collectionDraft = nil
             switch draft.mode {
-            case .create:
+            case .create, .createManual:
                 keywordError = "La collection n'a pas pu être enregistrée : \(error.localizedDescription) Rien n'a été créé ; vos photos et vos décisions ne sont pas touchées."
             case .rename:
                 keywordError = "La collection n'a pas pu être renommée : \(error.localizedDescription) Son nom n'a pas changé."
@@ -719,7 +805,7 @@ final class AppModel: ObservableObject {
 
     /// Demande la suppression : une confirmation s'affiche, rien n'est supprimé avant.
     func requestCollectionDeletion(id: Int64) {
-        guard let collection = collections.first(where: { $0.id == id })?.collection else { return }
+        guard let collection = knownCollection(id: id) else { return }
         pendingCollectionDeletion = collection
     }
 
@@ -744,6 +830,189 @@ final class AppModel: ObservableObject {
             return
         }
         if activeCollectionID == collection.id { clearKeywordFilter() }
+        refreshCollectionsNow()
+        requestGridFocus()
+    }
+
+    // MARK: - Collections manuelles (slice 005)
+
+    /// La collection (intelligente ou manuelle) de cet identifiant : les identifiants viennent
+    /// de la même table, sans collision.
+    private func knownCollection(id: Int64) -> PhotoCollection? {
+        collections.first(where: { $0.id == id })?.collection
+            ?? manualCollections.first(where: { $0.id == id })?.collection
+    }
+
+    /// La suppression demandée vise une collection manuelle (texte de confirmation).
+    var isDeletionPendingForManualCollection: Bool {
+        guard let id = pendingCollectionDeletion?.id else { return false }
+        return manualCollections.contains { $0.id == id }
+    }
+
+    /// Collections manuelles proposées dans le menu d'ajout : celles de la bibliothèque affichée,
+    /// par nom. Jamais une collection intelligente.
+    var manualCollectionChoices: [ManualCollectionSummary] { manualCollections }
+
+    /// Collections manuelles qui contiennent la photo sélectionnée, par nom.
+    var selectedPhotoCollections: [ManualCollectionSummary] {
+        manualCollections.filter { membershipCollectionIDs.contains($0.id) }
+    }
+
+    /// Relit les collections qui contiennent la photo sélectionnée : seulement celles de CETTE
+    /// photo, jamais celles de la sélection précédente.
+    private func selectionChangedForMembership() {
+        membershipSubscription = nil
+        membershipCollectionIDs = []
+        membershipPhotoID = nil
+        guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
+        membershipCollectionIDs = Set((try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID)) ?? [])
+        membershipPhotoID = photoID
+        membershipSubscription = catalog.observeCollectionIDs(containingPhoto: photoID, inLibrary: libraryID) { [weak self] ids in
+            guard let self, self.selectedPhotoID == photoID, self.selectedLibraryID == libraryID else { return }
+            self.membershipCollectionIDs = Set(ids)
+        }
+    }
+
+    /// Relit tout de suite, après une écriture : l'interface n'attend pas l'observation.
+    private func refreshMembershipNow() {
+        guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
+        if let ids = try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID) {
+            membershipCollectionIDs = Set(ids)
+        }
+    }
+
+    /// Relit les photos de la collection manuelle affichée et recalcule la grille.
+    private func refreshMemberScopeNow() {
+        guard let catalog, memberPhotoIDs != nil, let id = activeCollectionID,
+              let ids = try? catalog.photoIDs(inCollection: id) else { return }
+        memberPhotoIDs = Set(ids)
+        recomputeDisplayedPhotos()
+    }
+
+    /// « + » de la section et « Nouvelle collection… » du menu d'ajout : ouvre la feuille de nom.
+    /// Avec `addingSelectedPhoto`, la photo sélectionnée **à cet instant** est capturée : la collection
+    /// sera créée et la contiendra, en une transaction. Sans nom proposé : le champ est vide.
+    func beginCreatingManualCollection(addingSelectedPhoto: Bool) {
+        guard catalog != nil, let libraryID = selectedLibraryID, collectionDraft == nil else { return }
+        let photoID = addingSelectedPhoto ? selectedPhotoID : nil
+        if addingSelectedPhoto, photoID == nil { return }
+        collectionDraft = CollectionDraft(
+            mode: .createManual(libraryID: libraryID, addingPhotoID: photoID), name: "", ruleText: "", message: nil
+        )
+    }
+
+    /// Affiche une collection manuelle : la grille montre exactement ses photos présentes, dans l'ordre
+    /// de la bibliothèque. **Vue exclusive** : le filtre ou la collection intelligente affichés sont remplacés.
+    func selectManualCollection(id: Int64) {
+        guard let catalog, let libraryID = selectedLibraryID,
+              manualCollections.contains(where: { $0.id == id }) else { return }
+        let ids: [Int64]
+        do {
+            ids = try catalog.photoIDs(inCollection: id)
+        } catch {
+            // Pas de vue à moitié appliquée : la grille reste telle quelle.
+            keywordError = "La collection n'a pas pu être affichée : \(error.localizedDescription)"
+            return
+        }
+        filterSubscription = nil
+        keywordFilter = nil
+        filteredPhotoIDs = []
+        memberSubscription = nil
+        memberPhotoIDs = Set(ids)
+        activeCollectionID = id
+        recomputeDisplayedPhotos()
+        memberSubscription = catalog.observeMemberPhotoIDs(inCollection: id) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.activeCollectionID == id else { return }
+            let updated = Set(ids)
+            guard updated != self.memberPhotoIDs else { return }
+            self.memberPhotoIDs = updated
+            self.recomputeDisplayedPhotos()
+        }
+        closeKeywordList()
+        requestGridFocus()
+    }
+
+    /// Ajoute la photo sélectionnée **au moment de l'appel** à la collection : une photo, aucun doublon,
+    /// ni fichier ni décision touchés. La sélection et la vue ne changent pas ; le clavier reste à la grille.
+    func addSelectedPhoto(toCollection collectionID: Int64) {
+        guard let catalog, let photoID = selectedPhotoID else { return }
+        defer { requestGridFocus() }
+        do {
+            try catalog.addPhoto(photoID, toCollection: collectionID)
+            refreshCollectionsNow()
+            refreshMembershipNow()
+        } catch let error as CollectionError {
+            refreshCollectionsNow()
+            keywordError = "La photo n'a pas pu être ajoutée à la collection : \(CollectionText.message(for: error)) Rien n'a été modifié."
+        } catch {
+            keywordError = "La photo n'a pas pu être ajoutée à la collection : \(error.localizedDescription) Rien n'a été modifié."
+        }
+    }
+
+    /// Retire la photo sélectionnée de la collection : l'appartenance seulement, ni fichier, ni décision, ni
+    /// mots-clés, ni autre collection. Si la collection est **affichée**, la sélection passe à la voisine
+    /// (suivante, sinon précédente, sinon aucune) et le clavier revient à la grille ; l'option d'avance
+    /// après décision ne s'applique pas. Depuis une autre vue, la sélection ne change pas.
+    func removeSelectedPhoto(fromCollection collectionID: Int64) {
+        guard let catalog, let photoID = selectedPhotoID else { return }
+        defer { requestGridFocus() }
+        let inActiveView = memberPhotoIDs != nil && activeCollectionID == collectionID
+        // La voisine se calcule AVANT l'écriture, sur la grille telle que la personne la voit.
+        let neighbor = inActiveView ? neighborID(of: photoID) : nil
+        let result: MemberRemoveResult
+        do {
+            result = try catalog.removePhoto(photoID, fromCollection: collectionID)
+        } catch let error as CollectionError {
+            refreshCollectionsNow()
+            keywordError = "La photo n'a pas pu être retirée de la collection : \(CollectionText.message(for: error)) Rien n'a été modifié."
+            return
+        } catch {
+            keywordError = "La photo n'a pas pu être retirée de la collection : \(error.localizedDescription) Rien n'a été modifié."
+            return
+        }
+        if inActiveView, result == .removed { selectedPhotoID = neighbor }
+        refreshCollectionsNow()
+        refreshMembershipNow()
+        if inActiveView { refreshMemberScopeNow() }
+    }
+
+    /// « Retirer de la collection » de la barre : la photo sélectionnée, de la collection affichée.
+    func removeSelectedPhotoFromActiveCollection() {
+        guard memberPhotoIDs != nil, let id = activeCollectionID, selectedPhotoID != nil else { return }
+        removeSelectedPhoto(fromCollection: id)
+    }
+
+    /// Photo suivante de la grille affichée, à défaut la précédente, à défaut aucune.
+    private func neighborID(of id: Int64) -> Int64? {
+        guard let index = displayedPhotos.firstIndex(where: { $0.id == id }) else { return nil }
+        if index + 1 < displayedPhotos.count { return displayedPhotos[index + 1].id }
+        if index > 0 { return displayedPhotos[index - 1].id }
+        return nil
+    }
+
+    /// « Oublier » : demande la confirmation ; rien n'est supprimé avant.
+    func requestForgetMissingMembers() {
+        guard let manual = activeManualCollection, manual.missingCount > 0 else { return }
+        pendingMissingForgetID = manual.id
+    }
+
+    func cancelForgetMissingMembers() {
+        guard pendingMissingForgetID != nil else { return }
+        pendingMissingForgetID = nil
+        requestGridFocus()
+    }
+
+    /// Oublie les membres introuvables de la collection, et eux seuls.
+    func confirmForgetMissingMembers() {
+        guard let catalog, let id = pendingMissingForgetID else { return }
+        pendingMissingForgetID = nil
+        do {
+            try catalog.forgetMissingMembers(inCollection: id)
+        } catch CollectionError.notFound {
+            // Déjà supprimée : le résultat voulu est atteint.
+        } catch {
+            keywordError = "Les photos introuvables n'ont pas pu être oubliées : \(error.localizedDescription) Elles sont conservées."
+        }
         refreshCollectionsNow()
         requestGridFocus()
     }
@@ -944,6 +1213,9 @@ final class AppModel: ObservableObject {
         limitsSubscription = nil
         keywordListSubscription = nil
         collectionSubscription = nil
+        manualCollectionSubscription = nil
+        memberSubscription = nil
+        membershipSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

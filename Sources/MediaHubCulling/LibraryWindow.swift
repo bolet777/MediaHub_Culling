@@ -109,6 +109,7 @@ private struct SidebarView: View {
                         }
                     }
                     if model.selectedLibrary != nil, model.fatalError == nil {
+                        ManualCollectionSection(model: model)
                         CollectionSection(model: model)
                     }
                 }
@@ -320,6 +321,19 @@ private struct LibraryContent: View {
             VStack(spacing: 14) {
                 MessageView(symbol: "tag.slash", title: KeywordFilterText.noResult, detail: nil)
                 Button("Retirer le filtre") { model.clearKeywordFilter() }
+                    .buttonStyle(QuietButtonStyle())
+                    .focusable(false)
+                    .padding(.bottom, 40)
+            }
+        } else if model.displayedPhotos.isEmpty, let manual = model.activeManualCollection {
+            // Collection manuelle sans photo présente : la barre reste, rien n'est supprimé d'office.
+            VStack(spacing: 14) {
+                MessageView(
+                    symbol: "rectangle.stack",
+                    title: manual.missingCount > 0 ? ManualCollectionText.onlyMissingTitle : ManualCollectionText.emptyCollectionTitle,
+                    detail: manual.missingCount > 0 ? nil : ManualCollectionText.emptyCollectionDetail
+                )
+                Button(CollectionText.leave) { model.leaveCollection() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)
