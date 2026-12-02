@@ -21,6 +21,21 @@ public enum KeywordWriteResult: Sendable, Equatable {
     case stale
 }
 
+/// Issue d'un lot de lectures rangé par `Catalog.writeKeywordReads` (`contracts/ecritures-par-lots.md`, § 2).
+/// Une photo n'est comptée que si elle apparaît dans les résultats d'une issue **validée**.
+public enum KeywordBatchOutcome: Sendable {
+    /// Toutes les photos ont été traitées et la transaction est validée. `results[i]` correspond à `reads[i]`.
+    case validated(results: [KeywordWriteResult])
+    /// L'écriture de la photo `photoID` a échoué ; son point de sauvegarde est annulé. Les photos qui la précèdent
+    /// (`validated`) sont validées avec le lot, les suivantes ne sont pas traitées.
+    case photoFailed(validated: [KeywordWriteResult], photoID: Int64, error: Error)
+    /// Le moteur a annulé toute la transaction : aucune photo du lot n'est écrite ni comptée.
+    case batchFailed(Error)
+    /// Toutes les photos ont été écrites dans la transaction, mais la validation a échoué : aucune photo du lot
+    /// n'est écrite ni comptée, les résultats calculés sont jetés.
+    case commitFailed(Error)
+}
+
 extension Catalog {
     // MARK: - Migration v3
 
@@ -82,8 +97,72 @@ extension Catalog {
     /// `src_meta.read_at` de la photo est postérieur à `read.readAt` (l'instant où
     /// la lecture de la photo a commencé), rien n'est écrit et le résultat est
     /// `.stale`. La comparaison et l'écriture sont dans la même transaction.
+    ///
+    /// L'indexeur range plusieurs photos par transaction avec `writeKeywordReads` :
+    /// une photo y garde son point de sauvegarde, donc la même garantie « entière
+    /// ou pas du tout » (`specs/012-large-library-performance/contracts/ecritures-par-lots.md`, § 6).
     @discardableResult
     public func writeKeywordRead(_ read: PhotoKeywordRead, forPhoto photoID: Int64) throws -> KeywordWriteResult {
+        try pool.write { db in try Self.storeKeywordRead(read, photoID: photoID, db: db) }
+    }
+
+    /// Range plusieurs lectures dans **une seule transaction**, chaque photo dans **son propre point de sauvegarde** :
+    /// une photo est écrite entièrement ou pas du tout, et une photo en échec n'emporte pas celles qui la précèdent.
+    /// Voir `KeywordBatchOutcome` pour les quatre issues. Un lot vide n'ouvre aucune transaction.
+    ///
+    /// Les lectures sont traitées **dans l'ordre** ; au premier échec d'une photo le lot s'arrête (les suivantes
+    /// ne sont pas traitées). N'écrit jamais `cull_decision` ni `cull_member`.
+    public func writeKeywordReads(_ reads: [(read: PhotoKeywordRead, photoID: Int64)]) -> KeywordBatchOutcome {
+        guard !reads.isEmpty else { return .validated(results: []) }
+        let progress = BatchProgress()
+        do {
+            try pool.write { db in
+                for item in reads {
+                    // Une annulation d'office du moteur (`RAISE(ROLLBACK)`, disque plein) a fermé la transaction.
+                    guard db.isInsideTransaction else { throw TransactionEnded(underlying: nil) }
+                    var written: KeywordWriteResult?
+                    do {
+                        try db.inSavepoint {
+                            written = try Self.storeKeywordRead(item.read, photoID: item.photoID, db: db)
+                            return .commit
+                        }
+                    } catch {
+                        // Transaction annulée en entier : la photo en échec n'est pas la seule perdante.
+                        if !db.isInsideTransaction { throw TransactionEnded(underlying: error) }
+                        progress.failure = (item.photoID, error)
+                        break
+                    }
+                    if let written { progress.results.append(written) }
+                }
+                progress.closureCompleted = true
+            }
+        } catch {
+            if progress.closureCompleted { return .commitFailed(error) }
+            if let ended = error as? TransactionEnded { return .batchFailed(ended.underlying ?? error) }
+            return .batchFailed(error)
+        }
+        if let failure = progress.failure {
+            return .photoFailed(validated: progress.results, photoID: failure.photoID, error: failure.error)
+        }
+        return .validated(results: progress.results)
+    }
+
+    /// État du lot en cours (seul le fil du `write` y touche, avant le retour de `pool.write`).
+    private final class BatchProgress: @unchecked Sendable {
+        var results: [KeywordWriteResult] = []
+        var failure: (photoID: Int64, error: Error)?
+        var closureCompleted = false
+    }
+
+    /// La transaction du lot n'existe plus (annulation d'office du moteur).
+    private struct TransactionEnded: Error {
+        var underlying: Error?
+    }
+
+    /// Corps de l'écriture d'**une** photo, à exécuter dans une transaction (ou un point de sauvegarde) ouverte :
+    /// validation de la lecture, consolidation, comparaison avec la lecture existante, remplacement des lignes.
+    /// Une lecture incohérente lève avant toute écriture de cette photo.
+    static func storeKeywordRead(_ read: PhotoKeywordRead, photoID: Int64, db: Database) throws -> KeywordWriteResult {
         if read.keywords.contains(where: { $0.container == .image }), read.imageStatus != .read {
             throw KeywordCatalogError.invalidRead("valeurs d'une image non lue")
         }
@@ -102,61 +181,59 @@ extension Catalog {
         case (false, false): source = "none"
         }
 
-        return try pool.write { db in
-            guard try Int.fetchOne(
-                db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]
-            ) != nil else { return .photoNotFound }
+        guard try Int.fetchOne(
+            db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]
+        ) != nil else { return .photoNotFound }
 
-            if let existing = try Double.fetchOne(
-                db, sql: "SELECT read_at FROM src_meta WHERE asset_id = ?", arguments: [photoID]
-            ), existing > read.readAt.timeIntervalSince1970 {
-                return .stale
-            }
-
-            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag"] {
-                try db.execute(sql: "DELETE FROM \(table) WHERE asset_id = ?", arguments: [photoID])
-            }
-            try db.execute(sql: """
-                INSERT INTO src_meta (asset_id, image_size, image_mtime, image_status, source, anomalies, iptc_unread, read_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, arguments: [
-                    photoID, read.imageSize, read.imageMTime, read.imageStatus.rawValue,
-                    source, consolidation.anomalies, (read.imageStatus == .read && read.iptcNotRead) ? 1 : 0,
-                    read.readAt.timeIntervalSince1970,
-                ])
-            for sidecar in read.sidecars {
-                try db.execute(sql: """
-                    INSERT INTO src_sidecar (asset_id, rel_path, naming, size, mtime, state)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """, arguments: [
-                        photoID, PathNormalization.nfc(sidecar.relativePath), sidecar.naming.rawValue,
-                        sidecar.size, sidecar.mtime, sidecar.state.rawValue,
-                    ])
-            }
-            for keyword in read.keywords
-            where !keyword.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                try db.execute(sql: """
-                    INSERT OR REPLACE INTO src_keyword (asset_id, container, field, ord, raw_value)
-                    VALUES (?, ?, ?, ?, ?)
-                    """, arguments: [
-                        photoID, keyword.container.rawValue, keyword.field.rawValue, keyword.ord, keyword.value,
-                    ])
-            }
-            for tag in consolidation.tags {
-                try db.execute(sql: """
-                    INSERT INTO src_tag (asset_id, path_key, display_path, depth, assigned, in_image, in_sidecar)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, arguments: [
-                        photoID, tag.pathKey,
-                        tag.components.joined(separator: KeywordNormalization.componentSeparator),
-                        tag.depth, tag.assigned ? 1 : 0,
-                        tag.sources.contains(.image) ? 1 : 0, tag.sources.contains(.sidecar) ? 1 : 0,
-                    ])
-            }
-            // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
-            try Self.writePeople(read, photoID: photoID, db: db)
-            return .written
+        if let existing = try Double.fetchOne(
+            db, sql: "SELECT read_at FROM src_meta WHERE asset_id = ?", arguments: [photoID]
+        ), existing > read.readAt.timeIntervalSince1970 {
+            return .stale
         }
+
+        for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag"] {
+            try db.execute(sql: "DELETE FROM \(table) WHERE asset_id = ?", arguments: [photoID])
+        }
+        try db.execute(sql: """
+            INSERT INTO src_meta (asset_id, image_size, image_mtime, image_status, source, anomalies, iptc_unread, read_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, arguments: [
+                photoID, read.imageSize, read.imageMTime, read.imageStatus.rawValue,
+                source, consolidation.anomalies, (read.imageStatus == .read && read.iptcNotRead) ? 1 : 0,
+                read.readAt.timeIntervalSince1970,
+            ])
+        for sidecar in read.sidecars {
+            try db.execute(sql: """
+                INSERT INTO src_sidecar (asset_id, rel_path, naming, size, mtime, state)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, arguments: [
+                    photoID, PathNormalization.nfc(sidecar.relativePath), sidecar.naming.rawValue,
+                    sidecar.size, sidecar.mtime, sidecar.state.rawValue,
+                ])
+        }
+        for keyword in read.keywords
+        where !keyword.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            try db.execute(sql: """
+                INSERT OR REPLACE INTO src_keyword (asset_id, container, field, ord, raw_value)
+                VALUES (?, ?, ?, ?, ?)
+                """, arguments: [
+                    photoID, keyword.container.rawValue, keyword.field.rawValue, keyword.ord, keyword.value,
+                ])
+        }
+        for tag in consolidation.tags {
+            try db.execute(sql: """
+                INSERT INTO src_tag (asset_id, path_key, display_path, depth, assigned, in_image, in_sidecar)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [
+                    photoID, tag.pathKey,
+                    tag.components.joined(separator: KeywordNormalization.componentSeparator),
+                    tag.depth, tag.assigned ? 1 : 0,
+                    tag.sources.contains(.image) ? 1 : 0, tag.sources.contains(.sidecar) ? 1 : 0,
+                ])
+        }
+        // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
+        try Self.writePeople(read, photoID: photoID, db: db)
+        return .written
     }
 
     /// Efface l'index des mots-clés d'une bibliothèque (reconstruction, FR-029).

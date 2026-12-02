@@ -105,6 +105,15 @@
 # Mêmes garde-fous que `--viewer` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien symbolique,
 # vérifications refaites par le code Swift avant la première écriture). Rien d'autre n'est supprimé.
 #
+# Slice 012 (grandes bibliothèques) :
+#   Scripts/demo-library.sh --performance [dossier] [nombre]
+#                                            crée /tmp/culling-demo-performance (ou ce dossier) : `nombre` très petites
+#                                            images synthétiques (5 000 par défaut, 50 000 au plus) rangées en AAAA/MM,
+#                                            et un sidecar XMP avec un mot-clé toutes les 100 photos. Dans l'application :
+#                                            « Ajouter un dossier… », puis changez de vue, ouvrez une collection, actualisez.
+# Mêmes garde-fous que `--years` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien symbolique).
+# Le script ne supprime rien ; il ne fait que créer.
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -125,6 +134,9 @@ DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
 DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
 DEFAULT_COMPARE_TARGET="/tmp/culling-demo-compare"
 DEFAULT_SELECTION_TARGET="/tmp/culling-demo-selection"
+DEFAULT_PERFORMANCE_TARGET="/tmp/culling-demo-performance"
+DEFAULT_PERFORMANCE_COUNT=5000
+MAXIMUM_PERFORMANCE_COUNT=50000
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -171,8 +183,27 @@ elif [ "${1:-}" = "--selection" ]; then
 elif [ "${1:-}" = "--selection-move" ]; then
     mode="selection-move"
     shift
+elif [ "${1:-}" = "--performance" ]; then
+    mode="performance"
+    shift
 fi
 step=""
+performance_count="$DEFAULT_PERFORMANCE_COUNT"
+if [ "$mode" = "performance" ]; then
+    [ "$#" -le 2 ] || die "usage : --performance [dossier] [nombre]"
+    if [ "$#" -ge 1 ]; then
+        last="${@: -1}"
+        case "$last" in
+            ""|*[!0-9]*) ;;
+            *) performance_count="$last"; if [ "$#" -eq 2 ]; then set -- "$1"; else set --; fi ;;
+        esac
+    fi
+    case "$performance_count" in
+        ""|*[!0-9]*) die "le nombre de photos doit être un entier positif." ;;
+    esac
+    [ "$performance_count" -ge 1 ] && [ "$performance_count" -le "$MAXIMUM_PERFORMANCE_COUNT" ] \
+        || die "refus : le nombre de photos doit être compris entre 1 et $MAXIMUM_PERFORMANCE_COUNT."
+fi
 if [ "$mode" = "selection-move" ]; then
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --selection-move [dossier] disparition"
     step="${@: -1}"
@@ -218,6 +249,7 @@ case "$mode" in
     viewer|viewer-move) default="$DEFAULT_VIEWER_TARGET" ;;
     compare|compare-move) default="$DEFAULT_COMPARE_TARGET" ;;
     selection|selection-move) default="$DEFAULT_SELECTION_TARGET" ;;
+    performance) default="$DEFAULT_PERFORMANCE_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -248,7 +280,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ] || [ "$mode" = "performance" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -259,6 +291,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     echo "Création de la démonstration dans $target …"
     if [ "$mode" = "people" ]; then
         if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "performance" ]; then
+        if ! out="$(CULLING_EXPORT_PERFORMANCE="$target" CULLING_PERFORMANCE_COUNT="$performance_count" swift test --filter "PerformanceFixtureExportTests/testExportPerformanceFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -295,6 +332,12 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     [ -n "$(ls -A "$target" 2>/dev/null)" ] || die "la démonstration n'a pas été créée."
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
+    if [ "$mode" = "performance" ]; then
+        echo "Démonstration prête : $target ($count fichiers, dont $performance_count photos et leurs sidecars)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture,"
+        echo "puis changez de vue (mot-clé, période, collection) et actualisez (⌘R). Voir specs/012-large-library-performance/quickstart.md."
+        exit 0
+    fi
     if [ "$mode" = "selection" ]; then
         echo "Démonstration prête : $target ($count fichiers)."
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."

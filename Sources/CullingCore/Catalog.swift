@@ -450,13 +450,16 @@ public final class Catalog: @unchecked Sendable {
         return CatalogSubscription(cancellable)
     }
 
+    /// Photos de la bibliothèque affichée. Une valeur n'est publiée que si elle **diffère** de la précédente
+    /// (`Photo` est `Equatable` sur tous ses champs) : une redécouverte qui ne change rien n'oblige pas la liste
+    /// affichée à se recalculer (slice 012). La première valeur est toujours publiée, y compris une liste vide.
     public func observePhotos(
         inLibrary libraryId: Int64,
         onChange: @escaping @MainActor ([Photo]) -> Void
     ) -> CatalogSubscription {
-        let observation = ValueObservation.tracking { db in
-            try Self.fetchPhotos(libraryId: libraryId, db: db)
-        }
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchPhotos(libraryId: libraryId, db: db) }
+            .removeDuplicates()
         let cancellable = observation.start(
             in: pool, scheduling: .async(onQueue: .main),
             onError: { _ in },

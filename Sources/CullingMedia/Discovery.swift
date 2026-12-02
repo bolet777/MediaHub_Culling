@@ -37,9 +37,19 @@ public struct SidecarFile: Sendable, Equatable {
 /// (`contracts/parcours-bibliotheque.md`). Lecture seule : rien n'est écrit
 /// dans le dossier de photos. Elle énumère aussi les sidecars `.xmp`, sans les
 /// compter comme photos (slice 003).
+///
+/// Les photos sont écrites par lots **croissants** (slice 012) : le premier lot compte `batchSize` photos (les premières
+/// apparaissent vite), puis la taille double après chaque lot validé jusqu'à `maximumBatchSize`. Un lot = une transaction
+/// du catalogue, tout ou rien ; `found` n'augmente qu'après la validation d'un lot.
 public struct LibraryDiscovery: Sendable {
+    /// Plafond de la taille d'un lot de découverte (point de départ de la slice 012, réglé par la mesure M-D).
+    public static let defaultMaximumBatchSize = 500
+
     public let catalog: Catalog
+    /// Taille du **premier** lot d'écriture.
     public let batchSize: Int
+    /// Plafond de la taille des lots suivants ; inférieur à `batchSize`, il vaut `batchSize`.
+    public let maximumBatchSize: Int
     /// Ce que la découverte apprend de chaque fichier sans le lire (slice 008).
     public let observer: any FileObserving
     /// Geste explicite « Retirer quand même » : ne pas appliquer l'heuristique du dossier suspect. Les
@@ -49,10 +59,12 @@ public struct LibraryDiscovery: Sendable {
     public init(
         catalog: Catalog, batchSize: Int = 20,
         observer: any FileObserving = SystemFileObserver(),
-        bypassesSuspectFolderGuard: Bool = false
+        bypassesSuspectFolderGuard: Bool = false,
+        maximumBatchSize: Int = LibraryDiscovery.defaultMaximumBatchSize
     ) {
         self.catalog = catalog
         self.batchSize = max(1, batchSize)
+        self.maximumBatchSize = max(self.batchSize, maximumBatchSize)
         self.observer = observer
         self.bypassesSuspectFolderGuard = bypassesSuspectFolderGuard
     }
@@ -137,6 +149,7 @@ public struct LibraryDiscovery: Sendable {
         var seen = Set<String>()
         var pending: [DiscoveredPhoto] = []
         var found = 0
+        var batchesWritten = 0
 
         // Slice 008 : identité de la racine relevée à CHAQUE découverte ; photos connues avant le parcours
         // (les lots du parcours en ajoutent), pour l'heuristique du dossier suspect.
@@ -151,6 +164,7 @@ public struct LibraryDiscovery: Sendable {
                 pending, inLibrary: library.id, observations: pendingObservations
             )
             found += pending.count
+            batchesWritten += 1
             pending.removeAll(keepingCapacity: true)
             pendingObservations.removeAll(keepingCapacity: true)
             progress(found)
@@ -190,7 +204,8 @@ public struct LibraryDiscovery: Sendable {
                     modifiedAt: values.contentModificationDate ?? Date(timeIntervalSince1970: 0),
                     state: ImageDecoder.isReadable(url) ? .present : .unreadable
                 ))
-                if pending.count >= batchSize { try flush() }
+                let nextBatchSize = DiscoveryBatchSchedule.size(at: batchesWritten, first: batchSize, maximum: maximumBatchSize)
+                if pending.count >= nextBatchSize { try flush() }
             }
             if Task.isCancelled { return .cancelled(found: found) }
             try flush()

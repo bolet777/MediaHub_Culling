@@ -39,9 +39,10 @@ final class KeywordIndexingTests: XCTestCase {
     @discardableResult
     private func index(
         sidecars: [SidecarFile], retry: Bool = false, reader: KeywordMetadataReading = MetadataReader(),
+        policy: IndexerBatchPolicy = .standard,
         progress: @escaping @Sendable (Int, Int) -> Void = { _, _ in }
     ) async -> KeywordIndexOutcome {
-        await KeywordIndexer(catalog: store.catalog, reader: reader)
+        await KeywordIndexer(catalog: store.catalog, reader: reader, policy: policy)
             .run(library: library, root: folder.root, sidecarFiles: sidecars, retryUnreadable: retry, progress: progress)
     }
 
@@ -245,7 +246,10 @@ final class KeywordIndexingTests: XCTestCase {
     func testCancellationLeavesWholePhotosOnlyAndTheNextRunFinishes() async throws {
         let sidecars = await discover()
         let reader = CancellingReader(after: 5)
-        let outcome = await Task { await index(sidecars: sidecars, reader: reader) }.value
+        // Slice 012 : avec la politique standard, les photos lues et non rangées sont abandonnées à l'annulation
+        // (`KeywordBatchIndexingTests`). Ici, un lot d'une photo garde la règle d'origine, assertions inchangées.
+        let perPhoto = IndexerBatchPolicy(batchSize: 1, maximumWriteDelay: 0)
+        let outcome = await Task { await index(sidecars: sidecars, reader: reader, policy: perPhoto) }.value
         guard case let .cancelled(read) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(read, 4, "la photo en cours de lecture au moment de l'arrêt n'est pas écrite")
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM src_meta"), [["4"]])

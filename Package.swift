@@ -33,7 +33,11 @@ let package = Package(
         // Comportement de l'application : clavier de la grille, aperçu, focus.
         .testTarget(
             name: "MediaHubCullingTests",
-            dependencies: ["MediaHubCulling", "CullingMedia", "CullingCore", "CullingTestSupport"]
+            dependencies: [
+                "MediaHubCulling", "CullingMedia", "CullingCore", "CullingTestSupport",
+                // Slice 012 : observateur de transactions du harnais de mesure.
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
         ),
         .testTarget(
             name: "CullingMediaTests",

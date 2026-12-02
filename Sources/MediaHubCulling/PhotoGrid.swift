@@ -432,10 +432,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             photos = newPhotos
             collectionView.reloadData()
         } else {
-            if photos != newPhotos { update(to: newPhotos) }
+            let reloaded = photos != newPhotos && update(to: newPhotos)
             // L'accès au dossier vient de s'ouvrir ou de se fermer : les
             // cellules doivent refaire leur demande de vignette.
-            if rootChanged { collectionView.reloadData() }
+            if rootChanged, !reloaded { collectionView.reloadData() }
             refreshDecisionBadges(from: previousDecisions)
         }
         reflect(selection ?? SelectionState.single(selectedID), reveal: true)
@@ -462,37 +462,40 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         }
     }
 
-    /// Met la grille à jour par différence : les cellules conservées ne
-    /// clignotent pas pendant que la découverte ajoute des photos.
-    private func update(to newPhotos: [Photo]) {
-        let old = photos
-        let difference = newPhotos.map(\.id).difference(from: old.map(\.id))
-        var removals: Set<IndexPath> = []
-        var insertions: Set<IndexPath> = []
-        for change in difference {
-            switch change {
-            case let .remove(offset, _, _): removals.insert(IndexPath(item: offset, section: 0))
-            case let .insert(offset, _, _): insertions.insert(IndexPath(item: offset, section: 0))
-            }
-        }
-        if !difference.isEmpty {
-            collectionView.performBatchUpdates {
-                photos = newPhotos
-                collectionView.deleteItems(at: removals)
-                collectionView.insertItems(at: insertions)
-            }
-        } else {
+    /// Au-delà de ce nombre de cellules à retirer ou à insérer, on recharge toute la grille plutôt que de les
+    /// traiter une à une (slice 012 ; point de départ, à régler par la mesure M-A).
+    static let maximumIndividualCellChanges = 2_000
+
+    /// Met la grille à jour d'après `GridUpdatePlan` : les cellules conservées ne clignotent pas pendant que la
+    /// découverte ajoute des photos ; un changement d'ordre ou trop important recharge tout. Renvoie `true` si la
+    /// grille a été **entièrement rechargée** (ce qui efface la sélection d'`NSCollectionView` ; `apply` la repose).
+    @discardableResult
+    private func update(to newPhotos: [Photo]) -> Bool {
+        let plan = GridUpdatePlan.make(old: photos, new: newPhotos, maximumIndividual: Self.maximumIndividualCellChanges)
+        switch plan {
+        case .unchanged:
             photos = newPhotos
-        }
-        // Même identifiant, état différent (illisible, indisponible, revenue).
-        let oldByID = Dictionary(uniqueKeysWithValues: old.map { ($0.id, $0) })
-        var changed: Set<IndexPath> = []
-        for (index, photo) in newPhotos.enumerated() {
-            if let previous = oldByID[photo.id], previous != photo {
-                changed.insert(IndexPath(item: index, section: 0))
+            return false
+        case .reload:
+            photos = newPhotos
+            collectionView.reloadData()
+            return true
+        case let .cells(removals, insertions, reloads):
+            if !removals.isEmpty || !insertions.isEmpty {
+                let removedPaths = Set(removals.map { IndexPath(item: $0, section: 0) })
+                let insertedPaths = Set(insertions.map { IndexPath(item: $0, section: 0) })
+                collectionView.performBatchUpdates {
+                    photos = newPhotos
+                    collectionView.deleteItems(at: removedPaths)
+                    collectionView.insertItems(at: insertedPaths)
+                }
+            } else {
+                photos = newPhotos
             }
+            // Même identifiant, état différent (illisible, indisponible, revenue).
+            if !reloads.isEmpty { collectionView.reloadItems(at: Set(reloads.map { IndexPath(item: $0, section: 0) })) }
+            return false
         }
-        if !changed.isEmpty { collectionView.reloadItems(at: changed) }
     }
 
     // MARK: Sélection

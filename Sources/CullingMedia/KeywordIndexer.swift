@@ -14,7 +14,7 @@ public enum KeywordIndexOutcome: Sendable, Equatable {
 
 /// Seconde phase de lecture, après la découverte et hors de l'acteur principal.
 public protocol KeywordIndexing: Sendable {
-    /// `progress(done, total)` : photos lues sur photos à lire.
+    /// `progress(done, total)` : photos dont l'issue est définitive (rangées ou écartées) sur photos à lire.
     func run(
         library: Bibliotheque,
         root: URL,
@@ -24,21 +24,33 @@ public protocol KeywordIndexing: Sendable {
     ) async -> KeywordIndexOutcome
 }
 
-/// Lit les mots-clés des photos d'une bibliothèque `online` et les range, une
-/// photo par transaction (`contracts/lecture-mots-cles.md`, section 9). Ne
-/// relit que les photos dont l'image ou le sidecar ont changé. Lecture seule sur
-/// le dossier de photos.
+/// Lit les mots-clés des photos d'une bibliothèque `online` et les range **par lots** : une transaction par lot,
+/// un point de sauvegarde par photo (slice 012 ; `specs/012-large-library-performance/contracts/ecritures-par-lots.md`,
+/// § 4 et 6). Une photo est donc toujours écrite entièrement ou pas du tout ; ce qui n'est pas encore rangé quand la
+/// lecture est annulée est **abandonné** (relu à la passe suivante). Ne relit que les photos dont l'image ou le
+/// sidecar ont changé. Lecture seule sur le dossier de photos.
+///
+/// Quand ranger ? Voir `IndexerBatchPolicy` : lot plein, délai dépassé ou fin de lecture, **vérifiés uniquement après
+/// qu'une photo a été lue** (pas de minuterie : le délai n'est pas une garantie de cadence).
 public struct KeywordIndexer: KeywordIndexing {
     public let catalog: Catalog
     public let reader: KeywordMetadataReading
-    public let batchSize: Int
+    public let policy: IndexerBatchPolicy
+    private let clock: @Sendable () -> Date
 
-    public init(catalog: Catalog, reader: KeywordMetadataReading = MetadataReader(), batchSize: Int = 20) {
+    public init(
+        catalog: Catalog, reader: KeywordMetadataReading = MetadataReader(),
+        policy: IndexerBatchPolicy = .standard, clock: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.catalog = catalog
         self.reader = reader
-        self.batchSize = max(1, batchSize)
+        self.policy = policy
+        self.clock = clock
     }
 
+    /// `progress(done, total)` : photos dont l'issue est **définitive** (écritures validées, y compris celles qui n'ont
+    /// rien écrit parce qu'une lecture plus récente existait, et photos écartées parce que le fichier a disparu).
+    /// Une photo lue dont le lot n'est pas validé n'est **pas** comptée.
     public func run(
         library: Bibliotheque,
         root: URL,
@@ -62,34 +74,58 @@ public struct KeywordIndexer: KeywordIndexing {
         var done = 0
         var failed = 0
         var notReread = 0
+        var settled = 0
+        var waiting: [(read: PhotoKeywordRead, photoID: Int64)] = []
+        var lastWrite = clock()
         progress(0, pending.count)
-        for (index, photo) in pending.enumerated() {
+
+        /// Range le lot en attente. `nil` : la lecture continue ; sinon, l'issue qui la termine.
+        func store(readFinished: Bool) -> KeywordIndexOutcome? {
+            guard !waiting.isEmpty else { return nil }
+            // Aucune transaction ne commence après une annulation constatée : le lot en attente est abandonné.
+            if Task.isCancelled { return .cancelled(read: done) }
+            let batch = waiting
+            waiting = []
+            func count(_ results: [KeywordWriteResult]) {
+                for (index, result) in results.enumerated() where result == .written {
+                    done += 1
+                    let read = batch[index].read
+                    if read.imageStatus == .unreadable || read.sidecars.contains(where: { $0.state == .unreadable }) { failed += 1 }
+                }
+                settled += results.count
+            }
+            switch catalog.writeKeywordReads(batch) {
+            case let .validated(results):
+                count(results)
+                progress(settled, pending.count)
+                lastWrite = clock()
+                return nil
+            case let .photoFailed(validated, _, error):
+                count(validated)
+                progress(settled, pending.count)
+                return .catalogFailed(read: done, message: String(describing: error))
+            case let .batchFailed(error), let .commitFailed(error):
+                return .catalogFailed(read: done, message: String(describing: error))
+            }
+        }
+
+        for photo in pending {
             if Task.isCancelled { return .cancelled(read: done) }
             // Rien n'est écrit tant que la photo n'est pas lue en entier.
             guard let read = readPhoto(photo, root: root, observations: observations[photo.id] ?? []) else {
                 // Le fichier a disparu depuis la découverte : la découverte suivante s'en charge.
                 // Compté, pour que l'actualisation dise que ces photos n'ont pas été relues.
                 notReread += 1
-                progress(index + 1, pending.count)
+                settled += 1
+                progress(settled, pending.count)
                 continue
             }
-            if Task.isCancelled { return .cancelled(read: done) }
-            do {
-                switch try catalog.writeKeywordRead(read, forPhoto: photo.id) {
-                case .written:
-                    done += 1
-                    if read.imageStatus == .unreadable || read.sidecars.contains(where: { $0.state == .unreadable }) { failed += 1 }
-                case .photoNotFound:
-                    break
-                case .stale:
-                    // Une lecture plus récente de cette photo est déjà rangée : on ne l'écrase pas.
-                    break
-                }
-            } catch {
-                return .catalogFailed(read: done, message: String(describing: error))
-            }
-            progress(index + 1, pending.count)
+            waiting.append((read: read, photoID: photo.id))
+            if policy.shouldWrite(
+                waiting: waiting.count, elapsedSinceLastWrite: clock().timeIntervalSince(lastWrite), readFinished: false
+            ), let ended = store(readFinished: false) { return ended }
         }
+        if let ended = store(readFinished: true) { return ended }
         return .completed(read: done, failedPhotos: failed, notReread: notReread)
     }
 
