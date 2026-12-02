@@ -102,6 +102,8 @@ struct KeywordFilterBar: View {
                     ManualCollectionBar(model: model, summary: manual)
                 } else if let person = model.activePerson {
                     PersonBar(model: model, person: person)
+                } else if let period = model.activePeriod {
+                    PeriodBar(model: model, selection: period)
                 } else if let filter = model.keywordFilter {
                     activeFilter(filter)
                 }
@@ -155,7 +157,7 @@ struct KeywordFilterBar: View {
                 Self.announce(CollectionText.announcement(
                     name: name, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
                 ))
-            } else if new == nil, old != nil, model.keywordFilter == nil {
+            } else if new == nil, old != nil, model.keywordFilter == nil, model.activePeriod == nil {
                 Self.announce(CollectionText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
@@ -164,8 +166,15 @@ struct KeywordFilterBar: View {
                 Self.announce(PeopleText.announcement(
                     name: person.displayName, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
                 ))
-            } else if new == nil, old != nil, model.keywordFilter == nil, model.activeCollectionID == nil {
+            } else if new == nil, old != nil, model.keywordFilter == nil, model.activeCollectionID == nil, model.activePeriod == nil {
                 Self.announce(PeopleText.leftAnnouncement(total: model.libraryPhotoCount))
+            }
+        }
+        .onChange(of: model.activePeriod) { old, new in
+            if let new {
+                Self.announce(PeriodText.announcement(new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
+            } else if old != nil, model.keywordFilter == nil, model.activeCollectionID == nil, model.activePerson == nil {
+                Self.announce(PeriodText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
     }

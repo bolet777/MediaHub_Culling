@@ -176,6 +176,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var isPeopleListExpanded = false
     /// Vue d'une personne : **exclusive** (ni filtre, ni collection). `nil` : aucune.
     @Published private(set) var activePerson: ActivePerson?
+    /// Arbre des périodes (slice 007) : classement par **dossiers** de `photos`, reconstruit à chaque
+    /// émission de `photos` (en mémoire : aucune requête, aucun fichier lu).
+    @Published private(set) var periodIndex: PeriodIndex = .empty
+    /// Vue d'une période : **exclusive** (ni filtre, ni collection, ni personne). `nil` : aucune.
+    @Published private(set) var activePeriod: PeriodSelection?
+    /// Années dépliées dans l'arbre ; en mémoire, remises à zéro au changement de bibliothèque, jamais enregistrées.
+    @Published private(set) var expandedYears: Set<Int> = []
+    /// Tout l'arbre est replié sous la ligne de la bibliothèque (chevron de la ligne).
+    @Published private(set) var isPeriodTreeCollapsed = false
     /// Décisions des photos de la bibliothèque affichée, telles que le
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
@@ -448,6 +457,8 @@ final class AppModel: ObservableObject {
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
             resetKeywordFilterState()
+            expandedYears = []
+            isPeriodTreeCollapsed = false
             keywordFreshness = .current
         }
         scope?.cancelAll()
@@ -465,6 +476,7 @@ final class AppModel: ObservableObject {
         peopleLimitsSubscription = nil
         selectedPhotoID = nil
         photos = []
+        periodIndex = .empty
         displayedPhotos = []
         photosLoaded = false
         decisions = [:]
@@ -473,6 +485,7 @@ final class AppModel: ObservableObject {
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.photos = photos
+            self.rebuildPeriodIndex()
             self.photosLoaded = true
             // Recalcule la grille et vide la sélection si sa photo n'y est plus.
             self.recomputeDisplayedPhotos()
@@ -552,14 +565,17 @@ final class AppModel: ObservableObject {
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
     private func recomputeDisplayedPhotos() {
-        if keywordFilter != nil {
-            displayedPhotos = photos.filter { filteredPhotoIDs.contains($0.id) }
-        } else if let members = memberPhotoIDs {
-            displayedPhotos = photos.filter { members.contains($0.id) }
-        } else if activePerson != nil {
-            displayedPhotos = photos.filter { personPhotoIDs.contains($0.id) }
-        } else {
+        switch currentScope {
+        case .library:
             displayedPhotos = photos
+        case let .keyword(_, ids, _):
+            displayedPhotos = photos.filter { ids.contains($0.id) }
+        case let .manualCollection(_, members):
+            displayedPhotos = photos.filter { members.contains($0.id) }
+        case let .person(_, ids):
+            displayedPhotos = photos.filter { ids.contains($0.id) }
+        case let .period(selection):
+            displayedPhotos = periodIndex.photos(in: selection, of: photos)
         }
         if let id = selectedPhotoID, !displayedPhotos.contains(where: { $0.id == id }) {
             selectedPhotoID = nil
@@ -584,13 +600,13 @@ final class AppModel: ObservableObject {
     /// Un filtre choisi ainsi (liste des mots-clés, bloc de la photo) est un filtre
     /// **ordinaire** : il remplace une collection active, qui n'est pas modifiée.
     func applyKeywordFilter(pathKey: String, components: [String]) {
-        if applyFilter(pathKey: pathKey, components: components) { activeCollectionID = nil }
+        applyFilter(pathKey: pathKey, components: components, collectionID: nil)
     }
 
     /// Le filtre lui-même, partagé avec les collections (une collection **applique** son
     /// filtre : même code, même observation). `false` : rien n'a changé.
     @discardableResult
-    private func applyFilter(pathKey: String, components: [String]) -> Bool {
+    private func applyFilter(pathKey: String, components: [String], collectionID: Int64?) -> Bool {
         guard let catalog, let libraryID = selectedLibraryID else { return false }
         let filter = KeywordFilter(pathKey: pathKey, components: components)
         let ids: [Int64]
@@ -601,14 +617,8 @@ final class AppModel: ObservableObject {
             keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
             return false
         }
-        // Vue exclusive : un filtre ou une collection intelligente remplace une collection manuelle.
-        memberSubscription = nil
-        memberPhotoIDs = nil
-        clearPersonScope()
-        filterSubscription = nil
-        keywordFilter = filter
-        filteredPhotoIDs = Set(ids)
-        recomputeDisplayedPhotos()
+        // Vue exclusive : un filtre ou une collection intelligente remplace toute autre vue.
+        replaceScope(with: .keyword(filter, ids: Set(ids), collectionID: collectionID))
         // Le filtre reste exact pendant que la lecture ou une actualisation avance.
         filterSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
             guard let self, self.selectedLibraryID == libraryID, self.keywordFilter == filter else { return }
@@ -618,7 +628,6 @@ final class AppModel: ObservableObject {
             self.recomputeDisplayedPhotos()
         }
         closeKeywordList()
-        requestGridFocus()
         return true
     }
 
@@ -628,7 +637,7 @@ final class AppModel: ObservableObject {
     func clearKeywordFilter() {
         // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
         // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
-        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil else {
+        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil || activePeriod != nil else {
             activeCollectionID = nil
             return
         }
@@ -636,38 +645,82 @@ final class AppModel: ObservableObject {
     }
 
     /// Quitte la portée de la grille, quelle qu'elle soit (filtre, collection intelligente ou
-    /// manuelle) : la bibliothèque entière revient, en **une seule** recomputation, la
+    /// manuelle, personne) : la bibliothèque entière revient, en **une seule** recomputation, la
     /// sélection est conservée si sa photo y est (elle y est).
     private func leaveActiveScope() {
-        activeCollectionID = nil
+        replaceScope(with: .library)
+    }
+
+    /// La vue active, relue dans les propriétés publiées : **une seule source de vérité**, que seul
+    /// `replaceScope(with:)` remplace d'une vue à l'autre et que les observations tiennent à jour.
+    private var currentScope: ViewScope {
+        if let filter = keywordFilter {
+            return .keyword(filter, ids: filteredPhotoIDs, collectionID: activeCollectionID)
+        }
+        if let members = memberPhotoIDs, let id = activeCollectionID {
+            return .manualCollection(id: id, memberIDs: members)
+        }
+        if let person = activePerson {
+            return .person(person, ids: personPhotoIDs)
+        }
+        if let selection = activePeriod {
+            return .period(selection)
+        }
+        return .library
+    }
+
+    /// Remet à zéro **tout** l'état de vue : observations annulées, filtre, collection, membres, personne.
+    /// Ne recalcule pas la grille (l'appelant le fait, en une fois). Partagé par `replaceScope` et par le
+    /// changement de bibliothèque.
+    private func clearScopeState() {
         filterSubscription = nil
+        memberSubscription = nil
+        personSubscription = nil
         keywordFilter = nil
         filteredPhotoIDs = []
-        memberSubscription = nil
         memberPhotoIDs = nil
-        clearPersonScope()
+        activePerson = nil
+        personPhotoIDs = []
+        activePeriod = nil
+        activeCollectionID = nil
+    }
+
+    /// **Le** point de passage de toute entrée et de toute sortie d'une vue (slice 007) : annule les
+    /// observations de la vue précédente, remet l'état à zéro, installe celui de la nouvelle vue, recalcule
+    /// la grille **une fois** (la sélection reste si sa photo y est), rend le clavier à la grille.
+    ///
+    /// Les appelants gardent à leur charge la préparation qui peut échouer (avant l'appel : en cas d'échec rien
+    /// n'est changé) et l'installation de l'observation de la nouvelle vue (après l'appel).
+    private func replaceScope(with scope: ViewScope) {
+        clearScopeState()
+        switch scope {
+        case .library:
+            break
+        case let .keyword(filter, ids, collectionID):
+            keywordFilter = filter
+            filteredPhotoIDs = ids
+            activeCollectionID = collectionID
+        case let .manualCollection(id, members):
+            memberPhotoIDs = members
+            activeCollectionID = id
+        case let .person(person, ids):
+            activePerson = person
+            personPhotoIDs = ids
+        case let .period(selection):
+            activePeriod = selection
+        }
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
-    /// Retire la vue d'une personne (sans recalculer la grille : l'appelant le fait, en une fois).
-    private func clearPersonScope() {
-        personSubscription = nil
-        activePerson = nil
-        personPhotoIDs = []
-    }
-
     /// Retire filtre, liste, recherche et limites : changement de bibliothèque.
     private func resetKeywordFilterState() {
-        clearPersonScope()
+        clearScopeState()
         peopleSubscription = nil
         peopleLimitsSubscription = nil
         people = []
         peopleReadLimits = PeopleReadLimits()
         isPeopleListExpanded = false
-        filterSubscription = nil
-        keywordFilter = nil
-        filteredPhotoIDs = []
         keywordReadLimits = KeywordReadLimits()
         keywordListSubscription = nil
         isKeywordListOpen = false
@@ -719,14 +772,12 @@ final class AppModel: ObservableObject {
     private func resetCollectionState() {
         collectionSubscription = nil
         manualCollectionSubscription = nil
-        memberSubscription = nil
         membershipSubscription = nil
         membershipPhotoID = nil
         collections = []
         manualCollections = []
-        memberPhotoIDs = nil
         membershipCollectionIDs = []
-        activeCollectionID = nil
+        clearScopeState()
         collectionDraft = nil
         pendingCollectionDeletion = nil
         pendingMissingForgetID = nil
@@ -869,13 +920,13 @@ final class AppModel: ObservableObject {
         guard let summary = collections.first(where: { $0.id == id }),
               case let .keyword(components) = summary.collection.rule,
               let pathKey = summary.collection.rule.pathKey else { return }
-        if applyFilter(pathKey: pathKey, components: components) { activeCollectionID = id }
+        applyFilter(pathKey: pathKey, components: components, collectionID: id)
     }
 
     /// Quitte la collection : toute la bibliothèque, sélection conservée si sa photo y est.
     /// Sans collection active (un simple filtre, par exemple), ne fait rien.
     func leaveCollection() {
-        guard activeCollectionID != nil || activePerson != nil else { return }
+        guard activeCollectionID != nil || activePerson != nil || activePeriod != nil else { return }
         clearKeywordFilter()
     }
 
@@ -990,14 +1041,7 @@ final class AppModel: ObservableObject {
             keywordError = "La collection n'a pas pu être affichée : \(error.localizedDescription)"
             return
         }
-        filterSubscription = nil
-        keywordFilter = nil
-        filteredPhotoIDs = []
-        clearPersonScope()
-        memberSubscription = nil
-        memberPhotoIDs = Set(ids)
-        activeCollectionID = id
-        recomputeDisplayedPhotos()
+        replaceScope(with: .manualCollection(id: id, memberIDs: Set(ids)))
         memberSubscription = catalog.observeMemberPhotoIDs(inCollection: id) { [weak self] ids in
             guard let self, self.selectedLibraryID == libraryID, self.activeCollectionID == id else { return }
             let updated = Set(ids)
@@ -1006,7 +1050,6 @@ final class AppModel: ObservableObject {
             self.recomputeDisplayedPhotos()
         }
         closeKeywordList()
-        requestGridFocus()
     }
 
     /// Ajoute la photo sélectionnée **au moment de l'appel** à la collection : une photo, aucun doublon,
@@ -1133,16 +1176,8 @@ final class AppModel: ObservableObject {
             keywordError = "La personne n'a pas pu être affichée : \(error.localizedDescription)"
             return
         }
-        filterSubscription = nil
-        keywordFilter = nil
-        filteredPhotoIDs = []
-        memberSubscription = nil
-        memberPhotoIDs = nil
-        activeCollectionID = nil
-        personSubscription = nil
-        activePerson = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
-        personPhotoIDs = Set(ids)
-        recomputeDisplayedPhotos()
+        let person = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
+        replaceScope(with: .person(person, ids: Set(ids)))
         // La vue reste exacte pendant que la lecture ou une actualisation avance.
         personSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withPerson: nameKey) { [weak self] ids in
             guard let self, self.selectedLibraryID == libraryID, self.activePerson?.nameKey == nameKey else { return }
@@ -1152,7 +1187,6 @@ final class AppModel: ObservableObject {
             self.recomputeDisplayedPhotos()
         }
         closeKeywordList()
-        requestGridFocus()
     }
 
     /// « Quitter la personne » : toute la bibliothèque, sélection conservée si sa photo y est (elle y est).
@@ -1160,6 +1194,57 @@ final class AppModel: ObservableObject {
     func leavePerson() {
         guard activePerson != nil else { return }
         leaveActiveScope()
+    }
+
+    // MARK: - Périodes (slice 007)
+
+    /// L'arbre existe : une année au moins est reconnue dans les dossiers de la bibliothèque affichée.
+    var hasPeriodTree: Bool { selectedLibraryID != nil && periodIndex.hasRecognizedYear }
+
+    /// Les nombres de l'arbre peuvent encore changer : photos à trouver ou à lire.
+    var arePeriodCountsProvisional: Bool { areCollectionCountsProvisional }
+
+    func isYearExpanded(_ year: Int) -> Bool { expandedYears.contains(year) }
+
+    /// Reconstruit l'arbre depuis `photos`. Une année qui n'a plus de photo sort des années dépliées.
+    private func rebuildPeriodIndex() {
+        let index = PeriodIndex.build(from: photos)
+        periodIndex = index
+        let present = Set(index.years.map(\.year))
+        if !expandedYears.isSubset(of: present) { expandedYears.formIntersection(present) }
+    }
+
+    /// Affiche une période : la grille montre exactement les photos de son nombre. **Vue exclusive** : le
+    /// filtre, la collection (intelligente ou manuelle) ou la personne affichés sont remplacés. Aucune requête,
+    /// aucun fichier lu, rien d'écrit. La même période déjà affichée : aucun effet. L'année est dépliée.
+    func selectPeriod(_ selection: PeriodSelection) {
+        guard selectedLibraryID != nil, activePeriod != selection else { return }
+        replaceScope(with: .period(selection))
+        switch selection {
+        case let .year(year), let .yearWithoutMonth(year), let .month(year, _):
+            expandedYears.insert(year)
+            isPeriodTreeCollapsed = false
+        case .outside:
+            isPeriodTreeCollapsed = false
+        }
+        closeKeywordList()
+    }
+
+    /// « Toute la bibliothèque » : quitte la période, sélection conservée si sa photo y est (elle y est).
+    /// Sans période affichée, ne fait rien.
+    func leavePeriod() {
+        guard activePeriod != nil else { return }
+        leaveActiveScope()
+    }
+
+    /// Chevron d'une année : plie ou déplie ses mois. Ne choisit pas de période, ne déplace pas le clavier.
+    func toggleYear(_ year: Int) {
+        if expandedYears.contains(year) { expandedYears.remove(year) } else { expandedYears.insert(year) }
+    }
+
+    /// Chevron de la ligne de la bibliothèque : plie ou déplie tout l'arbre. Ne change pas la vue.
+    func togglePeriodTree() {
+        isPeriodTreeCollapsed.toggle()
     }
 
     // MARK: - Décisions

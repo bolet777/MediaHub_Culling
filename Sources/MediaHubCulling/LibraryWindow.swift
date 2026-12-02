@@ -93,20 +93,33 @@ private struct SidebarView: View {
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(model.libraries) { library in
+                        let showsTree = library.id == model.selectedLibraryID && model.hasPeriodTree
+                        let count = model.photoCounts[library.id] ?? 0
                         SidebarRow(
                             library: library,
-                            count: model.photoCounts[library.id] ?? 0,
-                            // Une collection sélectionnée prend la surbrillance : jamais deux lignes.
+                            count: count,
+                            // Une collection, une personne ou une période sélectionnée prend la surbrillance :
+                            // jamais deux lignes.
                             isSelected: library.id == model.selectedLibraryID && model.activeCollectionID == nil
-                                && model.activePerson == nil
+                                && model.activePerson == nil && model.activePeriod == nil,
+                            tree: showsTree
+                                ? SidebarRow.Tree(
+                                    collapsed: model.isPeriodTreeCollapsed,
+                                    provisional: model.arePeriodCountsProvisional,
+                                    toggle: { model.togglePeriodTree() }
+                                )
+                                : nil
                         ) {
-                            // Cliquer la bibliothèque déjà affichée quitte la collection ou la personne
-                            // actives (sans effet sur un simple filtre) ; une autre bibliothèque s'affiche.
+                            // Cliquer la bibliothèque déjà affichée quitte la collection, la personne ou la
+                            // période actives (sans effet sur un simple filtre) ; une autre bibliothèque s'affiche.
                             if library.id == model.selectedLibraryID {
                                 model.leaveCollection()
                             } else {
                                 model.select(libraryID: library.id)
                             }
+                        }
+                        if showsTree, !model.isPeriodTreeCollapsed {
+                            PeriodTreeView(model: model, fromCatalog: library.state != .online)
                         }
                     }
                     if model.selectedLibrary != nil, model.fatalError == nil {
@@ -147,9 +160,37 @@ private struct SidebarRow: View {
     let library: Bibliotheque
     let count: Int
     let isSelected: Bool
+    /// Arbre des périodes de cette bibliothèque (slice 007) : un chevron à gauche de la ligne, zone de clic
+    /// distincte du texte. `nil` : pas d'arbre, la ligne est celle d'avant.
+    var tree: Tree?
     let action: () -> Void
 
+    struct Tree {
+        let collapsed: Bool
+        let provisional: Bool
+        let toggle: () -> Void
+    }
+
     var body: some View {
+        HStack(spacing: 0) {
+            if let tree {
+                Button(action: tree.toggle) {
+                    Image(systemName: tree.collapsed ? "chevron.right" : "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 16, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityLabel(PeriodText.libraryChevronLabel(collapsed: tree.collapsed))
+                .help(PeriodText.libraryChevronLabel(collapsed: tree.collapsed) + ". " + PeriodText.treeHelp)
+            }
+            row
+        }
+    }
+
+    private var row: some View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: symbol)
@@ -183,6 +224,9 @@ private struct SidebarRow: View {
         }
         .buttonStyle(.plain)
         .help(library.lastPath)
+        .modifier(TreeLabel(label: tree.map {
+            PeriodText.libraryLabel(name: library.name, count: count, collapsed: $0.collapsed, provisional: $0.provisional)
+        }))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
@@ -191,6 +235,19 @@ private struct SidebarRow: View {
         case .online: return "folder"
         case .missing: return "externaldrive.badge.xmark"
         case .inaccessible: return "lock"
+        }
+    }
+}
+
+/// Libellé d'accessibilité de la ligne de la bibliothèque **seulement** quand elle porte un arbre.
+private struct TreeLabel: ViewModifier {
+    let label: String?
+
+    func body(content: Content) -> some View {
+        if let label {
+            content.accessibilityElement(children: .ignore).accessibilityLabel(label)
+        } else {
+            content
         }
     }
 }
@@ -332,6 +389,15 @@ private struct LibraryContent: View {
             VStack(spacing: 14) {
                 MessageView(symbol: "person.crop.circle.badge.questionmark", title: PeopleText.noPhoto, detail: nil)
                 Button(PeopleText.leave) { model.leavePerson() }
+                    .buttonStyle(QuietButtonStyle())
+                    .focusable(false)
+                    .padding(.bottom, 40)
+            }
+        } else if model.displayedPhotos.isEmpty, model.activePeriod != nil {
+            // Période devenue vide (actualisation) : la vue reste, elle ne se ferme jamais seule.
+            VStack(spacing: 14) {
+                MessageView(symbol: "folder", title: PeriodText.emptyTitle, detail: nil)
+                Button(PeriodText.leave) { model.leavePeriod() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)

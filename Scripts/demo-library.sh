@@ -38,6 +38,19 @@
 # vide, d'un lien symbolique ou hors des répertoires temporaires ; deux fichiers nommés, une seule fois ; rien
 # n'est supprimé. Les fixtures prouvent ce qu'elles contiennent, pas la lecture de vrais fichiers digiKam.
 #
+# Slice 007 (navigation par années et mois) :
+#   Scripts/demo-library.sh --years [dossier]
+#                                            crée /tmp/culling-demo-years (ou ce dossier) : 29 photos synthétiques
+#                                            rangées en AAAA/MM (sous-dossiers, mois invalides, fichiers à la racine
+#                                            d'une année, hors structure), un dossier vide et deux fichiers non pris
+#                                            en charge. Dans l'application, choisissez ce dossier : c'est le dossier
+#                                            PARENT, celui qui contient les années.
+#   Scripts/demo-library.sh --years-refresh [dossier]
+#                                            AJOUTE une seule fois quatre fichiers à ce dossier (un mois nouveau, une
+#                                            année nouvelle, un fichier de plus) : ne supprime ni ne déplace rien
+# Mêmes garde-fous que `--people` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien
+# symbolique, vérifications refaites par le code Swift avant la première écriture).
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -53,6 +66,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEFAULT_TARGET="/tmp/culling-demo-collections"
 DEFAULT_PEOPLE_TARGET="/tmp/culling-demo-people"
+DEFAULT_YEARS_TARGET="/tmp/culling-demo-years"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -69,11 +83,18 @@ elif [ "${1:-}" = "--people" ]; then
 elif [ "${1:-}" = "--people-refresh" ]; then
     mode="people-refresh"
     shift
+elif [ "${1:-}" = "--years" ]; then
+    mode="years"
+    shift
+elif [ "${1:-}" = "--years-refresh" ]; then
+    mode="years-refresh"
+    shift
 fi
 [ "$#" -le 1 ] || die "un seul dossier attendu."
 default="$DEFAULT_TARGET"
 case "$mode" in
     people|people-refresh) default="$DEFAULT_PEOPLE_TARGET" ;;
+    years|years-refresh) default="$DEFAULT_YEARS_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -104,7 +125,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -118,6 +139,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ]; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
+    elif [ "$mode" = "years" ]; then
+        if ! out="$(CULLING_EXPORT_YEARS="$target" swift test --filter "PeriodFixtureExportTests/testExportPeriodFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
     elif ! out="$(CULLING_EXPORT_FIXTURES="$target" swift test --filter "KeywordFixtureExportTests/testExportFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:|failed" >&2 || true
         die "la création a échoué."
@@ -127,6 +153,13 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ]; then
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
     echo "Démonstration prête : $target ($count fichiers, 29 photos)."
+    if [ "$mode" = "years" ]; then
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier (le dossier PARENT, celui qui contient"
+        echo "les années, pas un dossier d'année), attendez la fin de la lecture."
+        echo "L'arbre sous la bibliothèque montre : 2160 (1), 2024 (11), 2023 (11), 2022 (2), 1080 (1), Hors structure (3) ; l'en-tête dit 29."
+        echo "Pour voir l'arbre suivre les fichiers : Scripts/demo-library.sh --years-refresh $target puis Actualiser (⌘R) : 33 photos."
+        exit 0
+    fi
     if [ "$mode" = "people" ]; then
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez-le, attendez la fin de la lecture."
         echo "La section PERSONNES montre Thomas 8, Camille 7, Sophie 5, Éloïse 2, Camille Durand 1."
@@ -173,6 +206,26 @@ elif [ "$mode" = "people-refresh" ]; then
     done
     cd "$ROOT"
     if ! out="$(CULLING_PEOPLE_REFRESH="$target" swift test --filter "PeopleFixtureExportTests/testRefreshPeopleFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "years-refresh" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    for name in 2024/03/f1.jpg 2023/07/p1.jpg vrac.jpg; do
+        [ ! -L "$target/$name" ] || die "refus : $name est un lien symbolique. Rien n'a été changé."
+        [ -f "$target/$name" ] || die "refus : $name manque dans \"$target\". Rien n'a été changé."
+    done
+    cd "$ROOT"
+    if ! out="$(CULLING_YEARS_REFRESH="$target" swift test --filter "PeriodFixtureExportTests/testRefreshPeriodFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi

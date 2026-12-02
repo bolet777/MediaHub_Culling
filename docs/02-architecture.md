@@ -220,6 +220,10 @@ Deux précisions :
 - **Parcourir les mots-clés** ne demande pas de section supplémentaire. Un navigateur de mots-clés, ouvert depuis la barre de filtres, présente l'arbre des mots-clés des fichiers avec leurs compteurs. Depuis un mot-clé, une action crée la collection intelligente correspondante. En faire une sixième section de la barre latérale reste possible ; c'est un choix d'interface, pas d'architecture.
 - **« Séries similaires »** dépend du moteur. Sans analyse, l'entrée est absente ou inactive. Une variante sans IA existe : regrouper les prises de vue rapprochées d'après l'heure EXIF. Elle serait présentée sous un nom distinct, par exemple « Prises rapprochées », pour ne pas la confondre avec une similarité visuelle.
 
+#### Réalisation (slice 007, clôturée le 2026-12-02) : écart avec le tableau ci-dessus
+
+La ligne « Bibliothèques » dit que chaque racine se déplie en années et mois. La slice 007 a construit un arbre **uniquement sous la bibliothèque affichée** : seules ses photos sont en mémoire et toutes les autres sections de la barre suivent la même règle ; choisir une autre bibliothèque affiche la sienne (détail : `specs/007-year-month-navigation/research.md`, section 4). Le classement est **par nom de dossier** (année : quatre chiffres ASCII de `0001` à `9999` en premier segment ; mois : `01` à `12` en deuxième), jamais par date de prise de vue ; il faut **sélectionner le dossier parent qui contient les années**, l'année n'étant pas déduite du nom de la racine. Les photos hors de cette forme sont comptées sous « Sans mois » ou « Hors structure ». Aucune table ni migration : tout se déduit des chemins relatifs du catalogue.
+
 ### Interface
 
 - **Structure** : `NavigationSplitView`. À gauche, la barre latérale ci-dessus. Au centre, grille, vue détaillée ou comparaison. Inspecteur à droite.

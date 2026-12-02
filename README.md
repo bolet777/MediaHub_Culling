@@ -3,7 +3,7 @@ Trier et retrouver ses photos, avec une assistance IA facultative
 
 ## Status
 
-Architecture study, Spec Kit working frame, and six slices.
+Architecture study, Spec Kit working frame, seven closed slices.
 [001-browse-library](specs/001-browse-library/spec.md): choose a folder, browse
 its photos in a grid, preview one, find the library again after a relaunch.
 [002-photo-decisions](specs/002-photo-decisions/spec.md): keep, review or reject a
@@ -59,6 +59,21 @@ and by five manual checks the user performed and passed the same day**, kept sep
 compatibility with real digiKam files is **not** verified (synthetic fixtures only); HEIF is only tested
 through an adapted fixture. `Scripts/demo-library.sh --people` prepares the demo folder (`--people-refresh`
 changes two named files, once).
+[007-year-month-navigation](specs/007-year-month-navigation/spec.md): a collapsible tree under the
+displayed library lists the **years** (most recent first) and, inside each year, the **months** (January first)
+of a library stored as `YYYY/MM` folders; one click shows exactly the photos of a year, a month, "Sans mois"
+(in a year folder, outside a valid month folder) or "Hors structure" (everything else), and the counters add up
+to the library total. **Select the parent folder that contains the years** (`Photos/` holding `2023/`, `2024/`):
+the year is never guessed from the name of the chosen folder, so choosing `Photos/2024` puts everything under
+"Hors structure". A year is exactly four ASCII digits from `0001` to `9999` and a month two digits from `01` to
+`12`, read from the **folder names only**: this is a folder classification, never the shooting date. No table, no
+migration, no file read or written. The people, collection and filter views now share one view-switching path
+(`ViewScope`), checked by characterisation tests run before the refactor. **Closed on 2026-12-02: 694 automated tests
+(7 skipped by design), 16 of 16 mutations detected, a 50,000-path measure of the index with its conditions, and
+five manual checks the user performed and passed the same day** (tree and counters, period selection, selection
+and decisions, view exclusivity, refresh and relaunch), kept separate in [verification](specs/007-year-month-navigation/verification.md). VoiceOver was **not** verified and a real
+volume unmount was **not** tried. `Scripts/demo-library.sh --years` prepares the
+demo folder (`--years-refresh` adds four files, once).
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)
