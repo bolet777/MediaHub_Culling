@@ -18,6 +18,8 @@ struct PhotoGrid: NSViewRepresentable {
     let focusToken: Int
     /// Décisions de la bibliothèque affichée ; une photo absente est « Sans décision ».
     let decisions: [Int64: PhotoDecision]
+    /// Sélection complète (ordre d'ajout, principale = dernier). La liaison ne porte que la principale.
+    var selection: SelectionState = .empty
     @Binding var selectedID: Int64?
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
@@ -28,6 +30,10 @@ struct PhotoGrid: NSViewRepresentable {
     var onCompare: () -> Void = {}
     /// Échap : retirer la marque « à comparer » ; répond `true` s'il y en avait une (sinon Échap ne fait rien ici).
     var onCancelMark: () -> Bool = { false }
+    var onSelectionGesture: (SelectionGesture) -> SelectionState = { _ in .empty }
+    var onSelectAll: () -> SelectionState = { .empty }
+    var onReduceSelection: () -> SelectionState = { .empty }
+    var undoManager: UndoManager? = nil
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -45,9 +51,13 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onOpenViewer = onOpenViewer
         nsView.onCompare = onCompare
         nsView.onCancelMark = onCancelMark
+        nsView.onSelectionGesture = onSelectionGesture
+        nsView.onSelectAll = onSelectAll
+        nsView.onReduceSelection = onReduceSelection
+        nsView.collectionView.groupUndoManager = undoManager
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
-            thumbnails: thumbnails, selectedID: selectedID, focusToken: focusToken,
+            thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
             decisions: decisions
         )
     }
@@ -106,7 +116,7 @@ enum GridMetrics {
 /// aussi les raccourcis de décision, mais seulement quand elle est le premier
 /// répondeur : une zone de saisie reçoit donc sa frappe, jamais la grille
 /// (`contracts/decisions-photo.md`).
-final class GridCollectionView: NSCollectionView {
+final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     var onMove: ((GridMove) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
     /// Espace ou double-clic sur une vignette, **sous la garde des décisions** (slice 009).
@@ -115,11 +125,33 @@ final class GridCollectionView: NSCollectionView {
     /// par la grille : la navigation normale dans les contrôles reste intacte.
     var onCompare: (() -> Void)?
     var onCancelMark: (() -> Bool)?
+    var onSelectionGesture: ((SelectionGesture) -> Void)?
+    var onSelectAll: (() -> Void)?
+    var onReduceSelection: (() -> Void)?
+    var usesModelSelection = false
+    var currentSelection: () -> SelectionState = { .empty }
+    var photoIDAt: (IndexPath) -> Int64? = { _ in nil }
+    /// Annulation du modèle. `nil` : le gestionnaire de la fenêtre (tests sans groupe).
+    var groupUndoManager: UndoManager?
     /// Dit si la fenêtre est la fenêtre principale de l'application active.
     /// Les tests le remplacent : ils ne rendent pas l'application active.
     var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
 
     override var acceptsFirstResponder: Bool { true }
+
+    /// Le menu Édition interroge le premier répondeur, pas `NSWindow.undoManager`.
+    /// Un champ de saisie a son propre gestionnaire : ⌘Z n'annule pas le groupe.
+    override var undoManager: UndoManager? { groupUndoManager ?? super.undoManager }
+
+    override func selectAll(_ sender: Any?) {
+        guard selectAllIsAllowed else { return }
+        onSelectAll?()
+    }
+
+    func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(NSResponder.selectAll(_:)) { return selectAllIsAllowed }
+        return true
+    }
 
     override func keyDown(with event: NSEvent) {
         if let move = GridMove(keyCode: event.keyCode),
@@ -131,9 +163,40 @@ final class GridCollectionView: NSCollectionView {
             onOpenViewer?()
         } else if handleCompareKey(event) {
             // prise : marque posée, retirée ou comparaison ouverte
+        } else if reducesSelection(event) {
+            onReduceSelection?()
+        } else if selectsAll(event) {
+            onSelectAll?()
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    private var selectAllIsAllowed: Bool {
+        guard let environment = guardEnvironment(gridIsFirstResponder: window?.firstResponder === self) else { return false }
+        return DecisionShortcut.selectAllKey(
+            keyCode: 0, characters: "a", modifiers: .command, isRepeat: false, environment: environment
+        )
+    }
+
+    private func selectsAll(_ event: NSEvent) -> Bool {
+        guard let environment = guardEnvironment(gridIsFirstResponder: window?.firstResponder === self) else { return false }
+        return DecisionShortcut.selectAllKey(
+            keyCode: event.keyCode, characters: event.charactersIgnoringModifiers,
+            modifiers: event.modifierFlags, isRepeat: event.isARepeat, environment: environment
+        )
+    }
+
+    /// Échap sans marque, et seulement s'il reste plusieurs photos. Sinon la touche n'est pas prise.
+    private func reducesSelection(_ event: NSEvent) -> Bool {
+        guard currentSelection().count >= 2,
+              let environment = guardEnvironment(gridIsFirstResponder: window?.firstResponder === self),
+              DecisionShortcut.viewerKey(
+                keyCode: event.keyCode, characters: event.charactersIgnoringModifiers,
+                modifiers: event.modifierFlags, isRepeat: event.isARepeat, environment: environment
+              ) == .escape
+        else { return false }
+        return true
     }
 
     private func guardEnvironment(gridIsFirstResponder: Bool) -> DecisionShortcut.Environment? {
@@ -184,9 +247,30 @@ final class GridCollectionView: NSCollectionView {
     /// Double-clic : le premier clic a déjà sélectionné la vignette (et le clic donne le focus à la grille, donc
     /// « premier répondeur » vaut vrai). Même garde que les décisions pour le reste.
     override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
-        guard event.clickCount == 2 else { return }
-        openViewerAfterDoubleClick(at: convert(event.locationInWindow, from: nil))
+        guard usesModelSelection else {
+            super.mouseDown(with: event)
+            guard event.clickCount == 2 else { return }
+            openViewerAfterDoubleClick(at: convert(event.locationInWindow, from: nil))
+            return
+        }
+        window?.makeFirstResponder(self)
+        let point = convert(event.locationInWindow, from: nil)
+        let command = event.modifierFlags.contains(.command)
+        let shift = event.modifierFlags.contains(.shift)
+        if let path = indexPathForItem(at: point), photoIDAt(path) != nil {
+            let id = photoIDAt(path)!
+            let gesture: SelectionGesture
+            if command, shift { gesture = .commandShift(id) }
+            else if command { gesture = .command(id) }
+            else if shift { gesture = .shift(id) }
+            else { gesture = .click(id) }
+            onSelectionGesture?(gesture)
+            if event.clickCount >= 2, !command, !shift {
+                openViewerAfterDoubleClick(at: point)
+            }
+        } else {
+            onSelectionGesture?(.emptyArea(commandOrShiftHeld: command || shift))
+        }
     }
 
     func openViewerAfterDoubleClick(at point: NSPoint) {
@@ -236,6 +320,13 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         get { collectionView.onCancelMark }
         set { collectionView.onCancelMark = newValue }
     }
+    var onSelectionGesture: ((SelectionGesture) -> SelectionState)? {
+        didSet { collectionView.usesModelSelection = onSelectionGesture != nil }
+    }
+    var onSelectAll: (() -> SelectionState)?
+    var onReduceSelection: (() -> SelectionState)?
+    private var appliedState = SelectionState.empty
+    private var primaryID: Int64?
 
     private(set) var photos: [Photo] = []
     private var libraryID: Int64?
@@ -261,7 +352,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         )
         collectionView.collectionViewLayout = layout
         collectionView.isSelectable = true
-        collectionView.allowsMultipleSelection = false
+        collectionView.allowsMultipleSelection = true
         collectionView.allowsEmptySelection = true
         collectionView.backgroundColors = [.clear]
         collectionView.register(PhotoItem.self, forItemWithIdentifier: PhotoItem.identifier)
@@ -269,6 +360,23 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.delegate = self
         collectionView.onMove = { [weak self] in self?.moveSelection($0) }
         collectionView.onDecision = { [weak self] in self?.onDecision?($0) }
+        collectionView.currentSelection = { [weak self] in self?.appliedState ?? .empty }
+        collectionView.photoIDAt = { [weak self] path in
+            guard let self, path.item < self.photos.count else { return nil }
+            return self.photos[path.item].id
+        }
+        collectionView.onSelectAll = { [weak self] in
+            guard let self, let state = self.onSelectAll?() else { return }
+            self.reflect(state, reveal: false)
+        }
+        collectionView.onReduceSelection = { [weak self] in
+            guard let self, let state = self.onReduceSelection?() else { return }
+            self.reflect(state, reveal: false)
+        }
+        collectionView.onSelectionGesture = { [weak self] gesture in
+            guard let self, let state = self.onSelectionGesture?(gesture) else { return }
+            self.reflect(state, reveal: false)
+        }
         documentView = collectionView
         hasVerticalScroller = true
         drawsBackground = false
@@ -305,7 +413,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     func apply(
         photos newPhotos: [Photo], libraryID newLibraryID: Int64, rootURL newRoot: URL?,
-        thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?, focusToken: Int,
+        thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?,
+        selection: SelectionState? = nil, focusToken: Int,
         decisions newDecisions: [Int64: PhotoDecision] = [:]
     ) {
         isApplying = true
@@ -329,7 +438,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             if rootChanged { collectionView.reloadData() }
             refreshDecisionBadges(from: previousDecisions)
         }
-        applySelection(selectedID)
+        reflect(selection ?? SelectionState.single(selectedID), reveal: true)
 
         if lastFocusToken != focusToken {
             lastFocusToken = focusToken
@@ -389,35 +498,39 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     // MARK: Sélection
 
     var selectedID: Int64? {
-        collectionView.selectionIndexPaths.first.flatMap { $0.item < photos.count ? photos[$0.item].id : nil }
+        if collectionView.usesModelSelection { return primaryID }
+        let path = collectionView.selectionIndexPaths.min { $0.item < $1.item }
+        return path.flatMap { $0.item < photos.count ? photos[$0.item].id : nil }
     }
 
-    /// Dernière sélection reçue du modèle : seul un changement de photo, pas un
+    /// Dernière photo principale reçue : seul un changement de photo, pas un
     /// décalage d'indice dû à l'arrivée de photos, fait défiler la grille.
     private var appliedSelectionID: Int64?
 
-    private func applySelection(_ id: Int64?) {
-        let selectionChanged = id != appliedSelectionID
-        appliedSelectionID = id
-        let target: Set<IndexPath>
-        if let id, let index = photos.firstIndex(where: { $0.id == id }) {
-            target = [IndexPath(item: index, section: 0)]
-        } else {
-            target = []
+    /// Reflète l'état du modèle. `reveal` ne défile que si la principale a changé.
+    private func reflect(_ state: SelectionState, reveal: Bool) {
+        isApplying = true
+        defer { isApplying = false }
+        appliedState = state
+        primaryID = state.primary
+        let ids = Set(state.order)
+        var target = Set<IndexPath>()
+        for (index, photo) in photos.enumerated() where ids.contains(photo.id) {
+            target.insert(IndexPath(item: index, section: 0))
         }
-        guard collectionView.selectionIndexPaths != target else { return }
-        collectionView.selectionIndexPaths = target
-        // Sélection posée par le modèle (avance après une décision) : la photo
-        // doit être visible. Les sélections de la personne (clic, flèches) ont
-        // déjà posé les mêmes indices, elles ne passent pas ici. Défiler ne
-        // republie rien : `isApplying` coupe l'écho vers le modèle.
-        if selectionChanged, let path = target.first {
-            if isLaidOut {
-                scrollIntoView(path)
-            } else {
-                // Grille recréée (retour de la vue agrandie) : pas encore disposée. On défile à la première disposition.
-                pendingReveal = path
-            }
+        let primaryChanged = state.primary != appliedSelectionID
+        appliedSelectionID = state.primary
+        if collectionView.selectionIndexPaths != target {
+            collectionView.selectionIndexPaths = target
+        }
+        refreshSelectionChrome()
+        guard reveal, primaryChanged, let id = state.primary,
+              let index = photos.firstIndex(where: { $0.id == id }) else { return }
+        let path = IndexPath(item: index, section: 0)
+        if isLaidOut {
+            scrollIntoView(path)
+        } else {
+            pendingReveal = path
         }
     }
 
@@ -455,16 +568,33 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var columns: Int { GridMetrics.columns(forWidth: collectionView.bounds.width) }
 
     func moveSelection(_ move: GridMove) {
-        let current = collectionView.selectionIndexPaths.first?.item
+        let current = primaryID.flatMap { id in photos.firstIndex { $0.id == id } }
+            ?? collectionView.selectionIndexPaths.min { $0.item < $1.item }?.item
         guard let index = GridMetrics.target(
             from: current, move: move, count: photos.count, columns: columns
         ) else { return }
         let path = IndexPath(item: index, section: 0)
-        if current != index || collectionView.selectionIndexPaths.isEmpty {
+        if collectionView.usesModelSelection {
+            _ = collectionView.onSelectionGesture?(.click(photos[index].id))
+        } else if current != index || collectionView.selectionIndexPaths.isEmpty {
             collectionView.selectionIndexPaths = [path]
             publishSelection()
         }
         scrollIntoView(path)
+    }
+
+    private func selectionRole(for id: Int64) -> SelectionRole {
+        if id == appliedState.primary { return .primary }
+        if appliedState.order.contains(id) { return .selected }
+        return .none
+    }
+
+    private func refreshSelectionChrome() {
+        let grouped = appliedState.count >= 2
+        for (index, photo) in photos.enumerated() {
+            guard let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem else { continue }
+            item.setSelectionRole(selectionRole(for: photo.id), grouped: grouped)
+        }
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
@@ -479,7 +609,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     /// Une publication différée laissait une mise à jour de vue ancienne
     /// annuler une flèche pressée entre-temps.
     private func publishSelection() {
-        guard !isApplying else { return }
+        guard !isApplying, !collectionView.usesModelSelection else { return }
         onSelectionChange?(selectedID)
     }
 
@@ -497,7 +627,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let photo = photos[indexPath.item]
         cell.configure(
             photo: photo, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
-            decision: decisions[photo.id]
+            decision: decisions[photo.id],
+            role: selectionRole(for: photo.id), grouped: appliedState.count >= 2
         )
         return cell
     }
@@ -506,7 +637,12 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         _ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        (item as? PhotoItem)?.startLoading()
+        if let cell = item as? PhotoItem {
+            cell.startLoading()
+            if indexPath.item < photos.count {
+                cell.setSelectionRole(selectionRole(for: photos[indexPath.item].id), grouped: appliedState.count >= 2)
+            }
+        }
     }
 
     func collectionView(
@@ -522,6 +658,16 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     ) -> NSSize {
         GridMetrics.itemSize(forWidth: collectionView.bounds.width)
     }
+
+    func collectionView(
+        _ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath
+    ) -> (any NSPasteboardWriting)? {
+        nil
+    }
+}
+
+enum SelectionRole {
+    case none, primary, selected
 }
 
 /// Recalcule la taille des cellules quand la fenêtre change de largeur.
@@ -542,13 +688,15 @@ final class PhotoItem: NSCollectionViewItem {
     private var request: ThumbnailRequest?
     private var thumbnails: ThumbnailLoader?
     private var loadTask: Task<Void, Never>?
+    private var role: SelectionRole = .none
+    private var grouped = false
 
     override func loadView() {
         view = tile
     }
 
     override var isSelected: Bool {
-        didSet { tile.setSelected(isSelected) }
+        didSet { applyChrome() }
     }
 
     /// Nombre de fois où la cellule a été configurée (rechargée) et où sa
@@ -562,7 +710,7 @@ final class PhotoItem: NSCollectionViewItem {
 
     func configure(
         photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
-        decision: PhotoDecision? = nil
+        decision: PhotoDecision? = nil, role: SelectionRole = .none, grouped: Bool = false
     ) {
         cancelLoading()
         configurationCount += 1
@@ -576,12 +724,26 @@ final class PhotoItem: NSCollectionViewItem {
         )
         tile.configure(state: photo.state, toolTip: photo.relativePath)
         tile.setDecision(decision)
-        tile.setSelected(isSelected)
+        self.role = role
+        self.grouped = grouped
+        applyChrome()
         if let request, let cached = thumbnails?.memoryImage(for: request) {
             tile.setImage(cached.cgImage)
         } else {
             tile.setImage(nil)
         }
+    }
+
+    func setSelectionRole(_ role: SelectionRole, grouped: Bool) {
+        self.role = role
+        self.grouped = grouped
+        applyChrome()
+    }
+
+    private func applyChrome() {
+        tile.applyChrome(
+            selected: isSelected, role: role, grouped: grouped, fileName: photo?.fileName ?? ""
+        )
     }
 
     /// Change la pastille, sans toucher à la vignette ni à la sélection.
@@ -639,6 +801,7 @@ final class TileView: NSView {
     private let imageLayer = CALayer()
     private let badge = NSImageView()
     private let decisionBadge = NSImageView()
+    private let checkBadge = NSImageView()
     private(set) var decision: PhotoDecision?
     private var state: PhotoState = .present
     private var selected = false
@@ -685,6 +848,20 @@ final class TileView: NSView {
             decisionBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             decisionBadge.widthAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
             decisionBadge.heightAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
+        ])
+
+        checkBadge.imageScaling = .scaleNone
+        checkBadge.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
+        checkBadge.contentTintColor = Theme.nsPeach
+        checkBadge.translatesAutoresizingMaskIntoConstraints = false
+        checkBadge.isHidden = true
+        addSubview(checkBadge)
+        NSLayoutConstraint.activate([
+            checkBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            checkBadge.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            checkBadge.widthAnchor.constraint(equalToConstant: 16),
+            checkBadge.heightAnchor.constraint(equalToConstant: 16),
         ])
     }
 
@@ -748,8 +925,24 @@ final class TileView: NSView {
     }
 
     func setSelected(_ value: Bool) {
-        selected = value
-        layer?.borderWidth = value ? 3 : 0
+        applyChrome(selected: value, role: value ? .primary : .none, grouped: false, fileName: "")
+    }
+
+    /// Anneau épais pour la principale, anneau fin et coche pour les autres d'un groupe.
+    /// Une seule photo garde l'anneau épais, sans coche ni libellé supplémentaire.
+    func applyChrome(selected: Bool, role: SelectionRole, grouped: Bool, fileName: String) {
+        self.selected = selected
+        let inGroup = selected && grouped && role != .none
+        let secondary = inGroup && role == .selected
+        layer?.borderWidth = selected ? (secondary ? 1 : 3) : 0
+        checkBadge.isHidden = !secondary
+        if inGroup, role == .primary {
+            setAccessibilityLabel("\(fileName), sélectionnée, photo principale")
+        } else if secondary {
+            setAccessibilityLabel("\(fileName), sélectionnée")
+        } else {
+            setAccessibilityLabel(nil)
+        }
     }
 
     private func updateBadge() {

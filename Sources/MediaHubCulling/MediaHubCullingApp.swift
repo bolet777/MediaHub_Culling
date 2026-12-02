@@ -191,6 +191,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
     @Published var selectedPhotoID: Int64? {
         didSet {
+            // Écriture directe (avance, comparaison, voisine, liaison) : la sélection redevient cette seule photo.
+            if !isApplyingSelection {
+                let collapsed = SelectionState.single(selectedPhotoID)
+                if selection != collapsed {
+                    isApplyingSelection = true
+                    selection = collapsed
+                    isApplyingSelection = false
+                }
+            }
             if oldValue != selectedPhotoID {
                 selectionChangedForKeywords()
                 selectionChangedForMembership()
@@ -202,6 +211,27 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    /// Photos sélectionnées, dans l'ordre d'ajout. La principale est `selectedPhotoID`.
+    @Published private(set) var selection: SelectionState = .empty
+    private var isApplyingSelection = false
+    /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
+    private var pendingViewChange = false
+    /// Augmente à chaque écriture de décision réussie. Une annulation plus ancienne est refusée.
+    private(set) var decisionRevision = 0
+    /// Un seul niveau. Le menu le consulte sur la grille quand elle a le focus ; un champ a le sien.
+    let undoManager: UndoManager = {
+        let manager = UndoManager()
+        manager.levelsOfUndo = 1
+        return manager
+    }()
+    /// Message non modal de la dernière action groupée.
+    @Published private(set) var groupResult: GroupResult?
+    /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
+    var beforeGroupWrite: (() -> Void)?
+    private var pendingGroupUndo: PendingGroupUndo?
+
+    var selectedPhotoIDs: Set<Int64> { selection.ids }
+    var selectionCount: Int { selection.count }
     @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
@@ -536,6 +566,11 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         decisionError = nil
+        if libraryID != selectedLibraryID {
+            pendingViewChange = true
+            groupResult = nil
+            expireGroupUndo()
+        }
         limitsSubscription = nil
         peopleSubscription = nil
         peopleLimitsSubscription = nil
@@ -915,9 +950,12 @@ final class AppModel: ObservableObject {
         case let .period(selection):
             displayedPhotos = periodIndex.photos(in: selection, of: photos)
         }
-        if let id = selectedPhotoID, !displayedPhotos.contains(where: { $0.id == id }) {
-            selectedPhotoID = nil
-        }
+        let ids = displayedPhotos.map(\.id)
+        let next = pendingViewChange
+            ? SelectionRules.afterViewChange(selection, displayed: ids)
+            : SelectionRules.afterRefresh(selection, displayed: ids)
+        pendingViewChange = false
+        applySelection(next)
         syncComparisonAfterGridChange()
     }
 
@@ -1036,6 +1074,7 @@ final class AppModel: ObservableObject {
         // Slice 010 : et ferme la comparaison, et efface la marque.
         closeComparison()
         compareMark = nil
+        pendingViewChange = true
         clearScopeState()
         switch scope {
         case .library:
@@ -1609,6 +1648,11 @@ final class AppModel: ObservableObject {
     /// Une décision déjà enregistrée à l'identique (`unchanged`) est une écriture
     /// réussie : la photo porte bien la décision demandée, on avance.
     func decide(_ action: DecisionAction) {
+        // Une comparaison ou une vue agrandie n'agit jamais sur une ancienne sélection multiple.
+        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+            decideGroup(action)
+            return
+        }
         guard let catalog, let photoID = selectedPhotoID else { return }
         // Bouton ou touche, le clavier doit rester à la grille.
         defer { requestGridFocus() }
@@ -1620,6 +1664,7 @@ final class AppModel: ObservableObject {
                 // La photo a disparu entre la sélection et l'action : rien n'est écrit.
                 if selectedPhotoID == photoID { selectedPhotoID = nil }
             case .changed, .unchanged:
+                noteSuccessfulDecisionWrite()
                 // Slice 010 : jamais d'avance pendant la comparaison (la valeur enregistrée de l'option n'est pas touchée).
                 if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
             }
@@ -1652,6 +1697,7 @@ final class AppModel: ObservableObject {
     /// Ouvre la vue agrandie sur la photo sélectionnée. Sans effet sans sélection dans la grille affichée, ou si elle
     /// est déjà ouverte. Le geste (Espace, double-clic) a déjà passé la garde du clavier.
     func openViewer() {
+        if selectionCount >= 2 { reduceSelectionToPrimary() }
         guard !isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
         isViewerOpen = true
         syncViewer()
@@ -1695,6 +1741,7 @@ final class AppModel: ObservableObject {
     /// Le geste a déjà passé la garde du clavier. Sans effet pendant la comparaison, sans photo sélectionnée dans la
     /// grille affichée, ou si la marque n'a plus de photo dans la grille.
     func markOrCompare() {
+        guard selectionCount < 2 else { return }
         guard !isComparing, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
         switch ComparePairRules.markAction(mark: compareMark, selected: id) {
         case let .mark(photo):
@@ -1967,9 +2014,144 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Sélection multiple
+
+    /// Porte unique. Une écriture directe de `selectedPhotoID` ne passe pas ici : elle ramène à une seule photo.
+    func applySelection(_ state: SelectionState) {
+        isApplyingSelection = true
+        defer { isApplyingSelection = false }
+        selection = state
+        let primary = state.primary
+        if selectedPhotoID != primary { selectedPhotoID = primary }
+    }
+
+    func applySelectionGesture(_ gesture: SelectionGesture) {
+        applySelection(SelectionRules.apply(gesture, to: selection, displayed: displayedPhotos.map(\.id)))
+    }
+
+    func selectAllDisplayed() {
+        applySelection(SelectionRules.apply(.selectAll, to: selection, displayed: displayedPhotos.map(\.id)))
+    }
+
+    func reduceSelectionToPrimary() {
+        applySelection(SelectionRules.apply(.collapse, to: selection, displayed: displayedPhotos.map(\.id)))
+    }
+
+    /// Décision sur la cible copiée au déclenchement. Aucune avance. La sélection ne bouge pas.
+    func decideGroup(_ action: DecisionAction) {
+        guard let catalog else { return }
+        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard ids.count >= 2 else { return }
+        beforeGroupWrite?()
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.setDecisions(ids.map { DecisionChange(photoID: $0, decision: action.decision) })
+            decisionError = nil
+            if result.changed.isEmpty {
+                expireGroupUndo()
+            } else {
+                noteSuccessfulDecisionWrite()
+                registerGroupUndo(action: action, previous: result.previous)
+            }
+            groupResult = GroupResult(
+                text: GroupActionText.decisionResult(
+                    action: action, total: ids.count, changed: result.changed.count,
+                    already: result.unchanged.count, missing: result.missing.count
+                ),
+                undoAvailable: !result.changed.isEmpty
+            )
+        } catch {
+            decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count)
+        }
+    }
+
+    /// Ajoute la cible copiée à une collection manuelle. Ni la sélection ni la vue ne changent.
+    func addSelection(toCollection collectionID: Int64) {
+        guard let catalog else { return }
+        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard ids.count >= 2 else { return }
+        let name = manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
+        beforeGroupWrite?()
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.addPhotos(ids, toCollection: collectionID)
+            refreshCollectionsNow()
+            groupResult = GroupResult(
+                text: GroupActionText.addResult(
+                    name: name, total: ids.count, added: result.added.count,
+                    already: result.alreadyMember.count, missing: result.missing.count
+                ),
+                undoAvailable: false
+            )
+        } catch let error as CollectionError {
+            refreshCollectionsNow()
+            groupResult = GroupResult(
+                text: GroupActionText.addError(cause: CollectionText.message(for: error)),
+                undoAvailable: false
+            )
+        } catch {
+            groupResult = GroupResult(
+                text: GroupActionText.addError(cause: error.localizedDescription),
+                undoAvailable: false
+            )
+        }
+    }
+
+    func dismissGroupResult() {
+        groupResult = nil
+        expireGroupUndo()
+        requestGridFocus()
+    }
+
+    /// Restaure les décisions d'avant le groupe. Refuse sans écrire si une décision a été enregistrée depuis.
+    func performGroupUndo() {
+        guard let pending = pendingGroupUndo, pending.revision == decisionRevision, let catalog else {
+            expireGroupUndo()
+            return
+        }
+        let changes = pending.previous.map { DecisionChange(photoID: $0.photoID, decision: $0.decision) }
+        do {
+            let result = try catalog.setDecisions(changes)
+            decisionRevision += 1
+            pendingGroupUndo = nil
+            decisionError = nil
+            groupResult = GroupResult(
+                text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
+                undoAvailable: false
+            )
+            requestGridFocus()
+        } catch {
+            decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: pending.previous.count)
+        }
+    }
+
+    private func noteSuccessfulDecisionWrite() {
+        decisionRevision += 1
+        expireGroupUndo()
+    }
+
+    private func expireGroupUndo() {
+        pendingGroupUndo = nil
+        undoManager.removeAllActions()
+        if var result = groupResult, result.undoAvailable {
+            result.undoAvailable = false
+            groupResult = result
+        }
+    }
+
+    private func registerGroupUndo(action: DecisionAction, previous: [PreviousDecision]) {
+        let pending = PendingGroupUndo(revision: decisionRevision, previous: previous, action: action)
+        pendingGroupUndo = pending
+        undoManager.registerUndo(withTarget: self) { model in
+            model.performGroupUndo()
+        }
+        undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
+    }
+
     // MARK: - Fermeture
 
     func shutDown() {
+        expireGroupUndo()
         closeViewer()
         closeComparison()
         compareMark = nil

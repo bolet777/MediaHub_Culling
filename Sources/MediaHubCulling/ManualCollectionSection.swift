@@ -231,7 +231,8 @@ struct ManualCollectionBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .disabled(model.selectedPhotoID == nil || !model.displayedPhotos.contains { $0.id == model.selectedPhotoID })
+            .disabled(model.selectionCount >= 2 || model.selectedPhotoID == nil || !model.displayedPhotos.contains { $0.id == model.selectedPhotoID })
+            .help(model.selectionCount >= 2 ? GroupActionText.removeNeedsOnePhoto : ManualCollectionText.removeFromCollection)
             .accessibilityLabel("Retirer la photo sélectionnée de la collection \(summary.collection.name)")
         }
         .padding(.leading, 12)

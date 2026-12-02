@@ -83,6 +83,48 @@ extension Catalog {
         }
     }
 
+    /// Ajoute plusieurs photos à une collection manuelle dans **une** transaction.
+    /// Les gardes de collection sont évaluées une fois. Une photo absente est `missing` ;
+    /// une photo d'une autre bibliothèque annule **tout**. Les doublons sont écartés (le premier gagne).
+    /// Une entrée vide ne fait rien et ne lève pas. `INSERT OR IGNORE` : un membre existant ne change ni de date ni de chemin.
+    @discardableResult
+    public func addPhotos(
+        _ ids: [Int64], toCollection collectionID: Int64, at date: Date = Date()
+    ) throws -> GroupMemberAddResult {
+        var seen = Set<Int64>()
+        var unique: [Int64] = []
+        unique.reserveCapacity(ids.count)
+        for id in ids where seen.insert(id).inserted { unique.append(id) }
+        if unique.isEmpty {
+            return GroupMemberAddResult(added: [], alreadyMember: [], missing: [])
+        }
+        return try pool.write { db in
+            guard let row = try Row.fetchOne(
+                db, sql: "SELECT library_id, kind FROM cull_collection WHERE id = ?", arguments: [collectionID]
+            ) else { throw CollectionError.notFound }
+            guard (row["kind"] as String) == CollectionKind.manual.rawValue else { throw CollectionError.notManual }
+            let libraryID: Int64 = row["library_id"]
+            var added: [Int64] = []
+            var already: [Int64] = []
+            var missing: [Int64] = []
+            for id in unique {
+                guard try Row.fetchOne(
+                    db, sql: "SELECT id FROM src_asset WHERE id = ?", arguments: [id]
+                ) != nil else {
+                    missing.append(id)
+                    continue
+                }
+                switch try Self.insertMember(
+                    id, collectionID: collectionID, libraryID: libraryID, at: date, db: db
+                ) {
+                case .added: added.append(id)
+                case .alreadyMember: already.append(id)
+                }
+            }
+            return GroupMemberAddResult(added: added, alreadyMember: already, missing: missing)
+        }
+    }
+
     private static func insertMember(
         _ photoID: Int64, collectionID: Int64, libraryID: Int64, at date: Date, db: Database
     ) throws -> MemberAddResult {

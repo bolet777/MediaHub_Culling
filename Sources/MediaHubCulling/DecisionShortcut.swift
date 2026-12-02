@@ -112,6 +112,23 @@ enum DecisionShortcut {
         return action(forCharacters: characters)
     }
 
+    /// ⌘A : **⌘ seul** (ni ⇧, ni ⌥, ni ⌃), sans répétition, sans exiger une sélection.
+    /// La grille doit être le premier répondeur : un champ de saisie ne passe pas ici.
+    /// `isAllowed` n'est pas utilisée : elle refuse ⌘ et exige une sélection.
+    static func selectAllKey(
+        keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags, isRepeat: Bool,
+        environment: Environment
+    ) -> Bool {
+        let isA = characters?.lowercased() == "a" || (keyCode == 0 && (characters?.isEmpty != false))
+        let commandOnly = modifiers.contains(.command)
+            && modifiers.isDisjoint(with: [.shift, .option, .control])
+        guard isA, commandOnly, !isRepeat else { return false }
+        return environment.gridIsFirstResponder
+            && environment.windowIsMainAndActive
+            && !environment.hasAttachedSheet
+            && !environment.hasModalPanel
+    }
+
     /// La garde commune à tous les raccourcis à une touche (décisions, ouverture et fermeture de la vue agrandie).
     static func isAllowed(modifiers: NSEvent.ModifierFlags, isRepeat: Bool, environment: Environment) -> Bool {
         modifiers.isDisjoint(with: blockingModifiers)

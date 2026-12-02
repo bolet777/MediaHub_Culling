@@ -209,6 +209,19 @@ public enum MemberAddResult: Equatable, Sendable {
     case alreadyMember
 }
 
+/// Bilan d'un ajout groupé. Les tableaux suivent l'ordre de l'entrée, doublons écartés.
+public struct GroupMemberAddResult: Equatable, Sendable {
+    public var added: [Int64]
+    public var alreadyMember: [Int64]
+    public var missing: [Int64]
+
+    public init(added: [Int64], alreadyMember: [Int64], missing: [Int64]) {
+        self.added = added
+        self.alreadyMember = alreadyMember
+        self.missing = missing
+    }
+}
+
 public enum MemberRemoveResult: Equatable, Sendable {
     case removed
     case notAMember

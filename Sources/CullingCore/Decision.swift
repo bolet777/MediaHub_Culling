@@ -4,7 +4,7 @@ import Foundation
 ///
 /// « Sans décision » n'est pas une valeur : c'est l'absence de ligne dans
 /// `cull_decision`, donc `nil` partout où l'on parle d'une décision optionnelle.
-public enum PhotoDecision: String, Sendable, Equatable, CaseIterable {
+public enum PhotoDecision: String, Sendable, Equatable, Hashable, CaseIterable {
     /// « Conserver ».
     case keep
     /// « À revoir ».

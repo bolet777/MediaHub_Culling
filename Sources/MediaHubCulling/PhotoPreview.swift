@@ -59,9 +59,19 @@ private struct PreviewBody: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Aperçu")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
+            if model.selectionCount >= 2 {
+                GroupActionPanel(model: model)
+                Text(GroupActionText.primaryTitle(fileName: photo.fileName))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .accessibilityIdentifier("primary-photo-title")
+            } else {
+                Text("Aperçu")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+            }
 
             imageArea
                 .frame(maxWidth: .infinity)
@@ -85,12 +95,12 @@ private struct PreviewBody: View {
                 }
             }
 
-            DecisionPanel(model: model)
-
-            Rectangle().fill(Theme.separator).frame(height: 1)
-            CollectionMembershipPanel(model: model)
-
-            Rectangle().fill(Theme.separator).frame(height: 1)
+            if model.selectionCount < 2 {
+                DecisionPanel(model: model)
+                Rectangle().fill(Theme.separator).frame(height: 1)
+                CollectionMembershipPanel(model: model)
+                Rectangle().fill(Theme.separator).frame(height: 1)
+            }
             KeywordPanel(model: model)
 
             Rectangle().fill(Theme.separator).frame(height: 1)

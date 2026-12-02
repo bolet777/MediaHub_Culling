@@ -34,6 +34,7 @@ struct LibraryWindow: View {
                                 .background(Theme.panel)
                         }
                         Rectangle().fill(Theme.separator).frame(height: 1)
+                        GroupResultBanner(model: model)
                         DecisionErrorBanner(model: model)
                         KeywordErrorBanner(model: model)
                         ShortcutHint()
@@ -453,6 +454,7 @@ struct PhotoArea: View {
         } else {
             VStack(spacing: 0) {
                 CompareMarkBanner(model: model, inViewer: false)
+                SelectionCounterBanner(model: model)
             PhotoGrid(
                 photos: model.displayedPhotos,
                 libraryID: library.id,
@@ -460,11 +462,25 @@ struct PhotoArea: View {
                 thumbnails: model.thumbnails,
                 focusToken: model.gridFocusToken,
                 decisions: model.decisions,
+                selection: model.selection,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },
                 onOpenViewer: { model.openViewer() },
                 onCompare: { model.markOrCompare() },
-                onCancelMark: { model.cancelCompareMark() }
+                onCancelMark: { model.cancelCompareMark() },
+                onSelectionGesture: { gesture in
+                    model.applySelectionGesture(gesture)
+                    return model.selection
+                },
+                onSelectAll: {
+                    model.selectAllDisplayed()
+                    return model.selection
+                },
+                onReduceSelection: {
+                    model.reduceSelectionToPrimary()
+                    return model.selection
+                },
+                undoManager: model.undoManager
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

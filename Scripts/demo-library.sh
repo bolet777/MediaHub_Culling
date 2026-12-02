@@ -88,6 +88,11 @@
 # vérifications refaites par le code Swift avant la première écriture). Rien d'autre n'est supprimé.
 #
 # Slice 010 (comparer deux photos) :
+#   Scripts/demo-library.sh --selection [dossier]
+#                                            crée /tmp/culling-demo-selection (ou ce dossier) : vue-01.jpg … vue-36.jpg
+#                                            (numéro et couleur dessinés) et vue-37-a-supprimer.jpg
+#   Scripts/demo-library.sh --selection-move [dossier] disparition
+#                                            supprime vue-37-a-supprimer.jpg, une seule fois
 #   Scripts/demo-library.sh --compare [dossier]
 #                                            crée /tmp/culling-demo-compare (ou ce dossier) : des prises proches (nette et
 #                                            légèrement adoucie), deux tailles, un paysage et un portrait EXIF 6, cinq
@@ -119,6 +124,7 @@ DEFAULT_YEARS_TARGET="/tmp/culling-demo-years"
 DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
 DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
 DEFAULT_COMPARE_TARGET="/tmp/culling-demo-compare"
+DEFAULT_SELECTION_TARGET="/tmp/culling-demo-selection"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -159,8 +165,23 @@ elif [ "${1:-}" = "--compare" ]; then
 elif [ "${1:-}" = "--compare-move" ]; then
     mode="compare-move"
     shift
+elif [ "${1:-}" = "--selection" ]; then
+    mode="selection"
+    shift
+elif [ "${1:-}" = "--selection-move" ]; then
+    mode="selection-move"
+    shift
 fi
 step=""
+if [ "$mode" = "selection-move" ]; then
+    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --selection-move [dossier] disparition"
+    step="${@: -1}"
+    case "$step" in
+        disparition) ;;
+        *) die "étape inconnue « $step » : disparition." ;;
+    esac
+    if [ "$#" -eq 2 ]; then set -- "$1"; else set --; fi
+fi
 if [ "$mode" = "compare-move" ]; then
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --compare-move [dossier] disparition|grandes"
     step="${@: -1}"
@@ -196,6 +217,7 @@ case "$mode" in
     relocation|relocation-move) default="$DEFAULT_RELOCATION_TARGET" ;;
     viewer|viewer-move) default="$DEFAULT_VIEWER_TARGET" ;;
     compare|compare-move) default="$DEFAULT_COMPARE_TARGET" ;;
+    selection|selection-move) default="$DEFAULT_SELECTION_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -226,7 +248,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -237,6 +259,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     echo "Création de la démonstration dans $target …"
     if [ "$mode" = "people" ]; then
         if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "selection" ]; then
+        if ! out="$(CULLING_EXPORT_SELECTION="$target" swift test --filter "SelectionFixtureExportTests/testExportSelectionFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -268,6 +295,13 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     [ -n "$(ls -A "$target" 2>/dev/null)" ] || die "la démonstration n'a pas été créée."
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
+    if [ "$mode" = "selection" ]; then
+        echo "Démonstration prête : $target ($count fichiers)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
+        echo "Sélectionnez plusieurs photos (⌘-clic, ⇧-clic, ⌘A). Étape à appliquer UNE fois, puis Actualiser (⌘R) :"
+        echo "  Scripts/demo-library.sh --selection-move $target disparition   (supprime vue-37-a-supprimer.jpg)"
+        exit 0
+    fi
     if [ "$mode" = "compare" ]; then
         echo "Démonstration prête : $target ($count fichiers)."
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
@@ -364,6 +398,22 @@ elif [ "$mode" = "relocation-move" ]; then
     esac
     cd "$ROOT"
     if ! out="$(CULLING_RELOCATION_MOVE="$target" CULLING_RELOCATION_STEP="$step" swift test --filter "RelocationFixtureExportTests/testMoveRelocationFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "selection-move" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    cd "$ROOT"
+    if ! out="$(CULLING_SELECTION_MOVE="$target" swift test --filter "SelectionFixtureExportTests/testMoveSelectionFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi

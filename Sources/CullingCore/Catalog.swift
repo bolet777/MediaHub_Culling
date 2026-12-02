@@ -366,31 +366,40 @@ public final class Catalog: @unchecked Sendable {
         _ decision: PhotoDecision?, forPhoto photoId: Int64, at date: Date = Date()
     ) throws -> DecisionWriteResult {
         try pool.write { db in
-            guard let photo = try Row.fetchOne(
-                db, sql: "SELECT root_id, rel_path FROM src_asset WHERE id = ?", arguments: [photoId]
-            ) else { return .photoNotFound }
-            let current = try String.fetchOne(
-                db, sql: "SELECT flag FROM cull_decision WHERE asset_id = ?", arguments: [photoId]
-            )
-            if current == decision?.rawValue { return .unchanged }
-            guard let decision else {
-                try db.execute(sql: "DELETE FROM cull_decision WHERE asset_id = ?", arguments: [photoId])
-                return .changed
-            }
-            try db.execute(sql: """
-                INSERT INTO cull_decision (asset_id, flag, updated_at, lib_id, rel_path)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(asset_id) DO UPDATE SET
-                    flag = excluded.flag,
-                    updated_at = excluded.updated_at,
-                    lib_id = excluded.lib_id,
-                    rel_path = excluded.rel_path
-                """, arguments: [
-                    photoId, decision.rawValue, date.timeIntervalSince1970,
-                    photo["root_id"] as Int64, photo["rel_path"] as String,
-                ])
-            return .changed
+            try Self.applyDecision(decision, photoID: photoId, at: date, db: db).result
         }
+    }
+
+    /// Corps unique d'une écriture de décision, sans transaction propre : `setDecision` l'enveloppe,
+    /// `setDecisions` l'appelle dans la sienne. Le résultat et la décision d'avant sont lus avant l'écriture.
+    static func applyDecision(
+        _ decision: PhotoDecision?, photoID: Int64, at date: Date, db: Database
+    ) throws -> (result: DecisionWriteResult, previous: PhotoDecision?) {
+        guard let photo = try Row.fetchOne(
+            db, sql: "SELECT root_id, rel_path FROM src_asset WHERE id = ?", arguments: [photoID]
+        ) else { return (.photoNotFound, nil) }
+        let current = try String.fetchOne(
+            db, sql: "SELECT flag FROM cull_decision WHERE asset_id = ?", arguments: [photoID]
+        )
+        let previous = current.flatMap(PhotoDecision.init(rawValue:))
+        if current == decision?.rawValue { return (.unchanged, previous) }
+        guard let decision else {
+            try db.execute(sql: "DELETE FROM cull_decision WHERE asset_id = ?", arguments: [photoID])
+            return (.changed, previous)
+        }
+        try db.execute(sql: """
+            INSERT INTO cull_decision (asset_id, flag, updated_at, lib_id, rel_path)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(asset_id) DO UPDATE SET
+                flag = excluded.flag,
+                updated_at = excluded.updated_at,
+                lib_id = excluded.lib_id,
+                rel_path = excluded.rel_path
+            """, arguments: [
+                photoID, decision.rawValue, date.timeIntervalSince1970,
+                photo["root_id"] as Int64, photo["rel_path"] as String,
+            ])
+        return (.changed, previous)
     }
 
     private static func fetchDecisions(libraryId: Int64, db: Database) throws -> [Int64: PhotoDecision] {

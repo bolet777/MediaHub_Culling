@@ -10,6 +10,11 @@ struct DecisionPanel: View {
 
     private var current: PhotoDecision? { model.selectedDecision }
     private var hasSelection: Bool { model.selectedPhotoID != nil }
+    private var advanceHelp: String {
+        if model.selectionCount >= 2 { return GroupActionText.noAdvance }
+        if model.isComparing { return CompareText.advanceDisabledHelp }
+        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision »."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -52,12 +57,10 @@ struct DecisionPanel: View {
             }
             .toggleStyle(.checkbox)
             .focusable(false)
-            .disabled(model.isComparing)
-            .help(model.isComparing
-                ? CompareText.advanceDisabledHelp
-                : "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ».")
-            if model.isComparing {
-                Text(CompareText.advanceDisabled)
+            .disabled(model.isComparing || model.selectionCount >= 2)
+            .help(advanceHelp)
+            if model.isComparing || model.selectionCount >= 2 {
+                Text(model.selectionCount >= 2 ? GroupActionText.noAdvance : CompareText.advanceDisabled)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textTertiary)
             }
