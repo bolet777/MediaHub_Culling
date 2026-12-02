@@ -203,6 +203,7 @@ struct ShortcutHint: View {
     var body: some View {
         HStack(spacing: 16) {
             hint("← ↑ ↓ →", "parcourir")
+            hint("Espace", "agrandir")
             ForEach(DecisionAction.allCases, id: \.self) { action in
                 hint(action.shortcut, action.label.lowercased())
             }
@@ -212,7 +213,7 @@ struct ShortcutHint: View {
         .padding(.vertical, 8)
         .background(Theme.toolbar)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Raccourcis : flèches pour parcourir, P conserver, R à revoir, X rejeter, U sans décision")
+        .accessibilityLabel("Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision")
     }
 
     private func hint(_ key: String, _ text: String) -> some View {

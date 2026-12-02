@@ -73,6 +73,20 @@
 # Mêmes garde-fous que `--years` ; rien n'est supprimé, hormis le seul fichier nommé remplacé à l'étape « remplacement »,
 # l'original copié à l'étape « copie » et le fichier nommé à l'étape « retouche ».
 #
+# Slice 009 (vue agrandie et zoom à 100 %) :
+#   Scripts/demo-library.sh --viewer [dossier]
+#                                            crée /tmp/culling-demo-viewer (ou ce dossier) : une mire (3000 x 2000, carré
+#                                            de 200 x 200 px), deux scènes à texture fine (4000 x 3000), huit orientations
+#                                            EXIF, des images extrêmes (minuscule, panorama, portrait, 48 Mpx), des
+#                                            formats (TIFF, GIF animé, HEIC si l'encodeur existe, WebP) et des fichiers qui
+#                                            échouent (0 octet, texte déguisé, tronqué, un fichier à supprimer)
+#   Scripts/demo-library.sh --viewer-move [dossier] disparition|grande
+#                                            disparition : supprime UNE fois a-supprimer.jpg
+#                                            grande      : ajoute UNE fois trop-grande-12000x9000.png (108 millions de
+#                                                          pixels, au-delà du plafond du 100 %)
+# Mêmes garde-fous que `--years` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien symbolique,
+# vérifications refaites par le code Swift avant la première écriture). Rien d'autre n'est supprimé.
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -90,6 +104,7 @@ DEFAULT_TARGET="/tmp/culling-demo-collections"
 DEFAULT_PEOPLE_TARGET="/tmp/culling-demo-people"
 DEFAULT_YEARS_TARGET="/tmp/culling-demo-years"
 DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
+DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -118,8 +133,23 @@ elif [ "${1:-}" = "--relocation" ]; then
 elif [ "${1:-}" = "--relocation-move" ]; then
     mode="relocation-move"
     shift
+elif [ "${1:-}" = "--viewer" ]; then
+    mode="viewer"
+    shift
+elif [ "${1:-}" = "--viewer-move" ]; then
+    mode="viewer-move"
+    shift
 fi
 step=""
+if [ "$mode" = "viewer-move" ]; then
+    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --viewer-move [dossier] disparition|grande"
+    step="${@: -1}"
+    case "$step" in
+        disparition|grande) ;;
+        *) die "étape inconnue « $step » : disparition ou grande." ;;
+    esac
+    if [ "$#" -eq 2 ]; then set -- "$1"; else set --; fi
+fi
 if [ "$mode" = "relocation-move" ]; then
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --relocation-move [dossier] rangement|remplacement|copie|retouche"
     step="${@: -1}"
@@ -135,6 +165,7 @@ case "$mode" in
     people|people-refresh) default="$DEFAULT_PEOPLE_TARGET" ;;
     years|years-refresh) default="$DEFAULT_YEARS_TARGET" ;;
     relocation|relocation-move) default="$DEFAULT_RELOCATION_TARGET" ;;
+    viewer|viewer-move) default="$DEFAULT_VIEWER_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -165,7 +196,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -176,6 +207,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
     echo "Création de la démonstration dans $target …"
     if [ "$mode" = "people" ]; then
         if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "viewer" ]; then
+        if ! out="$(CULLING_EXPORT_VIEWER="$target" swift test --filter "ViewerFixtureExportTests/testExportViewerFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -193,10 +229,18 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         echo "$out" | grep -E "error:|failed" >&2 || true
         die "la création a échoué."
     fi
-    echo "$out" | grep -E "Fixtures écrites" || true
+    echo "$out" | grep -E "Fixtures écrites|Fixture sautée" || true
     [ -n "$(ls -A "$target" 2>/dev/null)" ] || die "la démonstration n'a pas été créée."
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
+    if [ "$mode" = "viewer" ]; then
+        echo "Démonstration prête : $target ($count fichiers)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
+        echo "Ouvrez mire-3000x2000.png (Espace), puis Z pour le 100 %. Étapes à appliquer UNE fois chacune, puis Actualiser (⌘R) :"
+        echo "  Scripts/demo-library.sh --viewer-move $target disparition   (supprime a-supprimer.jpg)"
+        echo "  Scripts/demo-library.sh --viewer-move $target grande        (ajoute trop-grande-12000x9000.png, 108 Mpx)"
+        exit 0
+    fi
     if [ "$mode" = "relocation" ]; then
         echo "Démonstration prête : $target ($count fichiers : 20 photos, 2024/03 : 10, 2024/04 : 10)."
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture,"
@@ -276,6 +320,22 @@ elif [ "$mode" = "relocation-move" ]; then
     esac
     cd "$ROOT"
     if ! out="$(CULLING_RELOCATION_MOVE="$target" CULLING_RELOCATION_STEP="$step" swift test --filter "RelocationFixtureExportTests/testMoveRelocationFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "viewer-move" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    cd "$ROOT"
+    if ! out="$(CULLING_VIEWER_MOVE="$target" CULLING_VIEWER_STEP="$step" swift test --filter "ViewerFixtureExportTests/testMoveViewerFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi

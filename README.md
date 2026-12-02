@@ -91,6 +91,15 @@ can be attached by hand. 830 automated tests (10 skipped by design), 17 + 31 + 2
 user performed on 2026-12-02 (kept separate from the tests)**; reserves kept: pagination not checked graphically, VoiceOver, file systems other than APFS, really unmounted volumes, content-detection limits and end-to-end performance not measured; same-identifier content changes and editor safe-saves are documented
 limits ([verification](specs/008-photo-relocation/verification.md)). `Scripts/demo-library.sh --relocation` prepares the
 demo folder (`--relocation-move … rangement|remplacement|copie|retouche` changes it, once per step).
+[009-photo-viewer](specs/009-photo-viewer/spec.md): open a photo large in place of the grid (Space or double-click;
+← / → move through the displayed grid, Esc or Space come back), switch between **fitted** and **100 %** with `Z` (one image pixel =
+one physical screen pixel, full resolution decoded on demand and never an enlarged thumbnail; 100 % is refused with
+figures above 100 megapixels), pan, and keep deciding with `P` `R` `X` `U` on the photo shown. **Implemented and tested on 2026-12-02: 944 automated tests
+(17 skipped by design), six mutations detected; the user performed five manual checks and passed them the same day (open and return, navigation, zoom and panning, small images and orientations, decisions and unreadable files; no further detail given, kept separate from the tests). The slice is closed and committed locally.**
+Reserves kept: Retina zoom exactness not measured by hand, memory use, colour (the sidebar look is not validated), non-integer display scales, VoiceOver, macOS full screen, real photos, end-to-end performance;
+a truncated JPEG is shown without a warning ([verification](specs/009-photo-viewer/verification.md)). Comparing two shots is the
+next slice and is **not** built. `Scripts/demo-library.sh --viewer` prepares the demo folder (`--viewer-move … disparition|grande`
+changes it, once per step).
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

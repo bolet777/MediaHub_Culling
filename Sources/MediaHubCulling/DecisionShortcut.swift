@@ -56,6 +56,11 @@ extension PhotoDecision {
     }
 }
 
+/// Les touches propres à la vue agrandie (slice 009) : ouvrir ou fermer, revenir, passer à 100 %.
+enum ViewerKey: Equatable {
+    case space, escape, zoom
+}
+
 /// Correspondance touche vers action, et garde du contrat
 /// (`contracts/decisions-photo.md`, « Raccourcis : quand ils agissent »).
 /// Pure : la garde ne dépend que des valeurs qu'on lui passe, donc se teste
@@ -74,8 +79,11 @@ enum DecisionShortcut {
     }
 
     /// Ce qui, dans l'état de la fenêtre, interdit un raccourci.
+    ///
+    /// Slice 009 : la garde parle de **la vue qui porte le clavier** : la grille, ou la vue agrandie quand elle
+    /// est ouverte (une seule à la fois). Le champ garde son nom ; la vue agrandie y met **sa** valeur.
     struct Environment: Equatable {
-        /// La grille est le premier répondeur de la fenêtre.
+        /// La vue qui porte le clavier (grille ou vue agrandie) est le premier répondeur de la fenêtre.
         var gridIsFirstResponder: Bool
         /// La fenêtre est la fenêtre principale de l'application active.
         var windowIsMainAndActive: Bool
@@ -93,15 +101,38 @@ enum DecisionShortcut {
     static func action(
         characters: String?, modifiers: NSEvent.ModifierFlags, isRepeat: Bool, environment: Environment
     ) -> DecisionAction? {
-        guard modifiers.isDisjoint(with: blockingModifiers),
-              !isRepeat,
-              environment.gridIsFirstResponder,
-              environment.windowIsMainAndActive,
-              !environment.hasAttachedSheet,
-              !environment.hasModalPanel,
-              environment.hasSelection
-        else { return nil }
+        guard isAllowed(modifiers: modifiers, isRepeat: isRepeat, environment: environment) else { return nil }
         return action(forCharacters: characters)
+    }
+
+    /// La garde commune à tous les raccourcis à une touche (décisions, ouverture et fermeture de la vue agrandie).
+    static func isAllowed(modifiers: NSEvent.ModifierFlags, isRepeat: Bool, environment: Environment) -> Bool {
+        modifiers.isDisjoint(with: blockingModifiers)
+            && !isRepeat
+            && environment.gridIsFirstResponder
+            && environment.windowIsMainAndActive
+            && !environment.hasAttachedSheet
+            && !environment.hasModalPanel
+            && environment.hasSelection
+    }
+
+    /// Touche de la vue agrandie (slice 009) : Espace, Échap, Z. Aucune ne touche `P` `R` `X` `U`.
+    static func viewerKey(keyCode: UInt16, characters: String?) -> ViewerKey? {
+        switch keyCode {
+        case 49: return .space
+        case 53: return .escape
+        default: return characters?.lowercased() == "z" ? .zoom : nil
+        }
+    }
+
+    /// Touche de la vue agrandie, **sous la même garde** que les décisions (sans répétition, vue qui porte le
+    /// clavier, fenêtre principale, ni feuille ni panneau modal, photo sélectionnée).
+    static func viewerKey(
+        keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags, isRepeat: Bool,
+        environment: Environment
+    ) -> ViewerKey? {
+        guard isAllowed(modifiers: modifiers, isRepeat: isRepeat, environment: environment) else { return nil }
+        return viewerKey(keyCode: keyCode, characters: characters)
     }
 
     /// État réel d'une fenêtre : fenêtre principale de l'application active.

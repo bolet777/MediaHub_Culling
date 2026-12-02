@@ -427,6 +427,24 @@ private struct LibraryContent: View {
                     .padding(.bottom, 40)
             }
         } else {
+            PhotoArea(model: model, library: library)
+        }
+    }
+}
+
+// MARK: - Centre : grille ou vue agrandie
+
+/// Le centre de la fenêtre : la grille **ou** la vue agrandie (slice 009), jamais les deux porteuses du clavier à
+/// la fois. Séparée de `LibraryContent` pour que les tests montent exactement ce que la fenêtre monte.
+struct PhotoArea: View {
+    @ObservedObject var model: AppModel
+    let library: Bibliotheque
+
+    var body: some View {
+        if model.isViewerOpen {
+            PhotoViewer(model: model, viewer: model.viewer, library: library)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
             PhotoGrid(
                 photos: model.displayedPhotos,
                 libraryID: library.id,
@@ -435,7 +453,8 @@ private struct LibraryContent: View {
                 focusToken: model.gridFocusToken,
                 decisions: model.decisions,
                 selectedID: $model.selectedPhotoID,
-                onDecision: { model.decide($0) }
+                onDecision: { model.decide($0) },
+                onOpenViewer: { model.openViewer() }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

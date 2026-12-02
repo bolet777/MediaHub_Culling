@@ -22,6 +22,8 @@ struct PhotoGrid: NSViewRepresentable {
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
     let onDecision: (DecisionAction) -> Void
+    /// Espace ou double-clic sur une vignette : ouvrir la vue agrandie (slice 009).
+    var onOpenViewer: () -> Void = {}
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -36,6 +38,7 @@ struct PhotoGrid: NSViewRepresentable {
         let binding = $selectedID
         nsView.onSelectionChange = { binding.wrappedValue = $0 }
         nsView.onDecision = onDecision
+        nsView.onOpenViewer = onOpenViewer
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, focusToken: focusToken,
@@ -100,6 +103,8 @@ enum GridMetrics {
 final class GridCollectionView: NSCollectionView {
     var onMove: ((GridMove) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
+    /// Espace ou double-clic sur une vignette, **sous la garde des décisions** (slice 009).
+    var onOpenViewer: (() -> Void)?
     /// Dit si la fenêtre est la fenêtre principale de l'application active.
     /// Les tests le remplacent : ils ne rendent pas l'application active.
     var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
@@ -112,9 +117,49 @@ final class GridCollectionView: NSCollectionView {
             onMove?(move)
         } else if let action = decisionAction(for: event) {
             onDecision?(action)
+        } else if opensViewer(event) {
+            onOpenViewer?()
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    private func guardEnvironment(gridIsFirstResponder: Bool) -> DecisionShortcut.Environment? {
+        guard let window else { return nil }
+        return DecisionShortcut.Environment(
+            gridIsFirstResponder: gridIsFirstResponder,
+            windowIsMainAndActive: windowIsMainAndActive(window),
+            hasAttachedSheet: window.attachedSheet != nil,
+            hasModalPanel: NSApp.modalWindow != nil,
+            hasSelection: !selectionIndexPaths.isEmpty
+        )
+    }
+
+    /// Espace ouvre la vue agrandie, sous la même garde que les décisions. Échap et Z ne font rien ici.
+    private func opensViewer(_ event: NSEvent) -> Bool {
+        guard let window, let environment = guardEnvironment(gridIsFirstResponder: window.firstResponder === self) else {
+            return false
+        }
+        return DecisionShortcut.viewerKey(
+            keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, environment: environment
+        ) == .space
+    }
+
+    /// Double-clic : le premier clic a déjà sélectionné la vignette (et le clic donne le focus à la grille, donc
+    /// « premier répondeur » vaut vrai). Même garde que les décisions pour le reste.
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        guard event.clickCount == 2 else { return }
+        openViewerAfterDoubleClick(at: convert(event.locationInWindow, from: nil))
+    }
+
+    func openViewerAfterDoubleClick(at point: NSPoint) {
+        guard indexPathForItem(at: point) != nil,
+              let environment = guardEnvironment(gridIsFirstResponder: true),
+              DecisionShortcut.isAllowed(modifiers: [], isRepeat: false, environment: environment)
+        else { return }
+        onOpenViewer?()
     }
 
     /// L'action de décision que cette frappe déclenche, ou `nil` si elle n'en
@@ -143,6 +188,11 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onSelectionChange: ((Int64?) -> Void)?
     /// Raccourci de décision reçu par la grille (la garde est déjà satisfaite).
     var onDecision: ((DecisionAction) -> Void)?
+    /// Espace ou double-clic : le modèle ouvre la vue agrandie sur la sélection.
+    var onOpenViewer: (() -> Void)? {
+        get { collectionView.onOpenViewer }
+        set { collectionView.onOpenViewer = newValue }
+    }
 
     private(set) var photos: [Photo] = []
     private var libraryID: Int64?
@@ -318,7 +368,35 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         // doit être visible. Les sélections de la personne (clic, flèches) ont
         // déjà posé les mêmes indices, elles ne passent pas ici. Défiler ne
         // republie rien : `isApplying` coupe l'écho vers le modèle.
-        if selectionChanged, let path = target.first { scrollIntoView(path) }
+        if selectionChanged, let path = target.first {
+            if isLaidOut {
+                scrollIntoView(path)
+            } else {
+                // Grille recréée (retour de la vue agrandie) : pas encore disposée. On défile à la première disposition.
+                pendingReveal = path
+            }
+        }
+    }
+
+    /// Cellule à rendre visible dès que la grille a une largeur (slice 009 : retour de la vue agrandie).
+    private var pendingReveal: IndexPath?
+
+    /// La grille a une taille (largeur de la collection et hauteur de la zone visible) : défiler a un effet.
+    private var isLaidOut: Bool { collectionView.bounds.width > 0 && contentView.bounds.height > 0 }
+
+    override func layout() {
+        super.layout()
+        if let path = pendingReveal, isLaidOut {
+            pendingReveal = nil
+            collectionView.layoutSubtreeIfNeeded()
+            // Juste après sa création, la collection n'a pas encore la hauteur de son contenu : le défilement
+            // serait borné à la zone visible. On lui donne d'abord cette hauteur.
+            if let content = collectionView.collectionViewLayout?.collectionViewContentSize,
+               collectionView.frame.height < content.height {
+                collectionView.setFrameSize(NSSize(width: collectionView.frame.width, height: content.height))
+            }
+            scrollIntoView(path)
+        }
     }
 
     /// Fait défiler le minimum nécessaire pour que la cellule soit entièrement

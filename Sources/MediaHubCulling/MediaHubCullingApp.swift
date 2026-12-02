@@ -194,6 +194,8 @@ final class AppModel: ObservableObject {
             if oldValue != selectedPhotoID {
                 selectionChangedForKeywords()
                 selectionChangedForMembership()
+                // Slice 009 : la vue agrandie montre toujours la photo sélectionnée ; sans sélection, elle se ferme.
+                if selectedPhotoID == nil { closeViewer() } else { syncViewer() }
             }
         }
     }
@@ -269,6 +271,10 @@ final class AppModel: ObservableObject {
 
     let thumbnails: ThumbnailLoader
     let preview: PreviewController
+    /// Vue agrandie (slice 009) : images et niveau affiché. Aucune décision ni écriture ne passe par elle.
+    let viewer: ViewerController
+    /// La vue agrandie remplace la grille au centre de la fenêtre. Ouverte ⇔ `true` **et** une photo sélectionnée.
+    @Published private(set) var isViewerOpen = false
     /// Change chaque fois que la grille doit reprendre le focus clavier :
     /// ouverture, changement de bibliothèque, retour du panneau d'ajout,
     /// retour dans l'application.
@@ -313,6 +319,7 @@ final class AppModel: ObservableObject {
         cacheDirectory: URL? = nil,
         folders: FolderAccessing = SystemFolderAccess(),
         previewDecoder: PreviewCoordinator? = nil,
+        viewerLoader: ViewerImageLoader? = nil,
         preferences: UserDefaults = .standard,
         keywordIndexer: (@Sendable (Catalog) -> any KeywordIndexing)? = nil,
         chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() }
@@ -328,6 +335,7 @@ final class AppModel: ObservableObject {
         let loader = ThumbnailLoader(cacheDirectory: cache)
         thumbnails = loader
         preview = PreviewController(coordinator: previewDecoder ?? PreviewCoordinator(), thumbnails: loader)
+        viewer = ViewerController(loader: viewerLoader ?? ViewerImageLoader(), thumbnails: loader)
         do {
             let catalog = try Catalog(directory: try catalogDirectory ?? Catalog.defaultDirectory())
             self.catalog = catalog
@@ -1007,6 +1015,8 @@ final class AppModel: ObservableObject {
     /// Les appelants gardent à leur charge la préparation qui peut échouer (avant l'appel : en cas d'échec rien
     /// n'est changé) et l'installation de l'observation de la nouvelle vue (après l'appel).
     private func replaceScope(with scope: ViewScope) {
+        // Slice 009 : tout changement de vue ferme la vue agrandie ; la sélection suit ses règles existantes.
+        closeViewer()
         clearScopeState()
         switch scope {
         case .library:
@@ -1617,6 +1627,48 @@ final class AppModel: ObservableObject {
         selectedPhotoID = displayedPhotos[index + 1].id
     }
 
+    // MARK: - Vue agrandie (slice 009)
+
+    /// Ouvre la vue agrandie sur la photo sélectionnée. Sans effet sans sélection dans la grille affichée, ou si elle
+    /// est déjà ouverte. Le geste (Espace, double-clic) a déjà passé la garde du clavier.
+    func openViewer() {
+        guard !isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
+        isViewerOpen = true
+        syncViewer()
+    }
+
+    /// Ferme la vue agrandie : demandes annulées, images libérées, clavier rendu à la grille. La sélection est
+    /// celle de la dernière photo vue. Sans effet si elle est fermée.
+    func closeViewer() {
+        guard isViewerOpen else { return }
+        isViewerOpen = false
+        viewer.close()
+        requestGridFocus()
+    }
+
+    /// Photo précédente (`-1`) ou suivante (`+1`) **de la grille affichée** ; s'arrête aux extrémités. La sélection
+    /// suit, la vue agrandie s'ouvre sur la nouvelle photo en mode ajusté.
+    func stepViewer(_ delta: Int) {
+        guard isViewerOpen, let id = selectedPhotoID,
+              let index = displayedPhotos.firstIndex(where: { $0.id == id })
+        else { return }
+        let target = index + delta
+        guard displayedPhotos.indices.contains(target) else { return }
+        selectedPhotoID = displayedPhotos[target].id
+    }
+
+    /// Position de la photo sélectionnée dans la grille affichée (à partir de 1), et nombre de photos affichées.
+    var viewerPosition: (position: Int, count: Int)? {
+        guard let id = selectedPhotoID, let index = displayedPhotos.firstIndex(where: { $0.id == id }) else { return nil }
+        return (index + 1, displayedPhotos.count)
+    }
+
+    /// Aligne le contrôleur de la vue agrandie sur la sélection (idempotent : sans changement, rien ne se passe).
+    func syncViewer() {
+        guard isViewerOpen else { return }
+        viewer.show(photo: selectedPhoto, library: selectedLibrary, root: selectedRoot)
+    }
+
     /// Change l'option « Passer à la photo suivante » (geste de la personne) et
     /// la mémorise. Le clavier revient à la grille : un clic sur la case ne doit
     /// pas priver les raccourcis de leur focus.
@@ -1763,6 +1815,7 @@ final class AppModel: ObservableObject {
     // MARK: - Fermeture
 
     func shutDown() {
+        closeViewer()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         scope?.cancelAll()
