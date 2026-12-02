@@ -64,6 +64,14 @@ struct LibraryWindow: View {
         .toolbarBackground(Theme.toolbar, for: .windowToolbar)
         .toolbarBackground(.visible, for: .windowToolbar)
         .modifier(CollectionDialogs(model: model))
+        .sheet(
+            isPresented: Binding(
+                get: { model.isRelocationSheetPresented },
+                set: { if !$0 { model.closeRelocations() } }
+            )
+        ) {
+            RelocationSheet(model: model)
+        }
         .alert(
             "MediaHubCulling",
             isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
@@ -126,6 +134,7 @@ private struct SidebarView: View {
                         ManualCollectionSection(model: model)
                         CollectionSection(model: model)
                         PeopleSection(model: model)
+                        RelocationSidebarRow(model: model)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -262,6 +271,8 @@ private struct LibraryContent: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if library.state != .online { banner }
+            RelocationBanner(model: model)
+            RelocationProposalBanner(model: model)
             if model.photosLoaded, !model.photos.isEmpty {
                 KeywordRefreshStatusLine(model: model)
                 KeywordFilterBar(model: model)

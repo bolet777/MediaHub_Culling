@@ -217,13 +217,18 @@ public enum MemberRemoveResult: Equatable, Sendable {
 /// Membre introuvable : l'appartenance existe mais la photo n'est plus dans le catalogue
 /// de la bibliothèque. `relativePath` est la copie de contexte écrite à l'ajout : elle sert
 /// **seulement** à le nommer, jamais à le rattacher à un fichier.
+///
+/// Slice 008 : `awaitsRelocation` vaut vrai quand la photo est **mise à part et en attente de rapprochement**.
+/// Son appartenance est alors la donnée à restituer au fichier retrouvé : elle n'est **pas oubliable**.
 public struct MissingMember: Equatable, Sendable {
     public let assetID: Int64
     public let relativePath: String
+    public let awaitsRelocation: Bool
 
-    public init(assetID: Int64, relativePath: String) {
+    public init(assetID: Int64, relativePath: String, awaitsRelocation: Bool = false) {
         self.assetID = assetID
         self.relativePath = relativePath
+        self.awaitsRelocation = awaitsRelocation
     }
 }
 
@@ -236,6 +241,10 @@ public struct ManualCollectionSummary: Equatable, Sendable, Identifiable {
 
     public var id: Int64 { collection.id }
     public var missingCount: Int { missing.count }
+    /// Introuvables en attente de rapprochement (slice 008) : **non oubliables**.
+    public var awaitingRelocationCount: Int { missing.filter(\.awaitsRelocation).count }
+    /// Introuvables que « Oublier » peut retirer : ceux qui n'attendent aucun rapprochement.
+    public var forgettableCount: Int { missingCount - awaitingRelocationCount }
 
     public init(collection: PhotoCollection, presentCount: Int, missing: [MissingMember]) {
         self.collection = collection

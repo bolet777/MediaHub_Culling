@@ -22,6 +22,23 @@ enum ManualCollectionText {
     static let forget = "Oublier"
     static let forgetAccessibility = "Oublier les photos introuvables de la collection"
     static let forgetMessage = "Seules ces appartenances sont supprimées. Aucune photo présente, aucune décision, aucun fichier n'est touché."
+    static let forgetUnavailableAccessibility = "Oublier est indisponible : les photos introuvables attendent un rapprochement"
+
+    /// Message de la confirmation d'oubli ; mentionne ce qui n'est **pas** concerné (slice 008).
+    static func forgetMessage(awaitingRelocation awaiting: Int) -> String {
+        guard awaiting > 0 else { return forgetMessage }
+        return forgetMessage + " \(awaiting > 1 ? "\(number(awaiting)) photos en attente de rapprochement ne sont" : "1 photo en attente de rapprochement n'est") pas concernée\(awaiting > 1 ? "s" : "")."
+    }
+
+    /// Pourquoi « Oublier » est indisponible, ou ne porte que sur une partie des introuvables (slice 008). `nil`
+    /// quand aucune des photos introuvables n'attend de rapprochement.
+    static func awaitingRelocationNotice(awaiting: Int, forgettable: Int) -> String? {
+        guard awaiting > 0 else { return nil }
+        let who = awaiting > 1 ? "\(number(awaiting)) de ces photos attendent un rapprochement" : "1 de ces photos attend un rapprochement"
+        let why = "Leur appartenance à la collection est ce qu'un rattachement doit leur rendre : elle n'est pas oubliable tant que la photo est en attente. Consultez « Rapprochements » pour la rattacher à un fichier."
+        if forgettable == 0 { return "\(who). « Oublier » est indisponible. \(why)" }
+        return "\(who). « Oublier » ne retire que \(forgettable > 1 ? "les \(number(forgettable)) autres" : "l'autre"). \(why)"
+    }
 
     static let deletionMessage = "Seul le regroupement est supprimé. Les photos ne sont ni supprimées ni déplacées ; leurs décisions et leurs autres collections sont conservées."
 
@@ -57,7 +74,7 @@ enum ManualCollectionText {
     /// copié à l'ajout : il nomme la photo, il ne la retrouve pas.
     static func missingNotice(_ missing: [MissingMember]) -> String? {
         guard let first = missing.first else { return nil }
-        let tail = "L'application ne rapproche pas les fichiers déplacés ou renommés : ajoutez le nouveau fichier à la main."
+        let tail = "L'application ne rapproche pas un fichier déplacé ou renommé sans preuve (même fichier sur un volume APFS, même taille, même date) : ajoutez le nouveau fichier à la main ou consultez « Rapprochements »."
         if missing.count == 1 {
             return "1 photo de cette collection n'est plus dans la bibliothèque (supprimée, déplacée ou renommée). Ancien chemin : \(first.relativePath). \(tail)"
         }
@@ -232,6 +249,7 @@ struct MissingMembersNotice: View {
 
     var body: some View {
         if let text = ManualCollectionText.missingNotice(summary.missing) {
+          VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 10.5))
@@ -249,9 +267,22 @@ struct MissingMembersNotice: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
-                .accessibilityLabel(ManualCollectionText.forgetAccessibility)
+                .disabled(summary.forgettableCount == 0)
+                .accessibilityLabel(
+                    summary.forgettableCount == 0
+                        ? ManualCollectionText.forgetUnavailableAccessibility : ManualCollectionText.forgetAccessibility
+                )
             }
             .accessibilityElement(children: .contain)
+            if let reason = ManualCollectionText.awaitingRelocationNotice(
+                awaiting: summary.awaitingRelocationCount, forgettable: summary.forgettableCount
+            ) {
+                Text(reason)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
         }
     }
 }

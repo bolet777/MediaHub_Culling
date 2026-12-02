@@ -35,7 +35,8 @@ final class KeywordRefreshTests: XCTestCase {
     /// Ce que fait l'application à « Actualiser » : découverte, puis lecture avec nouvelle tentative des fichiers illisibles.
     @discardableResult
     private func refresh(reader: KeywordMetadataReading = MetadataReader()) async -> (DiscoveryOutcome, KeywordIndexOutcome) {
-        let discovered = await LibraryDiscovery(catalog: store.catalog)
+        // Slice 008 : volume sans identifiant de fichier pris en charge ; le cas APFS est dans `RelocationDiscoveryTests`.
+        let discovered = await LibraryDiscovery(catalog: store.catalog, observer: NoIdentifierFileObserver())
             .runCollectingSidecars(library: library, root: folder.root) { _ in }
         let indexed = await KeywordIndexer(catalog: store.catalog, reader: reader).run(
             library: library, root: folder.root, sidecarFiles: discovered.sidecars, retryUnreadable: true

@@ -26,6 +26,8 @@
 
 **Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
 
+**Stratégie de tests** (constitution, principe VI) : [tests ciblés pendant le développement ; une passe complète et une compilation à la fin ; protections critiques de la slice (décisions, originaux, transactions, conflits, migrations) pouvant justifier **quelques** mutations ciblées sur copie jetable, sinon « aucune » ; attentes asynchrones bornées ; essais graphiques et limites non vérifiées dits à part]
+
 **Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
 
 **Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]

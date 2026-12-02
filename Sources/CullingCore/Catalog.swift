@@ -125,6 +125,9 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v6-src-person") { db in
             try Self.createPeopleTables(in: db)
         }
+        migrator.registerMigration("v7-relocation") { db in
+            try Self.createRelocationTables(in: db)
+        }
         return migrator
     }
 
@@ -218,7 +221,16 @@ public final class Catalog: @unchecked Sendable {
 
     /// Écrit un lot : insère ou met à jour par (bibliothèque, chemin relatif).
     /// Les identifiants des photos déjà connues sont conservés.
-    public func upsertPhotos(_ photos: [DiscoveredPhoto], inLibrary libraryId: Int64) throws {
+    ///
+    /// `observations` (slice 008, clés : chemins relatifs NFC) est écrit **dans la même transaction que
+    /// le lot**. Sans observation, rien d'autre ne change. Le résultat liste les photos dont un **autre
+    /// fichier** occupe le même chemin (identifiant différent) : leur observation n'est **pas**
+    /// réécrite ici, la fin d'une découverte complète les traite (`CatalogRelocation.swift`).
+    @discardableResult
+    public func upsertPhotos(
+        _ photos: [DiscoveredPhoto], inLibrary libraryId: Int64,
+        observations: [String: Observation] = [:]
+    ) throws -> [IdentityChange] {
         for photo in photos {
             let ext = photo.fileExtension.lowercased()
             guard SupportedFormats.isSupported(extension: ext) else {
@@ -228,7 +240,7 @@ public final class Catalog: @unchecked Sendable {
                 throw CatalogError.invalidRelativePath(photo.relativePath)
             }
         }
-        try pool.write { db in
+        return try pool.write { db in
             let statement = try db.makeStatement(sql: """
                 INSERT INTO src_asset (root_id, rel_path, ext, size, mtime, state)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -238,16 +250,37 @@ public final class Catalog: @unchecked Sendable {
                     mtime = excluded.mtime,
                     state = excluded.state
                 """)
+            var changes: [IdentityChange] = []
             for photo in photos {
+                let path = PathNormalization.nfc(photo.relativePath)
+                let observation = observations[path]
+                var existedBefore = false
+                if observation != nil {
+                    existedBefore = try Int.fetchOne(
+                        db, sql: "SELECT 1 FROM src_asset WHERE root_id = ? AND rel_path = ?",
+                        arguments: [libraryId, path]
+                    ) != nil
+                }
                 try statement.execute(arguments: [
                     libraryId,
-                    PathNormalization.nfc(photo.relativePath),
+                    path,
                     photo.fileExtension.lowercased(),
                     photo.byteSize,
                     photo.modifiedAt.timeIntervalSince1970,
                     photo.state.rawValue,
                 ])
+                if let observation,
+                   let assetID = try Int64.fetchOne(
+                       db, sql: "SELECT id FROM src_asset WHERE root_id = ? AND rel_path = ?",
+                       arguments: [libraryId, path]
+                   ),
+                   let change = try Self.applyObservation(
+                       observation, assetID: assetID, path: path, existedBefore: existedBefore, db: db
+                   ) {
+                    changes.append(change)
+                }
             }
+            return changes
         }
     }
 

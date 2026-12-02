@@ -75,8 +75,37 @@ comportement attendu ou un risque identifié. Il NE DOIT PAS recopier
 l'implémentation, ni être ajouté sans nouveau risque. L'essai manuel d'une
 slice et les futurs essais à grande échelle DOIVENT rester distingués.
 
+La stratégie est **proportionnée aux risques** : elle réduit les délais sans
+affaiblir les garanties.
+
+- Pendant le développement, les tests **ciblés** sur les comportements modifiés
+  et leurs dépendances. À la fin, **une** passe complète et **une** compilation,
+  répétées seulement si une modification ou un échec le justifie. Une clôture
+  uniquement documentaire réutilise les résultats verts existants.
+- Pas de campagne systématique de mutations. Quelques mutations **ciblées**
+  sont réservées aux protections critiques : conservation des décisions,
+  absence d'écriture sur les originaux, transactions, conflits, migrations.
+  Elles s'appliquent à une **copie jetable** du dépôt (jamais au checkout de
+  travail), avec restauration garantie et contrôle d'intégrité (somme SHA-256).
+  Les autres comportements sont couverts par des tests qui observent le
+  résultat attendu, avec des assertions précises.
+- Les tests existants NE DOIVENT PAS être affaiblis pour accélérer une
+  livraison. Une assertion change seulement parce que la règle a changé, et
+  le changement est consigné dans la vérification de la slice.
+- Toute attente asynchrone est **bornée** et produit un **échec explicite** ;
+  aucune pause arbitraire. Les suites lourdes ne tournent pas en parallèle
+  si elles se perturbent.
+- Les comptes rendus distinguent trois choses : tests automatisés, essais
+  graphiques (faits par une personne), limites non vérifiées. Les essais
+  manuels sont des démonstrations simples et des checklists courtes, centrées
+  sur ce que les tests ne peuvent pas vérifier.
+- Une campagne exceptionnellement coûteuse n'est lancée qu'après avoir dit le
+  risque couvert et proposé le périmètre minimal.
+
 **Rationale** : `docs/03-plan.md`, sections 3 et 4. Aucune mesure à grande
-échelle n'a encore été faite.
+échelle n'a encore été faite. Une campagne de mutations sur le checkout de
+travail s'est avérée lente et fragile (slice 008) : elle ne doit pas devenir
+une habitude.
 
 ## Contraintes techniques et hypothèses ouvertes
 
@@ -157,4 +186,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-02

@@ -25,10 +25,10 @@ let package = Package(
             dependencies: ["CullingCore", "CullingMedia"]
         ),
         // Fabrique d'images et de dossiers temporaires, réservée aux tests.
-        .target(name: "CullingTestSupport", dependencies: ["CullingCore"], path: "Tests/Support"),
+        .target(name: "CullingTestSupport", dependencies: ["CullingCore", "CullingMedia"], path: "Tests/Support"),
         .testTarget(
             name: "CullingCoreTests",
-            dependencies: ["CullingCore", "CullingTestSupport"]
+            dependencies: ["CullingCore", "CullingTestSupport", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         // Comportement de l'application : clavier de la grille, aperçu, focus.
         .testTarget(

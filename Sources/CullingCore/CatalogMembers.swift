@@ -113,15 +113,22 @@ extension Catalog {
 
     /// Oublie les membres **introuvables** de cette collection (photo absente de `src_asset` de la
     /// bibliothèque), et eux seuls. Renvoie leur nombre.
+    ///
+    /// Slice 008 : l'appartenance d'une photo **mise à part et en attente de rapprochement**
+    /// (`cull_relocation.state = 'open'`) n'est **jamais** retirée ici, même si l'appel est direct : c'est la
+    /// donnée qu'un rattachement doit restituer. Le garde est dans la requête elle-même, donc aussi pour une
+    /// confirmation ouverte avant que le départ n'existe.
     @discardableResult
     public func forgetMissingMembers(inCollection collectionID: Int64) throws -> Int {
         try pool.write { db in
             guard try Self.collectionExists(collectionID, db: db) else { throw CollectionError.notFound }
             try db.execute(sql: """
-                DELETE FROM cull_member WHERE collection_id = ? AND asset_id NOT IN (
+                DELETE FROM cull_member WHERE collection_id = ?
+                AND asset_id NOT IN (
                     SELECT a.id FROM src_asset a
                     WHERE a.root_id = (SELECT library_id FROM cull_collection WHERE id = ?)
                 )
+                AND asset_id NOT IN (SELECT photo_id FROM cull_relocation WHERE state = 'open')
                 """, arguments: [collectionID, collectionID])
             return db.changesCount
         }
@@ -229,14 +236,16 @@ extension Catalog {
 
     static func fetchMissingMembers(collectionID: Int64, db: Database) throws -> [MissingMember] {
         try Row.fetchAll(db, sql: """
-            SELECT m.asset_id, m.rel_path FROM cull_member m
+            SELECT m.asset_id, m.rel_path,
+                EXISTS (SELECT 1 FROM cull_relocation r WHERE r.photo_id = m.asset_id AND r.state = 'open') AS awaits
+            FROM cull_member m
             JOIN cull_collection c ON c.id = m.collection_id
             WHERE m.collection_id = ? AND NOT EXISTS (
                 SELECT 1 FROM src_asset a WHERE a.id = m.asset_id AND a.root_id = c.library_id
             )
             ORDER BY m.rel_path COLLATE NOCASE, m.rel_path, m.asset_id
             """, arguments: [collectionID]).map {
-            MissingMember(assetID: $0["asset_id"], relativePath: $0["rel_path"])
+            MissingMember(assetID: $0["asset_id"], relativePath: $0["rel_path"], awaitsRelocation: ($0["awaits"] as Int) != 0)
         }
     }
 

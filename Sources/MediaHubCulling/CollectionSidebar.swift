@@ -301,7 +301,7 @@ struct CollectionDialogs: ViewModifier {
             // sinon SwiftUI n'en présenterait qu'une.
             .background(
                 Color.clear.confirmationDialog(
-                    ManualCollectionText.forgetTitle(model.activeManualCollection?.missingCount ?? 0),
+                    ManualCollectionText.forgetTitle(model.activeManualCollection?.forgettableCount ?? 0),
                     isPresented: Binding(
                         get: { model.pendingMissingForgetID != nil },
                         set: { if !$0 { model.cancelForgetMissingMembers() } }
@@ -311,7 +311,7 @@ struct CollectionDialogs: ViewModifier {
                     Button(ManualCollectionText.forget, role: .destructive) { model.confirmForgetMissingMembers() }
                     Button(CollectionText.cancelButton, role: .cancel) { model.cancelForgetMissingMembers() }
                 } message: {
-                    Text(ManualCollectionText.forgetMessage)
+                    Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0))
                 }
             )
     }

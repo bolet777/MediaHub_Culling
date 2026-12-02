@@ -74,6 +74,23 @@ five manual checks the user performed and passed the same day** (tree and counte
 and decisions, view exclusivity, refresh and relaunch), kept separate in [verification](specs/007-year-month-navigation/verification.md). VoiceOver was **not** verified and a real
 volume unmount was **not** tried. `Scripts/demo-library.sh --years` prepares the
 demo folder (`--years-refresh` adds four files, once).
+[008-photo-relocation](specs/008-photo-relocation/spec.md): when a photo file is renamed or moved inside
+a library, its decisions and collections follow it, without reading file contents. **Delivery 1 was validated manually
+by the user on 2026-12-02 (scenario details not recorded); delivery 2 (proposals to confirm, remembered refusals,
+manual attachment) was validated by four manual checks the user performed on 2026-12-02. The slice is closed and committed locally.** Matching is **automatic only on APFS**
+(file identifier + size + modification time to the nanosecond, a single link, a known volume, a valid earlier
+observation, complete discovery, no ambiguity or conflict); a file replaced at the same path (new identifier), or a
+file that disappeared, is **set aside** with its decisions kept, never applied to another image. A "Rapprochements"
+sheet lists what was found, with an explanation, and can undo a match without moving any file (it refuses rather
+than overwrite a later change). The suspect-folder guard is a heuristic added to, not replacing, the complete-discovery
+checks. Delivery 2 shows a **proposal** (same size and modification time, or same path) for cases that are not
+automatic, never as proof of identity; nothing is applied until the user confirms on a screen that lists both
+photos, their decisions and what would happen, with **no preselected choice**; two different decisions require an
+explicit choice, a refusal is remembered, an undo refuses rather than overwrite a later change, and a set-aside photo
+can be attached by hand. 830 automated tests (10 skipped by design), 17 + 31 + 24 mutations detected (the last 24 cover a correction made after delivery 2: "Forget" can no longer silently remove the collections of a set-aside photo, and truncated lists now show exact totals and "Show more"); **delivery 2 validated by four manual checks the
+user performed on 2026-12-02 (kept separate from the tests)**; reserves kept: pagination not checked graphically, VoiceOver, file systems other than APFS, really unmounted volumes, content-detection limits and end-to-end performance not measured; same-identifier content changes and editor safe-saves are documented
+limits ([verification](specs/008-photo-relocation/verification.md)). `Scripts/demo-library.sh --relocation` prepares the
+demo folder (`--relocation-move … rangement|remplacement|copie|retouche` changes it, once per step).
 The study is in [docs/README.md](docs/README.md) (in French).
 
 ## Build, test and try (macOS 14+, Xcode command line tools)

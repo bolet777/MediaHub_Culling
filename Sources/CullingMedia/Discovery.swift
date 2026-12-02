@@ -11,6 +11,13 @@ public enum DiscoveryOutcome: Equatable, Sendable {
     case failed(String)
 }
 
+/// Résultat complet d'une découverte (slice 008) : l'issue, les sidecars, et ce qui est advenu des départs.
+public struct DiscoveryReport: Sendable {
+    public var outcome: DiscoveryOutcome
+    public var sidecars: [SidecarFile]
+    public var relocation: RelocationSummary
+}
+
 /// Un fichier `.xmp` vu pendant le parcours (nom, taille, date). Ce n'est pas
 /// une photo : `SupportedFormats` et `src_asset` ne le connaissent pas.
 public struct SidecarFile: Sendable, Equatable {
@@ -33,11 +40,26 @@ public struct SidecarFile: Sendable, Equatable {
 public struct LibraryDiscovery: Sendable {
     public let catalog: Catalog
     public let batchSize: Int
+    /// Ce que la découverte apprend de chaque fichier sans le lire (slice 008).
+    public let observer: any FileObserving
+    /// Geste explicite « Retirer quand même » : ne pas appliquer l'heuristique du dossier suspect. Les
+    /// contrôles d'annulation, d'accès, de lecture complète et de volume restent appliqués.
+    public let bypassesSuspectFolderGuard: Bool
 
-    public init(catalog: Catalog, batchSize: Int = 20) {
+    public init(
+        catalog: Catalog, batchSize: Int = 20,
+        observer: any FileObserving = SystemFileObserver(),
+        bypassesSuspectFolderGuard: Bool = false
+    ) {
         self.catalog = catalog
         self.batchSize = max(1, batchSize)
+        self.observer = observer
+        self.bypassesSuspectFolderGuard = bypassesSuspectFolderGuard
     }
+
+    /// Seuil de l'heuristique du dossier suspect (`research.md`, section 8) : une valeur par défaut à
+    /// relire, mesurée sur des tests synthétiques, jamais une garantie.
+    static let suspectMinimumKnown = 20
 
     /// À appeler dans une tâche hors de l'acteur principal. L'annulation de la
     /// tâche arrête le parcours à la prochaine photo.
@@ -49,26 +71,41 @@ public struct LibraryDiscovery: Sendable {
         scan(library: library, root: root, progress: progress).outcome
     }
 
+    /// Comme `runCollectingSidecars`, et rend aussi ce que la découverte a fait des départs
+    /// (rapprochements, photos mises à part, découverte non destructive et pourquoi).
+    public func runReporting(
+        library: Bibliotheque,
+        root: URL,
+        progress: @Sendable (Int) -> Void
+    ) async -> DiscoveryReport {
+        let result = scan(library: library, root: root, progress: progress)
+        return DiscoveryReport(outcome: result.outcome, sidecars: result.sidecars, relocation: result.relocation)
+    }
+
     /// Comme `run`, et rend aussi les sidecars `.xmp` vus pendant le parcours.
     public func runCollectingSidecars(
         library: Bibliotheque,
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
-        scan(library: library, root: root, progress: progress)
+        let result = scan(library: library, root: root, progress: progress)
+        return (result.outcome, result.sidecars)
     }
 
     private func scan(
         library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void
-    ) -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
+    ) -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile], relocation: RelocationSummary) {
         var sidecars: [SidecarFile] = []
-        let outcome = scanPhotos(library: library, root: root, progress: progress, sidecars: &sidecars)
-        return (outcome, sidecars)
+        var relocation = RelocationSummary.none
+        let outcome = scanPhotos(
+            library: library, root: root, progress: progress, sidecars: &sidecars, relocation: &relocation
+        )
+        return (outcome, sidecars, relocation)
     }
 
     private func scanPhotos(
         library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void,
-        sidecars: inout [SidecarFile]
+        sidecars: inout [SidecarFile], relocation: inout RelocationSummary
     ) -> DiscoveryOutcome {
         let fileManager = FileManager.default
 
@@ -101,11 +138,21 @@ public struct LibraryDiscovery: Sendable {
         var pending: [DiscoveredPhoto] = []
         var found = 0
 
+        // Slice 008 : identité de la racine relevée à CHAQUE découverte ; photos connues avant le parcours
+        // (les lots du parcours en ajoutent), pour l'heuristique du dossier suspect.
+        let rootIdentity = observer.rootIdentity(of: root)
+        let knownBefore = (try? catalog.photoCount(inLibrary: library.id)) ?? 0
+        var pendingObservations: [String: Observation] = [:]
+        var identityChanges: [IdentityChange] = []
+
         func flush() throws {
             guard !pending.isEmpty else { return }
-            try catalog.upsertPhotos(pending, inLibrary: library.id)
+            identityChanges += try catalog.upsertPhotos(
+                pending, inLibrary: library.id, observations: pendingObservations
+            )
             found += pending.count
             pending.removeAll(keepingCapacity: true)
+            pendingObservations.removeAll(keepingCapacity: true)
             progress(found)
         }
 
@@ -133,6 +180,9 @@ public struct LibraryDiscovery: Sendable {
 
                 let normalized = PathNormalization.nfc(relative)
                 seen.insert(normalized)
+                if let observation = observer.observe(fileAt: url, root: rootIdentity, at: Date()) {
+                    pendingObservations[normalized] = observation
+                }
                 pending.append(DiscoveredPhoto(
                     relativePath: normalized,
                     fileExtension: ext,
@@ -148,18 +198,33 @@ public struct LibraryDiscovery: Sendable {
             return .failed(String(describing: error))
         }
 
-        // Complet et sans erreur de lecture : les photos non revues ont disparu.
-        // Si un sous-dossier n'a pas pu être lu, on ne supprime rien.
-        // Une découverte annulée entre-temps (une plus récente la remplace) ne retire rien :
-        // sa liste de fichiers vus est plus ancienne que celle de la nouvelle.
+        // Une découverte n'est « complète » que si : non annulée, sans erreur de lecture, volume non
+        // contradictoire. L'heuristique du dossier suspect S'AJOUTE à ces contrôles, elle ne les remplace
+        // pas. Sinon : aucune ligne retirée, aucun départ, aucun rapprochement (règle R6).
         if Task.isCancelled { return .cancelled(found: found) }
-        var removed = 0
-        if !hadErrors {
-            do { removed = try catalog.removePhotos(inLibrary: library.id, notIn: seen) } catch {
-                return .failed(String(describing: error))
-            }
+        if hadErrors {
+            relocation = RelocationSummary(skipped: .unreadableFolders)
+            return .completed(found: found, removed: 0)
         }
-        return .completed(found: found, removed: removed)
+        if let stored = library.volumeUUID, let current = rootIdentity.volumeUUID, stored != current {
+            relocation = RelocationSummary(skipped: .volumeChanged(current: current))
+            return .completed(found: found, removed: 0)
+        }
+        let suspect = (seen.isEmpty && knownBefore > 0)
+            || (knownBefore >= Self.suspectMinimumKnown && seen.count * 2 < knownBefore)
+        if suspect, !bypassesSuspectFolderGuard {
+            relocation = RelocationSummary(skipped: .suspectFolder(seen: seen.count, known: knownBefore))
+            return .completed(found: found, removed: 0)
+        }
+        do {
+            let result = try catalog.reconcileAfterCompleteDiscovery(
+                libraryID: library.id, seen: seen, identityChanges: identityChanges
+            )
+            relocation = result.summary
+            return .completed(found: found, removed: result.removed)
+        } catch {
+            return .failed(String(describing: error))
+        }
     }
 
     private func markUnavailable(_ state: LibraryState, library: Bibliotheque) -> DiscoveryOutcome {

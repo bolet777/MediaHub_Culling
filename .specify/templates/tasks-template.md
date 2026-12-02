@@ -156,7 +156,9 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX Performance optimization across all stories
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
 - [ ] TXXX Security hardening
-- [ ] TXXX Run quickstart.md validation
+- [ ] TXXX Passe complète unique (`swift build`, `swift test`) à la fin, après les tests ciblés ; la répéter seulement si une modification ou un échec le justifie (une clôture documentaire réutilise les résultats verts)
+- [ ] TXXX Mutations ciblées **seulement** pour les protections critiques listées dans le plan, sur copie jetable avec restauration et SHA-256 vérifiés ; sinon retirer cette tâche
+- [ ] TXXX Run quickstart.md validation (démonstration simple et checklist manuelle courte, centrée sur ce que les tests ne vérifient pas)
 
 ---
 

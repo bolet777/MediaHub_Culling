@@ -51,6 +51,28 @@
 # Mêmes garde-fous que `--people` (marqueur, dossier temporaire, refus d'un dossier non vide ou d'un lien
 # symbolique, vérifications refaites par le code Swift avant la première écriture).
 #
+# Slice 008 (retrouver une photo renommée ou déplacée, livraison 1) :
+#   Scripts/demo-library.sh --relocation [dossier]
+#                                            crée /tmp/culling-demo-relocation (ou ce dossier) : 20 photos synthétiques
+#                                            (2024/03 et 2024/04). Dans l'application : ajoutez le dossier, posez des
+#                                            décisions (P, X) et rangez-en deux dans une collection, puis ACTUALISEZ UNE
+#                                            FOIS (⌘R) pour prendre la référence des fichiers.
+#   Scripts/demo-library.sh --relocation-move [dossier] rangement
+#                                            renomme un fichier, en déplace un dans un nouveau sous-dossier et échange
+#                                            les noms de deux autres (une seule fois). Actualisez (⌘R).
+#   Scripts/demo-library.sh --relocation-move [dossier] remplacement
+#                                            remplace une photo par une AUTRE image au même chemin (une seule fois) :
+#                                            ses décisions sont mises à part, jamais données à l'autre image.
+# Slice 008, livraison 2 (propositions à confirmer) :
+#   Scripts/demo-library.sh --relocation-move [dossier] copie
+#                                            copie IMG_1015 vers 2024/06/Sauvegarde/ en gardant sa date, puis supprime
+#                                            l'original (une seule fois) : AUTRE fichier, donc une proposition à confirmer.
+#   Scripts/demo-library.sh --relocation-move [dossier] retouche
+#                                            supprime IMG_1018 et ajoute une AUTRE image sans rapport (une seule fois) :
+#                                            aucune proposition, rattachement à la main.
+# Mêmes garde-fous que `--years` ; rien n'est supprimé, hormis le seul fichier nommé remplacé à l'étape « remplacement »,
+# l'original copié à l'étape « copie » et le fichier nommé à l'étape « retouche ».
+#
 # Garde-fous :
 #   - le script n'écrit que dans le dossier de démonstration ;
 #   - il refuse un dossier existant qui n'est pas vide (rien n'est écrasé, rien n'est
@@ -67,6 +89,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEFAULT_TARGET="/tmp/culling-demo-collections"
 DEFAULT_PEOPLE_TARGET="/tmp/culling-demo-people"
 DEFAULT_YEARS_TARGET="/tmp/culling-demo-years"
+DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
 
 die() { echo "demo-library.sh : $*" >&2; exit 1; }
 
@@ -89,12 +112,29 @@ elif [ "${1:-}" = "--years" ]; then
 elif [ "${1:-}" = "--years-refresh" ]; then
     mode="years-refresh"
     shift
+elif [ "${1:-}" = "--relocation" ]; then
+    mode="relocation"
+    shift
+elif [ "${1:-}" = "--relocation-move" ]; then
+    mode="relocation-move"
+    shift
+fi
+step=""
+if [ "$mode" = "relocation-move" ]; then
+    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage : --relocation-move [dossier] rangement|remplacement|copie|retouche"
+    step="${@: -1}"
+    case "$step" in
+        rangement|remplacement|copie|retouche) ;;
+        *) die "étape inconnue « $step » : rangement, remplacement, copie ou retouche." ;;
+    esac
+    if [ "$#" -eq 2 ]; then set -- "$1"; else set --; fi
 fi
 [ "$#" -le 1 ] || die "un seul dossier attendu."
 default="$DEFAULT_TARGET"
 case "$mode" in
     people|people-refresh) default="$DEFAULT_PEOPLE_TARGET" ;;
     years|years-refresh) default="$DEFAULT_YEARS_TARGET" ;;
+    relocation|relocation-move) default="$DEFAULT_RELOCATION_TARGET" ;;
 esac
 target="${1:-$default}"
 
@@ -125,7 +165,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -136,6 +176,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ]; th
     echo "Création de la démonstration dans $target …"
     if [ "$mode" = "people" ]; then
         if ! out="$(CULLING_EXPORT_PEOPLE="$target" swift test --filter "PeopleFixtureExportTests/testExportPeopleFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "relocation" ]; then
+        if ! out="$(CULLING_EXPORT_RELOCATION="$target" swift test --filter "RelocationFixtureExportTests/testExportRelocationFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -152,6 +197,15 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ]; th
     [ -n "$(ls -A "$target" 2>/dev/null)" ] || die "la démonstration n'a pas été créée."
     count="$(find "$target" -type f | wc -l | tr -d ' ')"
     echo
+    if [ "$mode" = "relocation" ]; then
+        echo "Démonstration prête : $target ($count fichiers : 20 photos, 2024/03 : 10, 2024/04 : 10)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture,"
+        echo "posez des décisions (P, X) sur plusieurs photos dont IMG_1001, IMG_1002, IMG_1003 et IMG_1011, rangez-en deux dans une"
+        echo "collection, puis ACTUALISEZ UNE FOIS (⌘R) : c'est ce qui prend la référence des fichiers."
+        echo "Puis : Scripts/demo-library.sh --relocation-move $target rangement, et Actualiser (⌘R)."
+        echo "Livraison 2 : ajoutez aussi des décisions sur IMG_1015 et IMG_1018, puis les étapes « copie » et « retouche » (voir quickstart.md)."
+        exit 0
+    fi
     echo "Démonstration prête : $target ($count fichiers, 29 photos)."
     if [ "$mode" = "years" ]; then
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier (le dossier PARENT, celui qui contient"
@@ -208,6 +262,22 @@ elif [ "$mode" = "people-refresh" ]; then
     if ! out="$(CULLING_PEOPLE_REFRESH="$target" swift test --filter "PeopleFixtureExportTests/testRefreshPeopleFixturesWhenAskedTo" 2>&1)"; then
         echo "$out" | grep -E "error:" >&2 || true
         die "refus : ce dossier n'est pas une démonstration intacte (déjà modifiée ?). Rien n'a été changé. Créez-en une nouvelle."
+    fi
+    echo "$out" | grep -E "Fixtures modifiées| - " || true
+    echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."
+elif [ "$mode" = "relocation-move" ]; then
+    [ -d "$target" ] || die "refus : \"$target\" n'existe pas ; créez d'abord la démonstration."
+    marker="$target/.culling-demo-fixtures"
+    [ ! -L "$marker" ] && [ -f "$marker" ] || die "refus : \"$target\" n'est pas un dossier de démonstration créé par ce script (marqueur absent). Rien n'a été changé."
+    IFS= read -r first_line < "$marker" || true
+    case "$first_line" in
+        "culling-demo-fixtures v1"*) ;;
+        *) die "refus : le marqueur de \"$target\" n'est pas reconnu. Rien n'a été changé." ;;
+    esac
+    cd "$ROOT"
+    if ! out="$(CULLING_RELOCATION_MOVE="$target" CULLING_RELOCATION_STEP="$step" swift test --filter "RelocationFixtureExportTests/testMoveRelocationFixturesWhenAskedTo" 2>&1)"; then
+        echo "$out" | grep -E "error:" >&2 || true
+        die "refus : ce dossier n'est pas une démonstration intacte (étape déjà appliquée ?). Rien n'a été changé. Créez-en une nouvelle."
     fi
     echo "$out" | grep -E "Fixtures modifiées| - " || true
     echo "Modifications appliquées. Dans l'application : Actualiser (⌘R)."

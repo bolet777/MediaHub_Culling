@@ -3,10 +3,14 @@ import CullingCore
 import CullingTestSupport
 import XCTest
 
-/// La découverte de la slice 001, inchangée, face aux décisions de la slice 002 :
-/// ce que devient une décision quand la photo disparaît, est renommée,
-/// déplacée ou remplacée (`research.md`, section 4). Dossier et catalogue
-/// temporaires seulement.
+/// La découverte de la slice 001 face aux décisions de la slice 002 : ce que devient une décision quand
+/// la photo disparaît, est renommée, déplacée ou remplacée (`research.md`, section 4). Dossier et
+/// catalogue temporaires seulement.
+///
+/// Slice 008 : ces tests décrivent le comportement **sur un volume sans identifiant de fichier pris en
+/// charge** (HFS+, exFAT, réseau…, ici `NoIdentifierFileObserver`) : aucun rapprochement, l'identité
+/// reste le chemin. Le comportement sur APFS (rapprochement, remplacement au même chemin) est dans
+/// `RelocationDiscoveryTests`.
 final class DecisionDiscoveryTests: XCTestCase {
     private var folder: TemporaryLibrary!
     private var store: TestCatalog!
@@ -28,7 +32,8 @@ final class DecisionDiscoveryTests: XCTestCase {
 
     @discardableResult
     private func discover() async -> DiscoveryOutcome {
-        await LibraryDiscovery(catalog: store.catalog).run(library: library, root: folder.root) { _ in }
+        await LibraryDiscovery(catalog: store.catalog, observer: NoIdentifierFileObserver())
+            .run(library: library, root: folder.root) { _ in }
     }
 
     private func photo(_ path: String) throws -> Photo? {

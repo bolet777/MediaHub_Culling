@@ -65,7 +65,7 @@ final class ManualCollectionCatalogTests: XCTestCase {
     func testMigrationAddsExactlyOneTableAndLeavesTheEarlierSchemaIdentical() throws {
         let tables = try SQLiteInspector.tableNames(at: catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "cull_member", "src_asset", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
+        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
                        "une seule table ajoutée : cull_member")
 
         let collection = try manual(adding: photos[0])

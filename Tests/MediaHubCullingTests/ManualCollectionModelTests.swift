@@ -17,6 +17,8 @@ final class ManualCollectionModelTests: XCTestCase {
     private var support: URL!
     private var models: [AppModel] = []
     private var preferencesName = ""
+    /// Slice 008 : le vrai observateur par défaut ; un test peut simuler un volume sans identifiant de fichier.
+    private var fileObserver: any FileObserving = SystemFileObserver()
 
     private let lieuxArchitecture = KeywordFilter(
         pathKey: KeywordNormalization.key(of: ["Lieux", "Architecture"]), components: ["Lieux", "Architecture"]
@@ -59,6 +61,7 @@ final class ManualCollectionModelTests: XCTestCase {
             keywordIndexer: { KeywordIndexer(catalog: $0) },
             chooseFolder: { nil }
         )
+        model.fileObserver = fileObserver
         models.append(model)
         return model
     }
@@ -606,7 +609,7 @@ final class ManualCollectionModelTests: XCTestCase {
 
     // MARK: - Introuvables et dossier inaccessible
 
-    func testAVanishedPhotoBecomesAMissingMemberNamedByItsOldPathAndForgettingNeedsAConfirmation() async throws {
+    func testAVanishedPhotoBecomesAMissingMemberNamedByItsOldPathAndForgettingItIsNotOfferedWhileItWaitsForARelocation() async throws {
         let model = await readyModel()
         let (id, paths) = try fillThree(model)
         model.selectManualCollection(id: id)
@@ -624,27 +627,31 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertTrue(notice.contains(paths[1]))
         XCTAssertTrue(notice.contains("ne rapproche pas"))
 
+        // Slice 008, correction après la livraison 2 (changement VOULU de ce test de la 005) : cette photo disparue
+        // porte une appartenance, donc elle est mise à part et attend un rapprochement. « Oublier » ne la retire
+        // plus : ce serait perdre la collection qu'un rattachement doit restituer. Le flux d'oubli avec
+        // confirmation reste vérifié pour un ancien introuvable (sans départ) par
+        // `testTheForgetAndDeletionConfirmationsAreAttached…` et `RelocationLimitsModelTests`.
+        XCTAssertEqual(collection.awaitingRelocationCount, 1)
+        XCTAssertEqual(collection.forgettableCount, 0)
         let before = try rows("cull_member")
-        let token = model.gridFocusToken
         model.requestForgetMissingMembers()
-        XCTAssertEqual(model.pendingMissingForgetID, id)
-        model.requestGridFocus()
-        XCTAssertEqual(model.gridFocusToken, token, "confirmation ouverte : le focus n'est pas rendu à la grille")
-        model.cancelForgetMissingMembers()
-        XCTAssertEqual(try rows("cull_member"), before, "annuler ne change rien")
-        XCTAssertEqual(summary(id, in: model)?.missingCount, 1)
-
-        model.requestForgetMissingMembers()
+        XCTAssertNil(model.pendingMissingForgetID, "aucune confirmation d'oubli : l'action est indisponible")
         model.confirmForgetMissingMembers()
-        XCTAssertEqual(summary(id, in: model)?.missingCount, 0)
-        XCTAssertEqual(summary(id, in: model)?.presentCount, 2, "seuls les introuvables disparaissent")
-        XCTAssertEqual(try rows("cull_member").count, 2)
-        XCTAssertNil(ManualCollectionText.missingNotice(summary(id, in: model)?.missing ?? []))
+        XCTAssertEqual(try rows("cull_member"), before, "rien n'est retiré")
+        XCTAssertEqual(summary(id, in: model)?.missingCount, 1)
+        XCTAssertEqual(summary(id, in: model)?.presentCount, 2)
+        XCTAssertNotNil(ManualCollectionText.awaitingRelocationNotice(awaiting: 1, forgettable: 0), "l'indisponibilité est expliquée")
     }
 
     /// T028 : la VRAIE fonction de l'option `--vanish` (supprimer, renommer, réécrire en place) puis la vraie
     /// découverte de l'actualisation, sur les fixtures temporaires.
+    ///
+    /// Slice 008 : ce test décrit un volume **sans identifiant de fichier pris en charge** (aucun rapprochement,
+    /// l'identité reste le chemin). Le même scénario sur APFS est dans
+    /// `testRenamedPhotoFollowsItsMembershipAndRewrittenPhotoIsSetAsideOnApfs`.
     func testDeletedRenamedAndRewrittenPhotosFollowTheIdentityRulesThroughTheRealDiscovery() async throws {
+        fileObserver = NoIdentifierFileObserver()
         let model = await readyModel()
         let id = try XCTUnwrap(createManual("Architecture rangée", in: model))
         let deleted = KeywordFixtures.vanishDeleted, renamedFrom = KeywordFixtures.vanishRenamedFrom
@@ -684,6 +691,50 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertTrue(model.membershipCollectionIDs.isEmpty, "le fichier recréé n'hérite d'aucune appartenance")
         XCTAssertEqual(summary(id, in: model)?.missingCount, 2, "l'ancien membre reste introuvable")
         XCTAssertEqual(summary(id, in: model)?.presentCount, 1)
+    }
+
+    /// Le même scénario sur APFS (vrai observateur) : le renommage suit l'appartenance, le fichier supprimé est mis à
+    /// part, le fichier réécrit sur place (même identifiant de fichier) reste la même photo (limite déclarée).
+    func testRenamedPhotoFollowsItsMembershipAndRewrittenPhotoIsSetAsideOnApfs() async throws {
+        let model = await readyModel()
+        let id = try XCTUnwrap(createManual("Architecture rangée", in: model))
+        let deleted = KeywordFixtures.vanishDeleted, renamedFrom = KeywordFixtures.vanishRenamedFrom
+        let rewritten = KeywordFixtures.vanishRewritten, renamedTo = KeywordFixtures.vanishRenamedTo
+        for path in [deleted, renamedFrom, rewritten] { try add(path, to: id, in: model) }
+        let ids = Dictionary(uniqueKeysWithValues: [deleted, renamedFrom, rewritten].map { ($0, try! photoID($0, in: model)) })
+        let decisionsBefore = try dump(["cull_decision"])
+
+        try KeywordFixtures.writeDemoMarker(in: library)
+        try KeywordFixtures.vanishForMembership(library)
+        model.refresh()
+        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
+        await waitUntil { self.summary(id, in: model)?.missingCount == 1 }
+
+        let collection = try XCTUnwrap(summary(id, in: model))
+        XCTAssertEqual(collection.presentCount, 2, "la photo renommée et la photo réécrite sont présentes")
+        XCTAssertEqual(collection.missing.map(\.relativePath), [deleted], "seule la supprimée est introuvable")
+        XCTAssertEqual(try photoID(renamedTo, in: model), ids[renamedFrom], "renommée : la même photo, à son nouvel emplacement")
+        XCTAssertEqual(try photoID(rewritten, in: model), ids[rewritten], "réécrite sur place : même identifiant de fichier, même photo")
+        model.selectedPhotoID = ids[renamedFrom]
+        XCTAssertEqual(model.membershipCollectionIDs, [id], "l'appartenance a suivi la photo")
+        XCTAssertEqual(try dump(["cull_decision"]), decisionsBefore, "aucune décision touchée")
+
+        XCTAssertEqual(model.relocationNotice, .summary(RelocationSummary(relocated: 1, setAside: 1)))
+        XCTAssertEqual(model.relocationOverview.entries.map(\.fromPath), [renamedFrom])
+        XCTAssertEqual(model.relocationOverview.entries.map(\.toPath), [renamedTo])
+        XCTAssertEqual(model.relocationOverview.setAside.map(\.path), [deleted])
+
+        // Défaire : le fichier renommé redevient une photo sans appartenance ; rien n'est déplacé.
+        let snapshot = try library.snapshot()
+        let entry = try XCTUnwrap(model.relocationOverview.entries.first)
+        model.requestUndoRelocation(entry.id)
+        XCTAssertEqual(model.pendingRelocationUndoID, entry.id)
+        model.confirmUndoRelocation()
+        await waitUntil { self.summary(id, in: model)?.missingCount == 2 }
+        XCTAssertNil(model.relocationUndoRefusal)
+        XCTAssertNotEqual(try photoID(renamedTo, in: model), ids[renamedFrom])
+        XCTAssertEqual(summary(id, in: model)?.missingCount, 2)
+        XCTAssertEqual(try library.snapshot(), snapshot, "défaire ne touche aucun fichier")
     }
 
     func testAnInaccessibleFolderIsNeverReadAsTheDisappearanceOfItsPhotos() async throws {
