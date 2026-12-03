@@ -270,17 +270,25 @@ private struct LibraryContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
+            // Vue agrandie : le nom, le nombre et « Mots-clés » disparaissent tout de suite,
+            // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
+            // Le filtre, la liste et la sélection restent dans le modèle.
+            if !model.isViewerOpen {
+                header
+            }
             if library.state != .online { banner }
             RelocationBanner(model: model)
             RelocationProposalBanner(model: model)
             if model.photosLoaded, !model.photos.isEmpty {
                 KeywordRefreshStatusLine(model: model)
-                KeywordFilterBar(model: model)
+                if !model.isViewerOpen {
+                    KeywordFilterBar(model: model)
+                }
             }
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(nil, value: model.isViewerOpen)
     }
 
     private var header: some View {
@@ -332,6 +340,8 @@ private struct LibraryContent: View {
         .padding(.horizontal, 24)
         .padding(.top, 20)
         .padding(.bottom, 14)
+        .background(LayoutMarker(name: "library-header"))
+        .accessibilityIdentifier("library-header")
     }
 
     private var banner: some View {
@@ -543,5 +553,25 @@ struct MessageView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Région mesurable par les tests de disposition. Elle ne dessine rien et ne reçoit pas les clics.
+struct LayoutMarker: NSViewRepresentable {
+    var name: String
+
+    func makeNSView(context: Context) -> MarkerView {
+        let view = MarkerView()
+        view.setAccessibilityIdentifier(name)
+        return view
+    }
+
+    func updateNSView(_ view: MarkerView, context: Context) {
+        view.setAccessibilityIdentifier(name)
+    }
+
+    final class MarkerView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func isAccessibilityElement() -> Bool { false }
     }
 }

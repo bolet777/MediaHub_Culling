@@ -112,6 +112,7 @@ struct ViewerBar: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
+                .background(LayoutMarker(name: "viewer-back"))
                 .help("Revenir à la grille (Échap ou Espace)")
                 .accessibilityLabel(backAccessibility)
 
@@ -121,8 +122,10 @@ struct ViewerBar: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .layoutPriority(-1)
+                    .background(LayoutMarker(name: "viewer-title"))
                 Spacer(minLength: 8)
                 decisionChip
+                    .background(LayoutMarker(name: "viewer-decision"))
             }
             HStack(spacing: 8) {
                 Image(systemName: symbol(for: level))
@@ -133,6 +136,7 @@ struct ViewerBar: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .background(LayoutMarker(name: "viewer-zoom"))
                     .help(help)
                 if let size = viewer.orientedSize {
                     Text(ViewerText.dimensions(width: size.width, height: size.height))
@@ -161,6 +165,8 @@ struct ViewerBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Theme.toolbar)
+        .background(LayoutMarker(name: "viewer-bar"))
+        .accessibilityIdentifier("viewer-bar")
     }
 
     private var title: String {

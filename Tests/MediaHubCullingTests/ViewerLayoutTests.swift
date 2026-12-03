@@ -368,6 +368,254 @@ final class ViewerLayoutTests: XCTestCase {
         model.closeViewer()
     }
 
+    /// L'en-tête (nom de bibliothèque, nombre, « Mots-clés ») disparaît dès l'ouverture, hors plein écran,
+    /// et sa place va à l'image. La barre de la photo reste. Le retour à la grille réaffiche l'en-tête.
+    func testOpeningTheViewerRemovesTheLibraryHeaderAndGivesThatSpaceToTheImage() async throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent("culling-viewer-header-\(UUID().uuidString)")
+        let preferencesName = "culling-test-viewer-header-\(UUID().uuidString)"
+        let library = try TemporaryLibrary(prefix: "culling-viewer-header")
+        try library.addImage("p/wide-a.jpg", width: 2400, height: 1600)
+        try library.addImage("p/wide-b.jpg", width: 2400, height: 1600)
+        try library.addImage("p/wide-c.jpg", width: 2400, height: 1600)
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"), cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
+        )
+        defer {
+            model.shutDown()
+            library.remove()
+            try? FileManager.default.removeItem(at: support)
+            UserDefaults().removePersistentDomain(forName: preferencesName)
+        }
+        await model.start()?.value
+        await model.add(folder: library.root)
+        try await waitUntil("les trois photos", timeout: 8) { model.photos.count == 3 }
+
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
+            styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
+        )
+        let host = NSHostingView(rootView: AnyView(
+            LibraryWindow(model: model).frame(minWidth: 1020, minHeight: 640).preferredColorScheme(.dark)
+        ))
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        XCTAssertFalse(window.styleMask.contains(.fullScreen), "la fenêtre de l'essai n'est pas en plein écran")
+
+        let first = try XCTUnwrap(model.displayedPhotos.first)
+        model.selectedPhotoID = first.id
+        try await waitUntil("grille et en-tête", diagnostic: { self.outline(host) }) {
+            self.identified("library-header", in: host) != nil
+                && self.identified("keyword-filter-bar", in: host) != nil
+                && self.find(PhotoGridView.self, in: host).first != nil
+        }
+        host.layoutSubtreeIfNeeded()
+        let headerFrame = windowFrame(of: try XCTUnwrap(identified("library-header", in: host)))
+        let keywordFrame = windowFrame(of: try XCTUnwrap(identified("keyword-filter-bar", in: host)))
+        let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
+        let gridFrame = windowFrame(of: grid)
+        let removed = headerFrame.maxY - keywordFrame.minY
+        XCTAssertGreaterThan(removed, 40, "l'en-tête occupe une hauteur mesurable (\(headerFrame), \(keywordFrame))")
+        XCTAssertNotNil(identified("keyword-list-button", in: host), "le bouton Mots-clés est dans l'en-tête")
+        XCTAssertGreaterThan(headerFrame.height, 48, "le nom et le nombre tiennent dans l'en-tête")
+        XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
+        XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5)
+
+        model.openViewer()
+        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertEqual(model.selectedPhotoID, first.id)
+        XCTAssertFalse(window.styleMask.contains(.fullScreen), "ouvrir une photo ne passe pas en plein écran")
+        try await waitUntil("image ajustée dans la zone libérée") {
+            host.layoutSubtreeIfNeeded()
+            guard self.identified("library-header", in: host) == nil,
+                  self.identified("keyword-filter-bar", in: host) == nil,
+                  let canvas = self.find(ViewerCanvasView.self, in: host).first,
+                  case .fit = canvas.plan.content
+            else { return false }
+            if case .fitted = model.viewer.level { return true }
+            return false
+        }
+
+        XCTAssertNil(identified("library-header", in: host), "le nom et le nombre ne gardent pas de vue")
+        XCTAssertNil(identified("keyword-filter-bar", in: host), "la barre des mots-clés ne garde pas de vue")
+        XCTAssertNil(identified("keyword-list-button", in: host), "le bouton Mots-clés ne garde pas de vue")
+        let bar = try XCTUnwrap(identified("viewer-bar", in: host), "la barre de la photo reste")
+        let canvas = try XCTUnwrap(find(ViewerCanvasView.self, in: host).first)
+        host.layoutSubtreeIfNeeded()
+        let barFrame = windowFrame(of: bar)
+        let canvasFrame = windowFrame(of: canvas)
+        for name in ["viewer-back", "viewer-title", "viewer-decision", "viewer-zoom"] {
+            let piece = try XCTUnwrap(identified(name, in: host), "\(name) manque dans la barre")
+            let pieceFrame = windowFrame(of: piece)
+            XCTAssertGreaterThan(pieceFrame.width, 8, name)
+            XCTAssertGreaterThan(pieceFrame.height, 8, name)
+            XCTAssertGreaterThanOrEqual(pieceFrame.minX, barFrame.minX - 1, name)
+            XCTAssertLessThanOrEqual(pieceFrame.maxX, barFrame.maxX + 1, name)
+            XCTAssertGreaterThanOrEqual(pieceFrame.minY, barFrame.minY - 1, name)
+            XCTAssertLessThanOrEqual(pieceFrame.maxY, barFrame.maxY + 1, name)
+        }
+        if case let .fitted(percent) = model.viewer.level {
+            XCTAssertLessThan(percent, 100)
+        } else {
+            XCTFail("le niveau affiché n'est pas l'ajustement : \(model.viewer.level)")
+        }
+        XCTAssertEqual(barFrame.maxY, headerFrame.maxY, accuracy: 2, "la barre de la photo prend la place haute, sans bande vide")
+        XCTAssertEqual(canvasFrame.minX, gridFrame.minX, accuracy: 2)
+        XCTAssertEqual(canvasFrame.width, gridFrame.width, accuracy: 2, "la colonne ne change pas de largeur")
+        XCTAssertEqual(canvasFrame.minY, gridFrame.minY, accuracy: 2, "le bas de l'image reste celui de la grille")
+        let gained = canvasFrame.maxY - gridFrame.maxY
+        let spentOnBar = barFrame.maxY - canvasFrame.maxY
+        XCTAssertEqual(gained, removed - spentOnBar, accuracy: 3, "l'image gagne exactement la place de l'en-tête moins la barre (retiré \(removed), gagné \(gained), barre \(spentOnBar))")
+        XCTAssertGreaterThan(gained, 0, "l'image est plus haute que la grille")
+        XCTAssertLessThanOrEqual(canvasFrame.maxX, host.bounds.width - 340 + 1, "le panneau de droite reste")
+        XCTAssertGreaterThan(canvasFrame.minX, 150, "la barre latérale reste")
+        XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
+        XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5)
+
+        guard case let .fit(_, width, height) = canvas.plan.content else {
+            return XCTFail("l'image ajustée n'est pas dessinée")
+        }
+        XCTAssertEqual(width, 2400)
+        XCTAssertEqual(height, 1600)
+        let zoom = ViewerGeometry.fitZoom(imageWidth: width, imageHeight: height, zone: canvas.zone)
+        XCTAssertLessThan(zoom, 1, "cette photo dépasse la zone : le 100 % reste un autre mode")
+        let fitted = ViewerGeometry.displaySizeInPoints(imageWidth: width, imageHeight: height, zoom: zoom, scale: canvas.zone.scale)
+        XCTAssertEqual(canvas.contentSize?.width ?? -1, fitted.width, accuracy: 0.5)
+        XCTAssertEqual(canvas.contentSize?.height ?? -1, fitted.height, accuracy: 0.5)
+        XCTAssertEqual(canvas.zone.width, Double(canvas.bounds.width), accuracy: 0.5)
+        XCTAssertEqual(canvas.zone.height, Double(canvas.bounds.height), accuracy: 0.5)
+        XCTAssertEqual(model.viewer.zone.width, canvas.zone.width, accuracy: 0.5)
+        XCTAssertEqual(model.viewer.zone.height, canvas.zone.height, accuracy: 0.5)
+        let touchesWidth = abs(fitted.width - canvas.bounds.width) < 1
+        let touchesHeight = abs(fitted.height - canvas.bounds.height) < 1
+        XCTAssertTrue(touchesWidth || touchesHeight, "l'ajustement n'utilise pas toute la zone \(canvas.bounds.size) : \(fitted)")
+
+        model.viewer.toggleActual()
+        try await waitUntil("zoom 100 %") {
+            host.layoutSubtreeIfNeeded()
+            return canvas.isDrawingActual && model.viewer.level == .actual
+        }
+        XCTAssertTrue(model.viewer.isActualRequested)
+        XCTAssertEqual(canvas.contentSize?.width ?? -1, 2400 / canvas.scale, accuracy: 0.5, "100 % : un pixel d'image reste un pixel d'écran")
+        XCTAssertEqual(canvas.contentSize?.height ?? -1, 1600 / canvas.scale, accuracy: 0.5)
+        let origin = canvas.origin
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(canvas.isDrawingActual)
+        XCTAssertTrue(model.viewer.isActualRequested, "un passage de disposition ne quitte pas le 100 %")
+        XCTAssertEqual(canvas.origin.x, origin.x, accuracy: 0.5)
+        XCTAssertEqual(canvas.origin.y, origin.y, accuracy: 0.5)
+        XCTAssertNotNil(identified("viewer-zoom", in: host), "l'indication de zoom reste dans la barre")
+        XCTAssertEqual(model.viewer.level, .actual)
+
+        canvas.windowIsMainAndActive = { _ in true }
+        canvas.keyDown(with: NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 124
+        )!)
+        let next = try XCTUnwrap(model.displayedPhotos.dropFirst().first)
+        XCTAssertEqual(model.selectedPhotoID, next.id, "la flèche avance dans la grille affichée")
+        XCTAssertEqual(model.viewerPosition?.position, 2)
+        XCTAssertEqual(model.viewerPosition?.count, 3)
+        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertNil(identified("library-header", in: host))
+        XCTAssertNil(identified("keyword-filter-bar", in: host))
+        XCTAssertEqual(model.viewer.photoID, next.id)
+        XCTAssertNotNil(identified("viewer-title", in: host))
+        XCTAssertNotNil(identified("viewer-back", in: host))
+
+        model.closeViewer()
+        try await waitUntil("retour à la grille") {
+            host.layoutSubtreeIfNeeded()
+            return !model.isViewerOpen
+                && self.identified("library-header", in: host) != nil
+                && self.identified("keyword-filter-bar", in: host) != nil
+                && self.find(PhotoGridView.self, in: host).first != nil
+                && self.find(ViewerCanvasView.self, in: host).isEmpty
+        }
+        XCTAssertEqual(model.selectedPhotoID, next.id, "la sélection suivie dans la vue est celle de la grille")
+        XCTAssertNotNil(identified("keyword-list-button", in: host), "le bouton Mots-clés revient")
+        XCTAssertNil(identified("viewer-bar", in: host))
+        let restoredGrid = windowFrame(of: try XCTUnwrap(find(PhotoGridView.self, in: host).first))
+        XCTAssertEqual(restoredGrid.minY, gridFrame.minY, accuracy: 2)
+        XCTAssertEqual(restoredGrid.maxY, gridFrame.maxY, accuracy: 2, "la grille reprend sa hauteur")
+
+        let collapsed = windowFrame(of: try XCTUnwrap(identified("keyword-filter-bar", in: host))).height
+        model.openKeywordList()
+        XCTAssertTrue(model.isKeywordListOpen)
+        try await waitUntil("liste des mots-clés") {
+            host.layoutSubtreeIfNeeded()
+            guard let bar = self.identified("keyword-filter-bar", in: host) else { return false }
+            return self.windowFrame(of: bar).height > collapsed + 20
+        }
+        model.openViewer()
+        try await waitUntil("liste masquée avec l'en-tête") {
+            host.layoutSubtreeIfNeeded()
+            return model.isViewerOpen && self.identified("keyword-filter-bar", in: host) == nil
+                && self.identified("keyword-list-button", in: host) == nil
+                && self.find(ViewerCanvasView.self, in: host).first != nil
+        }
+        XCTAssertTrue(model.isKeywordListOpen, "la liste reste ouverte dans le modèle")
+        XCTAssertNil(identified("library-header", in: host))
+        XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5, "la liste masquée n'exige pas une fenêtre plus haute")
+        model.closeViewer()
+        try await waitUntil("liste revenue avec l'en-tête") {
+            host.layoutSubtreeIfNeeded()
+            guard let bar = self.identified("keyword-filter-bar", in: host),
+                  self.identified("library-header", in: host) != nil
+            else { return false }
+            return self.windowFrame(of: bar).height > collapsed + 20
+        }
+        XCTAssertTrue(model.isKeywordListOpen)
+        XCTAssertEqual(model.selectedPhotoID, next.id)
+    }
+
+    private struct WaitError: Error, CustomStringConvertible {
+        let label: String
+        var description: String { "délai dépassé : \(label)" }
+    }
+
+    private func waitUntil(
+        _ label: String, timeout: TimeInterval = 8,
+        diagnostic: (@MainActor () -> String)? = nil,
+        _ condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try? await Task.sleep(nanoseconds: 20_000_000) }
+        if !condition() {
+            let extra = diagnostic?() ?? ""
+            throw WaitError(label: extra.isEmpty ? label : "\(label)\n\(extra)")
+        }
+    }
+
+    /// Repères utiles quand une attente échoue.
+    private func outline(_ view: NSView) -> String {
+        var identifiers: [String] = []
+        var texts: [String] = []
+        func walk(_ view: NSView) {
+            let id = view.accessibilityIdentifier()
+            if !id.isEmpty { identifiers.append(id) }
+            if let field = view as? NSTextField, !field.stringValue.isEmpty { texts.append(field.stringValue) }
+            view.subviews.forEach(walk)
+        }
+        walk(view)
+        return "marqueurs \(identifiers) textes \(texts) grille \(find(PhotoGridView.self, in: view).count)"
+    }
+
+    private func windowFrame(of view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
+
+    private func identified(_ identifier: String, in root: NSView) -> NSView? {
+        var matches: [NSView] = []
+        func walk(_ view: NSView) {
+            if view.accessibilityIdentifier() == identifier { matches.append(view) }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+        return matches.max {
+            windowFrame(of: $0).width * windowFrame(of: $0).height < windowFrame(of: $1).width * windowFrame(of: $1).height
+        }
+    }
+
     private func find<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
         var found: [T] = []
         if let match = view as? T { found.append(match) }

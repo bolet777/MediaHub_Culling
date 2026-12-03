@@ -93,6 +93,7 @@ struct KeywordFilterBar: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
+                .background(LayoutMarker(name: "keyword-list-button"))
                 .accessibilityLabel(model.isKeywordListOpen ? "Fermer la liste des mots-clés" : "Mots-clés : ouvrir la liste")
                 .help("Liste des mots-clés de la bibliothèque")
 
@@ -145,6 +146,8 @@ struct KeywordFilterBar: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(name: "keyword-filter-bar"))
+        .accessibilityIdentifier("keyword-filter-bar")
         .onChange(of: model.keywordFilter) { _, new in
             // Une collection annonce elle-même (ci-dessous) : pas deux annonces pour un geste.
             guard model.activeCollectionID == nil else { return }
