@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Aperçu de la photo sélectionnée, avec son nom, le bloc « Votre décision »
 /// (slice 002), les mots-clés lus (slice 003) et les personnes lues (slice 006), en lecture seule.
-/// Ni étoiles, ni reconnaissance, ni analyse.
+/// Le bloc de décision réserve une rangée de cinq étoiles : elle n'est pas une commande,
+/// et aucune note n'est enregistrée. Ni reconnaissance, ni analyse.
 struct PhotoPreview: View {
     @ObservedObject var model: AppModel
     let library: Bibliotheque

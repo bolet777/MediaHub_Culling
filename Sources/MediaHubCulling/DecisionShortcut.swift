@@ -2,7 +2,7 @@ import AppKit
 import CullingCore
 
 /// Les quatre actions de décision (`contracts/decisions-photo.md`, « Actions »).
-enum DecisionAction: CaseIterable, Equatable {
+enum DecisionAction: CaseIterable, Hashable {
     case keep, maybe, reject, clear
 
     /// Valeur à écrire ; `nil` pour « Sans décision » (la ligne est supprimée).
@@ -33,6 +33,9 @@ enum DecisionAction: CaseIterable, Equatable {
         case .clear: return "Sans décision"
         }
     }
+
+    /// Les trois décisions des grands boutons. « Sans décision » est une commande à part.
+    static let primaryChoices: [DecisionAction] = [.keep, .maybe, .reject]
 
     /// Symbole de la décision. « Rejeter » est une croix, jamais une corbeille :
     /// il ne supprime rien (FR-014).

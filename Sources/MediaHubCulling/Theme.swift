@@ -36,6 +36,11 @@ enum Theme {
         case .reject: return NSColor(hex: 0xEE8F8F)
         }
     }
+
+    /// Même teinte que la pastille, pour les boutons de « Votre décision ».
+    static func decisionTint(_ decision: PhotoDecision) -> Color {
+        Color(nsColor: nsDecisionTint(decision))
+    }
 }
 
 extension Color {

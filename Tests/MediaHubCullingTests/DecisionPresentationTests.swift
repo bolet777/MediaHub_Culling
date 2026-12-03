@@ -1,0 +1,562 @@
+import AppKit
+import CullingCore
+import CullingTestSupport
+@testable import MediaHubCulling
+import SwiftUI
+import XCTest
+
+/// Règles de présentation pures : l'état actif ne repose pas sur une couleur,
+/// Rejeter reste une croix, et la notation n'est pas une donnée.
+final class DecisionChoiceStyleTests: XCTestCase {
+    func testTheActiveChoiceIsDistinctWithoutUsingColorAlone() {
+        for contrast in [false, true] {
+            for differentiate in [false, true] {
+                let idle = DecisionChoiceStyle.resolve(
+                    isActive: false, increasedContrast: contrast, differentiateWithoutColor: differentiate
+                )
+                let active = DecisionChoiceStyle.resolve(
+                    isActive: true, increasedContrast: contrast, differentiateWithoutColor: differentiate
+                )
+                XCTAssertGreaterThan(active.borderWidth, idle.borderWidth)
+                XCTAssertEqual(idle.markHeight, 0)
+                XCTAssertGreaterThan(active.markHeight, 0)
+                XCTAssertTrue(active.emphasizesLabel)
+                XCTAssertFalse(idle.emphasizesLabel)
+            }
+        }
+        let plain = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: false, differentiateWithoutColor: false)
+        let shaped = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: false, differentiateWithoutColor: true)
+        let contrasted = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: true, differentiateWithoutColor: false)
+        XCTAssertGreaterThan(shaped.markHeight, plain.markHeight)
+        XCTAssertGreaterThan(contrasted.markHeight, plain.markHeight)
+        XCTAssertGreaterThan(
+            DecisionChoiceStyle.resolve(isActive: false, increasedContrast: true, differentiateWithoutColor: false).borderWidth,
+            DecisionChoiceStyle.resolve(isActive: false, increasedContrast: false, differentiateWithoutColor: false).borderWidth
+        )
+    }
+
+    func testBoldTextStrengthensEveryLabelAndTheMarkStillSeparatesTheActiveOne() {
+        XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: false, boldText: false), .medium)
+        XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: true, boldText: false), .semibold)
+        XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: false, boldText: true), .bold)
+        XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: true, boldText: true), .bold)
+        let active = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: true, differentiateWithoutColor: true)
+        let idle = DecisionChoiceStyle.resolve(isActive: false, increasedContrast: true, differentiateWithoutColor: true)
+        XCTAssertGreaterThan(active.markHeight, idle.markHeight)
+    }
+
+    func testTypeScaleFollowsTheAccessibilitySizes() {
+        XCTAssertLessThan(DecisionChoiceMetrics.scale(for: .xSmall), DecisionChoiceMetrics.scale(for: .large))
+        XCTAssertGreaterThan(DecisionChoiceMetrics.scale(for: .accessibility3), DecisionChoiceMetrics.scale(for: .xxxLarge))
+        XCTAssertGreaterThan(DecisionChoiceMetrics.scale(for: .accessibility5), 2)
+    }
+
+    func testRejectStaysACrossAndTheStarsAreNotAScore() {
+        XCTAssertEqual(DecisionAction.primaryChoices, [.keep, .maybe, .reject])
+        XCTAssertEqual(DecisionAction.keep.symbol, "checkmark")
+        XCTAssertEqual(DecisionAction.maybe.symbol, "clock")
+        XCTAssertEqual(DecisionAction.reject.symbol, "xmark")
+        XCTAssertNotEqual(DecisionAction.reject.symbol, "trash")
+        XCTAssertEqual(DecisionAction.clear.shortcut, "U")
+        XCTAssertEqual(DecisionRatingCopy.starCount, 5)
+        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("cinq étoiles"))
+        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("Aucune note"))
+        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("zéro"))
+        XCTAssertFalse(DecisionRatingCopy.caption.isEmpty)
+        let keep = parts(Theme.nsDecisionTint(.keep))
+        let maybe = parts(Theme.nsDecisionTint(.maybe))
+        let reject = parts(Theme.nsDecisionTint(.reject))
+        XCTAssertGreaterThan(keep.green, keep.red)
+        XCTAssertGreaterThan(keep.green, keep.blue)
+        XCTAssertGreaterThan(maybe.red, maybe.blue)
+        XCTAssertGreaterThan(maybe.green, maybe.blue)
+        XCTAssertGreaterThan(reject.red, reject.green)
+        XCTAssertGreaterThan(reject.red, reject.blue)
+    }
+
+    private func parts(_ color: NSColor) -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
+        let converted = color.usingColorSpace(.sRGB) ?? color
+        return (converted.redComponent, converted.greenComponent, converted.blueComponent)
+    }
+}
+
+/// Fenêtre minimale 1 020 × 640. La colonne d'aperçu fait 340 pt.
+/// Le rendu graphique et VoiceOver ne sont pas écoutés : on vérifie la géométrie,
+/// les libellés et le fait qu'aucune note n'est écrite.
+@MainActor
+final class DecisionPresentationTests: XCTestCase {
+    private var host: SelectionTestHost!
+    private var window: NSWindow!
+    private var view: NSHostingView<AnyView>!
+
+    override func setUp() async throws {
+        host = try SelectionTestHost()
+        await host.open()
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),
+            styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
+        )
+        view = NSHostingView(rootView: AnyView(library(accessible: false)))
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.setContentSize(NSSize(width: 1020, height: 640))
+    }
+
+    override func tearDown() async throws {
+        window?.orderOut(nil)
+        window = nil
+        view = nil
+        host.close()
+        host = nil
+    }
+
+    func testTheMinimumWindowShowsThreeEqualChoicesAndReservesTheStars() async throws {
+        let path = "2024/03/a.jpg"
+        try host.select([path])
+        let id = try host.id(path)
+        settle(view)
+        let columns = try TestCatalog.rawQuery(
+            "SELECT name FROM pragma_table_info('cull_decision') ORDER BY cid",
+            at: host.databaseURL
+        ).map { $0[0] }
+        XCTAssertEqual(columns, ["asset_id", "flag", "updated_at", "lib_id", "rel_path"])
+
+        assertChoiceRow(in: view, marked: nil)
+        XCTAssertEqual(text(DecisionCommandID.state, in: view), "Décision de la photo : Sans décision")
+        XCTAssertEqual(value(DecisionCommandID.choice(.clear), in: view), DecisionChoiceCopy.notSelected)
+        XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), false, outline(view))
+        let untouched = try host.decisions()
+        _ = press(DecisionCommandID.rating, in: view)
+        XCTAssertEqual(try host.decisions(), untouched)
+        XCTAssertNil(host.model.decisions[id])
+        let slot = try XCTUnwrap(rect(DecisionCommandID.rating, in: view))
+        XCTAssertTrue(buttons(in: view).allSatisfy { !slot.insetBy(dx: -2, dy: -2).contains(self.center(of: $0, in: view)) }, "la notation n'est pas un bouton")
+        XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, outline(view))
+
+        XCTAssertTrue(press(DecisionCommandID.choice(.keep), in: view), outline(view))
+        await host.waitUntil { self.host.model.decisions[id] == .keep }
+        settle(view)
+        assertChoiceRow(in: view, marked: .keep)
+        XCTAssertEqual(text(DecisionCommandID.state, in: view), "Décision de la photo : Conservée")
+        XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), true, outline(view))
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
+
+        XCTAssertTrue(press(DecisionCommandID.choice(.maybe), in: view), outline(view))
+        await host.waitUntil { self.host.model.decisions[id] == .maybe }
+        settle(view)
+        assertChoiceRow(in: view, marked: .maybe)
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["maybe"])
+
+        XCTAssertTrue(press(DecisionCommandID.choice(.reject), in: view), outline(view))
+        await host.waitUntil { self.host.model.decisions[id] == .reject }
+        settle(view)
+        assertChoiceRow(in: view, marked: .reject)
+        let rejectLabel = text(DecisionCommandID.choice(.reject), in: view)
+        XCTAssertTrue(rejectLabel.contains("X"))
+        XCTAssertTrue(rejectLabel.contains("Ne supprime pas"))
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["reject"])
+
+        XCTAssertTrue(press(DecisionCommandID.choice(.clear), in: view), outline(view))
+        await host.waitUntil { self.host.model.decisions[id] == nil }
+        settle(view)
+        assertChoiceRow(in: view, marked: nil)
+        XCTAssertEqual(try host.decisions(), [])
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la présentation ne doit pas élargir la fenêtre")
+        let visible = strings(in: view).joined(separator: "\n")
+        XCTAssertFalse(visible.localizedCaseInsensitiveContains("corbeille"))
+        XCTAssertFalse(visible.contains("Garder"))
+    }
+
+    func testAccessibilitySettingsKeepTheChoicesReadable() async throws {
+        let path = "2024/03/b.jpg"
+        try host.select([path])
+        let id = try host.id(path)
+        host.model.decide(.keep)
+        await host.waitUntil { self.host.model.decisions[id] == .keep }
+        view.rootView = AnyView(library(accessible: true))
+        window.setContentSize(NSSize(width: 1020, height: 640))
+        settle(view)
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "le grand texte ne doit pas élargir la fenêtre \(outline(view))")
+        assertChoiceRow(
+            in: view, marked: .keep, minimumButtonHeight: 84,
+            readableSize: 15, readableWeight: .bold, minimumMarkHeight: 7, maximumMarkHeight: 9
+        )
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"], "les réglages d'accessibilité n'écrivent rien")
+    }
+
+    func testAMixedGroupSelectsNothingAndAUniformGroupSelectsOneChoice() async throws {
+        let mixed = ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"]
+        try host.select([mixed[0]])
+        host.model.decide(.keep)
+        try host.select([mixed[1]])
+        host.model.decide(.maybe)
+        let ids = try mixed.map { try host.id($0) }
+        await host.waitUntil {
+            self.host.model.decisions[ids[0]] == .keep && self.host.model.decisions[ids[1]] == .maybe
+        }
+        let before = try host.decisions()
+        try host.select(mixed)
+        settle(view)
+        XCTAssertEqual(try host.decisions(), before, "afficher le groupe n'écrit rien")
+        XCTAssertEqual(
+            text("group-state", in: view),
+            "Décisions variées : conservées 1 · à revoir 1 · sans décision 1"
+        )
+        assertChoiceRow(in: view, marked: nil)
+        XCTAssertEqual(value(DecisionCommandID.choice(.clear), in: view), DecisionChoiceCopy.notSelected)
+        XCTAssertTrue(strings(in: view).contains(GroupActionText.addMenu))
+        XCTAssertTrue(strings(in: view).contains { $0.contains("Passer à la photo suivante") })
+
+        XCTAssertTrue(press(DecisionCommandID.choice(.reject), in: view), outline(view))
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
+        settle(view)
+        XCTAssertEqual(host.model.selectionCount, 3)
+        assertChoiceRow(in: view, marked: .reject)
+        XCTAssertEqual(try host.decisions().map { $0[1] }.sorted(), ["reject", "reject", "reject"])
+
+        let undecided = ["vrac/g.jpg", "vrac/h.jpg"]
+        try host.select(undecided)
+        settle(view)
+        XCTAssertEqual(text("group-state", in: view), "Toutes : sans décision")
+        assertChoiceRow(in: view, marked: .clear)
+        XCTAssertEqual(value(DecisionCommandID.choice(.keep), in: view), DecisionChoiceCopy.notSelected)
+        let clearFrame = frame(of: try XCTUnwrap(match(DecisionCommandID.choice(.clear), in: view)), in: view)
+        let mark = frame(of: try XCTUnwrap(match(DecisionCommandID.activeMark, in: view)), in: view)
+        XCTAssertTrue(clearFrame.insetBy(dx: -2, dy: -2).contains(CGPoint(x: mark.midX, y: mark.midY)))
+    }
+
+    private func library(accessible: Bool) -> some View {
+        let window = LibraryWindow(model: host.model)
+            .frame(minWidth: 1020, minHeight: 640)
+            .preferredColorScheme(.dark)
+        if accessible {
+            return AnyView(window
+                .environment(\.dynamicTypeSize, .accessibility3)
+                .environment(\.legibilityWeight, .bold)
+                .environment(\.decisionAccessibilityOverride, DecisionAccessibilityOverride(
+                    increasedContrast: true, differentiateWithoutColor: true
+                )))
+        }
+        return AnyView(window)
+    }
+
+    private func assertChoiceRow(
+        in root: NSView, marked: DecisionAction?, minimumButtonHeight: CGFloat = 68,
+        readableSize: CGFloat = 12.5, readableWeight: NSFont.Weight = .semibold,
+        minimumMarkHeight: CGFloat = 3, maximumMarkHeight: CGFloat = 5.5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        revealDecision(in: root)
+        guard let keep = rect(DecisionCommandID.choice(.keep), in: root, file: file, line: line),
+              let maybe = rect(DecisionCommandID.choice(.maybe), in: root, file: file, line: line),
+              let reject = rect(DecisionCommandID.choice(.reject), in: root, file: file, line: line),
+              let clear = rect(DecisionCommandID.choice(.clear), in: root, file: file, line: line),
+              let rating = rect(DecisionCommandID.rating, in: root, file: file, line: line),
+              let advance = rect(DecisionCommandID.advance, in: root, file: file, line: line)
+        else { return }
+        XCTAssertEqual(keep.width, maybe.width, accuracy: 2, "largeurs inégales \(outline(root))", file: file, line: line)
+        XCTAssertEqual(maybe.width, reject.width, accuracy: 2, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(keep.width, 70, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(keep.height, minimumButtonHeight, file: file, line: line)
+        XCTAssertLessThan(clear.height, keep.height - 6, "Sans décision doit rester plus compact que les trois boutons", file: file, line: line)
+        XCTAssertLessThan(clear.width, reject.maxX - keep.minX - 40, "Sans décision reste une commande compacte", file: file, line: line)
+        XCTAssertLessThanOrEqual(reject.maxX - keep.minX, 320, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(reject.maxX - keep.minX, 220, file: file, line: line)
+        XCTAssertLessThanOrEqual(keep.maxX, maybe.minX + 1, file: file, line: line)
+        XCTAssertLessThanOrEqual(maybe.maxX, reject.minX + 1, file: file, line: line)
+        XCTAssertEqual(keep.midY, maybe.midY, accuracy: 2, file: file, line: line)
+        XCTAssertEqual(maybe.midY, reject.midY, accuracy: 2, file: file, line: line)
+        XCTAssertTrue(isAbove(keep, rating, flipped: root.isFlipped), "étoiles \(rating) sous les boutons \(keep)", file: file, line: line)
+        XCTAssertTrue(isAbove(rating, clear, flipped: root.isFlipped), file: file, line: line)
+        XCTAssertTrue(isAbove(clear, advance, flipped: root.isFlipped), file: file, line: line)
+
+        for action in DecisionAction.primaryChoices {
+            let expected = action == marked ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected
+            XCTAssertEqual(value(DecisionCommandID.choice(action), in: root), expected, outline(root), file: file, line: line)
+            let spoken = text(DecisionCommandID.choice(action), in: root)
+            XCTAssertTrue(spoken.contains(action.label), spoken, file: file, line: line)
+            XCTAssertTrue(spoken.contains(action.shortcut), spoken, file: file, line: line)
+            let button = rect(DecisionCommandID.choice(action), in: root, file: file, line: line) ?? .zero
+            assertReadable(action.label, size: readableSize, weight: readableWeight, inside: button, file: file, line: line)
+            assertReadable(action.shortcut, size: 11, weight: .semibold, inside: button, file: file, line: line)
+        }
+        let clearSpoken = text(DecisionCommandID.choice(.clear), in: root)
+        XCTAssertTrue(clearSpoken.contains("Sans décision"), clearSpoken, file: file, line: line)
+        XCTAssertTrue(clearSpoken.contains("U"), clearSpoken, file: file, line: line)
+        assertReadable("Sans décision", size: min(readableSize, 16), weight: readableWeight, inside: clear, file: file, line: line)
+        assertReadable("U", size: 11, weight: .semibold, inside: clear, file: file, line: line)
+        let ratingLabel = text(DecisionCommandID.rating, in: root)
+        XCTAssertEqual(ratingLabel, DecisionRatingCopy.accessibilityLabel, outline(root), file: file, line: line)
+        XCTAssertTrue(ratingLabel.contains(DecisionRatingCopy.caption), file: file, line: line)
+        XCTAssertTrue(ratingLabel.contains(DecisionRatingCopy.noneRecorded), file: file, line: line)
+        XCTAssertEqual(value(DecisionCommandID.rating, in: root), "réservé", outline(root), file: file, line: line)
+        XCTAssertNotEqual(role(DecisionCommandID.rating, in: root), .button, outline(root), file: file, line: line)
+        XCTAssertTrue(strings(in: root).contains { $0.contains("Passer à la photo suivante") }, outline(root), file: file, line: line)
+
+        let marks = markers(DecisionCommandID.activeMark, in: root).filter { self.frame(of: $0, in: root).height > 1 }
+        if let marked {
+            guard marks.count == 1, let markView = marks.first else {
+                XCTFail("repère actif \(marks.count) \(outline(root))", file: file, line: line)
+                return
+            }
+            let mark = frame(of: markView, in: root)
+            let button = rect(DecisionCommandID.choice(marked), in: root, file: file, line: line) ?? .zero
+            XCTAssertTrue(
+                button.insetBy(dx: -2, dy: -2).contains(CGPoint(x: mark.midX, y: mark.midY)),
+                "repère \(mark) hors de \(marked) \(button)",
+                file: file, line: line
+            )
+            XCTAssertGreaterThan(mark.width, mark.height, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(mark.height, minimumMarkHeight, file: file, line: line)
+            XCTAssertLessThanOrEqual(mark.height, maximumMarkHeight, file: file, line: line)
+        } else {
+            XCTAssertTrue(marks.isEmpty, "un repère actif sans décision uniforme \(outline(root))", file: file, line: line)
+        }
+    }
+
+    /// Le mot doit tenir dans le bouton à une taille encore lisible. Le texte SwiftUI
+    /// n'est pas un `NSTextField` : on mesure la chaîne avec la police demandée.
+    private func assertReadable(
+        _ text: String, size: CGFloat, weight: NSFont.Weight, inside container: CGRect,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let font = NSFont.systemFont(ofSize: size, weight: weight)
+        let width = (text as NSString).size(withAttributes: [.font: font]).width
+        let height = (text as NSString).size(withAttributes: [.font: font]).height
+        XCTAssertLessThanOrEqual(width, container.width - 8, "« \(text) » (\(width)) ne tient pas dans \(container.width)", file: file, line: line)
+        XCTAssertLessThanOrEqual(height, container.height, "« \(text) » est trop haut pour \(container.height)", file: file, line: line)
+    }
+
+    private func isAbove(_ upper: CGRect, _ lower: CGRect, flipped: Bool) -> Bool {
+        if flipped { return upper.maxY <= lower.minY + 2 }
+        return upper.minY + 2 >= lower.maxY
+    }
+
+    private func rect(_ identifier: String, in root: NSView, file: StaticString = #filePath, line: UInt = #line) -> CGRect? {
+        guard let view = match(identifier, in: root) else {
+            XCTFail("\(identifier) introuvable \(outline(root))", file: file, line: line)
+            return nil
+        }
+        let rect = frame(of: view, in: root)
+        guard rect.width > 1, rect.height > 1 else {
+            XCTFail("\(identifier) \(rect) \(outline(root))", file: file, line: line)
+            return nil
+        }
+        return rect
+    }
+
+    private func settle(_ host: NSView) {
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        host.layoutSubtreeIfNeeded()
+        revealDecision(in: host)
+    }
+
+    /// Le bloc est dans la colonne qui défile : on l'amène au visible avant de lire l'accessibilité.
+    private func revealDecision(in root: NSView) {
+        root.layoutSubtreeIfNeeded()
+        let anchor = match(DecisionCommandID.choice(.keep), in: root)
+            ?? match(DecisionCommandID.panel, in: root)
+            ?? match("group-panel", in: root)
+        if let anchor {
+            anchor.scrollToVisible(anchor.bounds)
+            root.layoutSubtreeIfNeeded()
+        }
+    }
+
+    private func frame(of view: NSView, in root: NSView) -> CGRect {
+        view.convert(view.bounds, to: root)
+    }
+
+    private func center(of view: NSView, in root: NSView) -> CGPoint {
+        let rect = frame(of: view, in: root)
+        return CGPoint(x: rect.midX, y: rect.midY)
+    }
+
+    /// Clic au centre du repère. Le repère laisse passer le coup : c'est le bouton SwiftUI qui le reçoit.
+    private func click(_ view: NSView) -> Bool {
+        guard let window = view.window else { return false }
+        let point = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            )
+        }
+        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { return false }
+        window.sendEvent(down)
+        window.sendEvent(up)
+        return true
+    }
+
+    @discardableResult
+    private func press(_ identifier: String, in root: NSView) -> Bool {
+        revealDecision(in: root)
+        if let node = semantic(identifier, in: root), !node.isMarker, node.press() { return true }
+        guard let marker = match(identifier, in: root) else { return false }
+        marker.scrollToVisible(marker.bounds)
+        root.layoutSubtreeIfNeeded()
+        if click(marker) { return true }
+        let area = frame(of: marker, in: root).insetBy(dx: -2, dy: -2)
+        guard let button = buttons(in: root).first(where: { area.contains(self.center(of: $0, in: root)) }) else {
+            return false
+        }
+        button.performClick(nil)
+        return true
+    }
+
+    private func enabled(_ identifier: String, in root: NSView) -> Bool? {
+        semantic(identifier, in: root)?.enabled
+    }
+
+    private func match(_ identifier: String, in root: NSView) -> NSView? {
+        let views = viewMatches(identifier, in: root)
+        let markers = views.filter { $0 is LayoutMarker.MarkerView }
+        return (markers.isEmpty ? views : markers).max { area($0, in: root) < area($1, in: root) }
+    }
+
+    private func markers(_ identifier: String, in root: NSView) -> [NSView] {
+        viewMatches(identifier, in: root).filter { $0 is LayoutMarker.MarkerView }
+    }
+
+    private func viewMatches(_ identifier: String, in root: NSView) -> [NSView] {
+        var found: [NSView] = []
+        func walk(_ view: NSView) {
+            if view.accessibilityIdentifier() == identifier { found.append(view) }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+        return found
+    }
+
+    private func area(_ view: NSView, in root: NSView) -> CGFloat {
+        let rect = frame(of: view, in: root)
+        return rect.width * rect.height
+    }
+
+    /// Lecture figée d'un élément. Les méthodes d'accessibilité ne sont pas sur `NSObject`.
+    private struct AccessNode {
+        var identifier: String
+        var label: String
+        var value: String
+        var role: NSAccessibility.Role?
+        var enabled: Bool
+        var isMarker: Bool
+        var press: () -> Bool
+    }
+
+    /// Élément d'accessibilité du contrôle, pas le repère de disposition qui porte le même identifiant.
+    private func semantic(_ identifier: String, in root: NSView) -> AccessNode? {
+        let matches = gathered(in: root).filter { $0.identifier == identifier }
+        return matches.first { !$0.isMarker && !$0.label.isEmpty }
+            ?? matches.first { !$0.label.isEmpty }
+            ?? matches.first { !$0.isMarker }
+            ?? matches.first
+    }
+
+    private func value(_ identifier: String, in root: NSView) -> String {
+        semantic(identifier, in: root)?.value ?? ""
+    }
+
+    private func text(_ identifier: String, in root: NSView) -> String {
+        semantic(identifier, in: root)?.label ?? ""
+    }
+
+    private func role(_ identifier: String, in root: NSView) -> NSAccessibility.Role? {
+        semantic(identifier, in: root)?.role
+    }
+
+    private func strings(in root: NSView) -> [String] {
+        var labels = gathered(in: root).map(\.label).filter { !$0.isEmpty }
+        func walk(_ view: NSView) {
+            if let field = view as? NSTextField, !field.stringValue.isEmpty { labels.append(field.stringValue) }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+        return labels
+    }
+
+    private func buttons(in root: NSView) -> [NSButton] {
+        var found: [NSButton] = []
+        func walk(_ view: NSView) {
+            if let button = view as? NSButton { found.append(button) }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+        return found
+    }
+
+    private func gathered(in root: NSView) -> [AccessNode] {
+        var seen = Set<ObjectIdentifier>()
+        var found: [AccessNode] = []
+        func visit(_ object: AnyObject) {
+            let identity = ObjectIdentifier(object)
+            guard seen.insert(identity).inserted else { return }
+            if let node = accessNode(object) { found.append(node) }
+            if let view = object as? NSView {
+                view.subviews.forEach { visit($0) }
+                for child in view.accessibilityChildren() ?? [] {
+                    guard let child = child as? AnyObject else { continue }
+                    visit(child)
+                }
+            } else if let element = object as? NSAccessibilityElement {
+                for child in element.accessibilityChildren() ?? [] {
+                    guard let child = child as? AnyObject else { continue }
+                    visit(child)
+                }
+            }
+        }
+        visit(root)
+        return found
+    }
+
+    private func accessNode(_ object: AnyObject) -> AccessNode? {
+        if let view = object as? NSView {
+            return AccessNode(
+                identifier: view.accessibilityIdentifier(),
+                label: view.accessibilityLabel() ?? "",
+                value: accessText(view.accessibilityValue()),
+                role: view.accessibilityRole(),
+                enabled: (view as? NSControl)?.isEnabled ?? view.isAccessibilityEnabled(),
+                isMarker: view is LayoutMarker.MarkerView,
+                press: {
+                    if let button = view as? NSButton {
+                        button.performClick(nil)
+                        return true
+                    }
+                    return view.accessibilityPerformPress()
+                }
+            )
+        }
+        if let element = object as? NSAccessibilityElement {
+            return AccessNode(
+                identifier: element.accessibilityIdentifier() ?? "",
+                label: element.accessibilityLabel() ?? "",
+                value: accessText(element.accessibilityValue()),
+                role: element.accessibilityRole(),
+                enabled: element.isAccessibilityEnabled(),
+                isMarker: false,
+                press: { element.accessibilityPerformPress() }
+            )
+        }
+        return nil
+    }
+
+    private func accessText(_ raw: Any?) -> String {
+        if let text = raw as? String { return text }
+        if let text = raw as? NSString { return text as String }
+        return ""
+    }
+
+    private func outline(_ root: NSView) -> String {
+        let nodes = gathered(in: root)
+        var seen = Set<String>()
+        let identifiers = nodes.compactMap { node -> String? in
+            guard !node.identifier.isEmpty, seen.insert(node.identifier).inserted else { return nil }
+            return node.identifier
+        }
+        let texts = nodes.map(\.label).filter { !$0.isEmpty && $0.count < 80 }
+        return "marqueurs \(identifiers.prefix(40)) textes \(texts.prefix(20))"
+    }
+}

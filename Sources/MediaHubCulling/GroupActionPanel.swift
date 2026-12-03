@@ -103,32 +103,35 @@ struct GroupActionPanel: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(4)
                 .accessibilityLabel(GroupActionText.groupState(summary))
+                .background(LayoutMarker(name: "group-state", label: GroupActionText.groupState(summary)))
                 .accessibilityIdentifier("group-state")
 
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                spacing: 8
-            ) {
-                ForEach(DecisionAction.allCases, id: \.self) { action in
-                    DecisionChoiceButton(
-                        action: action,
-                        isActive: isActive(action),
-                        perform: { model.decide(action) }
-                    )
-                }
-            }
+            DecisionCommandBar(
+                active: activeDecision,
+                clearSelected: clearSelected,
+                commandsEnabled: true,
+                clearEnabled: true,
+                perform: { model.decide($0) }
+            )
 
             advanceLine
             addMenu
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(name: "group-panel"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-panel")
     }
 
-    private func isActive(_ action: DecisionAction) -> Bool {
-        guard summary.isUniform, let uniform = summary.uniformDecision else { return false }
-        return uniform == action.decision
+    /// Bouton primaire en évidence seulement si tout le groupe a cette décision.
+    private var activeDecision: PhotoDecision? {
+        guard summary.isUniform, case .some(.some(let decision)) = summary.uniformDecision else { return nil }
+        return decision
+    }
+
+    /// « Sans décision » en évidence seulement si aucune photo du groupe n'a de décision.
+    private var clearSelected: Bool {
+        summary.isUniform && summary.uniformDecision == .some(.none)
     }
 
     private var advanceLine: some View {
@@ -148,6 +151,11 @@ struct GroupActionPanel: View {
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(2)
         }
+        .background(LayoutMarker(
+            name: DecisionCommandID.advance,
+            label: "Passer à la photo suivante après une décision"
+        ))
+        .accessibilityIdentifier(DecisionCommandID.advance)
     }
 
     private var addMenu: some View {
@@ -172,43 +180,5 @@ struct GroupActionPanel: View {
         .focusable(false)
         .accessibilityLabel(GroupActionText.addMenu)
         .accessibilityIdentifier("group-add-menu")
-    }
-}
-
-/// Bouton de décision du panneau de groupe : ne prend pas le focus.
-private struct DecisionChoiceButton: View {
-    let action: DecisionAction
-    let isActive: Bool
-    let perform: () -> Void
-
-    var body: some View {
-        Button(action: perform) {
-            HStack(spacing: 6) {
-                Image(systemName: action.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 14)
-                Text(action.label)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 2)
-                Text(action.shortcut)
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(isActive ? Color(hex: 0x2B1810).opacity(0.7) : Theme.textTertiary)
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .foregroundStyle(isActive ? Color(hex: 0x2B1810) : Theme.textPrimary)
-            .background(RoundedRectangle(cornerRadius: 8).fill(isActive ? Theme.peach : Theme.card))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isActive ? Theme.peach : Theme.separator, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .accessibilityLabel("\(action.label), raccourci \(action.shortcut)")
-        .accessibilityAddTraits(isActive ? .isSelected : [])
-        .help("\(action.label) (\(action.shortcut))")
     }
 }

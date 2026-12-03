@@ -3,8 +3,9 @@ import CullingCore
 import SwiftUI
 
 /// Bloc « Votre décision » de la zone d'aperçu (`contracts/decisions-photo.md`) :
-/// l'état courant en toutes lettres et quatre boutons avec leur raccourci.
+/// l'état courant en toutes lettres, trois grands boutons, puis « Sans décision ».
 /// « Rejeter » est une décision, pas une suppression : le symbole est une croix.
+/// La rangée d'étoiles est un emplacement réservé : elle n'enregistre rien.
 struct DecisionPanel: View {
     @ObservedObject var model: AppModel
 
@@ -19,24 +20,27 @@ struct DecisionPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Votre décision")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
 
             stateLine
 
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                spacing: 8
-            ) {
-                ForEach(DecisionAction.allCases, id: \.self) { action in
-                    DecisionButton(action: action, isActive: isActive(action), isEnabled: isEnabled(action)) {
-                        model.decide(action)
-                    }
-                }
-            }
+            DecisionCommandBar(
+                active: current,
+                clearSelected: false,
+                commandsEnabled: hasSelection,
+                clearEnabled: hasSelection && current != nil,
+                perform: { model.decide($0) }
+            )
 
             advanceToggle
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(name: DecisionCommandID.panel))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(DecisionCommandID.panel)
     }
 
     /// Option explicite, désactivée par défaut (FR-017). Elle n'est pas dans
@@ -66,19 +70,32 @@ struct DecisionPanel: View {
             }
         }
         .padding(.top, 2)
+        .background(LayoutMarker(
+            name: DecisionCommandID.advance,
+            label: "Passer à la photo suivante après une décision"
+        ))
+        .accessibilityIdentifier(DecisionCommandID.advance)
     }
 
     private var stateLine: some View {
         HStack(spacing: 7) {
             Image(systemName: (current?.action ?? .clear).symbol)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(current == nil ? Theme.textTertiary : Theme.peach)
+                .foregroundStyle(current.map { Theme.decisionTint($0) } ?? Theme.textTertiary)
+                .accessibilityHidden(true)
             Text(DecisionPanel.stateText(current))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(current == nil ? Theme.textSecondary : Theme.textPrimary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Décision de la photo : \(DecisionPanel.stateText(current))")
+        .background(LayoutMarker(
+            name: DecisionCommandID.state,
+            label: "Décision de la photo : \(DecisionPanel.stateText(current))"
+        ))
+        .accessibilityIdentifier(DecisionCommandID.state)
     }
 
     /// Texte de l'état : « Sans décision » ne se confond jamais avec « À revoir ».
@@ -89,70 +106,6 @@ struct DecisionPanel: View {
         case .maybe?: return "À revoir"
         case .reject?: return "Rejetée"
         }
-    }
-
-    /// Le bouton de la décision active est en évidence. « Sans décision » ne
-    /// l'est jamais : c'est l'absence de décision, pas une décision.
-    private func isActive(_ action: DecisionAction) -> Bool {
-        guard let decision = action.decision else { return false }
-        return decision == current
-    }
-
-    /// Inactifs sans photo sélectionnée ; « Sans décision » seulement si la
-    /// photo porte une décision.
-    private func isEnabled(_ action: DecisionAction) -> Bool {
-        guard hasSelection else { return false }
-        return action == .clear ? current != nil : true
-    }
-}
-
-private struct DecisionButton: View {
-    let action: DecisionAction
-    let isActive: Bool
-    let isEnabled: Bool
-    let perform: () -> Void
-
-    var body: some View {
-        Button(action: perform) {
-            HStack(spacing: 6) {
-                Image(systemName: action.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 14)
-                Text(action.label)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 2)
-                Text(action.shortcut)
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(isActive ? Color(hex: 0x2B1810).opacity(0.7) : Theme.textTertiary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(isActive ? Color(hex: 0x2B1810).opacity(0.4) : Theme.separator, lineWidth: 1)
-                    )
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .foregroundStyle(isActive ? Color(hex: 0x2B1810) : Theme.textPrimary)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isActive ? Theme.peach : Theme.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isActive ? Theme.peach : Theme.separator, lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
-        .accessibilityLabel("\(action.label), raccourci \(action.shortcut)")
-        .accessibilityAddTraits(isActive ? .isSelected : [])
-        .help("\(action.label) (\(action.shortcut))")
     }
 }
 

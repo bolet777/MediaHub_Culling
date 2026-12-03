@@ -1,0 +1,489 @@
+import CullingCore
+import SwiftUI
+
+/// Identifiants stables du bloc de décision, partagés par une photo et par un groupe.
+enum DecisionCommandID {
+    static let panel = "decision-panel"
+    static let state = "decision-state"
+    static let bar = "decision-command-bar"
+    static let rating = "decision-rating-slot"
+    static let advance = "decision-advance"
+    static let activeMark = "decision-active-mark"
+
+    static func choice(_ action: DecisionAction) -> String {
+        switch action {
+        case .keep: return "decision-choice-keep"
+        case .maybe: return "decision-choice-maybe"
+        case .reject: return "decision-choice-reject"
+        case .clear: return "decision-choice-clear"
+        }
+    }
+}
+
+/// Textes du bloc. La notation n'a pas de donnée : les étoiles ne sont pas une note.
+enum DecisionRatingCopy {
+    static let starCount = 5
+    static let caption = "Notation à développer"
+    static let noneRecorded = "Aucune note enregistrée"
+    static let accessibilityLabel =
+        "\(caption). \(noneRecorded). Emplacement réservé pour une notation de cinq étoiles. Fonctionnalité à développer. Ces étoiles ne sont pas une note de zéro."
+    static let help =
+        "Notation par étoiles : fonctionnalité à développer. Aucune note n'est enregistrée."
+}
+
+enum DecisionChoiceCopy {
+    static let selected = "Sélectionné"
+    static let notSelected = "Non sélectionné"
+
+    static func accessibilityLabel(for action: DecisionAction) -> String {
+        switch action {
+        case .reject:
+            return "Rejeter, raccourci X. Ne supprime pas la photo."
+        case .clear:
+            return "Sans décision, raccourci U"
+        default:
+            return "\(action.label), raccourci \(action.shortcut)"
+        }
+    }
+
+    static func help(for action: DecisionAction) -> String {
+        switch action {
+        case .reject:
+            return "Rejeter (X). Ne supprime pas la photo."
+        default:
+            return "\(action.label) (\(action.shortcut))"
+        }
+    }
+}
+
+/// Ce qui distingue le bouton actif sans s'en remettre à la seule teinte :
+/// un contour plus épais, une barre, un libellé plus fort.
+struct DecisionChoiceStyle: Equatable {
+    var borderWidth: CGFloat
+    var markHeight: CGFloat
+    var emphasizesLabel: Bool
+
+    static func resolve(
+        isActive: Bool, increasedContrast: Bool, differentiateWithoutColor: Bool
+    ) -> DecisionChoiceStyle {
+        let idleBorder: CGFloat = increasedContrast ? 1.5 : 1
+        guard isActive else {
+            return DecisionChoiceStyle(borderWidth: idleBorder, markHeight: 0, emphasizesLabel: false)
+        }
+        let mark: CGFloat
+        if differentiateWithoutColor {
+            mark = 8
+        } else if increasedContrast {
+            mark = 6
+        } else {
+            mark = 4
+        }
+        let border: CGFloat = (increasedContrast || differentiateWithoutColor) ? 3 : 2.5
+        return DecisionChoiceStyle(borderWidth: border, markHeight: mark, emphasizesLabel: true)
+    }
+}
+
+/// Permet aux tests d'appliquer contraste renforcé et différenciation sans couleur.
+/// `nil` : on suit le réglage du système.
+struct DecisionAccessibilityOverride: Equatable {
+    var increasedContrast: Bool?
+    var differentiateWithoutColor: Bool?
+}
+
+private struct DecisionAccessibilityOverrideKey: EnvironmentKey {
+    static let defaultValue = DecisionAccessibilityOverride()
+}
+
+extension EnvironmentValues {
+    var decisionAccessibilityOverride: DecisionAccessibilityOverride {
+        get { self[DecisionAccessibilityOverrideKey.self] }
+        set { self[DecisionAccessibilityOverrideKey.self] = newValue }
+    }
+}
+
+enum DecisionChoiceMetrics {
+    /// Le texte suit le réglage de taille, puis se resserre dans la largeur de la colonne.
+    static func scale(for size: DynamicTypeSize) -> CGFloat {
+        switch size {
+        case .xSmall: return 0.85
+        case .small: return 0.92
+        case .medium: return 0.96
+        case .large: return 1
+        case .xLarge: return 1.12
+        case .xxLarge: return 1.24
+        case .xxxLarge: return 1.36
+        case .accessibility1: return 1.5
+        case .accessibility2: return 1.68
+        case .accessibility3: return 1.86
+        case .accessibility4: return 2.04
+        case .accessibility5: return 2.22
+        @unknown default: return 1
+        }
+    }
+
+    /// Gras d'accessibilité : tous les libellés passent en gras. Sinon, seul l'actif est renforcé.
+    static func labelWeight(active: Bool, boldText: Bool) -> Font.Weight {
+        if boldText { return .bold }
+        return active ? .semibold : .medium
+    }
+}
+
+/// Trois grands boutons de même largeur, emplacement des étoiles, puis « Sans décision ».
+/// Aucune de ces vues n'écrit autre chose que l'action de décision qu'on lui donne.
+struct DecisionCommandBar: View {
+    var active: PhotoDecision?
+    var clearSelected: Bool
+    var commandsEnabled: Bool
+    var clearEnabled: Bool
+    var perform: (DecisionAction) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(DecisionAction.primaryChoices, id: \.self) { action in
+                    DecisionChoiceCard(
+                        action: action,
+                        isActive: action.decision == active,
+                        isEnabled: commandsEnabled,
+                        perform: { perform(action) }
+                    )
+                    .frame(maxWidth: .infinity, alignment: .top)
+                }
+            }
+            DecisionRatingSlot()
+            DecisionClearCommand(
+                isSelected: clearSelected,
+                isEnabled: clearEnabled,
+                perform: { perform(.clear) }
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(name: DecisionCommandID.bar))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(DecisionCommandID.bar)
+    }
+}
+
+/// Rangée réservée. Ce n'est pas un bouton : aucun geste ne pose une note.
+private struct DecisionRatingSlot: View {
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.decisionAccessibilityOverride) private var accessibilityOverride
+
+    private var increasedContrast: Bool {
+        accessibilityOverride.increasedContrast ?? (contrast == .increased)
+    }
+
+    private var starSize: CGFloat {
+        15 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.35)
+    }
+
+    private var captionSize: CGFloat {
+        11 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.55)
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                ForEach(0..<DecisionRatingCopy.starCount, id: \.self) { index in
+                    Image(systemName: "star")
+                        .font(.system(size: starSize, weight: .regular))
+                        .foregroundStyle(Theme.textTertiary.opacity(0.45))
+                        .accessibilityIdentifier("\(DecisionCommandID.rating)-star-\(index)")
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityHidden(true)
+            Text(DecisionRatingCopy.caption)
+                .font(.system(size: captionSize, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            Text(DecisionRatingCopy.noneRecorded)
+                .font(.system(size: captionSize, weight: .regular))
+                .foregroundStyle(Theme.textTertiary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 8)
+        .background(LayoutMarker(
+            name: DecisionCommandID.rating,
+            label: DecisionRatingCopy.accessibilityLabel,
+            value: "réservé",
+            enabled: false
+        ))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(
+                    increasedContrast ? Theme.textSecondary : Theme.separator,
+                    style: StrokeStyle(lineWidth: increasedContrast ? 1.5 : 1, dash: increasedContrast ? [] : [3, 3])
+                )
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(DecisionRatingCopy.accessibilityLabel)
+        .accessibilityValue("réservé")
+        .accessibilityIdentifier(DecisionCommandID.rating)
+        .accessibilityRespondsToUserInteraction(false)
+        .help(DecisionRatingCopy.help)
+    }
+}
+
+private struct DecisionChoiceCard: View {
+    let action: DecisionAction
+    let isActive: Bool
+    let isEnabled: Bool
+    let perform: () -> Void
+
+    @State private var hovered = false
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.legibilityWeight) private var legibility
+    @Environment(\.decisionAccessibilityOverride) private var accessibilityOverride
+
+    private var increasedContrast: Bool {
+        accessibilityOverride.increasedContrast ?? (contrast == .increased)
+    }
+
+    private var differentiateWithoutColor: Bool {
+        accessibilityOverride.differentiateWithoutColor ?? differentiate
+    }
+
+    private var style: DecisionChoiceStyle {
+        DecisionChoiceStyle.resolve(
+            isActive: isActive,
+            increasedContrast: increasedContrast,
+            differentiateWithoutColor: differentiateWithoutColor
+        )
+    }
+
+    /// Même réserve sur les trois cartes, pour que la barre active ne les décale pas.
+    private var reservedMark: CGFloat {
+        DecisionChoiceStyle.resolve(
+            isActive: true,
+            increasedContrast: increasedContrast,
+            differentiateWithoutColor: differentiateWithoutColor
+        ).markHeight
+    }
+
+    private var typeScale: CGFloat { DecisionChoiceMetrics.scale(for: dynamicType) }
+    private var labelSize: CGFloat { 12.5 * min(typeScale, 1.35) }
+    private var iconSize: CGFloat { 20 * min(typeScale, 1.2) }
+    private var shortcutSize: CGFloat { min(11, 9.5 * min(typeScale, 1.15)) }
+    private var rowHeight: CGFloat { (72 + reservedMark) * min(typeScale, 1.25) }
+
+    private var tint: Color {
+        guard let decision = action.decision else { return Theme.textSecondary }
+        return Theme.decisionTint(decision)
+    }
+
+    var body: some View {
+        Button(action: perform) {
+            VStack(spacing: 5) {
+                Image(systemName: action.symbol)
+                    .font(.system(size: iconSize, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(height: iconSize + 2)
+                    .accessibilityHidden(true)
+                Text(action.label)
+                    .font(.system(
+                        size: labelSize,
+                        weight: DecisionChoiceMetrics.labelWeight(active: isActive, boldText: legibility == .bold)
+                    ))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.45)
+                    .allowsTightening(true)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 5)
+            .padding(.top, 16)
+            .padding(.bottom, 8 + reservedMark)
+            .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .top)
+            .background { cardFill }
+            .overlay { cardBorder }
+            .overlay(alignment: .topTrailing) {
+                Text(action.shortcut)
+                    .font(.system(size: shortcutSize, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(hovered ? Theme.textPrimary : Theme.textTertiary)
+                    .padding(6)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.5)
+        .focusable(false)
+        .onHover { hovered = $0 }
+        .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .top)
+        .background(LayoutMarker(
+            name: DecisionCommandID.choice(action),
+            label: DecisionChoiceCopy.accessibilityLabel(for: action),
+            value: isActive ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
+            enabled: isEnabled
+        ))
+        .overlay(alignment: .bottom) { activeMark }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(DecisionChoiceCopy.accessibilityLabel(for: action))
+        .accessibilityValue(isActive ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityIdentifier(DecisionCommandID.choice(action))
+        .help(DecisionChoiceCopy.help(for: action))
+    }
+
+    private var cardFill: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.card)
+            if isActive {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(tint.opacity(increasedContrast ? 0.4 : 0.26))
+            } else if hovered && isEnabled {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+            }
+        }
+    }
+
+    private var cardBorder: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .stroke(isActive ? tint : (increasedContrast ? Theme.textSecondary : Theme.separator), lineWidth: style.borderWidth)
+    }
+
+    @ViewBuilder
+    private var activeMark: some View {
+        if style.markHeight > 0 {
+            ZStack {
+                Capsule().fill(Theme.textPrimary)
+                LayoutMarker(name: DecisionCommandID.activeMark)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: style.markHeight)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 7)
+            .accessibilityIdentifier(DecisionCommandID.activeMark)
+        }
+    }
+}
+
+/// Commande secondaire. Le U reste affiché : le raccourci ne dépend pas du survol.
+private struct DecisionClearCommand: View {
+    let isSelected: Bool
+    let isEnabled: Bool
+    let perform: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.legibilityWeight) private var legibility
+    @Environment(\.decisionAccessibilityOverride) private var accessibilityOverride
+
+    private var increasedContrast: Bool {
+        accessibilityOverride.increasedContrast ?? (contrast == .increased)
+    }
+
+    private var differentiateWithoutColor: Bool {
+        accessibilityOverride.differentiateWithoutColor ?? differentiate
+    }
+
+    private var style: DecisionChoiceStyle {
+        DecisionChoiceStyle.resolve(
+            isActive: isSelected,
+            increasedContrast: increasedContrast,
+            differentiateWithoutColor: differentiateWithoutColor
+        )
+    }
+
+    private var reservedMark: CGFloat {
+        DecisionChoiceStyle.resolve(
+            isActive: true,
+            increasedContrast: increasedContrast,
+            differentiateWithoutColor: differentiateWithoutColor
+        ).markHeight
+    }
+
+    private var labelSize: CGFloat {
+        12 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.55)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: perform) {
+                HStack(spacing: 8) {
+                    Image(systemName: DecisionAction.clear.symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                        .accessibilityHidden(true)
+                    Text(DecisionAction.clear.label)
+                        .font(.system(
+                            size: labelSize,
+                            weight: DecisionChoiceMetrics.labelWeight(active: isSelected, boldText: legibility == .bold)
+                        ))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .allowsTightening(true)
+                    Text(DecisionAction.clear.shortcut)
+                        .font(.system(size: min(12, labelSize), weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4)
+                                .stroke(Theme.textSecondary, lineWidth: increasedContrast ? 1.5 : 1)
+                        )
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.top, 6)
+                .padding(.bottom, 6 + reservedMark)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isSelected ? Theme.card : Color.clear)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(
+                            isSelected ? Theme.textPrimary : (increasedContrast ? Theme.textSecondary : Theme.separator),
+                            lineWidth: style.borderWidth
+                        )
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.72)
+            .focusable(false)
+            .background(LayoutMarker(
+                name: DecisionCommandID.choice(.clear),
+                label: DecisionChoiceCopy.accessibilityLabel(for: .clear),
+                value: isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
+                enabled: isEnabled
+            ))
+            .overlay(alignment: .bottom) {
+                if style.markHeight > 0 {
+                    ZStack {
+                        Capsule().fill(Theme.textPrimary)
+                        LayoutMarker(name: DecisionCommandID.activeMark)
+                    }
+                    .frame(width: 36, height: style.markHeight)
+                    .padding(.bottom, 4)
+                    .accessibilityIdentifier(DecisionCommandID.activeMark)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(DecisionChoiceCopy.accessibilityLabel(for: .clear))
+            .accessibilityValue(isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier(DecisionCommandID.choice(.clear))
+            .help(DecisionChoiceCopy.help(for: .clear))
+            Spacer(minLength: 0)
+        }
+    }
+}
