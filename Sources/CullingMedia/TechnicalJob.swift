@@ -30,6 +30,14 @@ public enum TechnicalJobRules {
     public static func sameFile(size: Int64, mtime: TimeInterval, fileSize: Int64, fileMTime: TimeInterval) -> Bool {
         size == fileSize && abs(mtime - fileMTime) < 1
     }
+
+    /// Deux lectures prêtes ne se comparent que si la formule et les paramètres sont les mêmes.
+    public static func differentConditions(
+        _ left: (formulaID: String, parameterID: String),
+        _ right: (formulaID: String, parameterID: String)
+    ) -> Bool {
+        left.formulaID != right.formulaID || left.parameterID != right.parameterID
+    }
 }
 
 public struct TechnicalWorkItem: Sendable, Equatable {
@@ -64,6 +72,10 @@ enum TechnicalFailureText {
             return ("unsupported", "Ce format n'est pas pris en charge pour les indicateurs.")
         case .tooLarge:
             return ("tooLarge", "L'image dépasse la taille que la lecture accepte.")
+        case .deepColor:
+            return ("deepColor", TechnicalCopy.deepColorLimit)
+        case .undetermined:
+            return ("undetermined", TechnicalCopy.undeterminedLimit)
         }
     }
 
@@ -163,6 +175,9 @@ public enum TechnicalCopy {
     public static let failedLead = "Cette photo n'a pas pu être lue."
     public static let stale = "Cette lecture ne correspond plus au fichier."
     public static let notComparable = "Conditions de calcul différentes : ces indicateurs ne se comparent pas."
+    public static let deepColorLimit = "Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
+    public static let undeterminedLimit = "La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
+    public static let heifNotJpeg = "Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
     public static let sharpnessLabel = "Netteté"
     public static let luminanceLabel = "Luminance moyenne"
     public static let shadowLabel = "Tons sombres"
@@ -342,6 +357,12 @@ public enum TechnicalPresentationBuilder {
         }
         switch record.state {
         case .failed:
+            if record.errorCode == "deepColor" {
+                return status(TechnicalCopy.deepColorLimit, alert: true)
+            }
+            if record.errorCode == "undetermined" {
+                return status(TechnicalCopy.undeterminedLimit, alert: true)
+            }
             let detail = record.errorText ?? record.errorCode ?? ""
             return status(TechnicalCopy.failedLead, detail: detail, alert: true)
         case .ready:
@@ -352,6 +373,20 @@ public enum TechnicalPresentationBuilder {
                 return status(TechnicalCopy.failedLead, alert: true)
             }
             let sharpness = TechnicalCopy.sharpnessValue(record.laplacianVariance)
+            var details = [
+                TechnicalCopy.sharpnessCaption,
+                TechnicalCopy.luminanceCaption,
+                TechnicalCopy.shadowCaption,
+                TechnicalCopy.highlightCaption,
+                TechnicalCopy.analyzedSize(width: width, height: height),
+                TechnicalCopy.orientation(tag: record.orientationTag, applied: record.orientationApplied),
+                TechnicalCopy.formula(record.formulaID),
+                TechnicalCopy.parameters(record.parameterID),
+            ]
+            if record.parameterID == TechnicalReading.heifParameterID {
+                details.append(TechnicalCopy.heifNotJpeg)
+            }
+            details.append(TechnicalReading.statement)
             return TechnicalPresentation(
                 rows: [
                     TechnicalMeasureRow(symbol: TechnicalCopy.sharpnessSymbol, label: TechnicalCopy.sharpnessLabel, value: sharpness),
@@ -360,17 +395,7 @@ public enum TechnicalPresentationBuilder {
                     TechnicalMeasureRow(symbol: TechnicalCopy.highlightSymbol, label: TechnicalCopy.highlightLabel, value: TechnicalCopy.percent(highlight)),
                 ],
                 notice: nil, noticeDetail: nil,
-                details: [
-                    TechnicalCopy.sharpnessCaption,
-                    TechnicalCopy.luminanceCaption,
-                    TechnicalCopy.shadowCaption,
-                    TechnicalCopy.highlightCaption,
-                    TechnicalCopy.analyzedSize(width: width, height: height),
-                    TechnicalCopy.orientation(tag: record.orientationTag, applied: record.orientationApplied),
-                    TechnicalCopy.formula(record.formulaID),
-                    TechnicalCopy.parameters(record.parameterID),
-                    TechnicalReading.statement,
-                ],
+                details: details,
                 showsNumbers: true,
                 summary: TechnicalCopy.summary(sharpness: sharpness),
                 noticeIsAlert: false

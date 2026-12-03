@@ -120,7 +120,10 @@ extension AppModel {
             return record
         }
         guard records.count == 2 else { return nil }
-        if records[0].formulaID != records[1].formulaID || records[0].parameterID != records[1].parameterID {
+        if TechnicalJobRules.differentConditions(
+            (records[0].formulaID, records[0].parameterID),
+            (records[1].formulaID, records[1].parameterID)
+        ) {
             return TechnicalCopy.notComparable
         }
         return nil

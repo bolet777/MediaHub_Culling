@@ -11,6 +11,8 @@ public enum TechnicalReading {
     public static let parameterID = "srgb8-white-matte-exif-long-edge-1600-area"
     /// Fichier dont ImageIO a déjà réduit le grand côté. Le gris, le laplacien et les seuils restent ceux de `parameterID`.
     public static let reducedParameterID = "srgb8-white-matte-exif-long-edge-1600-imageio"
+    /// HEIC ou HEIF fixe admis. Même formule. Ce n'est pas un JPEG sRGB, et les nombres ne se comparent pas aux deux identifiants ci-dessus.
+    public static let heifParameterID = "srgb8-white-matte-exif-long-edge-1600-imageio-heif"
     public static let longEdge = 1600
     public static let shadowMaximum = 29
     public static let highlightMinimum = 225
@@ -43,6 +45,10 @@ public enum TechnicalReading {
         case unreadable
         case unsupported
         case tooLarge
+        /// Profondeur annoncée ou décodée au-dessus de 8 bits, ou carte de gain HDR. Aucun nombre.
+        case deepColor
+        /// Type, profondeur, orientation ou carte de gain illisibles. L'absence n'est pas supposée.
+        case undetermined
     }
 
     /// Pixels sRGB 8 bits, opaques, déjà orientés, trois octets R, G, B par pixel, ligne par ligne depuis le haut.
@@ -69,17 +75,28 @@ public enum TechnicalReading {
         )
     }
 
-    /// JPEG ou PNG. L'en-tête est lu sans pixels. Au-delà du plafond de la vue agrandie, rien n'est décodé.
-    /// Sinon ImageIO fournit une image déjà orientée, au plus 1 600 px de grand côté, sans agrandissement.
-    /// Le gris, le laplacien et les proportions sont ensuite ceux de `measure(rgb:)`.
+    /// JPEG, PNG, ou HEIC/HEIF fixe admis. L'en-tête est lu sans pixels. Le type est celui décodé par ImageIO.
+    /// Au-delà du plafond de la vue agrandie, rien n'est décodé. Sinon ImageIO fournit une image déjà orientée,
+    /// au plus 1 600 px de grand côté, sans agrandissement. Le gris, le laplacien et les proportions sont
+    /// ensuite ceux de `measure(rgb:)`. JPEG et PNG gardent leurs identifiants. Un HEIC admis reçoit `heifParameterID`.
     public static func measure(file url: URL) throws -> Indicators {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(source) > 0
         else { throw Failure.unreadable }
-        guard let type = CGImageSourceGetType(source) as String?,
-              type == "public.jpeg" || type == "public.png"
-        else { throw Failure.unsupported }
+        let decision = TechnicalAdmission.decide(TechnicalImageInspection.read(source))
+        switch decision {
+        case .jpegPNG, .heifStill:
+            break
+        case .deepColor:
+            throw Failure.deepColor
+        case .unsupported:
+            throw Failure.unsupported
+        case .undetermined:
+            throw Failure.undetermined
+        case .unreadable:
+            throw Failure.unreadable
+        }
         let header: ImageHeader
         do { header = try ImageDecoder.header(of: url) } catch ImageDecodingError.missing {
             throw Failure.missing
@@ -93,10 +110,29 @@ public enum TechnicalReading {
         } catch {
             throw Failure.unreadable
         }
+        if decision == .heifStill {
+            if let refusal = TechnicalAdmission.refusalAfterDecode(thumbnail.cgImage) {
+                throw refusal == .deepColor ? Failure.deepColor : Failure.undetermined
+            }
+            let tag = header.orientation
+            if !TechnicalAdmission.thumbnailFollowsOrientation(
+                storedWidth: header.pixelWidth, storedHeight: header.pixelHeight, tag: tag,
+                thumbnailWidth: thumbnail.width, thumbnailHeight: thumbnail.height
+            ) {
+                throw Failure.undetermined
+            }
+        }
         guard let bitmap = rgbBitmap(from: thumbnail.cgImage) else { throw Failure.unreadable }
         var result = measure(rgb: bitmap.rgb, width: bitmap.width, height: bitmap.height)
         let scaled = result.analyzedWidth != header.orientedWidth || result.analyzedHeight != header.orientedHeight
-        result.parameterID = scaled ? reducedParameterID : parameterID
+        switch decision {
+        case .jpegPNG:
+            result.parameterID = scaled ? reducedParameterID : parameterID
+        case .heifStill:
+            result.parameterID = heifParameterID
+        case .deepColor, .unsupported, .undetermined, .unreadable:
+            throw Failure.unreadable
+        }
         result.storedWidth = header.pixelWidth
         result.storedHeight = header.pixelHeight
         result.sourceWidth = header.orientedWidth

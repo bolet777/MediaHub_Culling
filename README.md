@@ -115,10 +115,17 @@ The study is in [docs/README.md](docs/README.md) (in French).
 
 ```bash
 swift test               # automated tests, synthetic images in temporary folders
-Scripts/run-app.sh       # builds a sandboxed .app in .build/app/ and opens it
+./Scripts/run-app.sh     # builds and opens the development app
 ```
 
-Nothing is installed in `/Applications`. The manual walkthroughs are
+`./Scripts/run-app.sh` is the only habitual launch. It rebuilds
+`.build/app/MediaHubCulling.app` (`com.mediahub.MediaHubCulling`), asks the
+running instance of that copy to quit when it is not writing, then opens the
+rebuilt bundle. The catalog, folder permissions, libraries, collections and
+decisions stay in that bundle's sandbox container. Nothing is installed in
+`/Applications`. `.build/app-test/` remains available for automated checks
+(`./Scripts/run-app.sh --isolated` builds it and does not launch it); it is
+not the everyday app. The manual walkthroughs are
 [specs/001-browse-library/quickstart.md](specs/001-browse-library/quickstart.md) and
 [specs/002-photo-decisions/quickstart.md](specs/002-photo-decisions/quickstart.md).
 
