@@ -2,23 +2,24 @@ import CoreGraphics
 import CullingCore
 import CullingTestSupport
 @testable import CullingMedia
+import ImageIO
 import XCTest
 
 final class TechnicalAdmissionTests: XCTestCase {
     func testAnEightBitStillHeicOrHeifIsAdmittedAndASequenceIsNot() {
         XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.heic")), .heifStill)
         XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.heif")), .heifStill)
-        XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.heic", count: 2)), .unsupported)
+        XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.heic", count: 2)), .multipleImages)
         XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.heics")), .unsupported)
         XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.avif")), .unsupported)
         XCTAssertEqual(TechnicalAdmission.decide(facts(type: "public.tiff")), .unsupported)
     }
 
     func testDeepColorAndUndeterminedAreNotSilentAbsences() {
-        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(10))), .deepColor)
-        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(16))), .deepColor)
-        XCTAssertEqual(TechnicalAdmission.decide(facts(gainMap: .present)), .deepColor)
-        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(16), gainMap: .undetermined)), .deepColor)
+        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(10))), .analysisCandidate)
+        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(16))), .analysisCandidate)
+        XCTAssertEqual(TechnicalAdmission.decide(facts(gainMap: .present)), .analysisCandidate)
+        XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(16), gainMap: .undetermined)), .undetermined)
         XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .propertyAbsent)), .undetermined)
         XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .bits(8), gainMap: .notReported)), .heifStill)
         XCTAssertEqual(TechnicalAdmission.decide(facts(depth: .unreadable)), .undetermined)
@@ -41,7 +42,7 @@ final class TechnicalAdmissionTests: XCTestCase {
         )
         XCTAssertEqual(
             TechnicalAdmission.decide(facts(type: "public.heic", depth: .propertyAbsent, gainMap: .present)),
-            .deepColor
+            .undetermined
         )
         XCTAssertEqual(
             TechnicalAdmission.decide(facts(type: "public.heic", depth: .bits(8), gainMap: .notReported)),
@@ -74,6 +75,32 @@ final class TechnicalAdmissionTests: XCTestCase {
         XCTAssertTrue(TechnicalAdmission.thumbnailFollowsOrientation(
             storedWidth: 32, storedHeight: 16, tag: 1, thumbnailWidth: 32, thumbnailHeight: 16
         ))
+    }
+
+    func testTheRenderPolicyNamesOnlyTheExperimentedSystemBranch() {
+        let tried = OperatingSystemVersion(majorVersion: 26, minorVersion: 7, patchVersion: 3)
+        XCTAssertTrue(AnalysisRenderPolicy.allows(tried))
+        XCTAssertFalse(AnalysisRenderPolicy.allows(OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0)))
+        XCTAssertFalse(AnalysisRenderPolicy.allows(OperatingSystemVersion(majorVersion: 26, minorVersion: 7, patchVersion: 2)))
+        let identifier = AnalysisRenderPolicy.parameterID(for: tried)
+        XCTAssertEqual(
+            identifier,
+            "srgb8-white-matte-exif-long-edge-1600-imageio-thumb-decode-to-sdr-luma-on-cg-srgb8-heif-r2-macos-26.7.3"
+        )
+        XCTAssertNotEqual(identifier, TechnicalReading.heifParameterID)
+        XCTAssertEqual(TechnicalReading.formulaID, "culling-swift/laplacian-interior-4/mean-shadow29-highlight225")
+        XCTAssertTrue(AnalysisRenderPolicy.isRenderIdentifier(identifier))
+        XCTAssertFalse(AnalysisRenderPolicy.isRenderIdentifier(TechnicalReading.heifParameterID))
+        let options = AnalysisRenderPolicy.thumbnailOptions()
+        XCTAssertEqual(options[kCGImageSourceDecodeRequest] as? String, kCGImageSourceDecodeToSDR as String)
+        XCTAssertEqual(options[kCGImageSourceShouldAllowFloat] as? Bool, false)
+        XCTAssertEqual(options[kCGImageSourceCreateThumbnailWithTransform] as? Bool, true)
+        XCTAssertEqual(options[kCGImageSourceCreateThumbnailFromImageAlways] as? Bool, true)
+        XCTAssertEqual(options[kCGImageSourceShouldCacheImmediately] as? Bool, true)
+        XCTAssertEqual(options[kCGImageSourceThumbnailMaxPixelSize] as? Int, 1600)
+        if #available(macOS 15, *) {
+            XCTAssertEqual(options[kCGImageSourceGenerateImageSpecificLumaScaling] as? Bool, true)
+        }
     }
 
     func testTheLedgerDoesNotCallAnAdaptedContainerOrADeviceFileVerified() {
@@ -125,6 +152,30 @@ final class TechnicalAdmissionTests: XCTestCase {
         XCTAssertTrue(shown.details.contains(TechnicalCopy.heifNotJpeg))
         XCTAssertFalse(shown.details.joined(separator: "\n").contains("sur 10"))
 
+        let renderID = AnalysisRenderPolicy.parameterID(for: OperatingSystemVersion(majorVersion: 26, minorVersion: 7, patchVersion: 3))
+        let render = TechnicalPresentationBuilder.make(
+            record: readyRecord(parameterID: renderID), waiting: false, fileSize: 10, fileMTime: 1
+        )
+        XCTAssertTrue(render.showsNumbers)
+        XCTAssertTrue(render.details.contains(TechnicalCopy.heifNotJpeg))
+        XCTAssertTrue(render.details.contains(TechnicalCopy.analysisRenderScope))
+        XCTAssertTrue(render.details.contains(TechnicalCopy.parameters(renderID)))
+        XCTAssertFalse(render.details.joined(separator: "\n").localizedCaseInsensitiveContains("non appliquée"))
+
+        let container = presentation(code: "multipleImages", text: TechnicalCopy.multipleImagesLimit)
+        XCTAssertEqual(container.lines, [TechnicalCopy.multipleImagesLimit])
+        XCTAssertFalse(container.lines.joined().localizedCaseInsensitiveContains("séquence"))
+        XCTAssertFalse(container.showsNumbers)
+
+        let bitmapRefusal = TechnicalFailureText.describe(.analysisBitmap(announcedBits: 16, gainMapNoted: true))
+        XCTAssertEqual(bitmapRefusal.code, "analysisBitmap")
+        XCTAssertTrue(bitmapRefusal.text.contains("16 bits"))
+        XCTAssertTrue(bitmapRefusal.text.contains(TechnicalCopy.gainMapNotSoleRefusal))
+        XCTAssertFalse(bitmapRefusal.text.localizedCaseInsensitiveContains("non appliquée"))
+        let branch = TechnicalFailureText.describe(.systemBranch)
+        XCTAssertEqual(branch.text, TechnicalCopy.systemBranchLimit)
+        XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).text, TechnicalCopy.multipleImagesLimit)
+
         heif.parameterID = TechnicalReading.parameterID
         let jpeg = TechnicalPresentationBuilder.make(record: heif, waiting: false, fileSize: 10, fileMTime: 1)
         XCTAssertFalse(jpeg.details.contains(TechnicalCopy.heifNotJpeg))
@@ -141,7 +192,14 @@ final class TechnicalAdmissionTests: XCTestCase {
             (TechnicalReading.formulaID, TechnicalReading.heifParameterID),
             (TechnicalReading.formulaID, TechnicalReading.heifParameterID)
         ))
-        let corpus = (deep.lines + unknown.lines + shown.details + [TechnicalCopy.heifNotJpeg]).joined(separator: "\n").lowercased()
+        XCTAssertTrue(TechnicalJobRules.differentConditions(
+            (TechnicalReading.formulaID, TechnicalReading.heifParameterID),
+            (TechnicalReading.formulaID, renderID)
+        ))
+        let corpus = (
+            deep.lines + unknown.lines + shown.details + render.details + container.lines
+                + [bitmapRefusal.text, branch.text, TechnicalCopy.heifNotJpeg, TechnicalCopy.analysisRenderScope]
+        ).joined(separator: "\n").lowercased()
         for word in TechnicalCopy.forbiddenWords {
             XCTAssertFalse(corpus.contains(word), word)
         }

@@ -66,7 +66,11 @@ public enum TechnicalAutomaticRules {
         case "jpg", "jpeg", "png":
             return [TechnicalReading.parameterID, TechnicalReading.reducedParameterID]
         case "heic", "heif":
-            return [TechnicalReading.heifParameterID]
+            var accepted: Set<String> = [TechnicalReading.heifParameterID]
+            if AnalysisRenderPolicy.allowsCurrent {
+                accepted.insert(AnalysisRenderPolicy.parameterID)
+            }
+            return accepted
         default:
             return [TechnicalReading.parameterID, TechnicalReading.reducedParameterID, TechnicalReading.heifParameterID]
         }
@@ -74,6 +78,8 @@ public enum TechnicalAutomaticRules {
 
     /// `catalogSize` est l'instantané déjà tenté. Un échec pour cet instantané n'est pas relancé,
     /// même si le disque ne correspond pas encore (sinon « fichier changé » reviendrait en boucle).
+    /// Exception bornée : un ancien code `deepColor` redevient planifiable une fois, pour le même instantané.
+    /// La nouvelle tentative écrit un autre code. Elle ne relance donc pas elle-même.
     public static func disposition(
         record: TechnicalRecord?,
         catalogSize: Int64,
@@ -93,7 +99,9 @@ public enum TechnicalAutomaticRules {
             )
         }()
         if record.state == .failed {
-            return (catalogSame || diskSame) ? .hold : .schedule
+            let sameSnapshot = catalogSame || diskSame
+            if sameSnapshot, record.errorCode == "deepColor" { return .schedule }
+            return sameSnapshot ? .hold : .schedule
         }
         guard diskSame, acceptableParameterIDs.contains(record.parameterID) else { return .schedule }
         return .show
@@ -134,6 +142,14 @@ enum TechnicalFailureText {
             return ("tooLarge", "L'image dépasse la taille que la lecture accepte.")
         case .deepColor:
             return ("deepColor", TechnicalCopy.deepColorLimit)
+        case let .analysisBitmap(announcedBits, gainMapNoted):
+            return ("analysisBitmap", TechnicalCopy.withGainNote(TechnicalCopy.analysisBitmapText(announcedBits: announcedBits), noted: gainMapNoted))
+        case let .hdrRange(gainMapNoted):
+            return ("hdrRange", TechnicalCopy.withGainNote(TechnicalCopy.hdrRangeLimit, noted: gainMapNoted))
+        case .multipleImages:
+            return ("multipleImages", TechnicalCopy.multipleImagesLimit)
+        case .systemBranch:
+            return ("systemBranch", TechnicalCopy.systemBranchLimit)
         case .undetermined:
             return ("undetermined", TechnicalCopy.undeterminedLimit)
         }
@@ -246,6 +262,31 @@ public enum TechnicalCopy {
     public static let deepColorLimit = "Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
     public static let undeterminedLimit = "La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
     public static let heifNotJpeg = "Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
+    public static let analysisBitmapLead = "Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
+    public static let gainMapNotSoleRefusal = "Une carte de gain est aussi présente. Sa présence n'est pas, à elle seule, le refus."
+    public static let hdrRangeLimit = "Le bitmap obtenu reste en Rec. 2100. Aucun nombre n'est calculé."
+    public static let multipleImagesLimit = "Conteneur à plusieurs images non pris en charge pour cette analyse."
+    public static let systemBranchLimit = "Ce rendu d'analyse n'a pas été vérifié sur cette version du système. Aucun nombre n'est calculé."
+    public static let analysisRenderScope = "Les indicateurs décrivent l'image d'analyse SDR sRGB en 8 bits, pas une scène HDR. Ils n'établissent pas si une carte de gain a participé au rendu."
+
+    public static func analysisBitmapText(announcedBits: Int?) -> String {
+        guard let announcedBits else { return analysisBitmapLead }
+        return "Le fichier annonce \(announcedBits) bits. \(analysisBitmapLead)"
+    }
+
+    public static func withGainNote(_ text: String, noted: Bool) -> String {
+        noted ? "\(text) \(gainMapNotSoleRefusal)" : text
+    }
+
+    public static func storedRefusal(_ code: String?) -> String {
+        switch code {
+        case "multipleImages": return multipleImagesLimit
+        case "systemBranch": return systemBranchLimit
+        case "hdrRange": return hdrRangeLimit
+        case "analysisBitmap": return analysisBitmapLead
+        default: return failedLead
+        }
+    }
     public static let automaticToggle = "Calculer à la sélection"
     public static let automaticHelp = "Après un court arrêt sur la photo principale. Une lecture déjà enregistrée reste affichée. Ce n'est pas une décision de tri."
     public static let sharpnessLabel = "Netteté"
@@ -429,14 +470,17 @@ public enum TechnicalPresentationBuilder {
         }
         switch record.state {
         case .failed:
-            if record.errorCode == "deepColor" {
+            switch record.errorCode {
+            case "deepColor":
                 return status(TechnicalCopy.deepColorLimit, alert: true)
-            }
-            if record.errorCode == "undetermined" {
+            case "undetermined":
                 return status(TechnicalCopy.undeterminedLimit, alert: true)
+            case "analysisBitmap", "hdrRange", "multipleImages", "systemBranch":
+                return status(record.errorText ?? TechnicalCopy.storedRefusal(record.errorCode), alert: true)
+            default:
+                let detail = record.errorText ?? record.errorCode ?? ""
+                return status(TechnicalCopy.failedLead, detail: detail, alert: true)
             }
-            let detail = record.errorText ?? record.errorCode ?? ""
-            return status(TechnicalCopy.failedLead, detail: detail, alert: true)
         case .ready:
             guard let mean = record.meanLuminance, let shadow = record.shadowProportion,
                   let highlight = record.highlightProportion,
@@ -458,8 +502,11 @@ public enum TechnicalPresentationBuilder {
                 TechnicalCopy.formula(record.formulaID),
                 TechnicalCopy.parameters(record.parameterID),
             ]
-            if record.parameterID == TechnicalReading.heifParameterID {
+            if record.parameterID == TechnicalReading.heifParameterID || AnalysisRenderPolicy.isRenderIdentifier(record.parameterID) {
                 details.append(TechnicalCopy.heifNotJpeg)
+            }
+            if AnalysisRenderPolicy.isRenderIdentifier(record.parameterID) {
+                details.append(TechnicalCopy.analysisRenderScope)
             }
             details.append(TechnicalReading.statement)
             return TechnicalPresentation(

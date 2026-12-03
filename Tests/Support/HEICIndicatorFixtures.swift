@@ -180,7 +180,7 @@ public enum HEICIndicatorFixtures {
         ]
         for attempt in attempts {
             try? FileManager.default.removeItem(at: candidate)
-            if let written = attempt(), written.decision == .deepColor {
+            if let written = attempt(), written.decision == .analysisCandidate {
                 return ("limite.heic", limitNote(written))
             }
         }

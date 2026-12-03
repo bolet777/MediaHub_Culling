@@ -4,14 +4,21 @@ import ImageIO
 
 /// Admission d'une image à la lecture technique, sans pixels et sans fichier.
 /// JPEG et PNG ne sont pas reclassés : leur profondeur et leur carte de gain ne changent pas la slice 013.
-/// HEIC et HEIF fixes passent seulement si le type décodé, une profondeur annoncée de 8 bits,
-/// l'orientation et la carte de gain sont connus selon les règles ci-dessous.
+/// HEIC et HEIF fixes déjà en 8 bits, sans carte rapportée, gardent leur admission.
+/// Une carte présente, ou une profondeur annoncée au-dessus de 8 bits, devient un candidat :
+/// le bitmap obtenu décide, pas la ressemblance avec un fichier déjà vu.
+/// Plusieurs images ne sont pas une séquence. Une information illisible ne devient pas 8 bits.
 /// Une clé de profondeur absente n'est pas lue comme 8 bits.
 public enum TechnicalAdmission {
     public enum Decision: Equatable, Sendable {
         case jpegPNG
         case heifStill
+        /// En-tête connu, une seule image, carte présente ou profondeur au-dessus de 8 bits.
+        /// Ce n'est pas encore une lecture : le bitmap et la version du système décident.
+        case analysisCandidate
         case deepColor
+        /// Conteneur HEIC ou HEIF qui n'a pas exactement une image. Pas une séquence nommée.
+        case multipleImages
         case unsupported
         case undetermined
         case unreadable
@@ -78,7 +85,7 @@ public enum TechnicalAdmission {
             return .jpegPNG
         case "public.heic", "public.heif":
             if facts.readiness != .complete { return .unreadable }
-            if count != 1 { return .unsupported }
+            if count != 1 { return .multipleImages }
             return heifStill(facts)
         case nil:
             return facts.readiness == .complete ? .undetermined : .unreadable
@@ -109,12 +116,11 @@ public enum TechnicalAdmission {
 
     private static func heifStill(_ facts: Facts) -> Decision {
         if !facts.hasPixelSize { return .unreadable }
-        if case .present = facts.gainMap { return .deepColor }
-        if case .bits(let bits) = facts.depth, bits > 8 { return .deepColor }
         if case .undetermined = facts.gainMap { return .undetermined }
+        let depthBits: Int
         switch facts.depth {
-        case .bits(8):
-            break
+        case let .bits(bits) where bits == 8 || bits > 8:
+            depthBits = bits
         case .propertyAbsent, .bits, .unreadable:
             return .undetermined
         }
@@ -124,7 +130,10 @@ public enum TechnicalAdmission {
         case .unreadable:
             return .undetermined
         }
-        return .heifStill
+        if case .present = facts.gainMap { return .analysisCandidate }
+        if depthBits > 8 { return .analysisCandidate }
+        if case .notReported = facts.gainMap { return .heifStill }
+        return .undetermined
     }
 }
 

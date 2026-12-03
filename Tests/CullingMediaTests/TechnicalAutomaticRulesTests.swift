@@ -15,7 +15,11 @@ final class TechnicalAutomaticRulesTests: XCTestCase {
         let jpeg = TechnicalAutomaticRules.acceptableParameterIDs(fileExtension: "jpg")
         XCTAssertEqual(jpeg, Set([TechnicalReading.parameterID, TechnicalReading.reducedParameterID]))
         let heic = TechnicalAutomaticRules.acceptableParameterIDs(fileExtension: "HEIC")
-        XCTAssertEqual(heic, Set([TechnicalReading.heifParameterID]))
+        var expectedHEIC: Set<String> = [TechnicalReading.heifParameterID]
+        if AnalysisRenderPolicy.allowsCurrent {
+            expectedHEIC.insert(AnalysisRenderPolicy.parameterID)
+        }
+        XCTAssertEqual(heic, expectedHEIC)
 
         XCTAssertEqual(
             TechnicalAutomaticRules.disposition(
@@ -90,8 +94,20 @@ final class TechnicalAutomaticRulesTests: XCTestCase {
                 record: deep, catalogSize: 10, catalogMTime: 1, fileSize: 10, fileMTime: 1,
                 acceptableParameterIDs: TechnicalAutomaticRules.acceptableParameterIDs(fileExtension: "heic")
             ),
-            .hold
+            .schedule,
+            "un ancien refus deepColor peut être retenté une fois, sur le même instantané"
         )
+        for code in ["analysisBitmap", "systemBranch", "multipleImages", "unsupported", "undetermined"] {
+            let replacement = sample(state: .failed, parameterID: TechnicalReading.parameterID, size: 10, mtime: 1, error: code)
+            XCTAssertEqual(
+                TechnicalAutomaticRules.disposition(
+                    record: replacement, catalogSize: 10, catalogMTime: 1, fileSize: 10, fileMTime: 1,
+                    acceptableParameterIDs: TechnicalAutomaticRules.acceptableParameterIDs(fileExtension: "heic")
+                ),
+                .hold,
+                code
+            )
+        }
     }
 
     func testAnOutdatedParameterHidesTheNumbers() {

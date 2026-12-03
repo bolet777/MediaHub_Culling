@@ -45,8 +45,16 @@ public enum TechnicalReading {
         case unreadable
         case unsupported
         case tooLarge
-        /// Profondeur annoncée ou décodée au-dessus de 8 bits, ou carte de gain HDR. Aucun nombre.
+        /// Ancien code, conservé pour les lignes déjà enregistrées. La lecture ne le produit plus.
         case deepColor
+        /// Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. `announcedBits` est la profondeur du fichier.
+        case analysisBitmap(announcedBits: Int?, gainMapNoted: Bool)
+        /// Le bitmap obtenu est encore Rec. 2100, PQ ou HLG. Aucun nombre.
+        case hdrRange(gainMapNoted: Bool)
+        /// Conteneur HEIC ou HEIF qui n'a pas exactement une image.
+        case multipleImages
+        /// La version du système n'est pas dans la liste essayée.
+        case systemBranch
         /// Type, profondeur, orientation ou carte de gain illisibles. L'absence n'est pas supposée.
         case undetermined
     }
@@ -78,18 +86,25 @@ public enum TechnicalReading {
     /// JPEG, PNG, ou HEIC/HEIF fixe admis. L'en-tête est lu sans pixels. Le type est celui décodé par ImageIO.
     /// Au-delà du plafond de la vue agrandie, rien n'est décodé. Sinon ImageIO fournit une image déjà orientée,
     /// au plus 1 600 px de grand côté, sans agrandissement. Le gris, le laplacien et les proportions sont
-    /// ensuite ceux de `measure(rgb:)`. JPEG et PNG gardent leurs identifiants. Un HEIC admis reçoit `heifParameterID`.
+    /// ensuite ceux de `measure(rgb:)`. JPEG et PNG gardent leurs identifiants. Un HEIC déjà admis reçoit
+    /// `heifParameterID`. Un candidat dont le bitmap et la version du système conviennent reçoit l'identifiant r2.
     public static func measure(file url: URL) throws -> Indicators {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(source) > 0
         else { throw Failure.unreadable }
-        let decision = TechnicalAdmission.decide(TechnicalImageInspection.read(source))
-        switch decision {
-        case .jpegPNG, .heifStill:
-            break
+        let facts = TechnicalImageInspection.read(source)
+        switch TechnicalAdmission.decide(facts) {
+        case .jpegPNG:
+            return try measureEstablished(url: url, heif: false)
+        case .heifStill:
+            return try measureEstablished(url: url, heif: true)
+        case .analysisCandidate:
+            return try measureAnalysisCandidate(url: url, source: source, facts: facts)
+        case .multipleImages:
+            throw Failure.multipleImages
         case .deepColor:
-            throw Failure.deepColor
+            throw Failure.analysisBitmap(announcedBits: announcedBits(facts.depth), gainMapNoted: facts.gainMap == .present)
         case .unsupported:
             throw Failure.unsupported
         case .undetermined:
@@ -97,12 +112,10 @@ public enum TechnicalReading {
         case .unreadable:
             throw Failure.unreadable
         }
-        let header: ImageHeader
-        do { header = try ImageDecoder.header(of: url) } catch ImageDecodingError.missing {
-            throw Failure.missing
-        } catch {
-            throw Failure.unreadable
-        }
+    }
+
+    private static func measureEstablished(url: URL, heif: Bool) throws -> Indicators {
+        let header = try fileHeader(of: url)
         if header.weightedPixels > reducedDecodeCeiling { throw Failure.tooLarge }
         let thumbnail: LoadedImage
         do { thumbnail = try ImageDecoder.thumbnail(of: url, maxPixel: longEdge) } catch ImageDecodingError.missing {
@@ -110,28 +123,72 @@ public enum TechnicalReading {
         } catch {
             throw Failure.unreadable
         }
-        if decision == .heifStill {
+        if heif {
             if let refusal = TechnicalAdmission.refusalAfterDecode(thumbnail.cgImage) {
-                throw refusal == .deepColor ? Failure.deepColor : Failure.undetermined
+                throw refusal == .deepColor
+                    ? Failure.analysisBitmap(announcedBits: header.bitDepth, gainMapNoted: false)
+                    : Failure.undetermined
             }
-            let tag = header.orientation
             if !TechnicalAdmission.thumbnailFollowsOrientation(
-                storedWidth: header.pixelWidth, storedHeight: header.pixelHeight, tag: tag,
+                storedWidth: header.pixelWidth, storedHeight: header.pixelHeight, tag: header.orientation,
                 thumbnailWidth: thumbnail.width, thumbnailHeight: thumbnail.height
             ) {
                 throw Failure.undetermined
             }
         }
-        guard let bitmap = rgbBitmap(from: thumbnail.cgImage) else { throw Failure.unreadable }
+        return try finish(thumbnail.cgImage, header: header, parameterID: heif ? heifParameterID : nil)
+    }
+
+    /// Chaîne r2. L'index primaire est demandé. L'orientation vient d'ImageIO, une fois.
+    /// Le dessin sRGB 8 bits et les formules ne changent pas.
+    private static func measureAnalysisCandidate(url: URL, source: CGImageSource, facts: TechnicalAdmission.Facts) throws -> Indicators {
+        guard AnalysisRenderPolicy.allowsCurrent else { throw Failure.systemBranch }
+        let header = try fileHeader(of: url)
+        if header.weightedPixels > reducedDecodeCeiling { throw Failure.tooLarge }
+        let index = CGImageSourceGetPrimaryImageIndex(source)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(
+            source, index, AnalysisRenderPolicy.thumbnailOptions() as CFDictionary
+        ) else { throw Failure.unreadable }
+        let observation = AnalysisRenderPolicy.bitmapGate(image)
+        let noted = facts.gainMap == .present
+        if observation.stillHDR {
+            throw Failure.hdrRange(gainMapNoted: noted)
+        }
+        guard observation.accepts else {
+            throw Failure.analysisBitmap(announcedBits: announcedBits(facts.depth), gainMapNoted: noted)
+        }
+        let tag = header.orientation
+        if !TechnicalAdmission.thumbnailFollowsOrientation(
+            storedWidth: header.pixelWidth, storedHeight: header.pixelHeight, tag: tag,
+            thumbnailWidth: image.width, thumbnailHeight: image.height
+        ) {
+            throw Failure.undetermined
+        }
+        return try finish(image, header: header, parameterID: AnalysisRenderPolicy.parameterID)
+    }
+
+    private static func fileHeader(of url: URL) throws -> ImageHeader {
+        do { return try ImageDecoder.header(of: url) } catch ImageDecodingError.missing {
+            throw Failure.missing
+        } catch {
+            throw Failure.unreadable
+        }
+    }
+
+    private static func announcedBits(_ depth: TechnicalAdmission.Depth) -> Int? {
+        if case let .bits(bits) = depth { return bits }
+        return nil
+    }
+
+    /// `parameterID` nil choisit l'identifiant JPEG/PNG selon la réduction, sans changer la formule.
+    private static func finish(_ image: CGImage, header: ImageHeader, parameterID explicit: String?) throws -> Indicators {
+        guard let bitmap = rgbBitmap(from: image) else { throw Failure.unreadable }
         var result = measure(rgb: bitmap.rgb, width: bitmap.width, height: bitmap.height)
         let scaled = result.analyzedWidth != header.orientedWidth || result.analyzedHeight != header.orientedHeight
-        switch decision {
-        case .jpegPNG:
+        if let explicit {
+            result.parameterID = explicit
+        } else {
             result.parameterID = scaled ? reducedParameterID : parameterID
-        case .heifStill:
-            result.parameterID = heifParameterID
-        case .deepColor, .unsupported, .undetermined, .unreadable:
-            throw Failure.unreadable
         }
         result.storedWidth = header.pixelWidth
         result.storedHeight = header.pixelHeight

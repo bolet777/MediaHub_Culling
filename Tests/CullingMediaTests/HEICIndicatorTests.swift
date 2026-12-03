@@ -2,6 +2,7 @@ import CryptoKit
 import CullingCore
 import CullingTestSupport
 @testable import CullingMedia
+import ImageIO
 import XCTest
 
 /// Fichiers temporaires seulement. Un HEIC synthétique, un HEIF d'encodeur et un conteneur adapté
@@ -155,7 +156,7 @@ final class HEICIndicatorTests: XCTestCase {
         var produced: HEICIndicatorFixtures.Written?
         for attempt in attempts {
             try? FileManager.default.removeItem(at: url)
-            if let written = attempt(), written.decision == .deepColor {
+            if let written = attempt(), written.decision == .analysisCandidate {
                 produced = written
                 break
             }
@@ -164,7 +165,16 @@ final class HEICIndicatorTests: XCTestCase {
             throw XCTSkip("Aucune fixture temporaire de profondeur ou de carte de gain n'a été produite. La politique couvre la décision.")
         }
         XCTAssertThrowsError(try TechnicalReading.measure(file: url)) { error in
-            XCTAssertEqual(error as? TechnicalReading.Failure, .deepColor)
+            guard case let .analysisBitmap(bits, noted) = error as? TechnicalReading.Failure else {
+                return XCTFail("Refus inattendu : \(error)")
+            }
+            let described = TechnicalFailureText.describe(.analysisBitmap(announcedBits: bits, gainMapNoted: noted))
+            XCTAssertEqual(described.code, "analysisBitmap")
+            XCTAssertNotEqual(described.code, "deepColor")
+            XCTAssertFalse(described.text.localizedCaseInsensitiveContains("non appliquée"))
+            if noted {
+                XCTAssertTrue(described.text.contains(TechnicalCopy.gainMapNotSoleRefusal))
+            }
         }
         let store = try TestCatalog()
         defer { store.remove() }
@@ -176,11 +186,19 @@ final class HEICIndicatorTests: XCTestCase {
         )
         XCTAssertEqual(end, .completed)
         let stored = try XCTUnwrap(store.catalog.technicalReading(forPhoto: photo.id))
-        XCTAssertEqual(stored.errorCode, "deepColor")
-        XCTAssertEqual(stored.errorText, TechnicalCopy.deepColorLimit)
+        XCTAssertEqual(stored.errorCode, "analysisBitmap")
+        XCTAssertNotEqual(stored.errorText, TechnicalCopy.deepColorLimit)
         XCTAssertNil(stored.meanLuminance)
         XCTAssertNil(stored.analyzedWidth)
         XCTAssertNotEqual(produced.decision, .heifStill)
+        XCTAssertEqual(
+            TechnicalAutomaticRules.disposition(
+                record: stored, catalogSize: stored.inputSize, catalogMTime: stored.inputMTime,
+                fileSize: stored.inputSize, fileMTime: stored.inputMTime,
+                acceptableParameterIDs: TechnicalAutomaticRules.acceptableParameterIDs(fileExtension: "heic")
+            ),
+            .hold
+        )
     }
 
     func testOrientationIsRecordedWhenTheTagIsWritten() throws {
@@ -208,8 +226,51 @@ final class HEICIndicatorTests: XCTestCase {
         guard let written = HEICIndicatorFixtures.write(to: url, type: "public.heic", frames: 2), written.imageCount > 1
         else { throw XCTSkip("L'encodeur n'a pas produit une séquence HEIC. La politique refuse déjà un compte supérieur à un.") }
         XCTAssertThrowsError(try TechnicalReading.measure(file: url)) { error in
-            XCTAssertEqual(error as? TechnicalReading.Failure, .unsupported)
+            XCTAssertEqual(error as? TechnicalReading.Failure, .multipleImages)
+            XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).text, TechnicalCopy.multipleImagesLimit)
+            XCTAssertFalse(TechnicalCopy.multipleImagesLimit.localizedCaseInsensitiveContains("séquence"))
         }
+    }
+
+    func testAQualifyingBitmapUsesTheExperimentedRenderIdentity() throws {
+        try requireEncoder()
+        guard AnalysisRenderPolicy.allowsCurrent else {
+            throw XCTSkip("Cette branche du système n'est pas dans la liste essayée.")
+        }
+        let url = library.url("pq.heic")
+        guard writeAnalysisCandidate(to: url) else {
+            throw XCTSkip("L'encodeur n'a pas produit un HEIC temporaire dont l'en-tête est un candidat d'analyse.")
+        }
+        let before = try Data(contentsOf: url)
+        let first = try TechnicalReading.measure(file: url)
+        let second = try TechnicalReading.measure(file: url)
+        XCTAssertEqual(try Data(contentsOf: url), before)
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.parameterID, AnalysisRenderPolicy.parameterID)
+        XCTAssertEqual(first.formulaID, TechnicalReading.formulaID)
+        XCTAssertNotEqual(first.parameterID, TechnicalReading.heifParameterID)
+        XCTAssertNotNil(first.laplacianVariance)
+    }
+
+    private func writeAnalysisCandidate(to url: URL) -> Bool {
+        let info = CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+        guard let space = CGColorSpace(name: CGColorSpace.itur_2100_PQ),
+              let context = CGContext(
+                data: nil, width: 32, height: 24, bitsPerComponent: 16, bytesPerRow: 0,
+                space: space, bitmapInfo: info
+              ),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.heic" as CFString, 1, nil)
+        else { return false }
+        context.setFillColor(red: 0.2, green: 0.55, blue: 0.8, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 16, height: 24))
+        context.setFillColor(red: 0.8, green: 0.25, blue: 0.2, alpha: 1)
+        context.fill(CGRect(x: 16, y: 0, width: 16, height: 24))
+        guard let image = context.makeImage() else { return false }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination),
+              HEICIndicatorFixtures.inspect(url)?.decision == .analysisCandidate
+        else { return false }
+        return true
     }
 
     func testAnAdaptedContainerIsNotReportedAsAVerifiedHEIF() throws {
