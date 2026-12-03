@@ -12,6 +12,12 @@ public protocol KeywordMetadataReading: Sendable {
     func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?)
     /// Mots-clés et personnes d'un sidecar, lus **une** fois.
     func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?)
+    /// Note d'un sidecar déjà retenu. `nil` : ce lecteur ne l'évalue pas.
+    func readSidecarRating(at url: URL) -> ExternalRatingToken?
+}
+
+extension KeywordMetadataReading {
+    public func readSidecarRating(at url: URL) -> ExternalRatingToken? { nil }
 }
 
 extension KeywordMetadataReading {
@@ -32,6 +38,8 @@ public struct ImageKeywordResult: Sendable, Equatable {
     /// voir `iptcPossiblyUnread`.
     public var hasXMP: Bool
     public var hasIPTC: Bool
+    /// Note embarquée lue en même temps que les mots-clés. `nil` : ce résultat ne l'a pas évaluée.
+    public var rating: ExternalRatingToken?
 
     /// Vrai quand l'image porte un XMP **et** un bloc IPTC : ImageIO ne rend alors
     /// que le XMP, et d'éventuels mots-clés propres à l'IPTC ne sont pas lus
@@ -41,11 +49,15 @@ public struct ImageKeywordResult: Sendable, Equatable {
     /// Jamais vrai pour une image non lue ou d'un format non pris en charge.
     public var iptcPossiblyUnread: Bool { status == .read && hasXMP && hasIPTC }
 
-    public init(status: ImageMetadataStatus, keywords: [RawKeyword] = [], hasXMP: Bool = false, hasIPTC: Bool = false) {
+    public init(
+        status: ImageMetadataStatus, keywords: [RawKeyword] = [], hasXMP: Bool = false, hasIPTC: Bool = false,
+        rating: ExternalRatingToken? = nil
+    ) {
         self.status = status
         self.keywords = keywords
         self.hasXMP = hasXMP
         self.hasIPTC = hasIPTC
+        self.rating = rating
     }
 }
 
@@ -76,16 +88,19 @@ public struct MetadataReader: KeywordMetadataReading {
     public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         let ext = fileExtension.lowercased()
         // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; leurs sidecars le sont.
-        if ext == "gif" || ext == "webp" { return (ImageKeywordResult(status: .unsupported), PeopleExtraction()) }
+        if ext == "gif" || ext == "webp" {
+            return (ImageKeywordResult(status: .unsupported, rating: .unsupported), PeopleExtraction())
+        }
         guard ImageDecoder.isReadable(url),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else { return (ImageKeywordResult(status: .unreadable), PeopleExtraction()) }
+        else { return (ImageKeywordResult(status: .unreadable, rating: .unreadable), PeopleExtraction()) }
         guard let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else {
-            return (ImageKeywordResult(status: .read), PeopleExtraction())
+            return (ImageKeywordResult(status: .read, rating: .absent), PeopleExtraction())
         }
         let extracted = Self.extract(from: metadata, container: .image, mapIPTC: true)
         let result = ImageKeywordResult(
-            status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC
+            status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC,
+            rating: RatingMetadata.token(in: metadata)
         )
         // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par le même
         // extracteur que celui des sidecars (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
@@ -134,6 +149,12 @@ public struct MetadataReader: KeywordMetadataReading {
         let people = PeopleXMPExtractor.extract(from: data, container: .sidecar)
             ?? PeopleExtraction(regionsNotInterpreted: true)
         return (.ok(keywords), people)
+    }
+
+    public func readSidecarRating(at url: URL) -> ExternalRatingToken? {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= Self.maxSidecarBytes,
+              let metadata = CGImageMetadataCreateFromXMPData(data as CFData) else { return .unreadable }
+        return RatingMetadata.token(in: metadata)
     }
 
     // MARK: - Extraction

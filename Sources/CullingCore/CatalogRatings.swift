@@ -23,6 +23,31 @@ extension Catalog {
             """)
     }
 
+    /// Effacement volontaire. Une photo sans ligne ici et sans `cull_rating` n'a pas été effacée.
+    static func createRatingClearTable(in db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE cull_rating_clear (
+                asset_id INTEGER PRIMARY KEY,
+                identity TEXT NOT NULL,
+                cleared_at REAL NOT NULL
+            );
+            """)
+    }
+
+    /// Note lue, distincte de l'intention. Pas une écriture dans le fichier.
+    static func createFileRatingTable(in db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE src_file_rating (
+                asset_id INTEGER PRIMARY KEY,
+                image_token TEXT NOT NULL,
+                image_failed INTEGER NOT NULL CHECK (image_failed IN (0, 1)),
+                sidecar_token TEXT,
+                sidecar_failed INTEGER NOT NULL CHECK (sidecar_failed IN (0, 1)),
+                read_at REAL NOT NULL
+            );
+            """)
+    }
+
     /// Note de la photo, `nil` pour « Sans note ». Une note dont la photo n'existe
     /// plus dans `src_asset` n'est pas lue.
     public func rating(forPhoto photoID: Int64) throws -> PhotoRating? {
@@ -73,11 +98,12 @@ extension Catalog {
             var missing: [Int64] = []
             var previous: [PreviousRating] = []
             for change in unique {
+                let mark = try Self.clearMark(change.photoID, db: db)
                 let applied = try Self.applyRating(change.stars, photoID: change.photoID, at: date, db: db)
                 switch applied.result {
                 case .changed:
                     changed.append(change.photoID)
-                    previous.append(PreviousRating(photoID: change.photoID, stars: applied.previous))
+                    previous.append(PreviousRating(photoID: change.photoID, stars: applied.previous, clear: mark))
                 case .unchanged:
                     unchanged.append(change.photoID)
                 case .photoNotFound:
@@ -97,11 +123,19 @@ extension Catalog {
             db, sql: "SELECT stars FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
         )
         let previous = current.flatMap(PhotoRating.init)
-        if current == stars?.value { return (.unchanged, previous) }
+        let clear = try clearMark(photoID, db: db)
+        if current == stars?.value {
+            if stars != nil, clear != nil {
+                try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
+                return (.changed, previous)
+            }
+            return (.unchanged, previous)
+        }
         guard let stars else {
             try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
             return (.changed, previous)
         }
+        try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
         try db.execute(sql: """
             INSERT INTO cull_rating (asset_id, stars, updated_at) VALUES (?, ?, ?)
             ON CONFLICT(asset_id) DO UPDATE SET
@@ -109,6 +143,12 @@ extension Catalog {
                 updated_at = excluded.updated_at
             """, arguments: [photoID, stars.value, date.timeIntervalSince1970])
         return (.changed, previous)
+    }
+
+    static func clearMark(_ photoID: Int64, db: Database) throws -> RatingClearMark? {
+        try Row.fetchOne(
+            db, sql: "SELECT identity, cleared_at FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID]
+        ).map { RatingClearMark(identity: $0["identity"], clearedAt: $0["cleared_at"]) }
     }
 
     static func fetchRatings(libraryID: Int64, db: Database) throws -> [Int64: PhotoRating] {
@@ -139,5 +179,224 @@ extension Catalog {
             onChange: { ratings in MainActor.assumeIsolated { onChange(ratings) } }
         )
         return CatalogSubscription(cancellable)
+    }
+
+    /// Effacement explicite. N'écrit aucun fichier. Une photo déjà sans intention
+    /// et dont l'appelant ne veut pas d'effacement ne doit pas être passée ici.
+    @discardableResult
+    public func clearRating(
+        forPhoto photoID: Int64, identity: String, at date: Date = Date()
+    ) throws -> RatingWriteResult {
+        try pool.write { db in
+            try Self.applyClear(photoID: photoID, identity: identity, at: date, db: db)
+        }
+    }
+
+    @discardableResult
+    public func clearRatings(
+        _ requests: [(photoID: Int64, identity: String)], at date: Date = Date()
+    ) throws -> GroupRatingResult {
+        try pool.write { db in
+            var seen = Set<Int64>()
+            var changed: [Int64] = []
+            var unchanged: [Int64] = []
+            var missing: [Int64] = []
+            var previous: [PreviousRating] = []
+            for request in requests where seen.insert(request.photoID).inserted {
+                let stars = try Self.ratingValue(request.photoID, db: db)
+                let mark = try Self.clearMark(request.photoID, db: db)
+                let applied = try Self.applyClear(
+                    photoID: request.photoID, identity: request.identity, at: date, db: db
+                )
+                switch applied {
+                case .changed:
+                    changed.append(request.photoID)
+                    previous.append(PreviousRating(photoID: request.photoID, stars: stars, clear: mark))
+                case .unchanged:
+                    unchanged.append(request.photoID)
+                case .photoNotFound:
+                    missing.append(request.photoID)
+                }
+            }
+            return GroupRatingResult(changed: changed, unchanged: unchanged, missing: missing, previous: previous)
+        }
+    }
+
+    /// Retire l'intention locale. Le fichier n'est pas modifié. La note affichée redevient celle des métadonnées.
+    @discardableResult
+    public func releaseRatings(_ photoIDs: [Int64]) throws -> GroupRatingResult {
+        try pool.write { db in
+            var seen = Set<Int64>()
+            var changed: [Int64] = []
+            var unchanged: [Int64] = []
+            var missing: [Int64] = []
+            var previous: [PreviousRating] = []
+            for photoID in photoIDs where seen.insert(photoID).inserted {
+                guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]) != nil
+                else { missing.append(photoID); continue }
+                let stars = try Self.ratingValue(photoID, db: db)
+                let mark = try Self.clearMark(photoID, db: db)
+                guard stars != nil || mark != nil else { unchanged.append(photoID); continue }
+                try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
+                try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
+                changed.append(photoID)
+                previous.append(PreviousRating(photoID: photoID, stars: stars, clear: mark))
+            }
+            return GroupRatingResult(changed: changed, unchanged: unchanged, missing: missing, previous: previous)
+        }
+    }
+
+    /// Remet exactement l'intention d'avant un groupe. N'écrit aucun fichier.
+    public func restoreRatings(_ previous: [PreviousRating], at date: Date = Date()) throws -> GroupRatingResult {
+        try pool.write { db in
+            var changed: [Int64] = []
+            var missing: [Int64] = []
+            for item in previous {
+                guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [item.photoID]) != nil
+                else { missing.append(item.photoID); continue }
+                try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [item.photoID])
+                try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [item.photoID])
+                if let stars = item.stars {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating (asset_id, stars, updated_at) VALUES (?, ?, ?)
+                        """, arguments: [item.photoID, stars.value, date.timeIntervalSince1970])
+                } else if let clear = item.clear {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating_clear (asset_id, identity, cleared_at) VALUES (?, ?, ?)
+                        """, arguments: [item.photoID, clear.identity, clear.clearedAt])
+                }
+                changed.append(item.photoID)
+            }
+            return GroupRatingResult(changed: changed, unchanged: [], missing: missing, previous: [])
+        }
+    }
+
+    public func ratingClears(inLibrary libraryID: Int64) throws -> [Int64: String] {
+        try pool.read { db in try Self.fetchClears(libraryID: libraryID, db: db) }
+    }
+
+    public func observeRatingClears(
+        inLibrary libraryID: Int64,
+        onChange: @escaping @MainActor ([Int64: String]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchClears(libraryID: libraryID, db: db) }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { clears in MainActor.assumeIsolated { onChange(clears) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    public func fileRatings(inLibrary libraryID: Int64) throws -> [Int64: FileRatingRead] {
+        try pool.read { db in try Self.fetchFileRatings(libraryID: libraryID, db: db) }
+    }
+
+    public func observeFileRatings(
+        inLibrary libraryID: Int64,
+        onChange: @escaping @MainActor ([Int64: FileRatingRead]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchFileRatings(libraryID: libraryID, db: db) }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { ratings in MainActor.assumeIsolated { onChange(ratings) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    static func storeFileRating(_ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database) throws {
+        var imageToken = read.imageToken
+        let imageFailed = read.imageFailed
+        var sidecarToken = read.sidecarToken
+        let sidecarFailed = read.sidecarFailed
+        if let existing = try Row.fetchOne(
+            db, sql: "SELECT image_token, sidecar_token FROM src_file_rating WHERE asset_id = ?", arguments: [photoID]
+        ) {
+            if imageFailed, let kept = ExternalRatingToken(code: existing["image_token"]), kept.isRemembered, !imageToken.isRemembered {
+                imageToken = kept
+            }
+            if sidecarFailed, let code: String = existing["sidecar_token"],
+               let kept = ExternalRatingToken(code: code), kept.isRemembered,
+               sidecarToken?.isRemembered != true {
+                sidecarToken = kept
+            }
+        }
+        try db.execute(sql: """
+            INSERT INTO src_file_rating (asset_id, image_token, image_failed, sidecar_token, sidecar_failed, read_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(asset_id) DO UPDATE SET
+                image_token = excluded.image_token,
+                image_failed = excluded.image_failed,
+                sidecar_token = excluded.sidecar_token,
+                sidecar_failed = excluded.sidecar_failed,
+                read_at = excluded.read_at
+            """, arguments: [
+                photoID, imageToken.code, imageFailed ? 1 : 0, sidecarToken?.code, sidecarFailed ? 1 : 0,
+                readAt.timeIntervalSince1970,
+            ])
+    }
+
+    private static func applyClear(
+        photoID: Int64, identity: String, at date: Date, db: Database
+    ) throws -> RatingWriteResult {
+        guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]) != nil
+        else { return .photoNotFound }
+        let stars = try ratingValue(photoID, db: db)
+        let mark = try clearMark(photoID, db: db)
+        if stars == nil, mark?.identity == identity { return .unchanged }
+        try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
+        try db.execute(sql: """
+            INSERT INTO cull_rating_clear (asset_id, identity, cleared_at) VALUES (?, ?, ?)
+            ON CONFLICT(asset_id) DO UPDATE SET
+                identity = excluded.identity,
+                cleared_at = excluded.cleared_at
+            """, arguments: [photoID, identity, date.timeIntervalSince1970])
+        return .changed
+    }
+
+    private static func ratingValue(_ photoID: Int64, db: Database) throws -> PhotoRating? {
+        try Int.fetchOne(
+            db, sql: "SELECT stars FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
+        ).flatMap(PhotoRating.init)
+    }
+
+    private static func fetchClears(libraryID: Int64, db: Database) throws -> [Int64: String] {
+        var result: [Int64: String] = [:]
+        for row in try Row.fetchAll(db, sql: """
+            SELECT c.asset_id AS id, c.identity AS identity FROM cull_rating_clear c
+            JOIN src_asset a ON a.id = c.asset_id
+            WHERE a.root_id = ?
+            """, arguments: [libraryID]) {
+            let id: Int64 = row["id"]
+            result[id] = row["identity"]
+        }
+        return result
+    }
+
+    private static func fetchFileRatings(libraryID: Int64, db: Database) throws -> [Int64: FileRatingRead] {
+        var result: [Int64: FileRatingRead] = [:]
+        for row in try Row.fetchAll(db, sql: """
+            SELECT r.asset_id AS id, r.image_token AS image, r.image_failed AS image_failed,
+                   r.sidecar_token AS sidecar, r.sidecar_failed AS sidecar_failed
+            FROM src_file_rating r
+            JOIN src_asset a ON a.id = r.asset_id
+            WHERE a.root_id = ?
+            """, arguments: [libraryID]) {
+            let id: Int64 = row["id"]
+            let image = ExternalRatingToken(code: row["image"]) ?? .invalid
+            let sidecarCode: String? = row["sidecar"]
+            result[id] = FileRatingRead(
+                imageToken: image,
+                imageFailed: (row["image_failed"] as Int) == 1,
+                sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
+                sidecarFailed: (row["sidecar_failed"] as Int) == 1
+            )
+        }
+        return result
     }
 }

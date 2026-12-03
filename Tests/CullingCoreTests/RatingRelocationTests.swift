@@ -40,6 +40,10 @@ final class RatingRelocationTests: XCTestCase {
         return try XCTUnwrap(catalog.photos(inLibrary: library.id).first { $0.relativePath == path })
     }
 
+    private func clearIdentity(of photoID: Int64) throws -> String? {
+        try store.rawQuery("SELECT identity FROM cull_rating_clear WHERE asset_id = \(photoID)").first?.first
+    }
+
     private func stars(of photoID: Int64) throws -> (stars: Int, at: Double)? {
         let rows = try store.rawQuery("SELECT stars, updated_at FROM cull_rating WHERE asset_id = \(photoID)")
         guard let row = rows.first else { return nil }
@@ -173,5 +177,70 @@ final class RatingRelocationTests: XCTestCase {
         let fresh = try XCTUnwrap(catalog.photos(inLibrary: library.id).first { $0.relativePath == "new/b.jpg" })
         XCTAssertEqual(try stars(of: departed.id)?.at ?? -1, 2_000, accuracy: 0.001)
         XCTAssertEqual(try stars(of: fresh.id)?.at ?? -1, 2_100, accuracy: 0.001)
+    }
+
+    func testAnExplicitClearOlderThanTheObservationIsSetAside() throws {
+        let departed = try add("old/a.jpg", fileNo: 100, observedAt: 1_000)
+        _ = try catalog.clearRating(
+            forPhoto: departed.id, identity: "absent", at: Date(timeIntervalSince1970: 500)
+        )
+        let candidate = try add("new/b.jpg", fileNo: 100, observedAt: 3_000)
+        let result = try catalog.reconcileAfterCompleteDiscovery(
+            libraryID: library.id, seen: ["new/b.jpg"], identityChanges: [], at: Date(timeIntervalSince1970: 6_000)
+        )
+        XCTAssertEqual(result.summary, RelocationSummary(setAside: 1))
+        XCTAssertEqual(try clearIdentity(of: departed.id), "absent")
+        XCTAssertNil(try clearIdentity(of: candidate.id))
+        XCTAssertEqual(try catalog.relocationOverview(inLibrary: library.id).setAside.first?.hasRating, true)
+    }
+
+    func testStarsAgainstAnExplicitClearRequireAChoice() throws {
+        let departed = try add("old/a.jpg", fileNo: 100, observedAt: 1_000)
+        try catalog.setRating(PhotoRating(4), forPhoto: departed.id, at: Date(timeIntervalSince1970: 2_000))
+        let candidate = try add("new/b.jpg", fileNo: 100, observedAt: 3_000)
+        _ = try catalog.clearRating(
+            forPhoto: candidate.id, identity: "stars:2", at: Date(timeIntervalSince1970: 4_000)
+        )
+        _ = try catalog.reconcileAfterCompleteDiscovery(
+            libraryID: library.id, seen: ["new/b.jpg"], identityChanges: [], at: Date(timeIntervalSince1970: 6_000)
+        )
+        let aside = try XCTUnwrap(catalog.relocationOverview(inLibrary: library.id).setAside.first)
+        let preview = try XCTUnwrap(catalog.relocationAttachPreview(departureID: aside.id, candidatePhotoID: candidate.id))
+        XCTAssertTrue(preview.needsRatingChoice)
+        XCTAssertEqual(preview.departureRating, 4)
+        XCTAssertNil(preview.candidate.rating)
+        XCTAssertTrue(preview.candidate.explicitClear)
+        XCTAssertEqual(
+            try catalog.confirmRelocation(
+                departureID: aside.id, candidatePhotoID: candidate.id, keeping: nil, keepingRating: nil,
+                expecting: preview.fingerprint
+            ),
+            .refused(.ratingChoiceRequired)
+        )
+    }
+
+    func testTwoExplicitClearsKeepTheDepartureWithoutAChoice() throws {
+        let departed = try add("old/a.jpg", fileNo: 100, observedAt: 1_000)
+        _ = try catalog.clearRating(
+            forPhoto: departed.id, identity: "absent", at: Date(timeIntervalSince1970: 2_000)
+        )
+        let candidate = try add("new/b.jpg", fileNo: 100, observedAt: 3_000)
+        _ = try catalog.clearRating(
+            forPhoto: candidate.id, identity: "stars:1", at: Date(timeIntervalSince1970: 4_000)
+        )
+        _ = try catalog.reconcileAfterCompleteDiscovery(
+            libraryID: library.id, seen: ["new/b.jpg"], identityChanges: [], at: Date(timeIntervalSince1970: 6_000)
+        )
+        let aside = try XCTUnwrap(catalog.relocationOverview(inLibrary: library.id).setAside.first)
+        let preview = try XCTUnwrap(catalog.relocationAttachPreview(departureID: aside.id, candidatePhotoID: candidate.id))
+        XCTAssertFalse(preview.needsRatingChoice)
+        XCTAssertEqual(
+            try catalog.confirmRelocation(
+                departureID: aside.id, candidatePhotoID: candidate.id, keeping: nil, expecting: preview.fingerprint
+            ),
+            .applied(relocationID: aside.id)
+        )
+        XCTAssertEqual(try clearIdentity(of: departed.id), "absent")
+        XCTAssertNil(try catalog.rating(forPhoto: departed.id))
     }
 }

@@ -233,6 +233,9 @@ extension Catalog {
         }
         // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
         try Self.writePeople(read, photoID: photoID, db: db)
+        if let rating = read.fileRating {
+            try Self.storeFileRating(rating, photoID: photoID, readAt: read.readAt, db: db)
+        }
         return .written
     }
 
@@ -240,7 +243,7 @@ extension Catalog {
     /// Les photos, les décisions et le reste du catalogue ne sont pas touchés.
     public func clearKeywordIndex(inLibrary libraryId: Int64) throws {
         try pool.write { db in
-            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read"] {
+            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read", "src_file_rating"] {
                 try db.execute(sql: """
                     DELETE FROM \(table) WHERE asset_id IN (SELECT id FROM src_asset WHERE root_id = ?)
                     """, arguments: [libraryId])

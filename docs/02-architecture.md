@@ -390,7 +390,7 @@ Règles de séparation :
 - Une suggestion IA ne devient un tag de l'utilisateur que par un geste : « retenir cette suggestion ». Elle est alors copiée dans `cull_tag` avec son origine. Rien n'est écrit dans le fichier.
 - Un même mot dans deux origines s'affiche deux fois, dans deux blocs. La recherche libre peut chercher partout, mais elle indique pour chaque résultat d'où vient la correspondance.
 - **Mots-clés écrits par Facet.** Si un fichier est passé par l'export de Facet, ses mots-clés contiennent des tags IA. Facet y laisse un marqueur de propriété, `facet:KeywordState`. Culling lit ce marqueur et classe ces mots-clés comme « écrits par Facet » (`written_by`), séparés des mots-clés saisis à la main.
-- **Notes des fichiers.** Une note `xmp:Rating` lue dans un fichier est une donnée `src_` (`file.rating`), distincte des étoiles de Culling (`cull.stars`). Reprendre les notes des fichiers comme étoiles est une action explicite, journalisée, jamais un effet de bord de la lecture.
+- **Notes des fichiers.** Une note `xmp:Rating` lue dans un fichier est une donnée `src_` (`src_file_rating`), distincte des étoiles de Culling (`cull_rating`) et de l'effacement explicite (`cull_rating_clear`). La note affichée suit l'intention Culling, sinon cette lecture. La lecture ne copie pas l'étoile du fichier dans `cull_rating`. « Reprendre la note du fichier » retire seulement l'intention locale. Écrire l'étoile dans le fichier n'est pas fait.
 
 #### Tags hiérarchiques
 

@@ -119,7 +119,17 @@ final class SidebarPresentationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(line.frame.height, 32, "\(name) reste une ligne, pas un paragraphe")
             XCTAssertLessThanOrEqual(line.frame.maxX, empty.sidebar.maxX + 1)
         }
-        XCTAssertEqual(empty.all("sidebar-separator").count, 3)
+        XCTAssertEqual(empty.all("sidebar-separator").count, 4, "collections, intelligentes, personnes, puis notes")
+        for name in [
+            "note-choice-unrated", "note-choice-at-least-1", "note-choice-at-least-2",
+            "note-choice-at-least-3", "note-choice-at-least-4", "note-choice-at-least-5",
+            "note-choice-review",
+        ] {
+            let line = try XCTUnwrap(empty.first(name), name)
+            XCTAssertLessThanOrEqual(line.frame.maxX, empty.sidebar.maxX + 1, name)
+        }
+        XCTAssertEqual(empty.label("note-choice-unrated"), "Sans note, 4 photos")
+        XCTAssertEqual(empty.label("note-choice-review"), "À vérifier, 0 photo")
         for line in empty.all("sidebar-separator") {
             XCTAssertLessThanOrEqual(line.frame.height, 2, "filet fin")
             XCTAssertGreaterThan(line.frame.width, 80)

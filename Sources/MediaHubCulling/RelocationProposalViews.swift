@@ -130,16 +130,24 @@ extension RelocationText {
 
     /// « Décision : Conserver · Collections : A, B » ou « Aucune décision ni collection ».
     /// Une note s'ajoute seulement quand elle existe. Sans décision, sans note et sans collection, la phrase vide reste.
-    static func dataLine(decision: PhotoDecision?, collections: [String], rating: Int? = nil) -> String {
+    static func dataLine(
+        decision: PhotoDecision?, collections: [String], rating: Int? = nil, explicitClear: Bool = false
+    ) -> String {
         var parts: [String] = []
         if let decision { parts.append("Décision : \(decisionName(decision))") }
         if let rating { parts.append("Note : \(starName(rating))") }
+        if rating == nil, explicitClear { parts.append("Note : Sans note") }
         if !collections.isEmpty { parts.append("Collections : \(collections.joined(separator: ", "))") }
         return parts.isEmpty ? "Aucune décision ni collection" : parts.joined(separator: " · ")
     }
 
     static func starName(_ stars: Int) -> String {
         stars == 1 ? "1 étoile" : "\(stars) étoiles"
+    }
+
+    static func noteLabel(stars: Int?, cleared: Bool) -> String {
+        if let stars, !cleared { return starName(stars) }
+        return "Sans note"
     }
 
     static func hiddenProposals(_ count: Int) -> String {
@@ -177,23 +185,28 @@ extension RelocationText {
                 lines.append("Décision gardée : « \(decisionName(b)) ». La décision « \(decisionName(a)) » de la photo mise à part est mise de côté ; Défaire la restitue.")
             }
         }
-        switch (preview.departureRating, preview.candidate.rating) {
-        case (nil, nil):
-            break
-        case let (kept?, nil):
-            lines.append("Note conservée : \(starName(kept)).")
-        case let (nil, kept?):
-            lines.append("Le fichier a déjà la note « \(starName(kept)) » : elle est conservée.")
-        case let (a?, b?) where a == b:
-            lines.append("Les deux ont la même note (« \(starName(a)) ») : celle de la photo mise à part est conservée ; Défaire restitue celle du fichier.")
-        case let (a?, b?):
-            switch ratingChoice {
-            case nil:
-                lines.append("Note : à choisir ci-dessus (« \(starName(a)) » ou « \(starName(b)) »).")
-            case .departure?:
-                lines.append("Note gardée : « \(starName(a)) ». La note « \(starName(b)) » du fichier est mise de côté ; Défaire la restitue.")
-            case .candidate?:
-                lines.append("Note gardée : « \(starName(b)) ». La note « \(starName(a)) » de la photo mise à part est mise de côté ; Défaire la restitue.")
+        let departureName = noteLabel(stars: preview.departureRating, cleared: preview.departureExplicitClear)
+        let candidateName = noteLabel(stars: preview.candidate.rating, cleared: preview.candidate.explicitClear)
+        let departureHasNote = preview.departureRating != nil || preview.departureExplicitClear
+        let candidateHasNote = preview.candidate.rating != nil || preview.candidate.explicitClear
+        if departureHasNote || candidateHasNote {
+            if preview.needsRatingChoice {
+                switch ratingChoice {
+                case nil:
+                    lines.append("Note : à choisir ci-dessus (« \(departureName) » ou « \(candidateName) »).")
+                case .departure?:
+                    lines.append("Note gardée : « \(departureName) ». La note « \(candidateName) » du fichier est mise de côté ; Défaire la restitue.")
+                case .candidate?:
+                    lines.append("Note gardée : « \(candidateName) ». La note « \(departureName) » de la photo mise à part est mise de côté ; Défaire la restitue.")
+                }
+            } else if preview.departureRating != nil, preview.departureRating == preview.candidate.rating {
+                lines.append("Les deux ont la même note (« \(departureName) ») : celle de la photo mise à part est conservée ; Défaire restitue celle du fichier.")
+            } else if departureHasNote, !candidateHasNote {
+                lines.append("Note conservée : \(departureName).")
+            } else if !departureHasNote, candidateHasNote {
+                lines.append("Le fichier a déjà la note « \(candidateName) » : elle est conservée.")
+            } else if preview.departureExplicitClear, preview.candidate.explicitClear {
+                lines.append("Les deux ont un effacement : celui de la photo mise à part est conservé ; Défaire restitue celui du fichier.")
             }
         }
         lines.append(
@@ -298,7 +311,7 @@ struct RelocationProposalGroupView: View {
                     .lineLimit(1).truncationMode(.middle).help(group.departure.path)
                 Text(RelocationText.dataLine(
                     decision: group.departureDecision, collections: group.departureCollectionNames,
-                    rating: group.departureRating
+                    rating: group.departureRating, explicitClear: group.departureExplicitClear
                 ))
                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                 Text(RelocationText.setAsideExplanation(group.departure))
@@ -336,7 +349,7 @@ struct RelocationProposalGroupView: View {
                 .lineLimit(1).truncationMode(.middle).help(proposal.candidate.path)
             Text(RelocationText.dataLine(
                 decision: proposal.candidate.decision, collections: proposal.candidate.collectionNames,
-                rating: proposal.candidate.rating
+                rating: proposal.candidate.rating, explicitClear: proposal.candidate.explicitClear
             ))
                 .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
             ForEach(Array(proposal.reasons.enumerated()), id: \.offset) { _, reason in
@@ -393,14 +406,14 @@ struct RelocationAttachPanel: View {
                         RelocationText.departureCardTitle, path: preview.departurePath,
                         data: RelocationText.dataLine(
                             decision: preview.departureDecision, collections: preview.departureCollectionNames,
-                            rating: preview.departureRating
+                            rating: preview.departureRating, explicitClear: preview.departureExplicitClear
                         )
                     )
                     card(
                         RelocationText.candidateCardTitle, path: preview.candidate.path,
                         data: RelocationText.dataLine(
                             decision: preview.candidate.decision, collections: preview.candidate.collectionNames,
-                            rating: preview.candidate.rating
+                            rating: preview.candidate.rating, explicitClear: preview.candidate.explicitClear
                         )
                     )
                     VStack(alignment: .leading, spacing: 4) {
@@ -494,11 +507,11 @@ struct RelocationAttachPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             ratingChoiceRow(
                 .departure,
-                label: "Garder « \(RelocationText.starName(preview.departureRating ?? 0)) » (photo mise à part)"
+                label: "Garder « \(RelocationText.noteLabel(stars: preview.departureRating, cleared: preview.departureExplicitClear)) » (photo mise à part)"
             )
             ratingChoiceRow(
                 .candidate,
-                label: "Garder « \(RelocationText.starName(preview.candidate.rating ?? 0)) » (fichier retrouvé)"
+                label: "Garder « \(RelocationText.noteLabel(stars: preview.candidate.rating, cleared: preview.candidate.explicitClear)) » (fichier retrouvé)"
             )
         }
         .padding(10)
@@ -572,7 +585,8 @@ struct RelocationSearchPanel: View {
                                     .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.textPrimary)
                                     .lineLimit(1).truncationMode(.middle).help(result.path)
                                 Text(RelocationText.dataLine(
-                                    decision: result.decision, collections: result.collectionNames, rating: result.rating
+                                    decision: result.decision, collections: result.collectionNames,
+                                    rating: result.rating, explicitClear: result.explicitClear
                                 ))
                                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                             }

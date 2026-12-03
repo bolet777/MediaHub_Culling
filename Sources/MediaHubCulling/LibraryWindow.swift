@@ -143,7 +143,8 @@ private struct SidebarView: View {
                             // Une collection, une personne ou une période sélectionnée prend la surbrillance :
                             // jamais deux lignes.
                             isSelected: library.id == model.selectedLibraryID && model.activeCollectionID == nil
-                                && model.activePerson == nil && model.activePeriod == nil,
+                                && model.activePerson == nil && model.activePeriod == nil
+                                && model.activeNoteFilter == nil,
                             tree: showsTree
                                 ? SidebarRow.Tree(
                                     collapsed: model.isPeriodTreeCollapsed,
@@ -173,6 +174,8 @@ private struct SidebarView: View {
                         CollectionSection(model: model)
                         SidebarSeparator()
                         PeopleSection(model: model)
+                        SidebarSeparator()
+                        NoteFilterSection(model: model)
                         RelocationSidebarRow(model: model)
                     }
                 }
@@ -432,6 +435,14 @@ private struct LibraryContent: View {
             VStack(spacing: 14) {
                 MessageView(symbol: "person.crop.circle.badge.questionmark", title: PeopleText.noPhoto, detail: nil)
                 Button(PeopleText.leave) { model.leavePerson() }
+                    .buttonStyle(QuietButtonStyle())
+                    .focusable(false)
+                    .padding(.bottom, 40)
+            }
+        } else if model.displayedPhotos.isEmpty, model.activeNoteFilter != nil {
+            VStack(spacing: 14) {
+                MessageView(symbol: "star.slash", title: "Aucune photo pour cette note", detail: nil)
+                Button("Retirer le filtre") { model.clearNoteFilter() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)

@@ -105,6 +105,8 @@ struct KeywordFilterBar: View {
                     PersonBar(model: model, person: person)
                 } else if let period = model.activePeriod {
                     PeriodBar(model: model, selection: period)
+                } else if let note = model.activeNoteFilter {
+                    NoteFilterBar(model: model, choice: note)
                 } else if let filter = model.keywordFilter {
                     activeFilter(filter)
                 }

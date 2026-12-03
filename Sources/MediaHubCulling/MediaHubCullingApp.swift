@@ -235,9 +235,14 @@ final class AppModel: ObservableObject {
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
-    /// Notes des photos de la bibliothèque affichée. Une photo absente est « Sans note ».
-    /// Elles viennent de l'observation, jamais d'une copie optimiste.
+    /// Notes posées dans Culling. L'absence de clé n'est pas un effacement : voir `ratingClears`.
     @Published private(set) var ratings: [Int64: PhotoRating] = [:]
+    /// Effacements explicites, par identité de la note externe observée au geste.
+    @Published private(set) var ratingClears: [Int64: String] = [:]
+    /// Notes lues dans les fichiers et sidecars. Elles ne sont pas des intentions.
+    @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:]
+    /// Filtre de note en cours. Il n'est pas restauré au relancement.
+    @Published private(set) var activeNoteFilter: NoteFilterChoice?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
     @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
     /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
@@ -390,6 +395,8 @@ final class AppModel: ObservableObject {
     private var photoSubscription: CatalogSubscription?
     private var decisionSubscription: CatalogSubscription?
     private var ratingSubscription: CatalogSubscription?
+    private var ratingClearSubscription: CatalogSubscription?
+    private var fileRatingSubscription: CatalogSubscription?
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
     var technicalGate: TechnicalRunGate?
@@ -505,9 +512,56 @@ final class AppModel: ObservableObject {
         selectedPhotoID.flatMap { decisions[$0] }
     }
 
-    /// Note de la photo sélectionnée ; `nil` : « Sans note » (ou aucune photo).
+    /// Note de Culling de la photo sélectionnée. Distincte de la note affichée.
     var selectedRating: PhotoRating? {
         selectedPhotoID.flatMap { ratings[$0] }
+    }
+
+    var selectedStarValue: PhotoRating? {
+        guard let id = selectedPhotoID else { return nil }
+        if case let .stars(value, _, _, _) = displayedNote(for: id) { return PhotoRating(value) }
+        return nil
+    }
+
+    var selectedNoteCaption: String {
+        guard let id = selectedPhotoID else { return "Sans note" }
+        return NoteFilterText.caption(displayedNote(for: id))
+    }
+
+    var selectedClearHighlighted: Bool {
+        guard let id = selectedPhotoID else { return false }
+        if case .unrated(_, _, nil) = displayedNote(for: id) { return true }
+        return false
+    }
+
+    var canReleaseSelectedNote: Bool {
+        guard let id = selectedPhotoID else { return false }
+        return ratings[id] != nil || ratingClears[id] != nil
+    }
+
+    func canReleaseGroupNote(ids: [Int64]) -> Bool {
+        ids.contains { ratings[$0] != nil || ratingClears[$0] != nil }
+    }
+
+    var displayedRatingKeys: [Int64: Int] {
+        Dictionary(uniqueKeysWithValues: photos.map { ($0.id, displayedRatingKey($0.id)) })
+    }
+
+    var noteFilterCounts: (unrated: Int, atLeast: [Int: Int], review: Int) {
+        NoteFilterCounts.tally(photos.map { displayedNote(for: $0.id) })
+    }
+
+    func displayedNote(for photoID: Int64) -> DisplayedNote {
+        let external = fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
+        return ExternalRatingRules.display(
+            stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: external
+        )
+    }
+
+    func displayedRatingKey(_ photoID: Int64) -> Int {
+        let note = displayedNote(for: photoID)
+        if note.reviewKind != nil { return -1 }
+        return note.starValue ?? 0
     }
 
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
@@ -649,6 +703,8 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         ratingSubscription = nil
+        ratingClearSubscription = nil
+        fileRatingSubscription = nil
         technicalSubscription = nil
         if libraryID != selectedLibraryID { abandonTechnicalReading() }
         decisionError = nil
@@ -669,6 +725,8 @@ final class AppModel: ObservableObject {
         photosLoaded = false
         decisions = [:]
         ratings = [:]
+        ratingClears = [:]
+        fileRatings = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
         requestGridFocus()
@@ -723,6 +781,17 @@ final class AppModel: ObservableObject {
         ratingSubscription = catalog.observeRatings(inLibrary: libraryID) { [weak self] ratings in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.ratings = ratings
+            self.noteSourcesChanged()
+        }
+        ratingClearSubscription = catalog.observeRatingClears(inLibrary: libraryID) { [weak self] clears in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.ratingClears = clears
+            self.noteSourcesChanged()
+        }
+        fileRatingSubscription = catalog.observeFileRatings(inLibrary: libraryID) { [weak self] ratings in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.fileRatings = ratings
+            self.noteSourcesChanged()
         }
         technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -1052,6 +1121,8 @@ final class AppModel: ObservableObject {
             displayedPhotos = photos.filter { ids.contains($0.id) }
         case let .period(selection):
             displayedPhotos = periodIndex.photos(in: selection, of: photos)
+        case let .note(choice):
+            displayedPhotos = photos.filter { choice.matches(displayedNote(for: $0.id)) }
         }
         let ids = displayedPhotos.map(\.id)
         let next = pendingViewChange
@@ -1117,7 +1188,8 @@ final class AppModel: ObservableObject {
     func clearKeywordFilter() {
         // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
         // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
-        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil || activePeriod != nil else {
+        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil || activePeriod != nil
+            || activeNoteFilter != nil else {
             activeCollectionID = nil
             return
         }
@@ -1146,6 +1218,9 @@ final class AppModel: ObservableObject {
         if let selection = activePeriod {
             return .period(selection)
         }
+        if let note = activeNoteFilter {
+            return .note(note)
+        }
         return .library
     }
 
@@ -1162,6 +1237,7 @@ final class AppModel: ObservableObject {
         activePerson = nil
         personPhotoIDs = []
         activePeriod = nil
+        activeNoteFilter = nil
         activeCollectionID = nil
     }
 
@@ -1194,6 +1270,8 @@ final class AppModel: ObservableObject {
             personPhotoIDs = ids
         case let .period(selection):
             activePeriod = selection
+        case let .note(choice):
+            activeNoteFilter = choice
         }
         recomputeDisplayedPhotos()
         requestGridFocus()
@@ -1497,6 +1575,8 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         ratingSubscription = nil
+        ratingClearSubscription = nil
+        fileRatingSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         decisionError = nil
@@ -1525,6 +1605,8 @@ final class AppModel: ObservableObject {
         photosLoaded = false
         decisions = [:]
         ratings = [:]
+        ratingClears = [:]
+        fileRatings = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
         resetKeywordFilterState()
@@ -1910,7 +1992,16 @@ final class AppModel: ObservableObject {
         guard let catalog, let photoID = selectedPhotoID else { return }
         defer { requestGridFocus() }
         do {
-            let result = try catalog.setRating(stars, forPhoto: photoID)
+            let result: RatingWriteResult
+            if let stars {
+                result = try catalog.setRating(stars, forPhoto: photoID)
+            } else if ExternalRatingRules.recordsClear(
+                stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: externalNote(for: photoID)
+            ) {
+                result = try catalog.clearRating(forPhoto: photoID, identity: externalNote(for: photoID).identity)
+            } else {
+                result = try catalog.setRating(nil, forPhoto: photoID)
+            }
             switch result {
             case .photoNotFound:
                 decisionError = "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
@@ -1923,6 +2014,71 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
+    func releaseNote() {
+        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+            releaseGroup()
+            return
+        }
+        guard let catalog, let photoID = selectedPhotoID else { return }
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.releaseRatings([photoID])
+            if result.missing.contains(photoID), result.changed.isEmpty {
+                decisionError = "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+            } else {
+                decisionError = nil
+                noteSuccessfulDecisionWrite()
+            }
+        } catch {
+            decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
+        }
+    }
+
+    func applyNoteFilter(_ choice: NoteFilterChoice) {
+        replaceScope(with: .note(choice))
+    }
+
+    func clearNoteFilter() {
+        guard activeNoteFilter != nil else { return }
+        leaveActiveScope()
+    }
+
+    private func noteSourcesChanged() {
+        guard activeNoteFilter != nil else { return }
+        recomputeDisplayedPhotos()
+    }
+
+    private func externalNote(for photoID: Int64) -> ExternalNote {
+        fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
+    }
+
+    private func releaseGroup() {
+        guard let catalog else { return }
+        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard ids.count >= 2 else { return }
+        beforeGroupWrite?()
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.releaseRatings(ids)
+            decisionError = nil
+            if result.changed.isEmpty {
+                expireGroupUndo()
+            } else {
+                noteSuccessfulDecisionWrite()
+                registerGroupRatingUndo(stars: nil, previous: result.previous)
+            }
+            groupResult = GroupResult(
+                text: result.changed.isEmpty
+                    ? "Aucune photo n'a changé de note."
+                    : "\(result.changed.count) \(result.changed.count == 1 ? "photo reprend" : "photos reprennent") la note du fichier. Aucun fichier n'a été modifié.",
+                undoAvailable: !result.changed.isEmpty
+            )
+        } catch {
+            decisionError = RatingText.groupError(count: ids.count)
+        }
+    }
+
     /// Note la cible copiée au déclenchement. Aucune avance.
     func rateGroup(_ stars: PhotoRating?) {
         guard let catalog else { return }
@@ -1931,7 +2087,19 @@ final class AppModel: ObservableObject {
         beforeGroupWrite?()
         defer { requestGridFocus() }
         do {
-            let result = try catalog.setRatings(ids.map { RatingChange(photoID: $0, stars: stars) })
+            let result: GroupRatingResult
+            if let stars {
+                result = try catalog.setRatings(ids.map { RatingChange(photoID: $0, stars: stars) })
+            } else {
+                let requests = ids.compactMap { id -> (photoID: Int64, identity: String)? in
+                    let external = externalNote(for: id)
+                    guard ExternalRatingRules.recordsClear(
+                        stars: ratings[id], clearIdentity: ratingClears[id], external: external
+                    ) else { return nil }
+                    return (id, external.identity)
+                }
+                result = try catalog.clearRatings(requests)
+            }
             decisionError = nil
             if result.changed.isEmpty {
                 expireGroupUndo()
@@ -2414,9 +2582,8 @@ final class AppModel: ObservableObject {
                 decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
             }
         case let .rating(_, previous, _):
-            let changes = previous.map { RatingChange(photoID: $0.photoID, stars: $0.stars) }
             do {
-                let result = try catalog.setRatings(changes)
+                let result = try catalog.restoreRatings(previous)
                 decisionRevision += 1
                 pendingGroupUndo = nil
                 decisionError = nil
@@ -2481,6 +2648,8 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         ratingSubscription = nil
+        ratingClearSubscription = nil
+        fileRatingSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         relocationSubscription = nil

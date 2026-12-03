@@ -8,6 +8,8 @@ enum DecisionCommandID {
     static let bar = "decision-command-bar"
     static let rating = "decision-rating-slot"
     static let clearRating = "decision-rating-clear"
+    static let releaseRating = "decision-rating-release"
+    static let provenance = "decision-rating-provenance"
     static let advance = "decision-advance"
 
     static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
@@ -29,6 +31,8 @@ enum DecisionRatingCopy {
     static let help =
         "Note personnelle de 1 à 5. Elle ne change pas la décision et n'écrit rien dans le fichier. Raccourcis 1 à 5, 0 pour Sans note."
     static let clearLabel = "Sans note, raccourci 0"
+    static let releaseLabel = "Reprendre la note du fichier"
+    static let releaseHelp = "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
 
     static func starLabel(_ rank: Int) -> String {
         rank == 1 ? "Noter 1 étoile" : "Noter \(rank) étoiles"
@@ -161,6 +165,9 @@ struct DecisionCommandBar: View {
     var ratingCaption = "Sans note"
     var ratingEnabled = false
     var rate: (PhotoRating?) -> Void = { _ in }
+    var clearHighlighted = false
+    var releaseEnabled = false
+    var release: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -177,7 +184,8 @@ struct DecisionCommandBar: View {
             }
             DecisionRatingRow(
                 rating: rating, mixed: ratingMixed, caption: ratingCaption,
-                enabled: ratingEnabled, rate: rate
+                enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
+                releaseEnabled: releaseEnabled, release: release
             )
             DecisionClearCommand(
                 isSelected: clearSelected,
@@ -199,12 +207,15 @@ private struct DecisionRatingRow: View {
     var mixed: Bool
     var caption: String
     var enabled: Bool
+    var clearHighlighted: Bool
     var rate: (PhotoRating?) -> Void
+    var releaseEnabled: Bool
+    var release: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicType
 
     private var shown: PhotoRating? { mixed ? nil : rating }
-    private var absenceIsTheChoice: Bool { enabled && !mixed && shown == nil }
+    private var absenceIsTheChoice: Bool { enabled && !mixed && clearHighlighted }
     private var spoken: String { mixed ? caption : DecisionRatingCopy.state(shown?.value) }
     private var announced: String { mixed ? caption : DecisionRatingCopy.announced(shown?.value) }
 
@@ -223,17 +234,32 @@ private struct DecisionRatingRow: View {
                     starButton(rank)
                 }
             }
-            if absenceIsTheChoice {
-                clearButton
-            } else {
-                Text(caption)
-                    .font(.system(size: captionSize, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
-                clearButton
+            Text(caption)
+                .font(.system(size: captionSize, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
+            clearButton
+            if releaseEnabled {
+                Button(action: release) {
+                    Text(DecisionRatingCopy.releaseLabel)
+                        .font(.system(size: captionSize, weight: .regular))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .background(LayoutMarker(
+                    name: DecisionCommandID.releaseRating,
+                    label: DecisionRatingCopy.releaseLabel,
+                    enabled: true
+                ))
+                .accessibilityIdentifier(DecisionCommandID.releaseRating)
+                .accessibilityLabel(DecisionRatingCopy.releaseLabel)
+                .help(DecisionRatingCopy.releaseHelp)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44)

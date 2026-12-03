@@ -2,8 +2,9 @@ import Foundation
 
 /// Note personnelle d'une photo (`data-model.md`, section 1).
 ///
-/// « Sans note » n'est pas une valeur : c'est l'absence de ligne dans `cull_rating`.
-/// Il n'existe pas de note 0.
+/// « Sans note » n'est pas une valeur de cette structure.
+/// L'absence de ligne dans `cull_rating` ne prouve pas un effacement volontaire :
+/// un effacement explicite est une ligne de `cull_rating_clear`. Il n'existe pas de note 0.
 public struct PhotoRating: Hashable, Sendable, Equatable {
     /// Entier requis, seulement 1, 2, 3, 4 ou 5.
     public var value: Int
@@ -26,13 +27,26 @@ public struct RatingChange: Equatable, Sendable {
 }
 
 /// Note d'avant une écriture, relevée dans la transaction, pour les photos réellement changées.
+/// Effacement explicite tel qu'il était avant une écriture de groupe.
+public struct RatingClearMark: Equatable, Sendable {
+    public var identity: String
+    public var clearedAt: Double
+
+    public init(identity: String, clearedAt: Double) {
+        self.identity = identity
+        self.clearedAt = clearedAt
+    }
+}
+
 public struct PreviousRating: Equatable, Sendable {
     public var photoID: Int64
     public var stars: PhotoRating?
+    public var clear: RatingClearMark?
 
-    public init(photoID: Int64, stars: PhotoRating?) {
+    public init(photoID: Int64, stars: PhotoRating?, clear: RatingClearMark? = nil) {
         self.photoID = photoID
         self.stars = stars
+        self.clear = clear
     }
 }
 

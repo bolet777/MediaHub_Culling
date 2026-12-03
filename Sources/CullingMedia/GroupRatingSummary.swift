@@ -20,10 +20,15 @@ public struct GroupRatingSummary: Equatable, Sendable {
     }
 
     public static func make(ids: [Int64], ratings: [Int64: PhotoRating]) -> GroupRatingSummary {
+        make(ids: ids, keys: ratings.mapValues(\.value))
+    }
+
+    /// Clé 0 : sans note. Clé -1 : état à vérifier, qui n'est pas une absence de note.
+    public static func make(ids: [Int64], keys: [Int64: Int]) -> GroupRatingSummary {
         var counts: [Int: Int] = [:]
         var seen = Set<Int64>()
         for id in ids where seen.insert(id).inserted {
-            let key = ratings[id]?.value ?? 0
+            let key = keys[id] ?? 0
             counts[key, default: 0] += 1
         }
         counts = counts.filter { $0.value > 0 }
@@ -45,6 +50,9 @@ public struct GroupRatingSummary: Equatable, Sendable {
         }
         if let none = counts[0], none > 0 {
             parts.append("sans note : \(none)")
+        }
+        if let review = counts[-1], review > 0 {
+            parts.append("à vérifier : \(review)")
         }
         return "Notes variées : " + parts.joined(separator: " · ")
     }

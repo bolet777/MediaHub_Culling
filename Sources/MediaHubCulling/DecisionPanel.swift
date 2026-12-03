@@ -34,10 +34,13 @@ struct DecisionPanel: View {
                 commandsEnabled: hasSelection,
                 clearEnabled: hasSelection && current != nil,
                 perform: { model.decide($0) },
-                rating: model.selectedRating,
-                ratingCaption: GroupRatingSummary.stateName(model.selectedRating),
+                rating: model.selectedStarValue,
+                ratingCaption: model.selectedNoteCaption,
                 ratingEnabled: hasSelection,
-                rate: { model.rate($0) }
+                rate: { model.rate($0) },
+                clearHighlighted: model.selectedClearHighlighted,
+                releaseEnabled: model.canReleaseSelectedNote,
+                release: { model.releaseNote() }
             )
 
             advanceToggle

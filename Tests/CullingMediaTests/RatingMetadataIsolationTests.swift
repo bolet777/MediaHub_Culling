@@ -21,6 +21,8 @@ final class RatingMetadataIsolationTests: XCTestCase {
         ) { _, _ in }
         guard case .completed = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM cull_rating"), [["0"]])
+        XCTAssertEqual(try store.rawQuery("SELECT image_token, image_failed FROM src_file_rating"), [["stars:3", "0"]])
+        XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM cull_rating_clear"), [["0"]])
         XCTAssertEqual(try folder.snapshot(), before)
         XCTAssertEqual(try store.catalog.photos(inLibrary: library.id).count, 1)
     }

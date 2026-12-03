@@ -19,21 +19,25 @@ public struct RelocationCandidateInfo: Equatable, Sendable, Identifiable {
     public var path: String
     public var decision: PhotoDecision?
     public var collectionNames: [String]
-    /// Note personnelle, absente pour « Sans note ».
+    /// Note personnelle, absente pour « Sans note » ou pour un effacement explicite.
     public var rating: Int?
+    /// Effacement volontaire, distinct d'une photo qui n'a jamais eu de note.
+    public var explicitClear: Bool
     public var id: Int64 { photoID }
 
     public init(
-        photoID: Int64, path: String, decision: PhotoDecision?, collectionNames: [String], rating: Int? = nil
+        photoID: Int64, path: String, decision: PhotoDecision?, collectionNames: [String],
+        rating: Int? = nil, explicitClear: Bool = false
     ) {
         self.photoID = photoID
         self.path = path
         self.decision = decision
         self.collectionNames = collectionNames
         self.rating = rating
+        self.explicitClear = explicitClear
     }
 
-    public var carriesData: Bool { decision != nil || rating != nil || !collectionNames.isEmpty }
+    public var carriesData: Bool { decision != nil || rating != nil || explicitClear || !collectionNames.isEmpty }
 }
 
 public struct RelocationProposal: Equatable, Sendable, Identifiable {
@@ -62,6 +66,7 @@ public struct RelocationProposalGroup: Equatable, Sendable, Identifiable {
     public var departureDecision: PhotoDecision?
     public var departureCollectionNames: [String]
     public var departureRating: Int?
+    public var departureExplicitClear: Bool
     public var proposals: [RelocationProposal]
     /// Candidats non montrés (au-delà de `RelocationProposalLimits.perDeparture`).
     public var hiddenProposals: Int
@@ -69,7 +74,8 @@ public struct RelocationProposalGroup: Equatable, Sendable, Identifiable {
 
     public init(
         departure: SetAsideEntry, departureDecision: PhotoDecision?, departureCollectionNames: [String],
-        proposals: [RelocationProposal], hiddenProposals: Int, departureRating: Int? = nil
+        proposals: [RelocationProposal], hiddenProposals: Int, departureRating: Int? = nil,
+        departureExplicitClear: Bool = false
     ) {
         self.departure = departure
         self.departureDecision = departureDecision
@@ -77,6 +83,7 @@ public struct RelocationProposalGroup: Equatable, Sendable, Identifiable {
         self.proposals = proposals
         self.hiddenProposals = hiddenProposals
         self.departureRating = departureRating
+        self.departureExplicitClear = departureExplicitClear
     }
 }
 
@@ -126,6 +133,7 @@ public struct RelocationAttachPreview: Equatable, Sendable {
     public var departureDecision: PhotoDecision?
     public var departureCollectionNames: [String]
     public var departureRating: Int?
+    public var departureExplicitClear: Bool
     public var candidate: RelocationCandidateInfo
     /// Faits relevés maintenant sur les deux côtés ; vide : rien ne relie les deux (rattachement à la main).
     public var reasons: [RelocationProposalReason]
@@ -142,7 +150,8 @@ public struct RelocationAttachPreview: Equatable, Sendable {
         departureID: Int64, departurePhotoID: Int64, departurePath: String, departureDecision: PhotoDecision?,
         departureCollectionNames: [String], candidate: RelocationCandidateInfo,
         reasons: [RelocationProposalReason], needsDecisionChoice: Bool, mergedCollectionNames: [String],
-        fingerprint: String, departureRating: Int? = nil, needsRatingChoice: Bool = false
+        fingerprint: String, departureRating: Int? = nil, needsRatingChoice: Bool = false,
+        departureExplicitClear: Bool = false
     ) {
         self.departureID = departureID
         self.departurePhotoID = departurePhotoID
@@ -150,6 +159,7 @@ public struct RelocationAttachPreview: Equatable, Sendable {
         self.departureDecision = departureDecision
         self.departureCollectionNames = departureCollectionNames
         self.departureRating = departureRating
+        self.departureExplicitClear = departureExplicitClear
         self.candidate = candidate
         self.reasons = reasons
         self.needsDecisionChoice = needsDecisionChoice
@@ -188,6 +198,7 @@ extension Catalog {
         var decision: (flag: String, updatedAt: Double)?
         var members: [(collectionID: Int64, addedAt: Double)]
         var rating: (stars: Int, updatedAt: Double)?
+        var clear: (identity: String, clearedAt: Double)?
     }
 
     private static func dataSnapshot(of photoID: Int64, db: Database) throws -> DataSnapshot {
@@ -200,7 +211,10 @@ extension Catalog {
         let rating = try Row.fetchOne(
             db, sql: "SELECT stars, updated_at FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
         ).map { (stars: $0["stars"] as Int, updatedAt: $0["updated_at"] as Double) }
-        return DataSnapshot(decision: decision, members: members, rating: rating)
+        let clear = try Row.fetchOne(
+            db, sql: "SELECT identity, cleared_at FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID]
+        ).map { (identity: $0["identity"] as String, clearedAt: $0["cleared_at"] as Double) }
+        return DataSnapshot(decision: decision, members: members, rating: rating, clear: clear)
     }
 
     private static func collectionNames(_ ids: [Int64], db: Database) throws -> [String] {
@@ -219,7 +233,7 @@ extension Catalog {
             photoID: photoID, path: path,
             decision: snapshot.decision.flatMap { PhotoDecision(rawValue: $0.flag) },
             collectionNames: try collectionNames(snapshot.members.map(\.collectionID), db: db),
-            rating: snapshot.rating?.stars
+            rating: snapshot.rating?.stars, explicitClear: snapshot.clear != nil
         )
     }
 
@@ -252,9 +266,11 @@ extension Catalog {
         let members = try Int.fetchOne(
             db, sql: "SELECT COUNT(*) FROM cull_member WHERE asset_id = ?", arguments: [photoID]
         ) ?? 0
-        let ratings = try Int.fetchOne(
-            db, sql: "SELECT COUNT(*) FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
-        ) ?? 0
+        let ratings = try Int.fetchOne(db, sql: """
+            SELECT
+                (SELECT COUNT(*) FROM cull_rating WHERE asset_id = ?)
+                + (SELECT COUNT(*) FROM cull_rating_clear WHERE asset_id = ?)
+            """, arguments: [photoID, photoID]) ?? 0
         return SetAsideEntry(
             id: row["id"], photoID: photoID, path: row["from_path"],
             cause: RelocationCause(rawValue: row["cause"]) ?? .disappeared,
@@ -364,7 +380,8 @@ extension Catalog {
                     departureCollectionNames: try Self.collectionNames(snapshot.members.map(\.collectionID), db: db),
                     proposals: proposals,
                     hiddenProposals: max(0, candidates.count - candidateLimit),
-                    departureRating: snapshot.rating?.stars
+                    departureRating: snapshot.rating?.stars,
+                    departureExplicitClear: snapshot.clear != nil
                 ))
             }
             return RelocationProposalPage(groups: groups, total: proposedIDs.count, proposedDepartureIDs: proposedIDs)
@@ -437,8 +454,11 @@ extension Catalog {
             return a.flag != b.flag
         }()
         let needsRatingChoice: Bool = {
-            guard let a = departure.rating, let b = candidateData.rating else { return false }
-            return a.stars != b.stars
+            switch (departure.rating, departure.clear, candidateData.rating, candidateData.clear) {
+            case let (a?, _, b?, _) where a.stars != b.stars: return true
+            case (_?, nil, nil, .some), (nil, .some, _?, nil): return true
+            default: return false
+            }
         }()
 
         var reasons: [RelocationProposalReason] = []
@@ -452,7 +472,8 @@ extension Catalog {
             let decision = data.decision.map { "\($0.flag)@\($0.updatedAt)" } ?? "-"
             let members = data.members.map { "\($0.collectionID)@\($0.addedAt)" }.joined(separator: ",")
             let rating = data.rating.map { "\($0.stars)@\($0.updatedAt)" } ?? "-"
-            return "\(decision)|\(members)|\(rating)"
+            let clear = data.clear.map { "\($0.identity)@\($0.clearedAt)" } ?? "-"
+            return "\(decision)|\(members)|\(rating)|\(clear)"
         }
         let fingerprint = [
             "d\(photoID)", describe(departure), "c\(candidateID)", candidate["rel_path"] as String,
@@ -484,7 +505,8 @@ extension Catalog {
                 reasons: context.reasons, needsDecisionChoice: context.needsChoice,
                 mergedCollectionNames: try Self.collectionNames(Array(union), db: db),
                 fingerprint: context.fingerprint, departureRating: context.departure.rating?.stars,
-                needsRatingChoice: context.needsRatingChoice
+                needsRatingChoice: context.needsRatingChoice,
+                departureExplicitClear: context.departure.clear != nil
             )
         }
     }
@@ -548,20 +570,66 @@ extension Catalog {
             func carryRating(_ value: (stars: Int, updatedAt: Double)?) -> RelocationCarry.Rating? {
                 value.map { RelocationCarry.Rating(stars: $0.stars, updatedAt: $0.updatedAt) }
             }
+            func carryClear(_ value: (identity: String, clearedAt: Double)?) -> RelocationCarry.Clear? {
+                value.map { RelocationCarry.Clear(identity: $0.identity, clearedAt: $0.clearedAt) }
+            }
             var finalRating: (stars: Int, updatedAt: Double)?
             var finalRatingFromCandidate = false
             var displacedRatingFromDeparture: (stars: Int, updatedAt: Double)?
             var displacedRatingFromCandidate: (stars: Int, updatedAt: Double)?
-            switch (context.departure.rating, context.candidateData.rating) {
-            case (nil, nil): break
-            case let (kept?, nil): finalRating = kept
-            case let (nil, kept?): finalRating = kept; finalRatingFromCandidate = true
-            case let (kept?, other?):
-                if kept.stars != other.stars, ratingChoice == .candidate {
-                    finalRating = other; finalRatingFromCandidate = true; displacedRatingFromDeparture = kept
+            var finalClear: (identity: String, clearedAt: Double)?
+            var finalClearFromCandidate = false
+            var displacedClearFromDeparture: (identity: String, clearedAt: Double)?
+            var displacedClearFromCandidate: (identity: String, clearedAt: Double)?
+            let keepCandidate = ratingChoice == .candidate
+            switch (
+                context.departure.rating, context.departure.clear,
+                context.candidateData.rating, context.candidateData.clear
+            ) {
+            case (nil, nil, nil, nil):
+                break
+            case let (kept?, nil, nil, nil):
+                finalRating = kept
+            case let (nil, nil, kept?, nil):
+                finalRating = kept
+                finalRatingFromCandidate = true
+            case let (nil, kept?, nil, nil):
+                finalClear = kept
+            case let (nil, nil, nil, kept?):
+                finalClear = kept
+                finalClearFromCandidate = true
+            case let (kept?, nil, other?, nil):
+                if kept.stars != other.stars, keepCandidate {
+                    finalRating = other
+                    finalRatingFromCandidate = true
+                    displacedRatingFromDeparture = kept
                 } else {
-                    finalRating = kept; displacedRatingFromCandidate = other
+                    finalRating = kept
+                    displacedRatingFromCandidate = other
                 }
+            case let (nil, kept?, nil, other?):
+                finalClear = kept
+                displacedClearFromCandidate = other
+            case let (kept?, nil, nil, other?):
+                if keepCandidate {
+                    finalClear = other
+                    finalClearFromCandidate = true
+                    displacedRatingFromDeparture = kept
+                } else {
+                    finalRating = kept
+                    displacedClearFromCandidate = other
+                }
+            case let (nil, kept?, other?, nil):
+                if keepCandidate {
+                    finalRating = other
+                    finalRatingFromCandidate = true
+                    displacedClearFromDeparture = kept
+                } else {
+                    finalClear = kept
+                    displacedRatingFromCandidate = other
+                }
+            default:
+                break
             }
 
             // Appartenances : union sans doublon ; une ligne en double du fichier est écartée (et journalisée).
@@ -615,12 +683,22 @@ extension Catalog {
             if displacedRatingFromDeparture != nil {
                 try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
             }
+            if displacedClearFromDeparture != nil {
+                try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
+            }
             if finalRatingFromCandidate {
                 try db.execute(
                     sql: "UPDATE cull_rating SET asset_id = ? WHERE asset_id = ?", arguments: [photoID, candidateID]
                 )
             } else {
                 try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [candidateID])
+            }
+            if finalClearFromCandidate {
+                try db.execute(
+                    sql: "UPDATE cull_rating_clear SET asset_id = ? WHERE asset_id = ?", arguments: [photoID, candidateID]
+                )
+            } else {
+                try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [candidateID])
             }
 
             // Relevé : les faits comparés maintenant, jamais un jugement. Le mode est « confirmé ».
@@ -630,6 +708,7 @@ extension Catalog {
             let rule = sameSizeAndDate ? (samePath ? "R5a+R5b" : "R5a") : (samePath ? "R5b" : "manual")
             let candidateHadUserData = context.candidateData.decision != nil
                 || context.candidateData.rating != nil
+                || context.candidateData.clear != nil
                 || !context.candidateData.members.isEmpty
             let carry: RelocationCarry? = candidateHadUserData
                 ? RelocationCarry(
@@ -642,7 +721,11 @@ extension Catalog {
                     finalRating: carryRating(finalRating),
                     finalRatingFromCandidate: finalRatingFromCandidate,
                     displacedRatingFromDeparture: carryRating(displacedRatingFromDeparture),
-                    displacedRatingFromCandidate: carryRating(displacedRatingFromCandidate)
+                    displacedRatingFromCandidate: carryRating(displacedRatingFromCandidate),
+                    finalClear: carryClear(finalClear),
+                    finalClearFromCandidate: finalClearFromCandidate,
+                    displacedClearFromDeparture: carryClear(displacedClearFromDeparture),
+                    displacedClearFromCandidate: carryClear(displacedClearFromCandidate)
                 )
                 : nil
             let sizeValue = candidateObservation?.size ?? (candidate["size"] as Int64)

@@ -295,6 +295,7 @@ extension Catalog {
                 SELECT asset_id FROM cull_decision
                 UNION SELECT asset_id FROM cull_member
                 UNION SELECT asset_id FROM cull_rating
+                UNION SELECT asset_id FROM cull_rating_clear
                 """))
 
             // 1. Lignes connues, non revues.
@@ -382,8 +383,9 @@ extension Catalog {
                     SELECT MIN(t) FROM (
                         SELECT updated_at AS t FROM cull_decision WHERE asset_id = ?
                         UNION ALL SELECT added_at AS t FROM cull_member WHERE asset_id = ?
-                        UNION ALL SELECT updated_at AS t FROM cull_rating WHERE asset_id = ?)
-                    """, arguments: [photoID, photoID, photoID])
+                        UNION ALL SELECT updated_at AS t FROM cull_rating WHERE asset_id = ?
+                        UNION ALL SELECT cleared_at AS t FROM cull_rating_clear WHERE asset_id = ?)
+                    """, arguments: [photoID, photoID, photoID, photoID])
                 let vetoes = try Row.fetchAll(
                     db, sql: "SELECT * FROM cull_relocation_veto WHERE photo_id = ?", arguments: [photoID]
                 ).map {
@@ -573,7 +575,8 @@ extension Catalog {
             SELECT r.*,
                 (SELECT COUNT(*) FROM cull_decision d WHERE d.asset_id = r.photo_id) AS decisions,
                 (SELECT COUNT(*) FROM cull_member m WHERE m.asset_id = r.photo_id) AS members,
-                (SELECT COUNT(*) FROM cull_rating n WHERE n.asset_id = r.photo_id) AS ratings
+                (SELECT COUNT(*) FROM cull_rating n WHERE n.asset_id = r.photo_id)
+                    + (SELECT COUNT(*) FROM cull_rating_clear c WHERE c.asset_id = r.photo_id) AS ratings
             FROM cull_relocation r
             WHERE r.from_library = ? AND r.state = 'open'
             ORDER BY r.departed_at DESC, r.id DESC LIMIT ?
@@ -659,6 +662,9 @@ extension Catalog {
             if try Int.fetchOne(db, sql: """
                 SELECT 1 FROM cull_rating WHERE asset_id = ? AND updated_at > ?
                 """, arguments: [photoID, resolvedAt]) != nil { return .refused(.ratingChangedSince) }
+            if try Int.fetchOne(db, sql: """
+                SELECT 1 FROM cull_rating_clear WHERE asset_id = ? AND cleared_at > ?
+                """, arguments: [photoID, resolvedAt]) != nil { return .refused(.ratingChangedSince) }
 
             // Livraison 2 : une confirmation qui avait fusionné des données du fichier retrouvé ne se défait que
             // si ces données sont **exactement** dans l'état où la confirmation les a laissées. Un retrait, un
@@ -684,6 +690,10 @@ extension Catalog {
                     RelocationCarry.Rating(stars: $0["stars"], updatedAt: $0["updated_at"])
                 }
                 guard currentRating == carry.finalRating else { return .refused(.ratingChangedSince) }
+                let clear = try Row.fetchOne(
+                    db, sql: "SELECT identity, cleared_at FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID]
+                ).map { RelocationCarry.Clear(identity: $0["identity"], clearedAt: $0["cleared_at"]) }
+                guard clear == carry.finalClear else { return .refused(.ratingChangedSince) }
             }
 
             // Le fichier à son nouvel emplacement redevient une nouvelle photo, sans donnée.
@@ -744,6 +754,22 @@ extension Catalog {
                     try db.execute(sql: """
                         INSERT INTO cull_rating (asset_id, stars, updated_at) VALUES (?, ?, ?)
                         """, arguments: [freshID, displaced.stars, displaced.updatedAt])
+                }
+                if carry.finalClearFromCandidate == true {
+                    try db.execute(
+                        sql: "UPDATE cull_rating_clear SET asset_id = ? WHERE asset_id = ?",
+                        arguments: [freshID, photoID]
+                    )
+                }
+                if let displaced = carry.displacedClearFromDeparture {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating_clear (asset_id, identity, cleared_at) VALUES (?, ?, ?)
+                        """, arguments: [photoID, displaced.identity, displaced.clearedAt])
+                }
+                if let displaced = carry.displacedClearFromCandidate {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating_clear (asset_id, identity, cleared_at) VALUES (?, ?, ?)
+                        """, arguments: [freshID, displaced.identity, displaced.clearedAt])
                 }
             }
 

@@ -149,6 +149,12 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v10-cull-rating") { db in
             try Self.createRatingTable(in: db)
         }
+        // v11 : effacement explicite et note lue dans le fichier. v9 reste le dernier
+        // identifiant au tri alphabétique.
+        migrator.registerMigration("v11-file-rating") { db in
+            try Self.createRatingClearTable(in: db)
+            try Self.createFileRatingTable(in: db)
+        }
         return migrator
     }
 

@@ -17,4 +17,6 @@ enum ViewScope {
     /// Une année, un mois, « Sans mois » ou « Hors structure » : les photos classées par `PeriodIndex`
     /// (en mémoire, **sans observation** : l'index suit `photos`).
     case period(PeriodSelection)
+    /// Filtre sur la note affichée. Le choix n'est pas enregistré.
+    case note(NoteFilterChoice)
 }

@@ -130,6 +130,7 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, "le groupe n'est pas le bouton")
         XCTAssertTrue(press(DecisionCommandID.star(3), in: view), outline(view))
         await host.waitUntil { self.host.model.ratings[id]?.value == 3 }
+        settle(view)
         XCTAssertEqual(try host.decisions(), untouched, "une note n'écrit pas de décision")
         XCTAssertEqual(value(DecisionCommandID.star(3), in: view), DecisionChoiceCopy.selected)
         XCTAssertEqual(value(DecisionCommandID.star(2), in: view), DecisionChoiceCopy.notSelected)

@@ -99,7 +99,7 @@ struct GroupActionPanel: View {
     }
 
     private var ratingSummary: GroupRatingSummary {
-        GroupRatingSummary.make(ids: targetIDs, ratings: model.ratings)
+        GroupRatingSummary.make(ids: targetIDs, keys: model.displayedRatingKeys)
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct GroupActionPanel: View {
                 .background(LayoutMarker(name: "group-state", label: GroupActionText.groupState(summary)))
                 .accessibilityIdentifier("group-state")
 
-            Text(ratingSummary.mixedPhrase ?? GroupRatingSummary.stateName(ratingSummary.uniformRating))
+            Text(groupRatingCaption)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(4)
@@ -131,9 +131,13 @@ struct GroupActionPanel: View {
                 perform: { model.decide($0) },
                 rating: ratingSummary.uniformRating,
                 ratingMixed: !ratingSummary.isUniform && ratingSummary.total > 0,
-                ratingCaption: ratingSummary.mixedPhrase ?? GroupRatingSummary.stateName(ratingSummary.uniformRating),
+                ratingCaption: groupRatingCaption,
                 ratingEnabled: true,
-                rate: { model.rate($0) }
+                rate: { model.rate($0) },
+                clearHighlighted: ratingSummary.isUniform && ratingSummary.uniformRating == nil
+                    && ratingSummary.counts[-1] == nil && ratingSummary.total > 0,
+                releaseEnabled: model.canReleaseGroupNote(ids: targetIDs),
+                release: { model.releaseNote() }
             )
 
             advanceLine
@@ -143,6 +147,12 @@ struct GroupActionPanel: View {
         .background(LayoutMarker(name: "group-panel"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-panel")
+    }
+
+    private var groupRatingCaption: String {
+        if let phrase = ratingSummary.mixedPhrase { return phrase }
+        if ratingSummary.counts[-1] != nil, ratingSummary.counts.count == 1 { return "À vérifier" }
+        return GroupRatingSummary.stateName(ratingSummary.uniformRating)
     }
 
     /// Bouton primaire en évidence seulement si tout le groupe a cette décision.

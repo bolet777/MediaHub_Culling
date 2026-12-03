@@ -194,13 +194,30 @@ public struct RelocationCarry: Codable, Equatable, Sendable {
     public var finalRatingFromCandidate: Bool?
     public var displacedRatingFromDeparture: Rating?
     public var displacedRatingFromCandidate: Rating?
+    /// Effacement après la confirmation. Absent des preuves anciennes, et absent quand la note finale est une étoile.
+    public struct Clear: Codable, Equatable, Sendable {
+        public var identity: String
+        public var clearedAt: Double
+
+        public init(identity: String, clearedAt: Double) {
+            self.identity = identity
+            self.clearedAt = clearedAt
+        }
+    }
+
+    public var finalClear: Clear?
+    public var finalClearFromCandidate: Bool?
+    public var displacedClearFromDeparture: Clear?
+    public var displacedClearFromCandidate: Clear?
 
     public init(
         candidateID: Int64, choice: String?, finalDecision: Decision?, finalDecisionFromCandidate: Bool,
         displacedFromDeparture: Decision?, displacedFromCandidate: Decision?,
         movedMembers: [Member], droppedMembers: [Member], finalMembers: [Int64],
         ratingChoice: String? = nil, finalRating: Rating? = nil, finalRatingFromCandidate: Bool? = nil,
-        displacedRatingFromDeparture: Rating? = nil, displacedRatingFromCandidate: Rating? = nil
+        displacedRatingFromDeparture: Rating? = nil, displacedRatingFromCandidate: Rating? = nil,
+        finalClear: Clear? = nil, finalClearFromCandidate: Bool? = nil,
+        displacedClearFromDeparture: Clear? = nil, displacedClearFromCandidate: Clear? = nil
     ) {
         self.candidateID = candidateID
         self.choice = choice
@@ -216,5 +233,9 @@ public struct RelocationCarry: Codable, Equatable, Sendable {
         self.finalRatingFromCandidate = finalRatingFromCandidate
         self.displacedRatingFromDeparture = displacedRatingFromDeparture
         self.displacedRatingFromCandidate = displacedRatingFromCandidate
+        self.finalClear = finalClear
+        self.finalClearFromCandidate = finalClearFromCandidate
+        self.displacedClearFromDeparture = displacedClearFromDeparture
+        self.displacedClearFromCandidate = displacedClearFromCandidate
     }
 }
