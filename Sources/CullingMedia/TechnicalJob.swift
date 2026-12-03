@@ -362,8 +362,8 @@ public enum TechnicalCopy {
         "Paramètres \(parameterID)."
     }
 
-    public static func summary(sharpness: String) -> String {
-        "\(sharpnessLabel) \(sharpness)"
+    public static func summary(sharpness badge: String) -> String {
+        "\(sharpnessLabel) : \(badge)"
     }
 
     public static func format(_ value: Double) -> String {
@@ -484,24 +484,38 @@ public enum TechnicalPresentationBuilder {
         case .ready:
             guard let mean = record.meanLuminance, let shadow = record.shadowProportion,
                   let highlight = record.highlightProportion,
-                  let width = record.analyzedWidth, let height = record.analyzedHeight
+                  let width = record.analyzedWidth, let height = record.analyzedHeight,
+                  let luminanceBadge = TechnicalChipRules.luminanceBadge(mean),
+                  let shadowBadge = TechnicalChipRules.toneBadge(shadow),
+                  let highlightBadge = TechnicalChipRules.toneBadge(highlight)
             else {
                 return status(TechnicalCopy.failedLead, alert: true)
             }
             if let acceptableParameterIDs, !acceptableParameterIDs.contains(record.parameterID) {
                 return status(TechnicalCopy.stale, alert: true)
             }
-            let sharpness = TechnicalCopy.sharpnessValue(record.laplacianVariance)
-            var details = [
+            let sharpness = TechnicalChipRules.sharpnessBadge(record.laplacianVariance)
+            var details: [String] = []
+            if TechnicalChipRules.varianceIsUsable(record.laplacianVariance) {
+                details.append(TechnicalChipRules.sharpnessAvailableLimit)
+            }
+            details.append(contentsOf: [
+                TechnicalChipRules.varianceDetail(record.laplacianVariance),
                 TechnicalCopy.sharpnessCaption,
+                TechnicalChipRules.luminanceLimit,
+                "Luminance moyenne : \(TechnicalCopy.luminanceValue(mean))",
                 TechnicalCopy.luminanceCaption,
+                TechnicalChipRules.toneLimit,
+                "Tons sombres : \(TechnicalCopy.percent(shadow))",
                 TechnicalCopy.shadowCaption,
+                "Tons clairs : \(TechnicalCopy.percent(highlight))",
                 TechnicalCopy.highlightCaption,
                 TechnicalCopy.analyzedSize(width: width, height: height),
                 TechnicalCopy.orientation(tag: record.orientationTag, applied: record.orientationApplied),
                 TechnicalCopy.formula(record.formulaID),
                 TechnicalCopy.parameters(record.parameterID),
-            ]
+                TechnicalChipRules.versionLine,
+            ])
             if record.parameterID == TechnicalReading.heifParameterID || AnalysisRenderPolicy.isRenderIdentifier(record.parameterID) {
                 details.append(TechnicalCopy.heifNotJpeg)
             }
@@ -512,9 +526,9 @@ public enum TechnicalPresentationBuilder {
             return TechnicalPresentation(
                 rows: [
                     TechnicalMeasureRow(symbol: TechnicalCopy.sharpnessSymbol, label: TechnicalCopy.sharpnessLabel, value: sharpness),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.luminanceSymbol, label: TechnicalCopy.luminanceLabel, value: TechnicalCopy.luminanceValue(mean)),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.shadowSymbol, label: TechnicalCopy.shadowLabel, value: TechnicalCopy.percent(shadow)),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.highlightSymbol, label: TechnicalCopy.highlightLabel, value: TechnicalCopy.percent(highlight)),
+                    TechnicalMeasureRow(symbol: TechnicalCopy.luminanceSymbol, label: TechnicalChipRules.luminanceChipLabel, value: luminanceBadge),
+                    TechnicalMeasureRow(symbol: TechnicalCopy.shadowSymbol, label: TechnicalCopy.shadowLabel, value: shadowBadge),
+                    TechnicalMeasureRow(symbol: TechnicalCopy.highlightSymbol, label: TechnicalCopy.highlightLabel, value: highlightBadge),
                 ],
                 notice: nil, noticeDetail: nil,
                 details: details,

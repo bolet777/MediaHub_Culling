@@ -72,16 +72,61 @@ final class TechnicalReadingLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200)
     }
 
+    func testLongChipsFitThePanelComparisonAndViewer() async throws {
+        try host.select(["2024/03/a.jpg"])
+        host.model.requestTechnicalReading()
+        let id = try host.id("2024/03/a.jpg")
+        await host.waitUntil {
+            self.host.model.technicalReadings[id]?.state == .ready
+                && self.host.model.technicalJob?.phase != .running
+        }
+        settle()
+        let photo = try host.photo("2024/03/a.jpg")
+        let shown = host.model.technicalPresentation(for: photo)
+        XCTAssertEqual(shown.rows.count, 4)
+        for value in shown.rows.map(\.value) {
+            XCTAssertFalse(value.contains("%"), value)
+            XCTAssertNil(value.first { $0.isNumber }, value)
+        }
+        XCTAssertNil(shown.summary.first { $0.isNumber })
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1200)
+        assertTheLongestLabelsFitTheColumn()
+
+        host.model.markOrCompare()
+        try host.select(["2024/03/b.jpg"])
+        host.model.markOrCompare()
+        settle()
+        XCTAssertTrue(host.model.isComparing)
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la comparaison n'élargit pas la fenêtre")
+
+        host.model.closeComparison()
+        try host.select(["2024/03/a.jpg"])
+        host.model.openViewer()
+        settle()
+        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la vue agrandie n'élargit pas la fenêtre")
+        XCTAssertNil(host.model.technicalPresentation(for: photo).summary.first { $0.isNumber })
+    }
+
     /// 340 pt de colonne, 20 pt de marge d'aperçu, 10 pt de marge de carte.
+    /// Le badge ajoute 12 pt de marge horizontale.
     private func assertTheLongestLabelsFitTheColumn() {
         let content = 340.0 - 40 - 20
         let button = textWidth(TechnicalCopy.rereadAction, size: 12, weight: .medium) + 24
         let running = textWidth(TechnicalCopy.runningAction, size: 12, weight: .medium) + 24
-        let row = 16 + 8 + textWidth(TechnicalCopy.luminanceLabel, size: 12, weight: .regular)
-            + 8 + textWidth("0,500", size: 12, weight: .semibold)
         XCTAssertLessThanOrEqual(button, content, "« Recalculer les indicateurs » tient dans la colonne")
         XCTAssertLessThanOrEqual(running, content)
-        XCTAssertLessThanOrEqual(row, content, "la ligne de luminance tient à côté de sa valeur")
+        let pairs = [
+            (TechnicalChipRules.luminanceChipLabel, "Plutôt sombre"),
+            (TechnicalCopy.shadowLabel, "Modérés"),
+            (TechnicalCopy.shadowLabel, "Nombreux"),
+            (TechnicalCopy.sharpnessLabel, "Non évaluée"),
+        ]
+        for (label, badge) in pairs {
+            let row = 16 + 8 + textWidth(label, size: 12, weight: .regular)
+                + 8 + textWidth(badge, size: 12, weight: .semibold) + 12
+            XCTAssertLessThanOrEqual(row, content, "\(label) et \(badge) tiennent dans la colonne")
+        }
     }
 
     private func textWidth(_ text: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {

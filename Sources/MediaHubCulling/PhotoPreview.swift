@@ -224,6 +224,11 @@ struct TechnicalReadingPanel: View {
                     ForEach(Array(presentation.rows.enumerated()), id: \.offset) { _, row in
                         TechnicalMeasureLine(row: row)
                     }
+                    Text(TechnicalChipRules.disclaimer)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if !presentation.details.isEmpty {
@@ -278,7 +283,9 @@ private struct TechnicalMeasureLine: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1)
+                .background(Theme.copper.opacity(0.16), in: Capsule())
                 .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)

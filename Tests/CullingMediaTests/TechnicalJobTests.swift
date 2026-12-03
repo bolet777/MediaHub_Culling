@@ -97,22 +97,31 @@ final class TechnicalJobTests: XCTestCase {
         let shown = TechnicalPresentationBuilder.make(record: record, waiting: false, fileSize: 10, fileMTime: 1)
         XCTAssertTrue(shown.showsNumbers)
         XCTAssertEqual(shown.rows.map(\.label), [
-            TechnicalCopy.sharpnessLabel, TechnicalCopy.luminanceLabel,
+            TechnicalCopy.sharpnessLabel, TechnicalChipRules.luminanceChipLabel,
             TechnicalCopy.shadowLabel, TechnicalCopy.highlightLabel,
         ])
         XCTAssertEqual(shown.rows.map(\.value), [
-            TechnicalCopy.sharpnessValue(12.5), TechnicalCopy.luminanceValue(0.5), "25 %", "0 %",
+            "Non évaluée", "Intermédiaire", "Nombreux", "Aucun",
         ])
+        XCTAssertFalse(shown.rows.map(\.value).joined().contains { $0.isNumber })
         XCTAssertEqual(shown.lines, [])
+        XCTAssertTrue(shown.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+        XCTAssertTrue(shown.details.contains("Variance : \(TechnicalCopy.compact(12.5))"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.sharpnessCaption))
+        XCTAssertTrue(shown.details.contains(TechnicalChipRules.luminanceLimit))
+        XCTAssertTrue(shown.details.contains("Luminance moyenne : \(TechnicalCopy.luminanceValue(0.5))"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.luminanceCaption))
+        XCTAssertTrue(shown.details.contains(TechnicalChipRules.toneLimit))
+        XCTAssertTrue(shown.details.contains("Tons sombres : 25 %"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.shadowCaption))
+        XCTAssertTrue(shown.details.contains("Tons clairs : 0 %"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.highlightCaption))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.analyzedSize(width: 8, height: 8)))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.formula(TechnicalReading.formulaID)))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.parameters(TechnicalReading.parameterID)))
+        XCTAssertTrue(shown.details.contains(TechnicalChipRules.versionLine))
         XCTAssertTrue(shown.details.contains(TechnicalReading.statement))
-        XCTAssertEqual(shown.summary, TechnicalCopy.summary(sharpness: TechnicalCopy.sharpnessValue(12.5)))
+        XCTAssertEqual(shown.summary, "Netteté : Non évaluée")
         let waiting = TechnicalPresentationBuilder.make(record: record, waiting: true, fileSize: 10, fileMTime: 1)
         XCTAssertEqual(waiting.lines, [TechnicalCopy.waiting])
         XCTAssertTrue(waiting.rows.isEmpty)
@@ -143,6 +152,7 @@ final class TechnicalJobTests: XCTestCase {
                 TechnicalCopy.rereadAction, TechnicalCopy.cancelAction, TechnicalCopy.detailsTitle,
                 TechnicalCopy.refusal(.tooMany(13)), TechnicalCopy.notComparable,
                 TechnicalCopy.automaticToggle, TechnicalCopy.automaticHelp,
+                TechnicalChipRules.disclaimer, TechnicalChipRules.sharpnessAvailableLimit,
             ]
         ).joined(separator: "\n").lowercased()
         for word in TechnicalCopy.forbiddenWords {
@@ -170,6 +180,76 @@ final class TechnicalJobTests: XCTestCase {
         XCTAssertEqual(TechnicalCopy.percent(0.25), "25 %")
         XCTAssertEqual(TechnicalCopy.percent(1), "100 %")
         XCTAssertEqual(TechnicalCopy.sharpnessValue(nil), TechnicalCopy.unavailableSharpness)
+    }
+
+    func testMissingOrInvalidValuesDoNotReceiveANormalQualification() {
+        let missingVariance = TechnicalPresentationBuilder.make(
+            record: readyRecord(variance: nil), waiting: false, fileSize: 10, fileMTime: 1
+        )
+        XCTAssertEqual(missingVariance.rows.first?.value, "Indisponible")
+        XCTAssertEqual(Array(missingVariance.rows.map(\.value).dropFirst()), ["Intermédiaire", "Nombreux", "Aucun"])
+        XCTAssertFalse(missingVariance.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+        XCTAssertTrue(missingVariance.details.contains("Variance : indisponible"))
+        XCTAssertEqual(missingVariance.summary, "Netteté : Indisponible")
+
+        let negative = TechnicalPresentationBuilder.make(
+            record: readyRecord(variance: -1), waiting: false, fileSize: 10, fileMTime: 1
+        )
+        XCTAssertEqual(negative.rows.first?.value, "Indisponible")
+        XCTAssertFalse(negative.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+
+        for invalid in [Double.nan, -0.01, 1.01] {
+            var record = readyRecord(variance: 1)
+            record.meanLuminance = invalid
+            let hidden = TechnicalPresentationBuilder.make(record: record, waiting: false, fileSize: 10, fileMTime: 1)
+            XCTAssertTrue(hidden.rows.isEmpty)
+            XCTAssertTrue(hidden.details.isEmpty)
+            XCTAssertEqual(hidden.lines, [TechnicalCopy.failedLead])
+            XCTAssertFalse(hidden.summary.contains("Intermédiaire"))
+            XCTAssertFalse(hidden.summary.contains("Non évaluée"))
+        }
+
+        var shadow = readyRecord(variance: 1)
+        shadow.shadowProportion = .infinity
+        let refusedShadow = TechnicalPresentationBuilder.make(record: shadow, waiting: false, fileSize: 10, fileMTime: 1)
+        XCTAssertTrue(refusedShadow.rows.isEmpty)
+
+        let foreignParameters = TechnicalPresentationBuilder.make(
+            record: readyRecord(variance: 1), waiting: false, fileSize: 10, fileMTime: 1,
+            acceptableParameterIDs: ["autre"]
+        )
+        XCTAssertEqual(foreignParameters.lines, [TechnicalCopy.stale])
+        XCTAssertTrue(foreignParameters.rows.isEmpty)
+        XCTAssertTrue(foreignParameters.details.isEmpty)
+
+        for code in ["deepColor", "undetermined", "analysisBitmap", "hdrRange", "multipleImages", "systemBranch"] {
+            var failed = readyRecord(variance: nil)
+            failed.state = .failed
+            failed.meanLuminance = nil
+            failed.shadowProportion = nil
+            failed.highlightProportion = nil
+            failed.analyzedWidth = nil
+            failed.analyzedHeight = nil
+            failed.errorCode = code
+            failed.errorText = "limite \(code)"
+            let shown = TechnicalPresentationBuilder.make(record: failed, waiting: false, fileSize: 10, fileMTime: 1)
+            XCTAssertTrue(shown.rows.isEmpty, code)
+            XCTAssertTrue(shown.details.isEmpty, code)
+            XCTAssertFalse(shown.summary.contains("Non évaluée"), code)
+            XCTAssertFalse(shown.summary.contains("Intermédiaire"), code)
+        }
+    }
+
+    private func readyRecord(variance: Double?) -> TechnicalRecord {
+        TechnicalRecord(
+            assetID: 1, libraryID: 1, state: .ready, laplacianVariance: variance,
+            meanLuminance: 0.5, shadowProportion: 0.25, highlightProportion: 0,
+            formulaID: TechnicalReading.formulaID, parameterID: TechnicalReading.parameterID,
+            storedWidth: 8, storedHeight: 8, sourceWidth: 8, sourceHeight: 8,
+            analyzedWidth: 8, analyzedHeight: 8, orientationTag: 1, orientationApplied: false,
+            computedAt: Date(timeIntervalSince1970: 1), jobID: "j", inputSize: 10, inputMTime: 1,
+            relativePath: "a.jpg", errorCode: nil, errorText: nil
+        )
     }
 
     private func size(_ url: URL) -> Int64 {
