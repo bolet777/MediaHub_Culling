@@ -142,6 +142,7 @@ final class TechnicalJobTests: XCTestCase {
                 TechnicalCopy.title, TechnicalCopy.readAction, TechnicalCopy.runningAction,
                 TechnicalCopy.rereadAction, TechnicalCopy.cancelAction, TechnicalCopy.detailsTitle,
                 TechnicalCopy.refusal(.tooMany(13)), TechnicalCopy.notComparable,
+                TechnicalCopy.automaticToggle, TechnicalCopy.automaticHelp,
             ]
         ).joined(separator: "\n").lowercased()
         for word in TechnicalCopy.forbiddenWords {

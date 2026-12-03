@@ -40,6 +40,66 @@ public enum TechnicalJobRules {
     }
 }
 
+/// Décision d'affichage et de calcul automatique, sans fichier et sans catalogue.
+public enum TechnicalAutomaticRules {
+    /// Après le dernier changement de photo principale. Les photos vues moins longtemps ne partent pas.
+    public static let stabilizationNanoseconds: UInt64 = 400_000_000
+    /// Préférence d'application. Absente : actif. Ce n'est pas une colonne du catalogue.
+    public static let preferenceKey = "automaticTechnicalReading"
+
+    public enum Disposition: Equatable, Sendable {
+        /// Ligne valide : l'afficher, ne rien calculer.
+        case show
+        /// Absente ou périmée : masquer les nombres, calculer après stabilisation.
+        case schedule
+        /// Échec déjà enregistré pour ce fichier : afficher le message, ne pas relancer.
+        case hold
+    }
+
+    public static func preference(stored object: Any?, boolValue: Bool) -> Bool {
+        object == nil ? true : boolValue
+    }
+
+    /// Identifiants encore admis pour cette extension. Un autre identifiant rend la ligne périmée.
+    public static func acceptableParameterIDs(fileExtension: String) -> Set<String> {
+        switch fileExtension.lowercased() {
+        case "jpg", "jpeg", "png":
+            return [TechnicalReading.parameterID, TechnicalReading.reducedParameterID]
+        case "heic", "heif":
+            return [TechnicalReading.heifParameterID]
+        default:
+            return [TechnicalReading.parameterID, TechnicalReading.reducedParameterID, TechnicalReading.heifParameterID]
+        }
+    }
+
+    /// `catalogSize` est l'instantané déjà tenté. Un échec pour cet instantané n'est pas relancé,
+    /// même si le disque ne correspond pas encore (sinon « fichier changé » reviendrait en boucle).
+    public static func disposition(
+        record: TechnicalRecord?,
+        catalogSize: Int64,
+        catalogMTime: TimeInterval,
+        fileSize: Int64?,
+        fileMTime: TimeInterval?,
+        acceptableParameterIDs: Set<String>
+    ) -> Disposition {
+        guard let record else { return .schedule }
+        let catalogSame = TechnicalJobRules.sameFile(
+            size: record.inputSize, mtime: record.inputMTime, fileSize: catalogSize, fileMTime: catalogMTime
+        )
+        let diskSame: Bool = {
+            guard let fileSize, let fileMTime else { return false }
+            return TechnicalJobRules.sameFile(
+                size: record.inputSize, mtime: record.inputMTime, fileSize: fileSize, fileMTime: fileMTime
+            )
+        }()
+        if record.state == .failed {
+            return (catalogSame || diskSame) ? .hold : .schedule
+        }
+        guard diskSame, acceptableParameterIDs.contains(record.parameterID) else { return .schedule }
+        return .show
+    }
+}
+
 public struct TechnicalWorkItem: Sendable, Equatable {
     public var assetID: Int64
     public var relativePath: String
@@ -92,15 +152,23 @@ public enum TechnicalRunner {
         catalog: Catalog,
         measure: @escaping @Sendable (URL) throws -> TechnicalReading.Indicators = { try TechnicalReading.measure(file: $0) },
         isCancelled: @escaping @Sendable () -> Bool = { false },
-        onStored: @escaping @Sendable (_ done: Int) -> Void = { _ in }
+        onStored: @escaping @Sendable (_ done: Int) -> Void = { _ in },
+        store: (@Sendable (TechnicalRecord) -> Bool)? = nil
     ) async -> TechnicalRunEnd {
         for (offset, item) in items.enumerated() {
             if isCancelled() { return .cancelled }
             let record = await Task.detached(priority: .userInitiated) { () -> TechnicalRecord in
                 reading(of: item, jobID: jobID, libraryID: libraryID, measure: measure)
             }.value
-            if isCancelled() { return .cancelled }
-            try? catalog.upsertTechnical(record)
+            if let store {
+                if !store(record) {
+                    if isCancelled() { return .cancelled }
+                    continue
+                }
+            } else {
+                if isCancelled() { return .cancelled }
+                try? catalog.upsertTechnical(record)
+            }
             onStored(offset + 1)
         }
         return .completed
@@ -178,6 +246,8 @@ public enum TechnicalCopy {
     public static let deepColorLimit = "Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
     public static let undeterminedLimit = "La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
     public static let heifNotJpeg = "Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
+    public static let automaticToggle = "Calculer à la sélection"
+    public static let automaticHelp = "Après un court arrêt sur la photo principale. Une lecture déjà enregistrée reste affichée. Ce n'est pas une décision de tri."
     public static let sharpnessLabel = "Netteté"
     public static let luminanceLabel = "Luminance moyenne"
     public static let shadowLabel = "Tons sombres"
@@ -341,8 +411,10 @@ public struct TechnicalPresentation: Equatable, Sendable {
 
 public enum TechnicalPresentationBuilder {
     /// `waiting` cache les nombres déjà connus pour cette photo, le temps de la demande en cours.
+    /// `acceptableParameterIDs` : si la ligne prête n'y est pas, les nombres ne sont pas montrés comme actuels.
     public static func make(
-        record: TechnicalRecord?, waiting: Bool, fileSize: Int64?, fileMTime: TimeInterval?
+        record: TechnicalRecord?, waiting: Bool, fileSize: Int64?, fileMTime: TimeInterval?,
+        acceptableParameterIDs: Set<String>? = nil
     ) -> TechnicalPresentation {
         if waiting {
             return status(TechnicalCopy.waiting, alert: false)
@@ -371,6 +443,9 @@ public enum TechnicalPresentationBuilder {
                   let width = record.analyzedWidth, let height = record.analyzedHeight
             else {
                 return status(TechnicalCopy.failedLead, alert: true)
+            }
+            if let acceptableParameterIDs, !acceptableParameterIDs.contains(record.parameterID) {
+                return status(TechnicalCopy.stale, alert: true)
             }
             let sharpness = TechnicalCopy.sharpnessValue(record.laplacianVariance)
             var details = [

@@ -338,6 +338,19 @@ struct TechnicalReadingControls: View {
         let action = model.technicalReadingAction()
         VStack(alignment: .leading, spacing: 8) {
             TechnicalReadingProgress(model: model)
+            Toggle(isOn: Binding(
+                get: { model.automaticTechnicalReading },
+                set: { model.setAutomaticTechnicalReading($0) }
+            )) {
+                Text(TechnicalCopy.automaticToggle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(.checkbox)
+            .focusable(false)
+            .help(TechnicalCopy.automaticHelp)
+            .accessibilityIdentifier("technical-reading-automatic")
             if let notice = model.technicalNotice {
                 Text(notice)
                     .font(.system(size: 12))

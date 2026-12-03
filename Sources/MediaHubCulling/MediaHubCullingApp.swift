@@ -223,6 +223,7 @@ final class AppModel: ObservableObject {
                 // Slice 010 : la photo active de la comparaison EST la photo sélectionnée (C2). Une sélection vidée
                 // la ferme ; une autre sélection que celle de la comparaison elle-même est ramenée à une règle pure.
                 if isComparing { applyExternalSelectionToComparison() }
+                scheduleAutomaticReading()
             }
         }
     }
@@ -313,6 +314,8 @@ final class AppModel: ObservableObject {
     /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
     /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
     @Published private(set) var advanceAfterDecision: Bool
+    /// Calcul automatique de la photo principale. Actif tant que la personne ne l'a pas coupé.
+    @Published private(set) var automaticTechnicalReading: Bool
 
     /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
     static let advancePreferenceKey = "advanceAfterDecision"
@@ -349,6 +352,15 @@ final class AppModel: ObservableObject {
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
     var technicalGate: TechnicalRunGate?
+    var technicalJobIsAutomatic = false
+    var automaticWaitTask: Task<Void, Never>?
+    var automaticWaitID: Int64?
+    var automaticDelayElapsed = false
+    /// Photo dont l'automatisme vient d'être annulé : pas de relance tant que la principale ne change pas.
+    var automaticSuppressedID: Int64?
+    /// Remplace la mesure réelle dans les tests. Nil : `TechnicalReading.measure`.
+    var technicalMeasureHook: (@Sendable (URL) throws -> TechnicalReading.Indicators)?
+    var automaticStabilizationNanoseconds: UInt64 = TechnicalAutomaticRules.stabilizationNanoseconds
     private var keywordSubscription: CatalogSubscription?
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
@@ -389,6 +401,10 @@ final class AppModel: ObservableObject {
         self.preferences = preferences
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
         advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
+        automaticTechnicalReading = TechnicalAutomaticRules.preference(
+            stored: preferences.object(forKey: TechnicalAutomaticRules.preferenceKey),
+            boolValue: preferences.bool(forKey: TechnicalAutomaticRules.preferenceKey)
+        )
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -1905,6 +1921,24 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
+    /// Coupe ou reprend le calcul à la sélection. Les lectures déjà enregistrées restent.
+    /// Une demande explicite en cours n'est pas annulée.
+    func setAutomaticTechnicalReading(_ enabled: Bool) {
+        automaticTechnicalReading = enabled
+        preferences.set(enabled, forKey: TechnicalAutomaticRules.preferenceKey)
+        if enabled {
+            automaticSuppressedID = nil
+            scheduleAutomaticReading()
+        } else {
+            clearAutomaticWait()
+            if technicalJobIsAutomatic, technicalJob?.phase == .running {
+                technicalGate?.cancel()
+                technicalJob?.phase = .cancelled
+            }
+        }
+        requestGridFocus()
+    }
+
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).
     /// Geste explicite : les fichiers dont la lecture des mots-clés avait échoué sont retentés.
     func retry(libraryID: Int64) {
@@ -2171,6 +2205,12 @@ final class AppModel: ObservableObject {
             model.performGroupUndo()
         }
         undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
+    }
+
+    /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
+    func integrateTechnicalReading(_ record: TechnicalRecord) {
+        guard record.libraryID == selectedLibraryID else { return }
+        technicalReadings[record.assetID] = record
     }
 
     // MARK: - Fermeture
