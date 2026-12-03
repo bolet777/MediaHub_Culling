@@ -4,6 +4,15 @@ import CullingMedia
 import SwiftUI
 
 @main
+enum CullingMain {
+    static func main() {
+        if TechnicalExperimentLaunch.isRequested {
+            TechnicalExperimentLaunch.runAndExit()
+        }
+        MediaHubCullingApp.main()
+    }
+}
+
 struct MediaHubCullingApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
@@ -189,6 +198,12 @@ final class AppModel: ObservableObject {
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
+    /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
+    @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
+    /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
+    @Published var technicalJob: TechnicalJobStatus?
+    /// Refus d'une demande qui n'a pas démarré.
+    @Published var technicalNotice: String?
     @Published var selectedPhotoID: Int64? {
         didSet {
             // Écriture directe (avance, comparaison, voisine, liaison) : la sélection redevient cette seule photo.
@@ -323,7 +338,7 @@ final class AppModel: ObservableObject {
 
     /// Le panneau d'ajout ; remplacé par un double dans les tests.
     private let chooseFolder: @MainActor () -> URL?
-    private let catalog: Catalog?
+    let catalog: Catalog?
     private let access: LibraryAccess?
     private let preferences: UserDefaults
     private var scope: WorkScope?
@@ -331,6 +346,9 @@ final class AppModel: ObservableObject {
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
     private var decisionSubscription: CatalogSubscription?
+    private var technicalSubscription: CatalogSubscription?
+    var technicalTask: Task<Void, Never>?
+    var technicalGate: TechnicalRunGate?
     private var keywordSubscription: CatalogSubscription?
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
@@ -565,6 +583,8 @@ final class AppModel: ObservableObject {
         keywordError = nil
         photoSubscription = nil
         decisionSubscription = nil
+        technicalSubscription = nil
+        if libraryID != selectedLibraryID { abandonTechnicalReading() }
         decisionError = nil
         if libraryID != selectedLibraryID {
             pendingViewChange = true
@@ -582,6 +602,7 @@ final class AppModel: ObservableObject {
         displayedPhotos = []
         photosLoaded = false
         decisions = [:]
+        technicalReadings = [:]
         selectedLibraryID = libraryID
         requestGridFocus()
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
@@ -631,6 +652,10 @@ final class AppModel: ObservableObject {
         decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.decisions = decisions
+        }
+        technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.technicalReadings = readings
         }
         // Historique des rapprochements et photos mises à part de CETTE bibliothèque (slice 008).
         startRelocationSubscription(libraryID: libraryID)
@@ -2161,6 +2186,8 @@ final class AppModel: ObservableObject {
         scope = nil
         photoSubscription = nil
         decisionSubscription = nil
+        technicalSubscription = nil
+        abandonTechnicalReading()
         relocationSubscription = nil
         keywordSubscription = nil
         filterSubscription = nil

@@ -64,6 +64,13 @@ private struct ComparisonBar: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(CompareText.helpDetail)
+            if let warning = model.technicalComparisonWarning() {
+                Text(warning)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 8)
         }
         .padding(.horizontal, 16)
@@ -172,6 +179,13 @@ private struct ComparisonPane: View {
                     .lineLimit(2)
                     .truncationMode(.tail)
                     .help(ViewerText.help(for: level, imageFitsZone: viewer.imageFitsZone) ?? "")
+                if let photo {
+                    Text(model.technicalPresentation(for: photo).summary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
                 if let size = viewer.orientedSize {
                     Text(ViewerText.dimensions(width: size.width, height: size.height))
                         .font(.system(size: 12))

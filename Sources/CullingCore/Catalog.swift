@@ -29,8 +29,10 @@ public enum CatalogError: Error, Equatable {
 /// Il crée `src_root` et `src_asset` (slice 001), `cull_decision` (slice
 /// 002), les quatre tables `src_` de lecture des mots-clés (slice 003,
 /// `CatalogKeywords.swift`), `cull_collection` (slice 004, `CatalogCollections.swift`) et
-/// `cull_member` (slice 005, `CatalogMembers.swift`), sans autre table (constitution,
-/// principe IV). Il n'écrit jamais dans un dossier de photos.
+/// `cull_member` (slice 005, `CatalogMembers.swift`), les tables de rapprochement
+/// (slice 008) et `ai_technical` (slice 013, `CatalogTechnical.swift`). Cette dernière
+/// est une lecture recalculable, pas une décision et pas une note. Il n'écrit jamais
+/// dans un dossier de photos.
 public final class Catalog: @unchecked Sendable {
     public static let databaseFileName = "catalog.sqlite"
 
@@ -127,6 +129,9 @@ public final class Catalog: @unchecked Sendable {
         }
         migrator.registerMigration("v7-relocation") { db in
             try Self.createRelocationTables(in: db)
+        }
+        migrator.registerMigration("v8-technical") { db in
+            try Self.createTechnicalTable(in: db)
         }
         return migrator
     }

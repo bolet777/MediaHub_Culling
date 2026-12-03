@@ -229,13 +229,13 @@ final class PeriodIndexTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
-        XCTAssertEqual(identifiers.count, 7, "v1 à v6, puis v7 (008) ; la période n'ajoute rien : \(identifiers)")
-        XCTAssertEqual(identifiers.last, "v7-relocation")
+        XCTAssertEqual(identifiers.count, 8, "v1 à v7, puis v8 (013) ; la période n'ajoute rien : \(identifiers)")
+        XCTAssertEqual(identifiers.last, "v8-technical")
         XCTAssertEqual(identifiers[5], "v6-src-person")
         XCTAssertEqual(identifiers.first?.hasPrefix("v1"), true)
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
                        "aucune table de période : elle est dérivée du chemin, jamais stockée")
     }
 }

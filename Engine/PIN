@@ -1,0 +1,15 @@
+# Voie Python non retenue pour la slice 013. Trace conservée. Ne pas installer.
+commit=2dadc489713887c56cd899c6db27dfa8c824013a
+version=1.31.0
+describe=v1.31.0-110-g2dadc489
+formula_id=facet-2dadc489/sharpness-laplacian-div50-cap10/exposure-histogram-v1
+parameter_id=long-edge-1600-inter-area-exif-transpose-scipy-kurtosis
+numpy>=1.24
+opencv-python-headless>=4.8
+scipy>=1.10
+pillow>=11.3
+functions=TechnicalAnalyzer.get_sharpness_data,TechnicalAnalyzer.get_histogram_data
+helpers=laplacian_variance,gray_histogram
+not_called=get_exposure_score,get_iso_adjusted_sharpness,score_photo_from_pil
+files=analyzers/technical.py,analyzers/image_cache.py,utils/histogram.py
+license=LICENSE

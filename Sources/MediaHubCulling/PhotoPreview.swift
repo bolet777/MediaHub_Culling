@@ -19,6 +19,12 @@ struct PhotoPreview: View {
                     symbol: "photo", title: "Aucune photo sélectionnée",
                     detail: "Sélectionnez une photo dans la grille pour la voir ici."
                 )
+                Text(TechnicalCopy.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, 20)
+                TechnicalReadingControls(model: model)
+                    .padding(20)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -94,6 +100,8 @@ private struct PreviewBody: View {
                         .truncationMode(.head)
                 }
             }
+
+            TechnicalReadingPanel(model: model, photo: photo)
 
             if model.selectionCount < 2 {
                 DecisionPanel(model: model)
@@ -193,5 +201,162 @@ private struct PreviewBody: View {
                 .foregroundStyle(Theme.textPrimary)
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// Indicateurs de la photo affichée. Les nombres ne décident pas et ne notent pas.
+struct TechnicalReadingPanel: View {
+    @ObservedObject var model: AppModel
+    let photo: Photo
+    @State private var detailsOpen = false
+
+    var body: some View {
+        let presentation = model.technicalPresentation(for: photo)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(TechnicalCopy.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            if presentation.notice != TechnicalCopy.waiting {
+                TechnicalReadingStatus(presentation: presentation)
+            }
+            if presentation.showsNumbers {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(presentation.rows.enumerated()), id: \.offset) { _, row in
+                        TechnicalMeasureLine(row: row)
+                    }
+                }
+            }
+            if !presentation.details.isEmpty {
+                DisclosureGroup(isExpanded: $detailsOpen) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(presentation.details.enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .padding(.top, 4)
+                } label: {
+                    Text(TechnicalCopy.detailsTitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.copper)
+                }
+                .tint(Theme.copper)
+                .accessibilityIdentifier("technical-reading-details")
+            }
+            TechnicalReadingControls(model: model)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("technical-reading")
+    }
+}
+
+/// Ligne compacte : icône cuivre, libellé, valeur. Pas de jauge et pas de pastille de qualité.
+private struct TechnicalMeasureLine: View {
+    let row: TechnicalMeasureRow
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: row.symbol)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.copper)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(row.label)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 8)
+            Text(row.value)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .layoutPriority(1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(row.label) : \(row.value)")
+    }
+}
+
+private struct TechnicalReadingStatus: View {
+    let presentation: TechnicalPresentation
+
+    var body: some View {
+        if let notice = presentation.notice {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notice)
+                    .font(.system(size: 12, weight: presentation.noticeIsAlert ? .medium : .regular))
+                    .foregroundStyle(presentation.noticeIsAlert ? Theme.peach : Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = presentation.noticeDetail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+    }
+}
+
+private struct TechnicalReadingProgress: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if let job = model.technicalJob, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(TechnicalCopy.progress(done: job.done, total: job.assetIDs.count))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(TechnicalCopy.cancelAction) {
+                    model.cancelTechnicalReading()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.copper)
+                .focusable(false)
+            }
+        }
+    }
+}
+
+struct TechnicalReadingControls: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        let action = model.technicalReadingAction()
+        VStack(alignment: .leading, spacing: 8) {
+            TechnicalReadingProgress(model: model)
+            if let notice = model.technicalNotice {
+                Text(notice)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.peach)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button {
+                model.requestTechnicalReading()
+            } label: {
+                Text(action.title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .buttonStyle(QuietButtonStyle())
+            .disabled(!action.isEnabled)
+            .opacity(action.isEnabled ? 1 : 0.45)
+            .focusable(false)
+            .accessibilityIdentifier("technical-reading-action")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

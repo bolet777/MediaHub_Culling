@@ -63,7 +63,8 @@ final class RelocationCatalogTests: XCTestCase {
         try store.rawQuery("""
             SELECT name, sql FROM sqlite_master
             WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%'
-              AND name NOT LIKE 'src_file_obs%' AND name NOT LIKE 'cull_relocation%' ORDER BY name
+              AND name NOT LIKE 'src_file_obs%' AND name NOT LIKE 'cull_relocation%'
+              AND name <> 'ai_technical' ORDER BY name
             """)
     }
 
@@ -79,8 +80,9 @@ final class RelocationCatalogTests: XCTestCase {
 
         // Catalogue de la version précédente : sans les trois tables ni l'enregistrement de v7.
         try store.rawExecute("""
+            DROP TABLE IF EXISTS ai_technical;
             DROP TABLE cull_relocation_veto; DROP TABLE cull_relocation; DROP TABLE src_file_obs;
-            DELETE FROM grdb_migrations WHERE identifier = 'v7-relocation';
+            DELETE FROM grdb_migrations WHERE identifier IN ('v7-relocation', 'v8-technical');
             """)
         XCTAssertEqual(try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0]).last, "v6-src-person")
         XCTAssertEqual(try schemaOfEarlierObjects(), schema, "v1 à v6 : SQL identique avant et après")
@@ -88,7 +90,7 @@ final class RelocationCatalogTests: XCTestCase {
         _ = try store.reopen()
         XCTAssertEqual(try schemaOfEarlierObjects(), schema, "la migration ne modifie aucun objet existant")
         XCTAssertEqual(try dump(["src_root", "src_asset", "cull_decision", "cull_member", "cull_collection"]), kept)
-        XCTAssertEqual(try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0]).last, "v7-relocation")
+        XCTAssertEqual(try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0]).last, "v8-technical")
         for table in ["src_file_obs", "cull_relocation", "cull_relocation_veto"] {
             XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM \(table)"), [["0"]], table)
         }
@@ -98,7 +100,7 @@ final class RelocationCatalogTests: XCTestCase {
         _ = try store.reopen()
         _ = try store.reopen()
         XCTAssertEqual(try dump(["src_asset", "cull_decision", "cull_member"]), try dump(["src_asset", "cull_decision", "cull_member"]))
-        XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM grdb_migrations"), [["7"]])
+        XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM grdb_migrations"), [["8"]])
     }
 
     func testAMigrationThatFailsHalfWayIsRolledBackAsAWhole() throws {

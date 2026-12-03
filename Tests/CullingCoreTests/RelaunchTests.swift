@@ -78,9 +78,10 @@ final class RelaunchTests: XCTestCase {
         // ajoute quatre tables `src_` (mots-clés lus), la slice 004 une seule table
         // `cull_collection` (collections intelligentes : une règle, jamais une photo) ; la slice 005
         // une seule table `cull_member` (appartenances des collections manuelles) ; la slice 008
-        // trois tables, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7).
+        // trois tables, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7) ;
+        // la slice 013 une table `ai_technical` (migration v8), lecture recalculable, pas une décision.
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
         XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
-                       ["cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"])
+                       ["ai_technical", "cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"])
     }
 }

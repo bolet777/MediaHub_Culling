@@ -15,6 +15,12 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 
 | Fichier | Vérifie |
 |---|---|
+| `CullingMediaTests/TechnicalIndicatorsTests.swift` | slice 013, close le 2026-12-03 : variance du laplacien et proportions de tons (uniforme, mire, flous, histogrammes, orientation, réduction, PNG, JPEG, erreur). Pas le parcours |
+| `CullingMediaTests/TechnicalScaleProbeTests.swift` | slice 013 : décodage réduit et calcul sur JPEG/PNG de 24 et 48 Mpx, écart avec la réduction de surface |
+| `CullingMediaTests/TechnicalJobTests.swift` | slice 013 : une à douze photos, annulation, fichier changé, format refusé, textes sans verdict |
+| `CullingCoreTests/TechnicalCatalogTests.swift` | slice 013 : table `ai_technical`, bornes, décisions inchangées, remplacement, relance |
+| `MediaHubCullingTests/TechnicalReadingAppTests.swift` | slice 013 : sélection figée, décisions et appartenances, refus, lecture périmée, changement de bibliothèque |
+| `MediaHubCullingTests/TechnicalReadingLayoutTests.swift` | slice 013 : panneau dans la colonne étroite, bouton selon la sélection entière |
 | `CullingMediaTests/DiscoveryTests.swift` | découverte imbriquée, formats pris en charge, RAW et sidecars ignorés, fichier illisible, aucune écriture dans le dossier, annulation, reprise au relancement, dossier absent |
 | `CullingMediaTests/PreviewImageTests.swift` | aperçu et nom de fichier, vingt demandes successives, annulation de la demande précédente |
 | `CullingMediaTests/ThumbnailLoaderTests.swift` | vignette réduite, cache disque dans le dossier de cache, rien à côté des photos |
