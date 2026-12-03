@@ -24,6 +24,8 @@ struct PhotoGrid: NSViewRepresentable {
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
     let onDecision: (DecisionAction) -> Void
+    /// Chiffre produit `0` à `5`. La cible (une photo ou le groupe) est décidée par le modèle.
+    var onRate: (PhotoRating?) -> Void = { _ in }
     /// Espace ou double-clic sur une vignette : ouvrir la vue agrandie (slice 009).
     var onOpenViewer: () -> Void = {}
     /// `C` (slice 010) : marquer la photo sélectionnée ou ouvrir la comparaison, sous la garde des décisions.
@@ -48,6 +50,7 @@ struct PhotoGrid: NSViewRepresentable {
         let binding = $selectedID
         nsView.onSelectionChange = { binding.wrappedValue = $0 }
         nsView.onDecision = onDecision
+        nsView.onRate = onRate
         nsView.onOpenViewer = onOpenViewer
         nsView.onCompare = onCompare
         nsView.onCancelMark = onCancelMark
@@ -119,6 +122,7 @@ enum GridMetrics {
 final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     var onMove: ((GridMove) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
+    var onRate: ((PhotoRating?) -> Void)?
     /// Espace ou double-clic sur une vignette, **sous la garde des décisions** (slice 009).
     var onOpenViewer: (() -> Void)?
     /// Slice 010 : `C` et Échap (avec une marque), sous la même garde que les décisions. Tab n'est **jamais** pris
@@ -159,6 +163,8 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
             onMove?(move)
         } else if let action = decisionAction(for: event) {
             onDecision?(action)
+        } else if let rating = ratingAction(for: event) {
+            onRate?(rating.stars)
         } else if opensViewer(event) {
             onOpenViewer?()
         } else if handleCompareKey(event) {
@@ -297,6 +303,24 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
             isRepeat: event.isARepeat, environment: environment
         )
     }
+
+    /// Note à partir du caractère produit (`event.characters`), pas de la touche
+    /// physique. `&` ou `é` ne notent pas. La garde est celle des décisions.
+    /// Le modèle choisit ensuite une photo ou le groupe.
+    private func ratingAction(for event: NSEvent) -> RatingKey? {
+        guard let window else { return nil }
+        let environment = DecisionShortcut.Environment(
+            gridIsFirstResponder: window.firstResponder === self,
+            windowIsMainAndActive: windowIsMainAndActive(window),
+            hasAttachedSheet: window.attachedSheet != nil,
+            hasModalPanel: NSApp.modalWindow != nil,
+            hasSelection: !selectionIndexPaths.isEmpty
+        )
+        return DecisionShortcut.rating(
+            characters: event.characters, modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, environment: environment
+        )
+    }
 }
 
 @MainActor
@@ -307,6 +331,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onSelectionChange: ((Int64?) -> Void)?
     /// Raccourci de décision reçu par la grille (la garde est déjà satisfaite).
     var onDecision: ((DecisionAction) -> Void)?
+    var onRate: ((PhotoRating?) -> Void)?
     /// Espace ou double-clic : le modèle ouvre la vue agrandie sur la sélection.
     var onOpenViewer: (() -> Void)? {
         get { collectionView.onOpenViewer }
@@ -360,6 +385,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.delegate = self
         collectionView.onMove = { [weak self] in self?.moveSelection($0) }
         collectionView.onDecision = { [weak self] in self?.onDecision?($0) }
+        collectionView.onRate = { [weak self] in self?.onRate?($0) }
         collectionView.currentSelection = { [weak self] in self?.appliedState ?? .empty }
         collectionView.photoIDAt = { [weak self] path in
             guard let self, path.item < self.photos.count else { return nil }

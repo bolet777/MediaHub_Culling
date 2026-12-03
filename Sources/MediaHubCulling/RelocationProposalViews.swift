@@ -11,10 +11,13 @@ import SwiftUI
 struct RelocationDraft: Equatable {
     var preview: RelocationAttachPreview
     var choice: RelocationDecisionChoice?
+    var ratingChoice: RelocationRatingChoice? = nil
     var refusal: RelocationConfirmRefusal?
 
-    /// Confirmable seulement quand deux décisions différentes ont reçu un choix explicite.
-    var canConfirm: Bool { !preview.needsDecisionChoice || choice != nil }
+    /// Confirmable seulement quand chaque conflit a reçu un choix explicite.
+    var canConfirm: Bool {
+        (!preview.needsDecisionChoice || choice != nil) && (!preview.needsRatingChoice || ratingChoice != nil)
+    }
 }
 
 /// La recherche d'une photo pour un rattachement à la main.
@@ -57,6 +60,7 @@ extension RelocationText {
     static let attachTitle = "Rattacher cette photo à ce fichier ?"
     static let relevantFacts = "Ce qui a été relevé"
     static let chooseDecision = "Les deux ont une décision différente. Choisissez celle à garder ; l'autre est mise de côté et Défaire la restitue."
+    static let chooseRating = "Les deux ont une note différente. Choisissez celle à garder ; l'autre est mise de côté et Défaire la restitue."
     static let noFactInCommon = "Aucun signal commun n'a été relevé : ce rattachement repose uniquement sur votre choix."
     static let searchTitle = "Rattacher à une photo"
     static let searchPlaceholder = "Nom ou dossier du fichier"
@@ -104,7 +108,7 @@ extension RelocationText {
             case .different:
                 return "Taille et date de modification identiques, mais l'identifiant de fichier est différent : ce peut être une copie. Rien ne prouve que ce soit le même fichier."
             case .equal:
-                return "Même identifiant de fichier, même taille et même date de modification. L'application ne l'a pas appliqué toute seule (plusieurs candidats, fichier déjà décidé, ou décision plus ancienne que la référence)."
+                return "Même identifiant de fichier, même taille et même date de modification. L'application ne l'a pas appliqué toute seule (plusieurs candidats, fichier déjà décidé ou déjà noté, ou décision ou note plus ancienne que la référence)."
             }
         case .samePath:
             switch cause {
@@ -125,11 +129,17 @@ extension RelocationText {
     }
 
     /// « Décision : Conserver · Collections : A, B » ou « Aucune décision ni collection ».
-    static func dataLine(decision: PhotoDecision?, collections: [String]) -> String {
+    /// Une note s'ajoute seulement quand elle existe. Sans décision, sans note et sans collection, la phrase vide reste.
+    static func dataLine(decision: PhotoDecision?, collections: [String], rating: Int? = nil) -> String {
         var parts: [String] = []
         if let decision { parts.append("Décision : \(decisionName(decision))") }
+        if let rating { parts.append("Note : \(starName(rating))") }
         if !collections.isEmpty { parts.append("Collections : \(collections.joined(separator: ", "))") }
         return parts.isEmpty ? "Aucune décision ni collection" : parts.joined(separator: " · ")
+    }
+
+    static func starName(_ stars: Int) -> String {
+        stars == 1 ? "1 étoile" : "\(stars) étoiles"
     }
 
     static func hiddenProposals(_ count: Int) -> String {
@@ -143,7 +153,10 @@ extension RelocationText {
     }
 
     /// Ce qui serait fait, dit avant la confirmation. Aucune décision n'est écrasée sans le choix de l'utilisateur.
-    static func consequences(of preview: RelocationAttachPreview, choice: RelocationDecisionChoice?) -> [String] {
+    static func consequences(
+        of preview: RelocationAttachPreview, choice: RelocationDecisionChoice?,
+        ratingChoice: RelocationRatingChoice? = nil
+    ) -> [String] {
         var lines = ["La photo mise à part « \(preview.departurePath) » est rattachée au fichier « \(preview.candidate.path) » et garde son identité."]
         switch (preview.departureDecision, preview.candidate.decision) {
         case (nil, nil):
@@ -162,6 +175,25 @@ extension RelocationText {
                 lines.append("Décision gardée : « \(decisionName(a)) ». La décision « \(decisionName(b)) » du fichier est mise de côté ; Défaire la restitue.")
             case .candidate?:
                 lines.append("Décision gardée : « \(decisionName(b)) ». La décision « \(decisionName(a)) » de la photo mise à part est mise de côté ; Défaire la restitue.")
+            }
+        }
+        switch (preview.departureRating, preview.candidate.rating) {
+        case (nil, nil):
+            break
+        case let (kept?, nil):
+            lines.append("Note conservée : \(starName(kept)).")
+        case let (nil, kept?):
+            lines.append("Le fichier a déjà la note « \(starName(kept)) » : elle est conservée.")
+        case let (a?, b?) where a == b:
+            lines.append("Les deux ont la même note (« \(starName(a)) ») : celle de la photo mise à part est conservée ; Défaire restitue celle du fichier.")
+        case let (a?, b?):
+            switch ratingChoice {
+            case nil:
+                lines.append("Note : à choisir ci-dessus (« \(starName(a)) » ou « \(starName(b)) »).")
+            case .departure?:
+                lines.append("Note gardée : « \(starName(a)) ». La note « \(starName(b)) » du fichier est mise de côté ; Défaire la restitue.")
+            case .candidate?:
+                lines.append("Note gardée : « \(starName(b)) ». La note « \(starName(a)) » de la photo mise à part est mise de côté ; Défaire la restitue.")
             }
         }
         lines.append(
@@ -184,8 +216,9 @@ extension RelocationText {
         case .candidateNotFound: return "Ce fichier n'est plus une photo de la bibliothèque." + tail
         case .otherLibrary: return "Ce fichier est dans une autre bibliothèque : le rapprochement entre bibliothèques n'existe pas." + tail
         case .choiceRequired: return "Choisissez d'abord la décision à garder." + tail
+        case .ratingChoiceRequired: return "Choisissez d'abord la note à garder." + tail
         case .changedSinceShown:
-            return "Les décisions, les collections ou le fichier ont changé depuis l'affichage. Relisez ce qui est affiché, puis choisissez de nouveau." + tail
+            return "Les décisions, les notes, les collections ou le fichier ont changé depuis l'affichage. Relisez ce qui est affiché, puis choisissez de nouveau." + tail
         case .identifierInUse: return "Cette photo ne peut pas reprendre son identité d'origine." + tail
         }
     }
@@ -203,6 +236,9 @@ extension RelocationText {
             var extra: [String] = []
             if carry.displacedFromDeparture != nil || carry.displacedFromCandidate != nil {
                 extra.append("une décision a été mise de côté (Défaire la restitue)")
+            }
+            if carry.displacedRatingFromDeparture != nil || carry.displacedRatingFromCandidate != nil {
+                extra.append("une note a été mise de côté (Défaire la restitue)")
             }
             let merged = carry.movedMembers.count + carry.droppedMembers.count
             if merged > 0 { extra.append(merged > 1 ? "\(merged) collections ont été réunies" : "1 collection a été réunie") }
@@ -260,7 +296,10 @@ struct RelocationProposalGroupView: View {
                 Text(group.departure.path)
                     .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.textPrimary)
                     .lineLimit(1).truncationMode(.middle).help(group.departure.path)
-                Text(RelocationText.dataLine(decision: group.departureDecision, collections: group.departureCollectionNames))
+                Text(RelocationText.dataLine(
+                    decision: group.departureDecision, collections: group.departureCollectionNames,
+                    rating: group.departureRating
+                ))
                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                 Text(RelocationText.setAsideExplanation(group.departure))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
@@ -295,7 +334,10 @@ struct RelocationProposalGroupView: View {
             Text(proposal.candidate.path)
                 .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.textPrimary)
                 .lineLimit(1).truncationMode(.middle).help(proposal.candidate.path)
-            Text(RelocationText.dataLine(decision: proposal.candidate.decision, collections: proposal.candidate.collectionNames))
+            Text(RelocationText.dataLine(
+                decision: proposal.candidate.decision, collections: proposal.candidate.collectionNames,
+                rating: proposal.candidate.rating
+            ))
                 .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
             ForEach(Array(proposal.reasons.enumerated()), id: \.offset) { _, reason in
                 Text(RelocationText.proposalReason(reason, cause: group.departure.cause))
@@ -349,11 +391,17 @@ struct RelocationAttachPanel: View {
                     }
                     card(
                         RelocationText.departureCardTitle, path: preview.departurePath,
-                        data: RelocationText.dataLine(decision: preview.departureDecision, collections: preview.departureCollectionNames)
+                        data: RelocationText.dataLine(
+                            decision: preview.departureDecision, collections: preview.departureCollectionNames,
+                            rating: preview.departureRating
+                        )
                     )
                     card(
                         RelocationText.candidateCardTitle, path: preview.candidate.path,
-                        data: RelocationText.dataLine(decision: preview.candidate.decision, collections: preview.candidate.collectionNames)
+                        data: RelocationText.dataLine(
+                            decision: preview.candidate.decision, collections: preview.candidate.collectionNames,
+                            rating: preview.candidate.rating
+                        )
                     )
                     VStack(alignment: .leading, spacing: 4) {
                         Text(RelocationText.relevantFacts.uppercased())
@@ -367,11 +415,12 @@ struct RelocationAttachPanel: View {
                             .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textPrimary)
                     }
                     if preview.needsDecisionChoice { decisionChoice(preview) }
+                    if preview.needsRatingChoice { ratingChoice(preview) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Après le rattachement".uppercased())
                             .font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.textTertiary)
                             .accessibilityAddTraits(.isHeader)
-                        ForEach(Array(RelocationText.consequences(of: preview, choice: draft.choice).enumerated()), id: \.offset) { _, line in
+                        ForEach(Array(RelocationText.consequences(of: preview, choice: draft.choice, ratingChoice: draft.ratingChoice).enumerated()), id: \.offset) { _, line in
                             Text(line).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -388,7 +437,7 @@ struct RelocationAttachPanel: View {
                     .keyboardShortcut(.cancelAction)
                 Button(RelocationText.attachButton) { model.confirmRelocationDraft() }
                     .disabled(!draft.canConfirm || !model.canRefresh)
-                    .accessibilityHint(draft.canConfirm ? "" : "Choisissez d'abord la décision à garder")
+                    .accessibilityHint(draft.canConfirm ? "" : confirmHint)
             }
             .buttonStyle(QuietButtonStyle())
             .padding(.horizontal, 20).padding(.vertical, 12)
@@ -409,6 +458,17 @@ struct RelocationAttachPanel: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var confirmHint: String {
+        let decision = draft.preview.needsDecisionChoice && draft.choice == nil
+        let rating = draft.preview.needsRatingChoice && draft.ratingChoice == nil
+        switch (decision, rating) {
+        case (true, true): return "Choisissez d'abord la décision et la note à garder"
+        case (true, false): return "Choisissez d'abord la décision à garder"
+        case (false, true): return "Choisissez d'abord la note à garder"
+        case (false, false): return ""
+        }
+    }
+
     private func decisionChoice(_ preview: RelocationAttachPreview) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(RelocationText.chooseDecision)
@@ -425,6 +485,40 @@ struct RelocationAttachPanel: View {
         }
         .padding(10)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.copper.opacity(0.5), lineWidth: 1))
+    }
+
+    private func ratingChoice(_ preview: RelocationAttachPreview) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(RelocationText.chooseRating)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ratingChoiceRow(
+                .departure,
+                label: "Garder « \(RelocationText.starName(preview.departureRating ?? 0)) » (photo mise à part)"
+            )
+            ratingChoiceRow(
+                .candidate,
+                label: "Garder « \(RelocationText.starName(preview.candidate.rating ?? 0)) » (fichier retrouvé)"
+            )
+        }
+        .padding(10)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.copper.opacity(0.5), lineWidth: 1))
+    }
+
+    private func ratingChoiceRow(_ choice: RelocationRatingChoice, label: String) -> some View {
+        let selected = draft.ratingChoice == choice
+        return Button { model.chooseRelocationRating(choice) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(selected ? Theme.copper : Theme.textSecondary)
+                Text(label).font(.system(size: 12)).foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(label)
     }
 
     private func choiceRow(_ choice: RelocationDecisionChoice, label: String) -> some View {
@@ -477,7 +571,9 @@ struct RelocationSearchPanel: View {
                                 Text(result.path)
                                     .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.textPrimary)
                                     .lineLimit(1).truncationMode(.middle).help(result.path)
-                                Text(RelocationText.dataLine(decision: result.decision, collections: result.collectionNames))
+                                Text(RelocationText.dataLine(
+                                    decision: result.decision, collections: result.collectionNames, rating: result.rating
+                                ))
                                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                             }
                             Spacer(minLength: 4)

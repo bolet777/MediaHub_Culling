@@ -240,7 +240,8 @@ final class RelocationModelTests: XCTestCase {
             )))
         }
         let refusals: [RelocationUndoRefusal] = [
-            .notApplied, .notLatest, .alreadySetAside, .photoMovedSince, .fileChangedSince, .decisionChangedSince, .membershipAddedSince,
+            .notApplied, .notLatest, .alreadySetAside, .photoMovedSince, .fileChangedSince,
+            .decisionChangedSince, .membershipAddedSince, .ratingChangedSince,
         ]
         texts += refusals.map(RelocationText.undoRefusal)
 

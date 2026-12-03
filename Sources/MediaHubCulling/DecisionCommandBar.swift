@@ -7,7 +7,10 @@ enum DecisionCommandID {
     static let state = "decision-state"
     static let bar = "decision-command-bar"
     static let rating = "decision-rating-slot"
+    static let clearRating = "decision-rating-clear"
     static let advance = "decision-advance"
+
+    static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
     static let activeMark = "decision-active-mark"
 
     static func choice(_ action: DecisionAction) -> String {
@@ -20,15 +23,32 @@ enum DecisionCommandID {
     }
 }
 
-/// Textes du bloc. La notation n'a pas de donnée : les étoiles ne sont pas une note.
+/// Textes de la rangée de note (`contracts/notation.md`).
 enum DecisionRatingCopy {
     static let starCount = 5
-    static let caption = "Notation à développer"
-    static let noneRecorded = "Aucune note enregistrée"
-    static let accessibilityLabel =
-        "\(caption). \(noneRecorded). Emplacement réservé pour une notation de cinq étoiles. Fonctionnalité à développer. Ces étoiles ne sont pas une note de zéro."
     static let help =
-        "Notation par étoiles : fonctionnalité à développer. Aucune note n'est enregistrée."
+        "Note personnelle de 1 à 5. Elle ne change pas la décision et n'écrit rien dans le fichier. Raccourcis 1 à 5, 0 pour Sans note."
+    static let clearLabel = "Sans note, raccourci 0"
+
+    static func starLabel(_ rank: Int) -> String {
+        rank == 1 ? "Noter 1 étoile" : "Noter \(rank) étoiles"
+    }
+
+    static func state(_ stars: Int?) -> String {
+        switch stars {
+        case nil: return "Sans note"
+        case 1?: return "1 étoile"
+        default: return "\(stars!) étoiles"
+        }
+    }
+
+    /// Valeur annoncée du groupe : « Sans note » ou « n étoiles sur 5 ».
+    static func announced(_ stars: Int?) -> String {
+        switch stars {
+        case nil: return "Sans note"
+        default: return "\(stars!) étoiles sur 5"
+        }
+    }
 }
 
 enum DecisionChoiceCopy {
@@ -136,6 +156,11 @@ struct DecisionCommandBar: View {
     var commandsEnabled: Bool
     var clearEnabled: Bool
     var perform: (DecisionAction) -> Void
+    var rating: PhotoRating? = nil
+    var ratingMixed = false
+    var ratingCaption = "Sans note"
+    var ratingEnabled = false
+    var rate: (PhotoRating?) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -150,7 +175,10 @@ struct DecisionCommandBar: View {
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
-            DecisionRatingSlot()
+            DecisionRatingRow(
+                rating: rating, mixed: ratingMixed, caption: ratingCaption,
+                enabled: ratingEnabled, rate: rate
+            )
             DecisionClearCommand(
                 isSelected: clearSelected,
                 isEnabled: clearEnabled,
@@ -164,15 +192,21 @@ struct DecisionCommandBar: View {
     }
 }
 
-/// Rangée réservée. Ce n'est pas un bouton : aucun geste ne pose une note.
-private struct DecisionRatingSlot: View {
-    @Environment(\.dynamicTypeSize) private var dynamicType
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.decisionAccessibilityOverride) private var accessibilityOverride
+/// Cinq étoiles et « Sans note ». Les boutons ne prennent pas le focus.
+/// Le groupe lui-même n'est pas un bouton : ce sont les étoiles et l'effacement.
+private struct DecisionRatingRow: View {
+    var rating: PhotoRating?
+    var mixed: Bool
+    var caption: String
+    var enabled: Bool
+    var rate: (PhotoRating?) -> Void
 
-    private var increasedContrast: Bool {
-        accessibilityOverride.increasedContrast ?? (contrast == .increased)
-    }
+    @Environment(\.dynamicTypeSize) private var dynamicType
+
+    private var shown: PhotoRating? { mixed ? nil : rating }
+    private var absenceIsTheChoice: Bool { enabled && !mixed && shown == nil }
+    private var spoken: String { mixed ? caption : DecisionRatingCopy.state(shown?.value) }
+    private var announced: String { mixed ? caption : DecisionRatingCopy.announced(shown?.value) }
 
     private var starSize: CGFloat {
         15 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.35)
@@ -185,50 +219,99 @@ private struct DecisionRatingSlot: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 8) {
-                ForEach(0..<DecisionRatingCopy.starCount, id: \.self) { index in
-                    Image(systemName: "star")
-                        .font(.system(size: starSize, weight: .regular))
-                        .foregroundStyle(Theme.textTertiary.opacity(0.45))
-                        .accessibilityIdentifier("\(DecisionCommandID.rating)-star-\(index)")
-                        .accessibilityHidden(true)
+                ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
+                    starButton(rank)
                 }
             }
-            .accessibilityHidden(true)
-            Text(DecisionRatingCopy.caption)
-                .font(.system(size: captionSize, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
-            Text(DecisionRatingCopy.noneRecorded)
-                .font(.system(size: captionSize, weight: .regular))
-                .foregroundStyle(Theme.textTertiary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
+            if absenceIsTheChoice {
+                clearButton
+            } else {
+                Text(caption)
+                    .font(.system(size: captionSize, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                clearButton
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 44)
         .padding(.vertical, 8)
         .padding(.horizontal, 8)
         .background(LayoutMarker(
-            name: DecisionCommandID.rating,
-            label: DecisionRatingCopy.accessibilityLabel,
-            value: "réservé",
-            enabled: false
+            name: DecisionCommandID.rating, label: spoken, value: announced, enabled: enabled
         ))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(
-                    increasedContrast ? Theme.textSecondary : Theme.separator,
-                    style: StrokeStyle(lineWidth: increasedContrast ? 1.5 : 1, dash: increasedContrast ? [] : [3, 3])
-                )
+                .stroke(Theme.separator, lineWidth: 1)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(DecisionRatingCopy.accessibilityLabel)
-        .accessibilityValue("réservé")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(spoken)
+        .accessibilityValue(announced)
         .accessibilityIdentifier(DecisionCommandID.rating)
-        .accessibilityRespondsToUserInteraction(false)
         .help(DecisionRatingCopy.help)
+        .opacity(enabled ? 1 : 0.45)
+    }
+
+    private func starButton(_ rank: Int) -> some View {
+        let filled = !mixed && (shown?.value ?? 0) >= rank
+        let selected = !mixed && shown?.value == rank
+        return Button {
+            if let stars = PhotoRating(rank) { rate(stars) }
+        } label: {
+            Image(systemName: filled ? "star.fill" : "star")
+                .font(.system(size: starSize, weight: selected ? .bold : .regular))
+                .foregroundStyle(filled ? Theme.copper : Theme.textTertiary)
+                .frame(width: starSize + 6, height: starSize + 8)
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Capsule().fill(Theme.textPrimary).frame(height: 2)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(!enabled)
+        .background(LayoutMarker(
+            name: DecisionCommandID.star(rank),
+            label: DecisionRatingCopy.starLabel(rank),
+            value: selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
+            enabled: enabled
+        ))
+        .accessibilityIdentifier(DecisionCommandID.star(rank))
+        .accessibilityLabel(DecisionRatingCopy.starLabel(rank))
+        .accessibilityValue(selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(DecisionRatingCopy.starLabel(rank))
+    }
+
+    private var clearButton: some View {
+        Button { rate(nil) } label: {
+            Text("Sans note")
+                .font(.system(size: captionSize, weight: absenceIsTheChoice ? .semibold : .regular))
+                .foregroundStyle(absenceIsTheChoice ? Theme.textPrimary : Theme.textTertiary)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottom) {
+                    if absenceIsTheChoice {
+                        Capsule().fill(Theme.textPrimary).frame(width: 28, height: 2)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(!enabled)
+        .background(LayoutMarker(
+            name: DecisionCommandID.clearRating,
+            label: DecisionRatingCopy.clearLabel,
+            value: absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
+            enabled: enabled
+        ))
+        .accessibilityIdentifier(DecisionCommandID.clearRating)
+        .accessibilityLabel(DecisionRatingCopy.clearLabel)
+        .accessibilityValue(absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
+        .accessibilityAddTraits(absenceIsTheChoice ? .isSelected : [])
+        .help("Sans note (0)")
     }
 }
 

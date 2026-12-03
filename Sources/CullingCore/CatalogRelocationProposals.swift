@@ -19,16 +19,21 @@ public struct RelocationCandidateInfo: Equatable, Sendable, Identifiable {
     public var path: String
     public var decision: PhotoDecision?
     public var collectionNames: [String]
+    /// Note personnelle, absente pour « Sans note ».
+    public var rating: Int?
     public var id: Int64 { photoID }
 
-    public init(photoID: Int64, path: String, decision: PhotoDecision?, collectionNames: [String]) {
+    public init(
+        photoID: Int64, path: String, decision: PhotoDecision?, collectionNames: [String], rating: Int? = nil
+    ) {
         self.photoID = photoID
         self.path = path
         self.decision = decision
         self.collectionNames = collectionNames
+        self.rating = rating
     }
 
-    public var carriesData: Bool { decision != nil || !collectionNames.isEmpty }
+    public var carriesData: Bool { decision != nil || rating != nil || !collectionNames.isEmpty }
 }
 
 public struct RelocationProposal: Equatable, Sendable, Identifiable {
@@ -56,6 +61,7 @@ public struct RelocationProposalGroup: Equatable, Sendable, Identifiable {
     public var departure: SetAsideEntry
     public var departureDecision: PhotoDecision?
     public var departureCollectionNames: [String]
+    public var departureRating: Int?
     public var proposals: [RelocationProposal]
     /// Candidats non montrés (au-delà de `RelocationProposalLimits.perDeparture`).
     public var hiddenProposals: Int
@@ -63,13 +69,14 @@ public struct RelocationProposalGroup: Equatable, Sendable, Identifiable {
 
     public init(
         departure: SetAsideEntry, departureDecision: PhotoDecision?, departureCollectionNames: [String],
-        proposals: [RelocationProposal], hiddenProposals: Int
+        proposals: [RelocationProposal], hiddenProposals: Int, departureRating: Int? = nil
     ) {
         self.departure = departure
         self.departureDecision = departureDecision
         self.departureCollectionNames = departureCollectionNames
         self.proposals = proposals
         self.hiddenProposals = hiddenProposals
+        self.departureRating = departureRating
     }
 }
 
@@ -118,11 +125,14 @@ public struct RelocationAttachPreview: Equatable, Sendable {
     public var departurePath: String
     public var departureDecision: PhotoDecision?
     public var departureCollectionNames: [String]
+    public var departureRating: Int?
     public var candidate: RelocationCandidateInfo
     /// Faits relevés maintenant sur les deux côtés ; vide : rien ne relie les deux (rattachement à la main).
     public var reasons: [RelocationProposalReason]
     /// Les deux côtés portent chacun une décision, et elles diffèrent : un choix explicite est exigé.
     public var needsDecisionChoice: Bool
+    /// Les deux côtés portent chacun une note, et elles diffèrent.
+    public var needsRatingChoice: Bool
     /// Collections de la photo après rapprochement (union, sans doublon).
     public var mergedCollectionNames: [String]
     /// Empreinte de ce qui est affiché ; la confirmation la revérifie dans sa transaction.
@@ -132,16 +142,18 @@ public struct RelocationAttachPreview: Equatable, Sendable {
         departureID: Int64, departurePhotoID: Int64, departurePath: String, departureDecision: PhotoDecision?,
         departureCollectionNames: [String], candidate: RelocationCandidateInfo,
         reasons: [RelocationProposalReason], needsDecisionChoice: Bool, mergedCollectionNames: [String],
-        fingerprint: String
+        fingerprint: String, departureRating: Int? = nil, needsRatingChoice: Bool = false
     ) {
         self.departureID = departureID
         self.departurePhotoID = departurePhotoID
         self.departurePath = departurePath
         self.departureDecision = departureDecision
         self.departureCollectionNames = departureCollectionNames
+        self.departureRating = departureRating
         self.candidate = candidate
         self.reasons = reasons
         self.needsDecisionChoice = needsDecisionChoice
+        self.needsRatingChoice = needsRatingChoice
         self.mergedCollectionNames = mergedCollectionNames
         self.fingerprint = fingerprint
     }
@@ -156,6 +168,8 @@ public enum RelocationConfirmRefusal: Error, Equatable, Sendable {
     case otherLibrary
     /// Deux décisions différentes : le choix n'a pas été fait.
     case choiceRequired
+    /// Deux notes différentes : le choix n'a pas été fait.
+    case ratingChoiceRequired
     /// Les données ont changé depuis l'affichage : rien n'a été écrit, l'écran doit être relu.
     case changedSinceShown
     /// L'identifiant d'origine ne peut pas être rendu à la photo (garde I7).
@@ -173,6 +187,7 @@ extension Catalog {
     private struct DataSnapshot {
         var decision: (flag: String, updatedAt: Double)?
         var members: [(collectionID: Int64, addedAt: Double)]
+        var rating: (stars: Int, updatedAt: Double)?
     }
 
     private static func dataSnapshot(of photoID: Int64, db: Database) throws -> DataSnapshot {
@@ -182,7 +197,10 @@ extension Catalog {
         let members = try Row.fetchAll(db, sql: """
             SELECT collection_id, added_at FROM cull_member WHERE asset_id = ? ORDER BY collection_id
             """, arguments: [photoID]).map { (collectionID: $0["collection_id"] as Int64, addedAt: $0["added_at"] as Double) }
-        return DataSnapshot(decision: decision, members: members)
+        let rating = try Row.fetchOne(
+            db, sql: "SELECT stars, updated_at FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
+        ).map { (stars: $0["stars"] as Int, updatedAt: $0["updated_at"] as Double) }
+        return DataSnapshot(decision: decision, members: members, rating: rating)
     }
 
     private static func collectionNames(_ ids: [Int64], db: Database) throws -> [String] {
@@ -200,7 +218,8 @@ extension Catalog {
         return RelocationCandidateInfo(
             photoID: photoID, path: path,
             decision: snapshot.decision.flatMap { PhotoDecision(rawValue: $0.flag) },
-            collectionNames: try collectionNames(snapshot.members.map(\.collectionID), db: db)
+            collectionNames: try collectionNames(snapshot.members.map(\.collectionID), db: db),
+            rating: snapshot.rating?.stars
         )
     }
 
@@ -233,11 +252,14 @@ extension Catalog {
         let members = try Int.fetchOne(
             db, sql: "SELECT COUNT(*) FROM cull_member WHERE asset_id = ?", arguments: [photoID]
         ) ?? 0
+        let ratings = try Int.fetchOne(
+            db, sql: "SELECT COUNT(*) FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
+        ) ?? 0
         return SetAsideEntry(
             id: row["id"], photoID: photoID, path: row["from_path"],
             cause: RelocationCause(rawValue: row["cause"]) ?? .disappeared,
             departedAt: Date(timeIntervalSince1970: row["departed_at"]),
-            hasDecision: decisions > 0, membershipCount: members
+            hasDecision: decisions > 0, membershipCount: members, hasRating: ratings > 0
         )
     }
 
@@ -341,7 +363,8 @@ extension Catalog {
                     departureDecision: snapshot.decision.flatMap { PhotoDecision(rawValue: $0.flag) },
                     departureCollectionNames: try Self.collectionNames(snapshot.members.map(\.collectionID), db: db),
                     proposals: proposals,
-                    hiddenProposals: max(0, candidates.count - candidateLimit)
+                    hiddenProposals: max(0, candidates.count - candidateLimit),
+                    departureRating: snapshot.rating?.stars
                 ))
             }
             return RelocationProposalPage(groups: groups, total: proposedIDs.count, proposedDepartureIDs: proposedIDs)
@@ -390,6 +413,7 @@ extension Catalog {
         var departure: DataSnapshot
         var candidateData: DataSnapshot
         var needsChoice: Bool
+        var needsRatingChoice: Bool
         var reasons: [RelocationProposalReason]
         var fingerprint: String
     }
@@ -412,6 +436,10 @@ extension Catalog {
             guard let a = departure.decision, let b = candidateData.decision else { return false }
             return a.flag != b.flag
         }()
+        let needsRatingChoice: Bool = {
+            guard let a = departure.rating, let b = candidateData.rating else { return false }
+            return a.stars != b.stars
+        }()
 
         var reasons: [RelocationProposalReason] = []
         if let compared = RelocationProposalRules.compare(departureObservation(from: open), observation),
@@ -423,7 +451,8 @@ extension Catalog {
         func describe(_ data: DataSnapshot) -> String {
             let decision = data.decision.map { "\($0.flag)@\($0.updatedAt)" } ?? "-"
             let members = data.members.map { "\($0.collectionID)@\($0.addedAt)" }.joined(separator: ",")
-            return "\(decision)|\(members)"
+            let rating = data.rating.map { "\($0.stars)@\($0.updatedAt)" } ?? "-"
+            return "\(decision)|\(members)|\(rating)"
         }
         let fingerprint = [
             "d\(photoID)", describe(departure), "c\(candidateID)", candidate["rel_path"] as String,
@@ -432,7 +461,8 @@ extension Catalog {
         ].joined(separator: "#")
         return .success(AttachContext(
             open: open, candidate: candidate, candidateObservation: observation, departure: departure,
-            candidateData: candidateData, needsChoice: needsChoice, reasons: reasons, fingerprint: fingerprint
+            candidateData: candidateData, needsChoice: needsChoice, needsRatingChoice: needsRatingChoice,
+            reasons: reasons, fingerprint: fingerprint
         ))
     }
 
@@ -453,7 +483,8 @@ extension Catalog {
                 candidate: try Self.candidateInfo(candidatePhotoID, path: context.candidate["rel_path"], db: db),
                 reasons: context.reasons, needsDecisionChoice: context.needsChoice,
                 mergedCollectionNames: try Self.collectionNames(Array(union), db: db),
-                fingerprint: context.fingerprint
+                fingerprint: context.fingerprint, departureRating: context.departure.rating?.stars,
+                needsRatingChoice: context.needsRatingChoice
             )
         }
     }
@@ -467,6 +498,7 @@ extension Catalog {
     /// relevé, et « Défaire » le restitue.
     public func confirmRelocation(
         departureID: Int64, candidatePhotoID: Int64, keeping choice: RelocationDecisionChoice?,
+        keepingRating ratingChoice: RelocationRatingChoice? = nil,
         expecting fingerprint: String, at date: Date = Date()
     ) throws -> RelocationConfirmResult {
         try pool.write { db in
@@ -478,6 +510,7 @@ extension Catalog {
             }
             guard context.fingerprint == fingerprint else { return .refused(.changedSinceShown) }
             if context.needsChoice, choice == nil { return .refused(.choiceRequired) }
+            if context.needsRatingChoice, ratingChoice == nil { return .refused(.ratingChoiceRequired) }
 
             let open = context.open
             let candidate = context.candidate
@@ -509,6 +542,25 @@ extension Catalog {
                     finalDecision = other; finalFromCandidate = true; displacedFromDeparture = kept
                 } else {
                     finalDecision = kept; displacedFromCandidate = other
+                }
+            }
+
+            func carryRating(_ value: (stars: Int, updatedAt: Double)?) -> RelocationCarry.Rating? {
+                value.map { RelocationCarry.Rating(stars: $0.stars, updatedAt: $0.updatedAt) }
+            }
+            var finalRating: (stars: Int, updatedAt: Double)?
+            var finalRatingFromCandidate = false
+            var displacedRatingFromDeparture: (stars: Int, updatedAt: Double)?
+            var displacedRatingFromCandidate: (stars: Int, updatedAt: Double)?
+            switch (context.departure.rating, context.candidateData.rating) {
+            case (nil, nil): break
+            case let (kept?, nil): finalRating = kept
+            case let (nil, kept?): finalRating = kept; finalRatingFromCandidate = true
+            case let (kept?, other?):
+                if kept.stars != other.stars, ratingChoice == .candidate {
+                    finalRating = other; finalRatingFromCandidate = true; displacedRatingFromDeparture = kept
+                } else {
+                    finalRating = kept; displacedRatingFromCandidate = other
                 }
             }
 
@@ -560,18 +612,37 @@ extension Catalog {
             )
             try db.execute(sql: "UPDATE cull_member SET rel_path = ? WHERE asset_id = ?", arguments: [path, photoID])
 
+            if displacedRatingFromDeparture != nil {
+                try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
+            }
+            if finalRatingFromCandidate {
+                try db.execute(
+                    sql: "UPDATE cull_rating SET asset_id = ? WHERE asset_id = ?", arguments: [photoID, candidateID]
+                )
+            } else {
+                try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [candidateID])
+            }
+
             // Relevé : les faits comparés maintenant, jamais un jugement. Le mode est « confirmé ».
             let compared = RelocationProposalRules.compare(fromObservation, candidateObservation)
             let samePath = context.reasons.contains(.samePath)
             let sameSizeAndDate = context.reasons.contains { if case .sameSizeAndDate = $0 { return true } else { return false } }
             let rule = sameSizeAndDate ? (samePath ? "R5a+R5b" : "R5a") : (samePath ? "R5b" : "manual")
-            let carry: RelocationCarry? = (context.candidateData.decision != nil || !context.candidateData.members.isEmpty)
+            let candidateHadUserData = context.candidateData.decision != nil
+                || context.candidateData.rating != nil
+                || !context.candidateData.members.isEmpty
+            let carry: RelocationCarry? = candidateHadUserData
                 ? RelocationCarry(
                     candidateID: candidateID, choice: context.needsChoice ? choice?.rawValue : nil,
                     finalDecision: carryDecision(finalDecision), finalDecisionFromCandidate: finalFromCandidate,
                     displacedFromDeparture: carryDecision(displacedFromDeparture),
                     displacedFromCandidate: carryDecision(displacedFromCandidate),
-                    movedMembers: moved, droppedMembers: dropped, finalMembers: finalMembers
+                    movedMembers: moved, droppedMembers: dropped, finalMembers: finalMembers,
+                    ratingChoice: context.needsRatingChoice ? ratingChoice?.rawValue : nil,
+                    finalRating: carryRating(finalRating),
+                    finalRatingFromCandidate: finalRatingFromCandidate,
+                    displacedRatingFromDeparture: carryRating(displacedRatingFromDeparture),
+                    displacedRatingFromCandidate: carryRating(displacedRatingFromCandidate)
                 )
                 : nil
             let sizeValue = candidateObservation?.size ?? (candidate["size"] as Int64)

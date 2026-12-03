@@ -61,10 +61,11 @@ public struct SetAsideEntry: Equatable, Sendable, Identifiable {
     public var departedAt: Date
     public var hasDecision: Bool
     public var membershipCount: Int
+    public var hasRating: Bool
 
     public init(
         id: Int64, photoID: Int64, path: String, cause: RelocationCause, departedAt: Date,
-        hasDecision: Bool, membershipCount: Int
+        hasDecision: Bool, membershipCount: Int, hasRating: Bool = false
     ) {
         self.id = id
         self.photoID = photoID
@@ -73,6 +74,7 @@ public struct SetAsideEntry: Equatable, Sendable, Identifiable {
         self.departedAt = departedAt
         self.hasDecision = hasDecision
         self.membershipCount = membershipCount
+        self.hasRating = hasRating
     }
 }
 
@@ -123,7 +125,9 @@ public enum RelocationUndoRefusal: Equatable, Sendable {
     case fileChangedSince
     case decisionChangedSince
     case membershipAddedSince
-    /// Livraison 2 : les décisions ou collections que la confirmation avait fusionnées ont changé depuis
+    /// La note a changé depuis le rapprochement : la restituer écraserait ce changement.
+    case ratingChangedSince
+    /// Livraison 2 : les décisions ou collections que la confirmation avait réunies ont changé depuis
     /// (retrait, ajout, modification) : les restituer pourrait écraser ou ressusciter un choix de l'utilisateur.
     case dataChangedSince
 }
@@ -288,7 +292,9 @@ extension Catalog {
         try pool.write { db in
             let now = date.timeIntervalSince1970
             var dataIDs = Set(try Int64.fetchAll(db, sql: """
-                SELECT asset_id FROM cull_decision UNION SELECT asset_id FROM cull_member
+                SELECT asset_id FROM cull_decision
+                UNION SELECT asset_id FROM cull_member
+                UNION SELECT asset_id FROM cull_rating
                 """))
 
             // 1. Lignes connues, non revues.
@@ -375,8 +381,9 @@ extension Catalog {
                 let earliest = try Double.fetchOne(db, sql: """
                     SELECT MIN(t) FROM (
                         SELECT updated_at AS t FROM cull_decision WHERE asset_id = ?
-                        UNION ALL SELECT added_at AS t FROM cull_member WHERE asset_id = ?)
-                    """, arguments: [photoID, photoID])
+                        UNION ALL SELECT added_at AS t FROM cull_member WHERE asset_id = ?
+                        UNION ALL SELECT updated_at AS t FROM cull_rating WHERE asset_id = ?)
+                    """, arguments: [photoID, photoID, photoID])
                 let vetoes = try Row.fetchAll(
                     db, sql: "SELECT * FROM cull_relocation_veto WHERE photo_id = ?", arguments: [photoID]
                 ).map {
@@ -565,7 +572,8 @@ extension Catalog {
         let setAside = try Row.fetchAll(db, sql: """
             SELECT r.*,
                 (SELECT COUNT(*) FROM cull_decision d WHERE d.asset_id = r.photo_id) AS decisions,
-                (SELECT COUNT(*) FROM cull_member m WHERE m.asset_id = r.photo_id) AS members
+                (SELECT COUNT(*) FROM cull_member m WHERE m.asset_id = r.photo_id) AS members,
+                (SELECT COUNT(*) FROM cull_rating n WHERE n.asset_id = r.photo_id) AS ratings
             FROM cull_relocation r
             WHERE r.from_library = ? AND r.state = 'open'
             ORDER BY r.departed_at DESC, r.id DESC LIMIT ?
@@ -574,7 +582,8 @@ extension Catalog {
                 id: row["id"], photoID: row["photo_id"], path: row["from_path"],
                 cause: RelocationCause(rawValue: row["cause"]) ?? .disappeared,
                 departedAt: Date(timeIntervalSince1970: row["departed_at"]),
-                hasDecision: (row["decisions"] as Int) > 0, membershipCount: row["members"]
+                hasDecision: (row["decisions"] as Int) > 0, membershipCount: row["members"],
+                hasRating: (row["ratings"] as Int) > 0
             )
         }
         let appliedTotal = try Int.fetchOne(db, sql: """
@@ -647,6 +656,9 @@ extension Catalog {
             if try Int.fetchOne(db, sql: """
                 SELECT 1 FROM cull_member WHERE asset_id = ? AND added_at > ?
                 """, arguments: [photoID, resolvedAt]) != nil { return .refused(.membershipAddedSince) }
+            if try Int.fetchOne(db, sql: """
+                SELECT 1 FROM cull_rating WHERE asset_id = ? AND updated_at > ?
+                """, arguments: [photoID, resolvedAt]) != nil { return .refused(.ratingChangedSince) }
 
             // Livraison 2 : une confirmation qui avait fusionné des données du fichier retrouvé ne se défait que
             // si ces données sont **exactement** dans l'état où la confirmation les a laissées. Un retrait, un
@@ -665,6 +677,13 @@ extension Catalog {
                     """, arguments: [photoID])
                 guard current == carry.finalDecision, members == carry.finalMembers.sorted()
                 else { return .refused(.dataChangedSince) }
+                let rating = try Row.fetchOne(
+                    db, sql: "SELECT stars, updated_at FROM cull_rating WHERE asset_id = ?", arguments: [photoID]
+                )
+                let currentRating = rating.map {
+                    RelocationCarry.Rating(stars: $0["stars"], updatedAt: $0["updated_at"])
+                }
+                guard currentRating == carry.finalRating else { return .refused(.ratingChangedSince) }
             }
 
             // Le fichier à son nouvel emplacement redevient une nouvelle photo, sans donnée.
@@ -709,6 +728,22 @@ extension Catalog {
                         INSERT OR IGNORE INTO cull_member (collection_id, asset_id, added_at, rel_path)
                         VALUES (?, ?, ?, ?)
                         """, arguments: [member.collectionID, freshID, member.addedAt, toPath])
+                }
+                if carry.finalRatingFromCandidate == true {
+                    try db.execute(
+                        sql: "UPDATE cull_rating SET asset_id = ? WHERE asset_id = ?",
+                        arguments: [freshID, photoID]
+                    )
+                }
+                if let displaced = carry.displacedRatingFromDeparture {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating (asset_id, stars, updated_at) VALUES (?, ?, ?)
+                        """, arguments: [photoID, displaced.stars, displaced.updatedAt])
+                }
+                if let displaced = carry.displacedRatingFromCandidate {
+                    try db.execute(sql: """
+                        INSERT INTO cull_rating (asset_id, stars, updated_at) VALUES (?, ?, ?)
+                        """, arguments: [freshID, displaced.stars, displaced.updatedAt])
                 }
             }
 

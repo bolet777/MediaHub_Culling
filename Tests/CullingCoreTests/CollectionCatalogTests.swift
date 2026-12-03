@@ -53,7 +53,7 @@ final class CollectionCatalogTests: XCTestCase {
     func testMigrationAddsOnlyTheCollectionTableAndLeavesTheEarlierSchemaIdentical() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_collection", "cull_decision", "cull_member", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_collection", "cull_decision", "cull_member", "cull_rating", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
                        "la table de la 004 est cull_collection ; cull_member vient de la 005")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))

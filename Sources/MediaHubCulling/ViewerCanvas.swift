@@ -17,6 +17,7 @@ final class ViewerCanvasView: NSView {
     var onClose: (() -> Void)?
     var onToggleActual: ((ViewerPoint?) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
+    var onRate: ((PhotoRating?) -> Void)?
     var onZoneChange: ((ViewerZone) -> Void)?
     /// Slice 010. `C` (marquer ou comparer) ; Tab et Maj + Tab (autre volet) ; clic sur un volet inactif (activer).
     var onCompare: (() -> Void)?
@@ -352,6 +353,13 @@ final class ViewerCanvasView: NSView {
                 onDecision?(action)
                 return
             }
+            if let rating = DecisionShortcut.rating(
+                characters: event.characters, modifiers: event.modifierFlags,
+                isRepeat: event.isARepeat, environment: environment
+            ) {
+                onRate?(rating.stars)
+                return
+            }
         }
         super.keyDown(with: event)
     }
@@ -372,6 +380,7 @@ struct ViewerCanvas: NSViewRepresentable {
     let onClose: () -> Void
     let onToggleActual: (ViewerPoint?) -> Void
     let onDecision: (DecisionAction) -> Void
+    var onRate: (PhotoRating?) -> Void = { _ in }
     let onZoneChange: (ViewerZone) -> Void
     /// Slice 010 : tous facultatifs ; la vue agrandie seule n'en passe aucun (sauf `onCompare`).
     var isActive = true
@@ -390,6 +399,7 @@ struct ViewerCanvas: NSViewRepresentable {
         nsView.onClose = onClose
         nsView.onToggleActual = onToggleActual
         nsView.onDecision = onDecision
+        nsView.onRate = onRate
         nsView.onZoneChange = onZoneChange
         nsView.onCompare = onCompare
         nsView.onSwitchPane = onSwitchPane

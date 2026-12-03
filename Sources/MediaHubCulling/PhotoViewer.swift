@@ -31,6 +31,7 @@ struct PhotoViewer: View {
                     onClose: { model.closeViewer() },
                     onToggleActual: { viewer.toggleActual(aim: $0) },
                     onDecision: { model.decide($0) },
+                    onRate: { model.rate($0) },
                     onZoneChange: { viewer.updateZone($0) },
                     onCompare: { model.markOrCompare() }
                 )

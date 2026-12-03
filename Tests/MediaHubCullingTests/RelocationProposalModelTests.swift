@@ -341,7 +341,7 @@ final class RelocationProposalModelTests: XCTestCase {
     func testProposalTextsStateTheLimitsAndNeverClaimIdentity() throws {
         var texts: [String] = [
             RelocationText.proposalsHelp, RelocationText.setAsideNoProposalHelp, RelocationText.notProof,
-            RelocationText.chooseDecision, RelocationText.noFactInCommon, RelocationText.searchHelp,
+            RelocationText.chooseDecision, RelocationText.chooseRating, RelocationText.noFactInCommon, RelocationText.searchHelp,
             RelocationText.attachUnavailable, RelocationText.proposalNotice(count: 1), RelocationText.proposalNotice(count: 3),
             RelocationText.competing(1), RelocationText.competing(2), RelocationText.hiddenProposals(1), RelocationText.hiddenProposals(5),
         ]
@@ -351,7 +351,8 @@ final class RelocationProposalModelTests: XCTestCase {
             ] { texts.append(RelocationText.proposalReason(reason, cause: cause)) }
         }
         let refusals: [RelocationConfirmRefusal] = [
-            .departureNotOpen, .candidateNotFound, .otherLibrary, .choiceRequired, .changedSinceShown, .identifierInUse,
+            .departureNotOpen, .candidateNotFound, .otherLibrary, .choiceRequired, .ratingChoiceRequired,
+            .changedSinceShown, .identifierInUse,
         ]
         texts += refusals.map(RelocationText.confirmRefusal)
         let preview = RelocationAttachPreview(

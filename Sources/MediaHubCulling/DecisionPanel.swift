@@ -1,11 +1,12 @@
 import AppKit
 import CullingCore
+import CullingMedia
 import SwiftUI
 
 /// Bloc « Votre décision » de la zone d'aperçu (`contracts/decisions-photo.md`) :
 /// l'état courant en toutes lettres, trois grands boutons, puis « Sans décision ».
 /// « Rejeter » est une décision, pas une suppression : le symbole est une croix.
-/// La rangée d'étoiles est un emplacement réservé : elle n'enregistre rien.
+/// La rangée d'étoiles note la photo. Elle n'écrit rien dans le fichier et ne fait pas avancer.
 struct DecisionPanel: View {
     @ObservedObject var model: AppModel
 
@@ -14,7 +15,7 @@ struct DecisionPanel: View {
     private var advanceHelp: String {
         if model.selectionCount >= 2 { return GroupActionText.noAdvance }
         if model.isComparing { return CompareText.advanceDisabledHelp }
-        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision »."
+        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
     }
 
     var body: some View {
@@ -32,7 +33,11 @@ struct DecisionPanel: View {
                 clearSelected: false,
                 commandsEnabled: hasSelection,
                 clearEnabled: hasSelection && current != nil,
-                perform: { model.decide($0) }
+                perform: { model.decide($0) },
+                rating: model.selectedRating,
+                ratingCaption: GroupRatingSummary.stateName(model.selectedRating),
+                ratingEnabled: hasSelection,
+                rate: { model.rate($0) }
             )
 
             advanceToggle
@@ -175,13 +180,15 @@ struct ShortcutHint: View {
             ForEach(DecisionAction.allCases, id: \.self) { action in
                 hint(action.shortcut, action.label.lowercased())
             }
+            hint("1–5", "noter")
+            hint("0", "sans note")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 8)
         .background(Theme.toolbar)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision")
+        .accessibilityLabel("Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision, 1 à 5 noter, 0 sans note")
     }
 
     private func hint(_ key: String, _ text: String) -> some View {

@@ -134,6 +134,7 @@ DEFAULT_RELOCATION_TARGET="/tmp/culling-demo-relocation"
 DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
 DEFAULT_COMPARE_TARGET="/tmp/culling-demo-compare"
 DEFAULT_SELECTION_TARGET="/tmp/culling-demo-selection"
+DEFAULT_STARS_TARGET="/tmp/culling-demo-stars"
 DEFAULT_PERFORMANCE_TARGET="/tmp/culling-demo-performance"
 DEFAULT_PERFORMANCE_COUNT=5000
 MAXIMUM_PERFORMANCE_COUNT=50000
@@ -179,6 +180,9 @@ elif [ "${1:-}" = "--compare-move" ]; then
     shift
 elif [ "${1:-}" = "--selection" ]; then
     mode="selection"
+    shift
+elif [ "${1:-}" = "--stars" ]; then
+    mode="stars"
     shift
 elif [ "${1:-}" = "--selection-move" ]; then
     mode="selection-move"
@@ -249,6 +253,7 @@ case "$mode" in
     viewer|viewer-move) default="$DEFAULT_VIEWER_TARGET" ;;
     compare|compare-move) default="$DEFAULT_COMPARE_TARGET" ;;
     selection|selection-move) default="$DEFAULT_SELECTION_TARGET" ;;
+    stars) default="$DEFAULT_STARS_TARGET" ;;
     performance) default="$DEFAULT_PERFORMANCE_TARGET" ;;
 esac
 target="${1:-$default}"
@@ -280,7 +285,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ] || [ "$mode" = "performance" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ] || [ "$mode" = "stars" ] || [ "$mode" = "performance" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -296,6 +301,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         fi
     elif [ "$mode" = "performance" ]; then
         if ! out="$(CULLING_EXPORT_PERFORMANCE="$target" CULLING_PERFORMANCE_COUNT="$performance_count" swift test --filter "PerformanceFixtureExportTests/testExportPerformanceFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "stars" ]; then
+        if ! out="$(CULLING_EXPORT_STARS="$target" swift test --filter "RatingFixtureExportTests/testExportStarFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -336,6 +346,13 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         echo "Démonstration prête : $target ($count fichiers, dont $performance_count photos et leurs sidecars)."
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture,"
         echo "puis changez de vue (mot-clé, période, collection) et actualisez (⌘R). Voir specs/012-large-library-performance/quickstart.md."
+        exit 0
+    fi
+    if [ "$mode" = "stars" ]; then
+        echo "Démonstration prête : $target ($count fichiers)."
+        echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
+        echo "note-06.jpg contient une étoile dans le fichier ; le catalogue n'a aucune note tant que vous n'en posez pas."
+        echo "Voir specs/018-star-rating/quickstart.md. Ouvrir l'application : ./Scripts/run-app.sh"
         exit 0
     fi
     if [ "$mode" = "selection" ]; then

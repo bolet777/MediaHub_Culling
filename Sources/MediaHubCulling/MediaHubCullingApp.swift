@@ -235,6 +235,9 @@ final class AppModel: ObservableObject {
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
+    /// Notes des photos de la bibliothèque affichée. Une photo absente est « Sans note ».
+    /// Elles viennent de l'observation, jamais d'une copie optimiste.
+    @Published private(set) var ratings: [Int64: PhotoRating] = [:]
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
     @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
     /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
@@ -386,6 +389,7 @@ final class AppModel: ObservableObject {
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
     private var decisionSubscription: CatalogSubscription?
+    private var ratingSubscription: CatalogSubscription?
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
     var technicalGate: TechnicalRunGate?
@@ -499,6 +503,11 @@ final class AppModel: ObservableObject {
     /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
     var selectedDecision: PhotoDecision? {
         selectedPhotoID.flatMap { decisions[$0] }
+    }
+
+    /// Note de la photo sélectionnée ; `nil` : « Sans note » (ou aucune photo).
+    var selectedRating: PhotoRating? {
+        selectedPhotoID.flatMap { ratings[$0] }
     }
 
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
@@ -639,6 +648,7 @@ final class AppModel: ObservableObject {
         keywordError = nil
         photoSubscription = nil
         decisionSubscription = nil
+        ratingSubscription = nil
         technicalSubscription = nil
         if libraryID != selectedLibraryID { abandonTechnicalReading() }
         decisionError = nil
@@ -658,6 +668,7 @@ final class AppModel: ObservableObject {
         displayedPhotos = []
         photosLoaded = false
         decisions = [:]
+        ratings = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
         requestGridFocus()
@@ -708,6 +719,10 @@ final class AppModel: ObservableObject {
         decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.decisions = decisions
+        }
+        ratingSubscription = catalog.observeRatings(inLibrary: libraryID) { [weak self] ratings in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.ratings = ratings
         }
         technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -882,6 +897,13 @@ final class AppModel: ObservableObject {
         relocationDraft = draft
     }
 
+    func chooseRelocationRating(_ choice: RelocationRatingChoice) {
+        guard var draft = relocationDraft, draft.preview.needsRatingChoice else { return }
+        draft.ratingChoice = choice
+        draft.refusal = nil
+        relocationDraft = draft
+    }
+
     func cancelRelocationDraft() { relocationDraft = nil }
 
     /// Confirme **à la demande de l'utilisateur** : les données affichées sont revérifiées dans la transaction.
@@ -890,7 +912,7 @@ final class AppModel: ObservableObject {
         do {
             switch try catalog.confirmRelocation(
                 departureID: draft.preview.departureID, candidatePhotoID: draft.preview.candidate.photoID,
-                keeping: draft.choice, expecting: draft.preview.fingerprint
+                keeping: draft.choice, keepingRating: draft.ratingChoice, expecting: draft.preview.fingerprint
             ) {
             case .applied:
                 relocationDraft = nil
@@ -1474,6 +1496,7 @@ final class AppModel: ObservableObject {
         keywordFreshness = .current
         photoSubscription = nil
         decisionSubscription = nil
+        ratingSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         decisionError = nil
@@ -1501,6 +1524,7 @@ final class AppModel: ObservableObject {
         displayedPhotos = []
         photosLoaded = false
         decisions = [:]
+        ratings = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
         resetKeywordFilterState()
@@ -1873,6 +1897,58 @@ final class AppModel: ObservableObject {
     func dismissDecisionError() {
         decisionError = nil
         requestGridFocus()
+    }
+
+    /// Note la photo affichée, ou le groupe quand la grille a au moins deux photos.
+    /// Aucune avance. La sélection ne change pas. Une note d'une seule photo
+    /// n'enregistre pas d'annulation ; elle retire celle d'un groupe encore proposée.
+    func rate(_ stars: PhotoRating?) {
+        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+            rateGroup(stars)
+            return
+        }
+        guard let catalog, let photoID = selectedPhotoID else { return }
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.setRating(stars, forPhoto: photoID)
+            switch result {
+            case .photoNotFound:
+                decisionError = "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+            case .changed, .unchanged:
+                decisionError = nil
+                noteSuccessfulDecisionWrite()
+            }
+        } catch {
+            decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
+        }
+    }
+
+    /// Note la cible copiée au déclenchement. Aucune avance.
+    func rateGroup(_ stars: PhotoRating?) {
+        guard let catalog else { return }
+        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard ids.count >= 2 else { return }
+        beforeGroupWrite?()
+        defer { requestGridFocus() }
+        do {
+            let result = try catalog.setRatings(ids.map { RatingChange(photoID: $0, stars: stars) })
+            decisionError = nil
+            if result.changed.isEmpty {
+                expireGroupUndo()
+            } else {
+                noteSuccessfulDecisionWrite()
+                registerGroupRatingUndo(stars: stars, previous: result.previous)
+            }
+            groupResult = GroupResult(
+                text: RatingText.groupResult(
+                    stars: stars, total: ids.count, changed: result.changed.count,
+                    already: result.unchanged.count, missing: result.missing.count
+                ),
+                undoAvailable: !result.changed.isEmpty
+            )
+        } catch {
+            decisionError = RatingText.groupError(count: ids.count)
+        }
     }
 
     /// Sélectionne la photo qui suit `id` dans la grille **affichée** (jamais une
@@ -2321,19 +2397,37 @@ final class AppModel: ObservableObject {
             expireGroupUndo()
             return
         }
-        let changes = pending.previous.map { DecisionChange(photoID: $0.photoID, decision: $0.decision) }
-        do {
-            let result = try catalog.setDecisions(changes)
-            decisionRevision += 1
-            pendingGroupUndo = nil
-            decisionError = nil
-            groupResult = GroupResult(
-                text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
-                undoAvailable: false
-            )
-            requestGridFocus()
-        } catch {
-            decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: pending.previous.count)
+        switch pending {
+        case let .decision(_, previous, _):
+            let changes = previous.map { DecisionChange(photoID: $0.photoID, decision: $0.decision) }
+            do {
+                let result = try catalog.setDecisions(changes)
+                decisionRevision += 1
+                pendingGroupUndo = nil
+                decisionError = nil
+                groupResult = GroupResult(
+                    text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
+                    undoAvailable: false
+                )
+                requestGridFocus()
+            } catch {
+                decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
+            }
+        case let .rating(_, previous, _):
+            let changes = previous.map { RatingChange(photoID: $0.photoID, stars: $0.stars) }
+            do {
+                let result = try catalog.setRatings(changes)
+                decisionRevision += 1
+                pendingGroupUndo = nil
+                decisionError = nil
+                groupResult = GroupResult(
+                    text: RatingText.restored(count: result.changed.count, missing: result.missing.count),
+                    undoAvailable: false
+                )
+                requestGridFocus()
+            } catch {
+                decisionError = RatingText.groupError(count: previous.count)
+            }
         }
     }
 
@@ -2352,12 +2446,19 @@ final class AppModel: ObservableObject {
     }
 
     private func registerGroupUndo(action: DecisionAction, previous: [PreviousDecision]) {
-        let pending = PendingGroupUndo(revision: decisionRevision, previous: previous, action: action)
-        pendingGroupUndo = pending
+        pendingGroupUndo = .decision(revision: decisionRevision, previous: previous, action: action)
         undoManager.registerUndo(withTarget: self) { model in
             model.performGroupUndo()
         }
         undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
+    }
+
+    private func registerGroupRatingUndo(stars: PhotoRating?, previous: [PreviousRating]) {
+        pendingGroupUndo = .rating(revision: decisionRevision, previous: previous, stars: stars)
+        undoManager.registerUndo(withTarget: self) { model in
+            model.performGroupUndo()
+        }
+        undoManager.setActionName(RatingText.undoActionName(stars: stars, count: previous.count))
     }
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
@@ -2379,6 +2480,7 @@ final class AppModel: ObservableObject {
         scope = nil
         photoSubscription = nil
         decisionSubscription = nil
+        ratingSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         relocationSubscription = nil

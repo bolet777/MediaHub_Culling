@@ -59,10 +59,11 @@ final class DecisionChoiceStyleTests: XCTestCase {
         XCTAssertNotEqual(DecisionAction.reject.symbol, "trash")
         XCTAssertEqual(DecisionAction.clear.shortcut, "U")
         XCTAssertEqual(DecisionRatingCopy.starCount, 5)
-        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("cinq étoiles"))
-        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("Aucune note"))
-        XCTAssertTrue(DecisionRatingCopy.accessibilityLabel.contains("zéro"))
-        XCTAssertFalse(DecisionRatingCopy.caption.isEmpty)
+        XCTAssertTrue(DecisionRatingCopy.help.contains("n'écrit rien dans le fichier"))
+        XCTAssertEqual(DecisionRatingCopy.state(nil), "Sans note")
+        XCTAssertEqual(DecisionRatingCopy.state(1), "1 étoile")
+        XCTAssertEqual(DecisionRatingCopy.state(3), "3 étoiles")
+        XCTAssertNil(PhotoRating(0))
         let keep = parts(Theme.nsDecisionTint(.keep))
         let maybe = parts(Theme.nsDecisionTint(.maybe))
         let reject = parts(Theme.nsDecisionTint(.reject))
@@ -126,12 +127,13 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertEqual(value(DecisionCommandID.choice(.clear), in: view), DecisionChoiceCopy.notSelected)
         XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), false, outline(view))
         let untouched = try host.decisions()
-        _ = press(DecisionCommandID.rating, in: view)
-        XCTAssertEqual(try host.decisions(), untouched)
-        XCTAssertNil(host.model.decisions[id])
-        let slot = try XCTUnwrap(rect(DecisionCommandID.rating, in: view))
-        XCTAssertTrue(buttons(in: view).allSatisfy { !slot.insetBy(dx: -2, dy: -2).contains(self.center(of: $0, in: view)) }, "la notation n'est pas un bouton")
-        XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, outline(view))
+        XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, "le groupe n'est pas le bouton")
+        XCTAssertTrue(press(DecisionCommandID.star(3), in: view), outline(view))
+        await host.waitUntil { self.host.model.ratings[id]?.value == 3 }
+        XCTAssertEqual(try host.decisions(), untouched, "une note n'écrit pas de décision")
+        XCTAssertEqual(value(DecisionCommandID.star(3), in: view), DecisionChoiceCopy.selected)
+        XCTAssertEqual(value(DecisionCommandID.star(2), in: view), DecisionChoiceCopy.notSelected)
+        XCTAssertTrue(text(DecisionCommandID.rating, in: view).contains("3 étoiles"))
 
         XCTAssertTrue(press(DecisionCommandID.choice(.keep), in: view), outline(view))
         await host.waitUntil { self.host.model.decisions[id] == .keep }
@@ -286,10 +288,15 @@ final class DecisionPresentationTests: XCTestCase {
         assertReadable("Sans décision", size: min(readableSize, 16), weight: readableWeight, inside: clear, file: file, line: line)
         assertReadable("U", size: 11, weight: .semibold, inside: clear, file: file, line: line)
         let ratingLabel = text(DecisionCommandID.rating, in: root)
-        XCTAssertEqual(ratingLabel, DecisionRatingCopy.accessibilityLabel, outline(root), file: file, line: line)
-        XCTAssertTrue(ratingLabel.contains(DecisionRatingCopy.caption), file: file, line: line)
-        XCTAssertTrue(ratingLabel.contains(DecisionRatingCopy.noneRecorded), file: file, line: line)
-        XCTAssertEqual(value(DecisionCommandID.rating, in: root), "réservé", outline(root), file: file, line: line)
+        XCTAssertTrue(
+            ratingLabel.contains("Sans note") || ratingLabel.contains("étoile"),
+            ratingLabel, file: file, line: line
+        )
+        let announced = value(DecisionCommandID.rating, in: root)
+        XCTAssertTrue(
+            announced == "Sans note" || announced.contains("étoiles sur 5") || announced.contains("Notes variées"),
+            announced, file: file, line: line
+        )
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: root), .button, outline(root), file: file, line: line)
         XCTAssertTrue(strings(in: root).contains { $0.contains("Passer à la photo suivante") }, outline(root), file: file, line: line)
 

@@ -8,10 +8,15 @@ struct GroupResult: Equatable {
     var undoAvailable: Bool
 }
 
-struct PendingGroupUndo {
-    var revision: Int
-    var previous: [PreviousDecision]
-    var action: DecisionAction
+enum PendingGroupUndo {
+    case decision(revision: Int, previous: [PreviousDecision], action: DecisionAction)
+    case rating(revision: Int, previous: [PreviousRating], stars: PhotoRating?)
+
+    var revision: Int {
+        switch self {
+        case let .decision(revision, _, _), let .rating(revision, _, _): return revision
+        }
+    }
 }
 
 /// Compteur au-dessus de la grille, visible à partir de deux photos.
@@ -85,10 +90,16 @@ struct GroupResultBanner: View {
 struct GroupActionPanel: View {
     @ObservedObject var model: AppModel
 
+    private var targetIDs: [Int64] {
+        SelectionRules.target(model.selection, displayed: model.displayedPhotos.map(\.id))
+    }
+
     private var summary: GroupDecisionSummary {
-        GroupDecisionSummary.make(ids: SelectionRules.target(
-            model.selection, displayed: model.displayedPhotos.map(\.id)
-        ), decisions: model.decisions)
+        GroupDecisionSummary.make(ids: targetIDs, decisions: model.decisions)
+    }
+
+    private var ratingSummary: GroupRatingSummary {
+        GroupRatingSummary.make(ids: targetIDs, ratings: model.ratings)
     }
 
     var body: some View {
@@ -106,12 +117,23 @@ struct GroupActionPanel: View {
                 .background(LayoutMarker(name: "group-state", label: GroupActionText.groupState(summary)))
                 .accessibilityIdentifier("group-state")
 
+            Text(ratingSummary.mixedPhrase ?? GroupRatingSummary.stateName(ratingSummary.uniformRating))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(4)
+                .accessibilityIdentifier("group-rating-state")
+
             DecisionCommandBar(
                 active: activeDecision,
                 clearSelected: clearSelected,
                 commandsEnabled: true,
                 clearEnabled: true,
-                perform: { model.decide($0) }
+                perform: { model.decide($0) },
+                rating: ratingSummary.uniformRating,
+                ratingMixed: !ratingSummary.isUniform && ratingSummary.total > 0,
+                ratingCaption: ratingSummary.mixedPhrase ?? GroupRatingSummary.stateName(ratingSummary.uniformRating),
+                ratingEnabled: true,
+                rate: { model.rate($0) }
             )
 
             advanceLine
@@ -145,7 +167,7 @@ struct GroupActionPanel: View {
             .toggleStyle(.checkbox)
             .focusable(false)
             .disabled(true)
-            .help(GroupActionText.noAdvance)
+            .help(GroupActionText.noAdvance + " Une note ne fait pas passer à la photo suivante.")
             Text(GroupActionText.noAdvance)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textTertiary)

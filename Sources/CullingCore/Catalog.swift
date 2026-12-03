@@ -144,6 +144,11 @@ public final class Catalog: @unchecked Sendable {
                     CHECK (hidden IN (0, 1));
                 """)
         }
+        // v10 : note personnelle. L'ordre lexicographique de `grdb_migrations` garde
+        // v9 en dernier ; les tests qui lisent `.last` ne doivent pas attendre v10.
+        migrator.registerMigration("v10-cull-rating") { db in
+            try Self.createRatingTable(in: db)
+        }
         return migrator
     }
 

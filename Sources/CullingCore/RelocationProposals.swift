@@ -120,6 +120,12 @@ public enum RelocationProposalRules {
     }
 }
 
+/// Le choix explicite quand le départ et le fichier retrouvé ont deux notes **différentes**.
+public enum RelocationRatingChoice: String, Sendable, Equatable {
+    case departure
+    case candidate
+}
+
 /// Le choix explicite de l'utilisateur quand le départ et le fichier retrouvé ont deux décisions
 /// **différentes**. Rien n'est jamais choisi à sa place.
 public enum RelocationDecisionChoice: String, Sendable, Equatable {
@@ -151,6 +157,17 @@ public struct RelocationCarry: Codable, Equatable, Sendable {
         }
     }
 
+    /// Note déplacée. Les champs sont optionnels dans le relevé : une preuve ancienne, sans note, se lit encore.
+    public struct Rating: Codable, Equatable, Sendable {
+        public var stars: Int
+        public var updatedAt: Double
+
+        public init(stars: Int, updatedAt: Double) {
+            self.stars = stars
+            self.updatedAt = updatedAt
+        }
+    }
+
     /// Ancienne photo du fichier retrouvé (son identifiant disparaît à la confirmation).
     public var candidateID: Int64
     /// `"departure"` ou `"candidate"` quand les deux décisions différaient, sinon absent.
@@ -169,11 +186,21 @@ public struct RelocationCarry: Codable, Equatable, Sendable {
     public var droppedMembers: [Member]
     /// Collections de la photo après la confirmation (pour détecter un changement ultérieur).
     public var finalMembers: [Int64]
+    /// `"departure"` ou `"candidate"` quand les deux notes différaient. Absent des preuves anciennes.
+    public var ratingChoice: String?
+    /// Note de la photo après la confirmation. Absente : « Sans note ».
+    public var finalRating: Rating?
+    /// Vrai si cette note venait du fichier retrouvé. `nil` sur une preuve ancienne : elle n'en avait pas.
+    public var finalRatingFromCandidate: Bool?
+    public var displacedRatingFromDeparture: Rating?
+    public var displacedRatingFromCandidate: Rating?
 
     public init(
         candidateID: Int64, choice: String?, finalDecision: Decision?, finalDecisionFromCandidate: Bool,
         displacedFromDeparture: Decision?, displacedFromCandidate: Decision?,
-        movedMembers: [Member], droppedMembers: [Member], finalMembers: [Int64]
+        movedMembers: [Member], droppedMembers: [Member], finalMembers: [Int64],
+        ratingChoice: String? = nil, finalRating: Rating? = nil, finalRatingFromCandidate: Bool? = nil,
+        displacedRatingFromDeparture: Rating? = nil, displacedRatingFromCandidate: Rating? = nil
     ) {
         self.candidateID = candidateID
         self.choice = choice
@@ -184,5 +211,10 @@ public struct RelocationCarry: Codable, Equatable, Sendable {
         self.movedMembers = movedMembers
         self.droppedMembers = droppedMembers
         self.finalMembers = finalMembers
+        self.ratingChoice = ratingChoice
+        self.finalRating = finalRating
+        self.finalRatingFromCandidate = finalRatingFromCandidate
+        self.displacedRatingFromDeparture = displacedRatingFromDeparture
+        self.displacedRatingFromCandidate = displacedRatingFromCandidate
     }
 }

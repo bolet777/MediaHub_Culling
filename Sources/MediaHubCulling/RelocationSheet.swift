@@ -115,6 +115,7 @@ enum RelocationText {
     static func carries(_ entry: SetAsideEntry) -> String {
         var parts: [String] = []
         if entry.hasDecision { parts.append("1 décision") }
+        if entry.hasRating { parts.append("1 note") }
         if entry.membershipCount > 0 {
             parts.append(entry.membershipCount > 1 ? "\(number(entry.membershipCount)) collections" : "1 collection")
         }
@@ -135,8 +136,10 @@ enum RelocationText {
             return "Vous avez modifié la décision de cette photo depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
         case .membershipAddedSince:
             return "Vous avez ajouté cette photo à une collection depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
+        case .ratingChangedSince:
+            return "Vous avez modifié la note de cette photo depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
         case .dataChangedSince:
-            return "Les décisions ou les collections que ce rapprochement avait réunies ont changé depuis (retrait, ajout ou modification). Pour ne rien écraser ni ressusciter, l'annulation n'est pas appliquée." + tail
+            return "Les décisions, les notes ou les collections que ce rapprochement avait réunies ont changé depuis (retrait, ajout ou modification). Pour ne rien écraser ni ressusciter, l'annulation n'est pas appliquée." + tail
         }
     }
 

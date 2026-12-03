@@ -103,6 +103,7 @@ private struct ComparisonPane: View {
                     onClose: { model.closeComparison() },
                     onToggleActual: { viewer.toggleActual(aim: $0) },
                     onDecision: { model.decide($0) },
+                    onRate: { model.rate($0) },
                     onZoneChange: { viewer.updateZone($0) },
                     isActive: isActive,
                     onCompare: { model.markOrCompare() },

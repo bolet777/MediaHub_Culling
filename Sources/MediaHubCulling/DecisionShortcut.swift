@@ -1,6 +1,19 @@
 import AppKit
 import CullingCore
 
+/// Touche de note. `clear` est « Sans note » : aucune valeur 0 n'est stockée.
+enum RatingKey: Equatable {
+    case set(PhotoRating)
+    case clear
+
+    var stars: PhotoRating? {
+        switch self {
+        case let .set(rating): return rating
+        case .clear: return nil
+        }
+    }
+}
+
 /// Les quatre actions de décision (`contracts/decisions-photo.md`, « Actions »).
 enum DecisionAction: CaseIterable, Hashable {
     case keep, maybe, reject, clear
@@ -76,6 +89,26 @@ enum CompareKey: Equatable {
 /// Pure : la garde ne dépend que des valeurs qu'on lui passe, donc se teste
 /// sans fenêtre ni clavier.
 enum DecisionShortcut {
+    /// Chiffre produit par la touche. `0` efface. `1` à `5` posent. Tout autre
+    /// caractère, y compris `&`, `é` ou `6`, ne note pas. C'est le caractère
+    /// produit, pas la touche physique : Maj est permis pour qu'un clavier
+    /// français puisse produire un chiffre.
+    static func rating(forCharacters characters: String?) -> RatingKey? {
+        guard let characters, characters.count == 1, let digit = characters.first?.wholeNumberValue,
+              (0 ... 5).contains(digit) else { return nil }
+        if digit == 0 { return .clear }
+        return PhotoRating(digit).map { .set($0) }
+    }
+
+    /// Note sous la même garde que les décisions. Commande, Option, Contrôle,
+    /// répétition, feuille, panneau, fenêtre inactive ou champ de saisie ne notent pas.
+    static func rating(
+        characters: String?, modifiers: NSEvent.ModifierFlags, isRepeat: Bool, environment: Environment
+    ) -> RatingKey? {
+        guard isAllowed(modifiers: modifiers, isRepeat: isRepeat, environment: environment) else { return nil }
+        return rating(forCharacters: characters)
+    }
+
     /// Lettre produite par la touche, sans tenir compte de la casse ni de la
     /// disposition du clavier.
     static func action(forCharacters characters: String?) -> DecisionAction? {

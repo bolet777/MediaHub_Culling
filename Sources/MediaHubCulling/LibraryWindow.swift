@@ -496,6 +496,7 @@ struct PhotoArea: View {
                 selection: model.selection,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },
+                onRate: { model.rate($0) },
                 onOpenViewer: { model.openViewer() },
                 onCompare: { model.markOrCompare() },
                 onCancelMark: { model.cancelCompareMark() },
