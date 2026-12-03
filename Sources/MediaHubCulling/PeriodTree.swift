@@ -132,7 +132,7 @@ enum PeriodText {
 
 /// Largeur de la zone du chevron, et cran d'indentation : les mois s'alignent sous le texte de l'année.
 enum PeriodMetrics {
-    static let chevronWidth: CGFloat = 16
+    static let chevronWidth: CGFloat = SidebarMetrics.chevronWidth
     /// Marge à gauche du chevron d'une année.
     static let chevronInset: CGFloat = 10
     /// Où commence la zone du texte d'une année (après son chevron).
@@ -202,13 +202,14 @@ private struct YearRowView: View {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
-                        .frame(width: PeriodMetrics.chevronWidth, height: 24)
+                        .frame(width: PeriodMetrics.chevronWidth, height: SidebarMetrics.yearChevronHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
                 .accessibilityLabel(PeriodText.yearChevronLabel(year: node.year, expanded: expanded))
                 .help(PeriodText.yearChevronLabel(year: node.year, expanded: expanded))
+                .background(LayoutMarker(name: "sidebar-year-chevron", label: PeriodText.yearText(node.year)))
                 .padding(.leading, PeriodMetrics.chevronInset)
 
                 PeriodRowButton(
@@ -280,25 +281,22 @@ private struct PeriodRowButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: SidebarMetrics.iconGap) {
                 Text(title)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .background(LayoutMarker(name: "sidebar-name", label: title))
                 Spacer(minLength: 4)
-                Text(PeriodText.count(count, provisional: provisional))
-                    .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    // Le titre se tronque (au milieu) avant que le nombre ne soit coupé ou poussé hors de la barre.
-                    .layoutPriority(1)
+                SidebarCount(text: PeriodText.count(count, provisional: provisional))
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, SidebarMetrics.rowTrailing)
             .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Theme.selectedRow : Color.clear))
             .contentShape(Rectangle())
+            .background(LayoutMarker(name: "sidebar-period-row", label: title, value: selected ? "selected" : ""))
         }
         .buttonStyle(.plain)
         .focusable(false)

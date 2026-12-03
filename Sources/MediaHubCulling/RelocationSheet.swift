@@ -260,24 +260,16 @@ struct RelocationSidebarRow: View {
         if !model.relocationOverview.isEmpty || model.relocationProposalTotal > 0 {
             let overview = model.relocationOverview
             Button { model.showRelocations() } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "arrow.triangle.swap")
-                        .font(.system(size: 13))
-                        .frame(width: 18)
-                        .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: SidebarMetrics.iconGap) {
+                    SidebarIcon(systemName: "arrow.triangle.swap")
                     Text(RelocationText.sectionTitle)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(RelocationText.sidebarCount(overview))
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.textSecondary)
+                    SidebarCount(text: RelocationText.sidebarCount(overview))
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .contentShape(Rectangle())
+                .sidebarRowSurface(selected: false)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(

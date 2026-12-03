@@ -5,7 +5,9 @@ import SwiftUI
 /// testables sans fenêtre.
 enum ManualCollectionText {
     static let sectionTitle = "COLLECTIONS"
-    static let emptyHelp = "Aucune collection. Sélectionnez une photo, puis « Ajouter à une collection… », ou créez-en une avec +."
+    /// Section vide, une fois la liste connue. L'aide à la création est l'infobulle du bouton « + ».
+    static let emptyState = "Aucune collection"
+    static let createHelp = "Sélectionnez une photo, puis « Ajouter à une collection… », ou créez-en une avec +."
     static let newCollectionAccessibility = "Nouvelle collection"
     static let createTitle = "Nouvelle collection"
 
@@ -100,35 +102,17 @@ struct ManualCollectionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Text(ManualCollectionText.sectionTitle)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(Theme.textTertiary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                Button { model.beginCreatingManualCollection(addingSelectedPhoto: false) } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.peach)
-                        .frame(width: 22, height: 20)
-                        .contentShape(Rectangle())
+            SidebarSectionHeader(title: ManualCollectionText.sectionTitle) {
+                SidebarPlusButton(
+                    help: ManualCollectionText.createHelp,
+                    label: ManualCollectionText.newCollectionAccessibility
+                ) {
+                    model.beginCreatingManualCollection(addingSelectedPhoto: false)
                 }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .help(ManualCollectionText.newCollectionAccessibility)
-                .accessibilityLabel(ManualCollectionText.newCollectionAccessibility)
             }
-            .padding(.horizontal, 8)
-            .padding(.top, 16)
-            .padding(.bottom, 4)
 
             if model.manualCollections.isEmpty {
-                Text(ManualCollectionText.emptyHelp)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                SidebarEmptyLine(text: ManualCollectionText.emptyState, marker: "sidebar-empty-manual")
             } else {
                 ForEach(model.manualCollections) { summary in
                     ManualCollectionRowView(
@@ -152,17 +136,14 @@ struct ManualCollectionRowView: View {
     let delete: () -> Void
 
     private var content: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "rectangle.stack")
-                .font(.system(size: 12))
-                .frame(width: 18)
-                .foregroundStyle(Theme.textSecondary)
-                .accessibilityHidden(true)
+        HStack(spacing: SidebarMetrics.iconGap) {
+            SidebarIcon(systemName: SidebarSymbol.collection)
             Text(summary.collection.name)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .background(LayoutMarker(name: "sidebar-name", label: summary.collection.name))
             Spacer(minLength: 4)
             if summary.missingCount > 0 {
                 // Jamais la couleur seule : une icône, annoncée « n photos introuvables ».
@@ -171,16 +152,12 @@ struct ManualCollectionRowView: View {
                     .foregroundStyle(Theme.peach)
                     .help(ManualCollectionText.missingCount(summary.missingCount))
             }
-            Text(ManualCollectionText.count(summary))
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
+            SidebarCount(text: ManualCollectionText.count(summary))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 7).fill(isActive ? Theme.selectedRow : Color.clear))
-        .contentShape(Rectangle())
+        .sidebarRowSurface(selected: isActive)
+        .background(LayoutMarker(
+            name: "sidebar-manual-row", label: summary.collection.name, value: isActive ? "selected" : ""
+        ))
     }
 
     var body: some View {

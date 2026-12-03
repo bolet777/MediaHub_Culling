@@ -6,7 +6,9 @@ import SwiftUI
 /// Purs, donc testables sans fenêtre.
 enum CollectionText {
     static let sectionTitle = "COLLECTIONS INTELLIGENTES"
-    static let emptyHelp = "Aucune collection. Filtrez par mot-clé, puis choisissez « Enregistrer comme collection… »."
+    /// Section vide, une fois la liste connue. L'aide à la création est l'infobulle du bouton « + ».
+    static let emptyState = "Aucune collection intelligente"
+    static let createHelp = "Filtrez par mot-clé, puis choisissez « Enregistrer comme collection… ». Le filtre actif est la règle de la collection."
     static let unrecognizedRule = "Règle non reconnue"
     static let save = "Enregistrer comme collection…"
     static let leave = "Quitter la collection"
@@ -90,21 +92,10 @@ struct CollectionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(CollectionText.sectionTitle)
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.textTertiary)
-                .padding(.horizontal, 8)
-                .padding(.top, 16)
-                .padding(.bottom, 4)
-                .accessibilityAddTraits(.isHeader)
+            SidebarSectionHeader(title: CollectionText.sectionTitle) { EmptyView() }
 
             if model.collections.isEmpty {
-                Text(CollectionText.emptyHelp)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                SidebarEmptyLine(text: CollectionText.emptyState, marker: "sidebar-empty-smart")
             } else {
                 ForEach(model.collections) { summary in
                     CollectionRowView(
@@ -132,18 +123,15 @@ struct CollectionRowView: View {
     private var isRecognized: Bool { summary.photoCount != nil }
 
     private var content: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sparkles.rectangle.stack")
-                .font(.system(size: 12))
-                .frame(width: 18)
-                .foregroundStyle(isRecognized ? Theme.textSecondary : Theme.peach)
-                .accessibilityHidden(true)
+        HStack(alignment: .center, spacing: SidebarMetrics.iconGap) {
+            SmartCollectionIcon(tint: isRecognized ? Theme.textSecondary : Theme.peach)
             VStack(alignment: .leading, spacing: 1) {
                 Text(summary.collection.name)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .background(LayoutMarker(name: "sidebar-name", label: summary.collection.name))
                 Text(CollectionText.ruleLine(summary.collection.rule))
                     .font(.system(size: 11))
                     .foregroundStyle(isRecognized ? Theme.textTertiary : Theme.peach)
@@ -152,17 +140,13 @@ struct CollectionRowView: View {
             }
             Spacer(minLength: 4)
             if let count = CollectionText.count(summary.photoCount, provisional: provisional) {
-                Text(count)
-                    .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+                SidebarCount(text: count)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 7).fill(isActive ? Theme.selectedRow : Color.clear))
-        .contentShape(Rectangle())
+        .sidebarRowSurface(selected: isActive)
+        .background(LayoutMarker(
+            name: "sidebar-smart-row", label: summary.collection.name, value: isActive ? "selected" : ""
+        ))
     }
 
     var body: some View {

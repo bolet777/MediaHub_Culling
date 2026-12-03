@@ -169,10 +169,18 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertEqual(PeopleText.unreadLine(1), "1 photo : personnes non lues.")
         XCTAssertEqual(PeopleText.incompleteLine(4), "Lecture des noms de personnes potentiellement incomplète (4 photos).")
         XCTAssertEqual(PeopleText.incompleteLine(1), "Lecture des noms de personnes potentiellement incomplète (1 photo).")
+        XCTAssertEqual(PeopleText.incompleteCompact(4), "Lecture incomplète · 4 photos")
+        XCTAssertEqual(PeopleText.incompleteCompact(1), "Lecture incomplète · 1 photo")
+        XCTAssertTrue(PeopleText.incompleteAccessibility(4).contains(PeopleText.incompleteLine(4)))
+        XCTAssertTrue(PeopleText.incompleteAccessibility(4).contains(PeopleText.incompleteCompact(4)))
+        XCTAssertNotEqual(PeopleText.incompleteCompact(4), PeopleText.incompleteLine(4))
+        XCTAssertNil(PeopleText.emptyLine(
+            provisional: false, limits: PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4)
+        ), "des photos non lues ou incomplètes : on ne dit pas qu'aucune personne a été trouvée")
     }
 
     func testEmptyStatesAreHonest() async throws {
-        // Une bibliothèque lue sans aucun nom : « Aucune personne inscrite dans les fichiers. »
+        // Une bibliothèque lue sans aucun nom : « Aucune personne trouvée ».
         let empty = try TemporaryLibrary(prefix: "culling-people-empty")
         defer { empty.remove() }
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.4), to: "a.jpg", in: empty)
@@ -182,7 +190,8 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.photos.count == 1 && model.activeRun == nil }
         XCTAssertTrue(model.people.isEmpty)
         XCTAssertFalse(model.arePeopleCountsProvisional)
-        XCTAssertEqual(PeopleText.none, "Aucune personne inscrite dans les fichiers.")
+        XCTAssertEqual(PeopleText.none, "Aucune personne trouvée")
+        XCTAssertEqual(PeopleText.emptyLine(provisional: false, limits: .none), PeopleText.none)
         XCTAssertEqual(model.peopleReadLimits, .none)
 
         // Pendant la lecture : « Lecture des fichiers… » et nombres provisoires, jamais « aucune personne ».
@@ -194,6 +203,8 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertTrue(reading.arePeopleCountsProvisional)
         XCTAssertTrue(reading.people.isEmpty)
         XCTAssertEqual(PeopleText.reading, "Lecture des fichiers…")
+        XCTAssertEqual(PeopleText.emptyLine(provisional: true, limits: .none), PeopleText.reading)
+        XCTAssertFalse(PeopleText.reading.localizedCaseInsensitiveContains("aucune personne"))
         await gate.open()
     }
 
@@ -499,7 +510,8 @@ final class PeopleModelTests: XCTestCase {
         var texts: [String] = [
             PeopleText.sectionTitle, PeopleText.sectionHelp, PeopleText.reading, PeopleText.none, PeopleText.leave,
             PeopleText.lessPeople, PeopleText.noPhoto, PeopleText.incomplete, PeopleText.allPeople(12),
-            PeopleText.unreadLine(2), PeopleText.incompleteLine(2), PeopleText.panelTitle,
+            PeopleText.unreadLine(2), PeopleText.incompleteLine(2), PeopleText.incompleteCompact(2),
+            PeopleText.incompleteAccessibility(2), PeopleText.panelTitle,
             PeopleText.unnamedFaces(1), PeopleText.invalidRegions(2), PeopleText.leftAnnouncement(total: 29),
             PeopleText.bar(name: "Camille", shown: 7, total: 29, partial: true),
             PeopleText.barAccessibility(name: "Camille", shown: 7, total: 29, partial: false),

@@ -10,7 +10,8 @@ enum PeopleText {
     static let sectionTitle = "PERSONNES"
     static let sectionHelp = "Noms inscrits dans les fichiers (zones de visage, personnes représentées). Des personnes de même nom y sont réunies. GIF et WebP : seuls les sidecars sont lus."
     static let reading = "Lecture des fichiers…"
-    static let none = "Aucune personne inscrite dans les fichiers."
+    /// Liste vide alors que la lecture est terminée et qu'aucune photo n'est restée non lue ou incomplète.
+    static let none = "Aucune personne trouvée"
     static let leave = "Quitter la personne"
     static let lessPeople = "Moins de personnes"
     static let noPhoto = "Aucune photo de la bibliothèque ne porte plus ce nom."
@@ -22,6 +23,15 @@ enum PeopleText {
     }
 
     static func allPeople(_ count: Int) -> String { "Toutes les personnes (\(number(count)))" }
+
+    /// Ce que la section vide peut affirmer. Pendant la lecture : « Lecture des fichiers… ».
+    /// Liste vide et lecture terminée sans photo non lue ni incomplète : « Aucune personne trouvée ».
+    /// `nil` si des photos restent non lues ou incomplètes : on ne conclut pas à l'absence.
+    static func emptyLine(provisional: Bool, limits: PeopleReadLimits) -> String? {
+        if provisional { return reading }
+        if limits.photosUnread == 0 && limits.photosPotentiallyIncomplete == 0 { return none }
+        return nil
+    }
 
     /// Nombre à droite de la ligne ; « 6… » tant qu'il peut changer.
     static func count(_ count: Int, provisional: Bool) -> String { number(count) + (provisional ? "…" : "") }
@@ -36,6 +46,13 @@ enum PeopleText {
 
     /// « Lecture des noms de personnes potentiellement incomplète (2 photos). »
     static func incompleteLine(_ photos: Int) -> String { "\(incomplete) (\(Format.photoCount(photos)))." }
+
+    /// Forme courte de la limite. Le détail reste `incompleteLine`, au clic et pour VoiceOver.
+    static func incompleteCompact(_ photos: Int) -> String { "Lecture incomplète · \(Format.photoCount(photos))" }
+
+    static func incompleteAccessibility(_ photos: Int) -> String {
+        "Avertissement. \(incompleteCompact(photos)). \(incompleteLine(photos))"
+    }
 
     /// « Personne : Camille · 6 photos sur 24 » (+ mention de lecture en cours).
     static func bar(name: String, shown: Int, total: Int, partial: Bool) -> String {
@@ -127,26 +144,19 @@ enum PeopleText {
 /// renommer, fusionner ni supprimer.
 struct PeopleSection: View {
     @ObservedObject var model: AppModel
+    @State private var showsIncompleteDetail = false
 
     var body: some View {
         let rows = model.visiblePeopleRows
         VStack(alignment: .leading, spacing: 2) {
-            Text(PeopleText.sectionTitle)
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.textTertiary)
-                .padding(.horizontal, 8)
-                .padding(.top, 16)
-                .padding(.bottom, 4)
-                .help(PeopleText.sectionHelp)
-                .accessibilityAddTraits(.isHeader)
+            SidebarSectionHeader(title: PeopleText.sectionTitle, help: PeopleText.sectionHelp) { EmptyView() }
 
             if rows.isEmpty {
-                Text(model.arePeopleCountsProvisional ? PeopleText.reading : PeopleText.none)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                if let line = PeopleText.emptyLine(
+                    provisional: model.arePeopleCountsProvisional, limits: model.peopleReadLimits
+                ) {
+                    SidebarEmptyLine(text: line, marker: "sidebar-empty-people")
+                }
             } else {
                 ForEach(rows) { person in
                     PersonRowView(
@@ -157,45 +167,108 @@ struct PeopleSection: View {
                     )
                 }
                 if model.peopleRows.count > AppModel.collapsedPeopleRowCount {
-                    Button { model.togglePeopleList() } label: {
-                        Text(model.isPeopleListExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleRows.count))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityAddTraits(.isButton)
+                    allPeopleButton
                 }
             }
             if model.peopleReadLimits.photosUnread > 0 {
-                limitLine(PeopleText.unreadLine(model.peopleReadLimits.photosUnread))
+                unreadLine(model.peopleReadLimits.photosUnread)
             }
             if model.peopleReadLimits.photosPotentiallyIncomplete > 0 {
-                limitLine(PeopleText.incompleteLine(model.peopleReadLimits.photosPotentiallyIncomplete))
+                incompleteLine(model.peopleReadLimits.photosPotentiallyIncomplete)
             }
         }
+        .onChange(of: model.selectedLibraryID) { _, _ in showsIncompleteDetail = false }
     }
 
-    /// Une limite de lecture : pictogramme et texte, lisible sans couleur.
-    private func limitLine(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 10))
+    private var allPeopleButton: some View {
+        let title = model.isPeopleListExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleRows.count)
+        return Button { model.togglePeopleList() } label: {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: model.isPeopleListExpanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: SidebarMetrics.chevronWidth, height: SidebarMetrics.chevronWidth)
+                    .accessibilityHidden(true)
+                    .background(LayoutMarker(name: "sidebar-people-chevron"))
+            }
+            .padding(.leading, SidebarMetrics.nameLeading)
+            .padding(.trailing, SidebarMetrics.rowTrailing)
+            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.libraryChevronHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
+        .background(LayoutMarker(name: "sidebar-people-more", label: title))
+    }
+
+    /// Photos non lues : le texte entier reste visible. Ce n'est pas la lecture incomplète.
+    private func unreadLine(_ photos: Int) -> some View {
+        let text = PeopleText.unreadLine(photos)
+        return HStack(spacing: SidebarMetrics.iconGap) {
+            Image(systemName: SidebarSymbol.warning)
+                .font(.system(size: 11))
+                .frame(width: SidebarMetrics.iconColumn, height: SidebarMetrics.iconColumn)
                 .foregroundStyle(Theme.copper)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
+                .lineLimit(2)
+                .truncationMode(.tail)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
+        .padding(.leading, SidebarMetrics.rowLeading)
+        .padding(.trailing, SidebarMetrics.rowTrailing)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Avertissement. \(text)")
+        .background(LayoutMarker(name: "sidebar-unread-warning", label: text))
+    }
+
+    /// Lecture potentiellement incomplète : forme courte, explication entière au clic et à VoiceOver.
+    private func incompleteLine(_ photos: Int) -> some View {
+        let compact = PeopleText.incompleteCompact(photos)
+        let detail = PeopleText.incompleteLine(photos)
+        return Button { showsIncompleteDetail = true } label: {
+            HStack(spacing: SidebarMetrics.iconGap) {
+                Image(systemName: SidebarSymbol.warning)
+                    .font(.system(size: 11))
+                    .frame(width: SidebarMetrics.iconColumn, height: SidebarMetrics.iconColumn)
+                    .foregroundStyle(Theme.copper)
+                    .accessibilityHidden(true)
+                Text(compact)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 4)
+            }
+            .padding(.leading, SidebarMetrics.rowLeading)
+            .padding(.trailing, SidebarMetrics.rowTrailing)
+            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.libraryChevronHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .popover(isPresented: $showsIncompleteDetail, arrowEdge: .leading) {
+            Text(detail)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .frame(width: 260, alignment: .leading)
+                .padding(12)
+                .preferredColorScheme(.dark)
+        }
+        .accessibilityLabel(PeopleText.incompleteAccessibility(photos))
+        .accessibilityHint("Afficher l'explication")
+        .background(LayoutMarker(name: "sidebar-incomplete-warning", label: detail, value: compact))
     }
 }
 
@@ -207,29 +280,22 @@ struct PersonRowView: View {
 
     var body: some View {
         Button(action: select) {
-            HStack(spacing: 8) {
+            HStack(spacing: SidebarMetrics.iconGap) {
                 // Avatar neutre, identique pour tous : on ne montre aucun portrait.
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 15))
-                    .frame(width: 18)
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityHidden(true)
+                SidebarIcon(systemName: SidebarSymbol.person, pointSize: 15)
                 Text(person.displayName)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .background(LayoutMarker(name: "sidebar-name", label: person.displayName))
                 Spacer(minLength: 4)
-                Text(PeopleText.count(person.photoCount, provisional: provisional))
-                    .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+                SidebarCount(text: PeopleText.count(person.photoCount, provisional: provisional))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 7).fill(isActive ? Theme.selectedRow : Color.clear))
-            .contentShape(Rectangle())
+            .sidebarRowSurface(selected: isActive)
+            .background(LayoutMarker(
+                name: "sidebar-person-row", label: person.displayName, value: isActive ? "selected" : ""
+            ))
         }
         .buttonStyle(.plain)
         .focusable(false)

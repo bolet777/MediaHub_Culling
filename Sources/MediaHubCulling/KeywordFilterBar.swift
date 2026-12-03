@@ -121,7 +121,7 @@ struct KeywordFilterBar: View {
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
                 .accessibilityLabel("Enregistrer le filtre \(model.keywordFilter?.displayText ?? "") comme collection intelligente")
-                .help("Enregistrer ce filtre comme collection intelligente de la bibliothèque")
+                .help(CollectionText.createHelp)
             }
             if let manual = model.activeManualCollection, manual.missingCount > 0 {
                 MissingMembersNotice(model: model, summary: manual)

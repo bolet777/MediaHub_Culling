@@ -120,18 +120,13 @@ private struct SidebarView: View {
                     .foregroundStyle(Theme.textTertiary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
-                Button { model.addFolder() } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.peach)
-                        .frame(width: 22, height: 20)
-                        .contentShape(Rectangle())
+                SidebarPlusButton(
+                    help: LibraryText.addFolderHelp,
+                    label: LibraryText.addFolderAccessibility,
+                    isEnabled: model.fatalError == nil
+                ) {
+                    model.addFolder()
                 }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .disabled(model.fatalError != nil)
-                .help(LibraryText.addFolderHelp)
-                .accessibilityLabel(LibraryText.addFolderAccessibility)
             }
             .padding(.horizontal, 18)
             .padding(.top, 14)
@@ -172,8 +167,11 @@ private struct SidebarView: View {
                         }
                     }
                     if model.selectedLibrary != nil, model.fatalError == nil {
+                        SidebarSeparator()
                         ManualCollectionSection(model: model)
+                        SidebarSeparator()
                         CollectionSection(model: model)
+                        SidebarSeparator()
                         PeopleSection(model: model)
                         RelocationSidebarRow(model: model)
                     }
@@ -209,13 +207,14 @@ private struct SidebarRow: View {
                     Image(systemName: tree.collapsed ? "chevron.right" : "chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 16, height: 28)
+                        .frame(width: SidebarMetrics.chevronWidth, height: SidebarMetrics.libraryChevronHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
                 .accessibilityLabel(PeriodText.libraryChevronLabel(collapsed: tree.collapsed))
                 .help(PeriodText.libraryChevronLabel(collapsed: tree.collapsed) + ". " + PeriodText.treeHelp)
+                .background(LayoutMarker(name: "sidebar-library-chevron"))
             }
             row
         }
@@ -227,35 +226,32 @@ private struct SidebarRow: View {
 
     private var row: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13))
-                    .frame(width: 18)
-                    .foregroundStyle(library.state == .online ? Theme.textSecondary : Theme.peach)
+            HStack(spacing: SidebarMetrics.iconGap) {
+                SidebarIcon(
+                    systemName: symbol,
+                    tint: library.state == .online ? Theme.textSecondary : Theme.peach
+                )
                 Text(library.name)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .background(LayoutMarker(name: "sidebar-name", label: library.name))
                 Spacer(minLength: 4)
                 if library.state == .online {
-                    Text(count.formatted(.number.locale(Locale(identifier: "fr_FR"))))
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.textSecondary)
+                    SidebarCount(text: count.formatted(.number.locale(Locale(identifier: "fr_FR"))))
                 } else {
                     Text(library.state == .missing ? "Absente" : "Inaccessible")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.peach)
+                        .lineLimit(1)
+                        .layoutPriority(1)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(isSelected ? Theme.selectedRow : Color.clear)
-            )
-            .contentShape(Rectangle())
+            .sidebarRowSurface(selected: isSelected, leading: tree == nil ? SidebarMetrics.rowLeading : 0)
+            .background(LayoutMarker(
+                name: "sidebar-library-row", label: library.name, value: isSelected ? "selected" : ""
+            ))
         }
         .buttonStyle(.plain)
         .help(library.lastPath)
@@ -267,7 +263,7 @@ private struct SidebarRow: View {
 
     private var symbol: String {
         switch library.state {
-        case .online: return "folder"
+        case .online: return SidebarSymbol.library
         case .missing: return "externaldrive.badge.xmark"
         case .inaccessible: return "lock"
         }
