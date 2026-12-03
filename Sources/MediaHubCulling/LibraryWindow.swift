@@ -33,12 +33,15 @@ struct LibraryWindow: View {
                                 .frame(width: 340)
                                 .background(Theme.panel.ignoresSafeArea(edges: .top))
                         }
+                        // Les boutons de la fenêtre sont au-dessus de la barre latérale.
+                        // Le centre et l'aperçu montent dans cette bande.
                         Rectangle().fill(Theme.separator).frame(height: 1)
                         GroupResultBanner(model: model)
                         DecisionErrorBanner(model: model)
                         KeywordErrorBanner(model: model)
                         ShortcutHint()
                     }
+                    .ignoresSafeArea(edges: .top)
                 } else {
                     MessageView(
                         symbol: "folder", title: "Choisissez une bibliothèque",
@@ -360,7 +363,7 @@ private struct LibraryContent: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 20)
+        .padding(.top, 10)
         .padding(.bottom, 14)
         .background(LayoutMarker(name: "library-header"))
         .accessibilityIdentifier("library-header")

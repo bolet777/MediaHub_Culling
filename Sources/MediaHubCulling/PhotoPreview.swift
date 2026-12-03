@@ -138,7 +138,9 @@ private struct PreviewBody: View {
                 ))
             }
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
