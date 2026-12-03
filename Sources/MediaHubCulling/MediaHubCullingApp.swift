@@ -22,10 +22,13 @@ struct MediaHubCullingApp: App {
             LibraryWindow(model: model)
                 .frame(minWidth: 1020, minHeight: 640)
                 .preferredColorScheme(.dark)
+                // La barre unifiée gardait une bande vide après le retrait du bouton.
+                .toolbar(.hidden, for: .windowToolbar)
+                .background(TitleBarSpace())
                 .task { model.start() }
         }
         .defaultSize(width: 1280, height: 800)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Ajouter un dossier…") { model.addFolder() }
@@ -33,6 +36,38 @@ struct MediaHubCullingApp: App {
                 RefreshMenuItem(model: model)
             }
         }
+    }
+}
+
+/// Le contenu occupe le haut de la fenêtre. Les boutons fermer, réduire
+/// et zoomer restent ; chaque colonne peint son propre fond derrière eux.
+private struct TitleBarSpace: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { TitleBarSpaceView() }
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
+private final class TitleBarSpaceView: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        collapseEmptyToolbar()
+    }
+
+    override func layout() {
+        super.layout()
+        collapseEmptyToolbar()
+    }
+
+    private func collapseEmptyToolbar() {
+        guard let window else { return }
+        let alreadyCollapsed = window.titlebarAppearsTransparent
+            && window.titleVisibility == .hidden
+            && window.styleMask.contains(.fullSizeContentView)
+            && window.toolbar == nil
+        if alreadyCollapsed { return }
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.styleMask.insert(.fullSizeContentView)
+        window.toolbar = nil
     }
 }
 
@@ -174,6 +209,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var collectionDraft: CollectionDraft?
     /// Suppression en attente de confirmation, `nil` sinon. Rien n'est supprimé avant.
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
+    /// Retrait d'une bibliothèque en attente de confirmation, `nil` sinon. Rien n'est masqué avant.
+    @Published private(set) var pendingLibraryWithdrawal: Bibliotheque?
     /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
     @Published private(set) var keywordSearchText = ""
     /// Personnes de la bibliothèque affichée (slice 006) : une ligne par nom inscrit dans les fichiers,
@@ -446,7 +483,7 @@ final class AppModel: ObservableObject {
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     func requestGridFocus() {
         guard !isKeywordListOpen, collectionDraft == nil, pendingCollectionDeletion == nil,
-              pendingMissingForgetID == nil else { return }
+              pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil else { return }
         gridFocusToken &+= 1
     }
 
@@ -556,7 +593,10 @@ final class AppModel: ObservableObject {
             }.value
             sessions[added.0.id]?.stop()
             sessions[added.0.id] = added.1
+            if let listed = try? catalog?.libraries() { libraries = listed }
             select(libraryID: added.0.id, restart: true)
+        } catch CatalogError.withdrawnOnDifferentVolume {
+            notice = LibraryText.volumeRefusal
         } catch {
             notice = "Le dossier n'a pas pu être ajouté : \(error.localizedDescription)"
         }
@@ -1352,6 +1392,119 @@ final class AppModel: ObservableObject {
     func leaveCollection() {
         guard activeCollectionID != nil || activePerson != nil || activePeriod != nil else { return }
         clearKeywordFilter()
+    }
+
+    // MARK: - Retrait d'une bibliothèque
+
+    /// Demande le retrait : une confirmation s'affiche, la liste ne change pas avant.
+    func requestLibraryWithdrawal(id: Int64) {
+        guard fatalError == nil, let library = libraries.first(where: { $0.id == id }) else { return }
+        pendingLibraryWithdrawal = library
+    }
+
+    func cancelLibraryWithdrawal() {
+        guard pendingLibraryWithdrawal != nil else { return }
+        pendingLibraryWithdrawal = nil
+        requestGridFocus()
+    }
+
+    /// Masque la bibliothèque confirmée. Les fichiers du disque, les décisions et les
+    /// collections restent. Si elle était affichée, ses tâches s'arrêtent et une autre
+    /// bibliothèque de la liste s'affiche, ou l'état vide.
+    func confirmLibraryWithdrawal() {
+        guard let catalog, let library = pendingLibraryWithdrawal else { return }
+        let removedID = library.id
+        let previous = libraries
+        pendingLibraryWithdrawal = nil
+        do {
+            try catalog.withdrawLibrary(id: removedID)
+        } catch CatalogError.libraryNotFound {
+            // Déjà absente : le résultat voulu est atteint.
+        } catch {
+            notice = "La bibliothèque « \(library.name) » n'a pas pu être retirée : \(error.localizedDescription) Elle reste dans la liste."
+            requestGridFocus()
+            return
+        }
+        sessions[removedID]?.stop()
+        sessions[removedID] = nil
+        libraries = (try? catalog.libraries()) ?? previous.filter { $0.id != removedID }
+        guard selectedLibraryID == removedID else {
+            requestGridFocus()
+            return
+        }
+        closeViewer()
+        closeComparison()
+        if let next = Self.libraryToShow(afterRemoving: removedID, from: previous, now: libraries) {
+            select(libraryID: next.id)
+        } else {
+            clearDisplayedLibrary()
+        }
+    }
+
+    /// Voisine dans la liste : celle d'en dessous, sinon celle d'au-dessus.
+    private static func libraryToShow(
+        afterRemoving id: Int64, from old: [Bibliotheque], now: [Bibliotheque]
+    ) -> Bibliotheque? {
+        guard let index = old.firstIndex(where: { $0.id == id }) else { return now.first }
+        let visible = Set(now.map(\.id))
+        if let below = old.dropFirst(index + 1).first(where: { visible.contains($0.id) }) {
+            return now.first { $0.id == below.id }
+        }
+        if let above = old.prefix(index).last(where: { visible.contains($0.id) }) {
+            return now.first { $0.id == above.id }
+        }
+        return now.first
+    }
+
+    /// Plus aucune bibliothèque affichée : les tâches de la précédente sont annulées,
+    /// et un résultat tardif ne peut plus s'appliquer.
+    private func clearDisplayedLibrary() {
+        closeViewer()
+        closeComparison()
+        relocationProposalTask?.cancel()
+        relocationProposalTask = nil
+        relocationSubscription = nil
+        scope?.cancelAll()
+        scope = nil
+        activeRun = nil
+        refreshReport = nil
+        discovery = .idle
+        keywordIndexing = .idle
+        keywordError = nil
+        keywordFreshness = .current
+        photoSubscription = nil
+        decisionSubscription = nil
+        technicalSubscription = nil
+        abandonTechnicalReading()
+        decisionError = nil
+        pendingViewChange = true
+        groupResult = nil
+        expireGroupUndo()
+        limitsSubscription = nil
+        expandedYears = []
+        isPeriodTreeCollapsed = false
+        relocationNotice = nil
+        relocationOverview = .empty
+        isRelocationSheetPresented = false
+        relocationUndoRefusal = nil
+        pendingRelocationUndoID = nil
+        relocationProposals = []
+        relocationProposalTotal = 0
+        relocationProposedIDs = []
+        relocationDraft = nil
+        relocationSearch = nil
+        resetRelocationPaging()
+        compareMark = nil
+        selectedPhotoID = nil
+        photos = []
+        periodIndex = .empty
+        displayedPhotos = []
+        photosLoaded = false
+        decisions = [:]
+        technicalReadings = [:]
+        selectedLibraryID = nil
+        resetKeywordFilterState()
+        requestGridFocus()
     }
 
     /// Demande la suppression : une confirmation s'affiche, rien n'est supprimé avant.

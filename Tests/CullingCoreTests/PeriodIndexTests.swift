@@ -229,8 +229,8 @@ final class PeriodIndexTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
-        XCTAssertEqual(identifiers.count, 8, "v1 à v7, puis v8 (013) ; la période n'ajoute rien : \(identifiers)")
-        XCTAssertEqual(identifiers.last, "v8-technical")
+        XCTAssertEqual(identifiers.count, 9, "v1 à v8, puis v9 (bibliothèque masquée) ; la période n'ajoute rien : \(identifiers)")
+        XCTAssertEqual(identifiers.last, "v9-src-root-hidden")
         XCTAssertEqual(identifiers[5], "v6-src-person")
         XCTAssertEqual(identifiers.first?.hasPrefix("v1"), true)
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)

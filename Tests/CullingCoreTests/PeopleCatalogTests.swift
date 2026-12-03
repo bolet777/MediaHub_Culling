@@ -55,7 +55,7 @@ final class PeopleCatalogTests: XCTestCase {
         XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag", "src_sidecar", "cull_collection", "cull_member"]), before)
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
         XCTAssertTrue(identifiers.contains("v6-src-person"), "la migration rejouée est de nouveau enregistrée")
-        XCTAssertEqual(identifiers.last, "v8-technical", "v8 est la 013 : v6 n'est plus la dernière")
+        XCTAssertEqual(identifiers.last, "v9-src-root-hidden", "v9 masque une bibliothèque : v6 n'est plus la dernière")
         _ = try store.reopen()
         _ = try store.reopen()
         XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root"]), try dump(["cull_decision", "src_asset", "src_root"]))

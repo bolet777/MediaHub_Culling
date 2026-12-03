@@ -23,6 +23,10 @@ public enum CatalogError: Error, Equatable {
     case emptyPath
     case unsupportedExtension(String)
     case invalidRelativePath(String)
+    case libraryNotFound
+    /// Chemin d'une bibliothèque retirée, mais les deux volumes sont connus et différents.
+    /// Rien n'est écrit : la ligne masquée n'est pas une restauration.
+    case withdrawnOnDifferentVolume
 }
 
 /// Catalogue SQLite privé de Culling (WAL), seul propriétaire de ses données.
@@ -133,15 +137,24 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v8-technical") { db in
             try Self.createTechnicalTable(in: db)
         }
+        // Pas une nouvelle table : une bibliothèque retirée de la liste reste la même ligne.
+        migrator.registerMigration("v9-src-root-hidden") { db in
+            try db.execute(sql: """
+                ALTER TABLE src_root ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0
+                    CHECK (hidden IN (0, 1));
+                """)
+        }
         return migrator
     }
 
     // MARK: - Bibliothèques
 
+    /// Bibliothèques encore dans la liste. Une bibliothèque retirée (`hidden`) n'y est pas.
     public func libraries() throws -> [Bibliotheque] {
         try pool.read { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM src_root ORDER BY name COLLATE NOCASE, id")
-                .map(Self.library(from:))
+            try Row.fetchAll(
+                db, sql: "SELECT * FROM src_root WHERE hidden = 0 ORDER BY name COLLATE NOCASE, id"
+            ).map(Self.library(from:))
         }
     }
 
@@ -160,9 +173,12 @@ public final class Catalog: @unchecked Sendable {
         }
     }
 
-    /// Ajoute une bibliothèque. Un second ajout du même `lastPath` met à jour
-    /// la ligne existante (nom, signet, volume), la remet `online`, et conserve
-    /// son identifiant et ses photos.
+    /// Ajoute une bibliothèque, ou retrouve la ligne du même chemin canonique.
+    ///
+    /// Une ligne visible est mise à jour (nom, signet, volume), remise `online`,
+    /// et garde son identifiant et ses photos. Une ligne retirée de la liste est
+    /// démasquée dans le même cas, sauf si les deux volumes sont connus et
+    /// différents : alors rien n'est écrit (`withdrawnOnDifferentVolume`).
     @discardableResult
     public func addOrUpdateLibrary(
         path: String, name: String, bookmark: Data, volumeUUID: String?
@@ -172,14 +188,33 @@ public final class Catalog: @unchecked Sendable {
         guard !name.isEmpty else { throw CatalogError.emptyName }
         guard !bookmark.isEmpty else { throw CatalogError.emptyBookmark }
         return try pool.write { db in
+            let existing = try Row.fetchOne(
+                db, sql: "SELECT hidden, volume_uuid FROM src_root WHERE last_path = ?", arguments: [lastPath]
+            )
+            let storedHidden: Bool? = existing.map { row in
+                let flag: Int64 = row["hidden"]
+                return flag != 0
+            }
+            let storedVolume: String? = existing?["volume_uuid"]
+            let decision = LibraryAdditionRules.decide(
+                storedHidden: storedHidden, storedVolume: storedVolume, incomingVolume: volumeUUID
+            )
+            let volumeToStore: String?
+            switch decision {
+            case .refuseDifferentVolume:
+                throw CatalogError.withdrawnOnDifferentVolume
+            case let .insert(volume), let .update(volume), let .unhide(volume):
+                volumeToStore = volume
+            }
             try db.execute(sql: """
-                INSERT INTO src_root (kind, name, bookmark, volume_uuid, last_path, state)
-                VALUES ('folder', ?, ?, ?, ?, 'online')
+                INSERT INTO src_root (kind, name, bookmark, volume_uuid, last_path, state, hidden)
+                VALUES ('folder', ?, ?, ?, ?, 'online', 0)
                 ON CONFLICT(last_path) DO UPDATE SET
                     name = excluded.name,
                     bookmark = excluded.bookmark,
-                    volume_uuid = excluded.volume_uuid
-                """, arguments: [PathNormalization.nfc(name), bookmark, volumeUUID, lastPath])
+                    volume_uuid = excluded.volume_uuid,
+                    hidden = 0
+                """, arguments: [PathNormalization.nfc(name), bookmark, volumeToStore, lastPath])
             let row = try Row.fetchOne(
                 db, sql: "SELECT * FROM src_root WHERE last_path = ?", arguments: [lastPath]
             )!
@@ -188,6 +223,18 @@ public final class Catalog: @unchecked Sendable {
             return try Row.fetchOne(
                 db, sql: "SELECT * FROM src_root WHERE id = ?", arguments: [library.id]
             ).map(Self.library(from:))!
+        }
+    }
+
+    /// Retire la bibliothèque de la liste. Aucune photo, décision, collection ni
+    /// fichier n'est supprimé. La même ligne peut réapparaître si un ajout
+    /// ultérieur la retrouve (`LibraryAdditionRules`).
+    public func withdrawLibrary(id: Int64) throws {
+        try pool.write { db in
+            guard try Int.fetchOne(
+                db, sql: "SELECT 1 FROM src_root WHERE id = ?", arguments: [id]
+            ) != nil else { throw CatalogError.libraryNotFound }
+            try db.execute(sql: "UPDATE src_root SET hidden = 1 WHERE id = ?", arguments: [id])
         }
     }
 
@@ -425,8 +472,9 @@ public final class Catalog: @unchecked Sendable {
         onChange: @escaping @MainActor ([Bibliotheque]) -> Void
     ) -> CatalogSubscription {
         let observation = ValueObservation.tracking { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM src_root ORDER BY name COLLATE NOCASE, id")
-                .map(Self.library(from:))
+            try Row.fetchAll(
+                db, sql: "SELECT * FROM src_root WHERE hidden = 0 ORDER BY name COLLATE NOCASE, id"
+            ).map(Self.library(from:))
         }
         let cancellable = observation.start(
             in: pool, scheduling: .async(onQueue: .main),
@@ -494,14 +542,16 @@ public final class Catalog: @unchecked Sendable {
     // MARK: - Lignes
 
     private static func library(from row: Row) -> Bibliotheque {
-        Bibliotheque(
+        let hiddenFlag: Int64 = row["hidden"]
+        return Bibliotheque(
             id: row["id"],
             kind: LibraryKind(rawValue: row["kind"]) ?? .folder,
             name: row["name"],
             bookmark: row["bookmark"],
             volumeUUID: row["volume_uuid"],
             lastPath: row["last_path"],
-            state: LibraryState(rawValue: row["state"]) ?? .inaccessible
+            state: LibraryState(rawValue: row["state"]) ?? .inaccessible,
+            hidden: hiddenFlag != 0
         )
     }
 

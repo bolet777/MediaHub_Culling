@@ -31,7 +31,7 @@ struct LibraryWindow: View {
                             Rectangle().fill(Theme.separator).frame(width: 1)
                             PhotoPreview(model: model, library: library)
                                 .frame(width: 340)
-                                .background(Theme.panel)
+                                .background(Theme.panel.ignoresSafeArea(edges: .top))
                         }
                         Rectangle().fill(Theme.separator).frame(height: 1)
                         GroupResultBanner(model: model)
@@ -47,23 +47,8 @@ struct LibraryWindow: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background)
+            .background(Theme.background.ignoresSafeArea(edges: .top))
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    model.addFolder()
-                } label: {
-                    Label("Ajouter un dossier", systemImage: "plus")
-                        .labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(PeachButtonStyle())
-                .disabled(model.fatalError != nil)
-                .help("Choisir un dossier de photos à ajouter (⌘O)")
-            }
-        }
-        .toolbarBackground(Theme.toolbar, for: .windowToolbar)
-        .toolbarBackground(.visible, for: .windowToolbar)
         .modifier(CollectionDialogs(model: model))
         .sheet(
             isPresented: Binding(
@@ -81,7 +66,41 @@ struct LibraryWindow: View {
         } message: {
             Text(model.notice ?? "")
         }
+        .background(
+            Color.clear.confirmationDialog(
+                LibraryText.withdrawalTitle(model.pendingLibraryWithdrawal?.name ?? ""),
+                isPresented: Binding(
+                    get: { model.pendingLibraryWithdrawal != nil },
+                    set: { if !$0 { model.cancelLibraryWithdrawal() } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button(LibraryText.withdraw, role: .destructive) { model.confirmLibraryWithdrawal() }
+                Button(LibraryText.cancel, role: .cancel) { model.cancelLibraryWithdrawal() }
+            } message: {
+                Text(LibraryText.withdrawalMessage)
+            }
+        )
     }
+}
+
+// MARK: - Textes
+
+enum LibraryText {
+    static let sectionTitle = "BIBLIOTHÈQUES"
+    static let addFolderAccessibility = "Ajouter un dossier"
+    static let addFolderHelp = "Choisir un dossier de photos à ajouter"
+    static let withdrawMenu = "Retirer de Culling…"
+    static let withdraw = "Retirer"
+    static let cancel = "Annuler"
+
+    static func withdrawalTitle(_ name: String) -> String { "Retirer « \(name) » de Culling ?" }
+
+    /// Fichiers intacts, données de Culling conservées. Ne promet pas qu'un chemin
+    /// suffirait à retrouver la bibliothèque : le volume peut contredire le chemin.
+    static let withdrawalMessage = "Les fichiers du disque ne seront ni supprimés ni déplacés. La bibliothèque disparaît de la liste. Ses décisions et ses collections restent dans le catalogue."
+
+    static let volumeRefusal = "Ce dossier n'a pas été ajouté. Une bibliothèque retirée a déjà ce chemin, mais le volume n'est pas le même : elle reste masquée. Rien n'a été modifié."
 }
 
 // MARK: - Barre latérale
@@ -91,13 +110,29 @@ private struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("BIBLIOTHÈQUES")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.textTertiary)
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
-                .padding(.bottom, 6)
+            HStack(spacing: 4) {
+                Text(LibraryText.sectionTitle)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                Button { model.addFolder() } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.peach)
+                        .frame(width: 22, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .disabled(model.fatalError != nil)
+                .help(LibraryText.addFolderHelp)
+                .accessibilityLabel(LibraryText.addFolderAccessibility)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
 
             ScrollView {
                 VStack(spacing: 2) {
@@ -126,6 +161,8 @@ private struct SidebarView: View {
                             } else {
                                 model.select(libraryID: library.id)
                             }
+                        } withdraw: {
+                            model.requestLibraryWithdrawal(id: library.id)
                         }
                         if showsTree, !model.isPeriodTreeCollapsed {
                             PeriodTreeView(model: model, fromCatalog: library.state != .online)
@@ -140,26 +177,6 @@ private struct SidebarView: View {
                 }
                 .padding(.horizontal, 10)
             }
-
-            Spacer(minLength: 0)
-            Rectangle().fill(Theme.separator).frame(height: 1)
-            Button {
-                model.addFolder()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .foregroundStyle(Theme.peach)
-                    Text("Ajouter un dossier")
-                        .foregroundStyle(Theme.textPrimary.opacity(0.9))
-                    Spacer()
-                }
-                .font(.system(size: 13))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.fatalError != nil)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
@@ -174,6 +191,7 @@ private struct SidebarRow: View {
     /// distincte du texte. `nil` : pas d'arbre, la ligne est celle d'avant.
     var tree: Tree?
     let action: () -> Void
+    let withdraw: () -> Void
 
     struct Tree {
         let collapsed: Bool
@@ -198,6 +216,10 @@ private struct SidebarRow: View {
             }
             row
         }
+        .contextMenu {
+            Button(LibraryText.withdrawMenu, action: withdraw)
+        }
+        .accessibilityAction(named: LibraryText.withdrawMenu, withdraw)
     }
 
     private var row: some View {

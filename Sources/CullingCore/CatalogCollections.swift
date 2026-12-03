@@ -10,9 +10,9 @@ extension Catalog {
     // MARK: - Migration v4
 
     static func createCollectionTable(in db: Database) throws {
-        // `library_id` désigne `src_root.id` SANS clé étrangère, comme `cull_decision.asset_id` :
-        // une bibliothèque ne peut pas être retirée aujourd'hui, et le sort des collections à ce
-        // retrait se décidera avec cette fonction, jamais par une cascade silencieuse.
+        // `library_id` désigne `src_root.id` SANS clé étrangère, comme `cull_decision.asset_id`.
+        // Retirer une bibliothèque de la liste masque sa ligne : les collections restent.
+        // Une cascade les détruirait.
         // `kind = 'manual'` était réservé en 004 (SQLite ne sait pas élargir un `CHECK`
         // sans reconstruire la table) ; la slice 005 l'écrit (`CatalogMembers.swift`).
         try db.execute(sql: """

@@ -33,6 +33,8 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `CullingMediaTests/PreviewImageTests.swift` | aperçu et nom de fichier, vingt demandes successives, annulation de la demande précédente |
 | `CullingMediaTests/ThumbnailLoaderTests.swift` | vignette réduite, cache disque dans le dossier de cache, rien à côté des photos |
 | `CullingCoreTests/LibraryIdentityTests.swift` | un même dossier ajouté deux fois reste une bibliothèque (chemins équivalents, NFC) |
+| `CullingCoreTests/LibraryWithdrawalTests.swift` | retrait : la ligne est masquée, décisions et collections restent, le même chemin canonique retrouve la ligne, un volume connu différent n'écrit rien. Dossier temporaire, aucun fichier supprimé |
+| `MediaHubCullingTests/LibraryWithdrawalModelTests.swift` | confirmation, bibliothèque affichée (voisine ou état vide), lecture tardive ignorée, collection affichée supprimée sans toucher aux photos ni aux décisions. JPEG synthétiques, catalogue temporaire |
 | `CullingCoreTests/RelaunchTests.swift` | fermeture et réouverture du catalogue, signet conservé, seules `src_root`, `src_asset`, `cull_decision`, (slice 004) `cull_collection` et (slice 003) `src_meta`, `src_sidecar`, `src_keyword`, `src_tag` existent |
 | `CullingCoreTests/AvailabilityTests.swift` | transitions `online`, `missing`, `inaccessible` (double et signets réels), photos conservées |
 | `MediaHubCullingTests/GridKeyboardTests.swift` | grille dans une fenêtre hors écran : focus à l'ouverture, après un jeton de focus, après un clic, après changement de bibliothèque ; flèches publiées sans délai ; vingt sélections successives sans annulation par une mise à jour du modèle ; arrivée de photos pendant la découverte |

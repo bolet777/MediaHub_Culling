@@ -26,6 +26,8 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
     /// Dernier chemin résolu, forme NFC. Identité de la bibliothèque.
     public var lastPath: String
     public var state: LibraryState
+    /// Retirée de la liste. La ligne, les photos, les décisions et les collections restent.
+    public var hidden: Bool
 
     public init(
         id: Int64,
@@ -34,7 +36,8 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         bookmark: Data,
         volumeUUID: String?,
         lastPath: String,
-        state: LibraryState
+        state: LibraryState,
+        hidden: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -43,6 +46,35 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         self.volumeUUID = volumeUUID
         self.lastPath = lastPath
         self.state = state
+        self.hidden = hidden
+    }
+}
+
+/// Ce que devient un dossier choisi quand une ligne existe déjà.
+///
+/// L'identité d'une bibliothèque, dans ce catalogue, est son chemin canonique
+/// (`last_path`, forme NFC) : un second ajout du même chemin retrouve la même
+/// ligne. Le volume n'est pas cette identité. Il sert seulement à ne pas
+/// démasquer une bibliothèque retirée quand les deux volumes sont connus et
+/// différents — un autre disque au même chemin (slice 008). Un volume absent
+/// d'un côté ne prouve rien : ni que c'est le même dossier, ni que c'est un autre.
+public enum LibraryAddition: Equatable, Sendable {
+    case insert(volumeUUID: String?)
+    case update(volumeUUID: String?)
+    case unhide(volumeUUID: String?)
+    case refuseDifferentVolume
+}
+
+public enum LibraryAdditionRules {
+    public static func decide(
+        storedHidden: Bool?, storedVolume: String?, incomingVolume: String?
+    ) -> LibraryAddition {
+        guard let storedHidden else { return .insert(volumeUUID: incomingVolume) }
+        if !storedHidden { return .update(volumeUUID: incomingVolume) }
+        if let storedVolume, let incomingVolume, storedVolume != incomingVolume {
+            return .refuseDifferentVolume
+        }
+        return .unhide(volumeUUID: incomingVolume ?? storedVolume)
     }
 }
 

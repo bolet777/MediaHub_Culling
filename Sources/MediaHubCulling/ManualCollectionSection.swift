@@ -190,13 +190,13 @@ struct ManualCollectionRowView: View {
             .help(summary.collection.name)
             .contextMenu {
                 Button("Renommer…", action: rename)
-                Button("Supprimer…", role: .destructive, action: delete)
+                Button(CollectionText.deleteMenu, role: .destructive, action: delete)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ManualCollectionText.rowLabel(summary))
             .accessibilityAddTraits(isActive ? [.isSelected, .isButton] : [.isButton])
             .accessibilityAction(named: "Renommer…", rename)
-            .accessibilityAction(named: "Supprimer…", delete)
+            .accessibilityAction(named: CollectionText.deleteMenu, delete)
     }
 }
 

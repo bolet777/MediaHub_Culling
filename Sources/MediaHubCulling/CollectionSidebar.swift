@@ -36,6 +36,7 @@ enum CollectionText {
 
     static func deletionTitle(_ name: String) -> String { "Supprimer la collection « \(name) » ?" }
     static let deletionMessage = "Les photos, leurs décisions et leurs mots-clés ne sont pas touchés."
+    static let deleteMenu = "Supprimer la collection…"
     static let delete = "Supprimer"
 
     private static func number(_ value: Int) -> String {
@@ -81,8 +82,7 @@ enum CollectionText {
 // MARK: - Barre latérale
 
 /// Section « Collections intelligentes » de la bibliothèque affichée. Elle vit dans la
-/// zone qui défile avec la liste des bibliothèques : le bouton « Ajouter un dossier »
-/// reste en bas. Règle de disposition (régression de la slice 003) : aucun
+/// zone qui défile avec la liste des bibliothèques. Règle de disposition (régression de la slice 003) : aucun
 /// `.fixedSize(horizontal: false, vertical: true)` ; noms et règles sont tronqués sur
 /// une ligne, complets dans l'infobulle et le libellé d'accessibilité.
 struct CollectionSection: View {
@@ -179,14 +179,14 @@ struct CollectionRowView: View {
         .help("\(summary.collection.name)\n\(CollectionText.ruleLine(summary.collection.rule))")
         .contextMenu {
             Button("Renommer…", action: rename)
-            Button("Supprimer…", role: .destructive, action: delete)
+            Button(CollectionText.deleteMenu, role: .destructive, action: delete)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(CollectionText.rowLabel(summary, provisional: provisional))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .accessibilityAddTraits(isRecognized ? [.isButton] : [])
         .accessibilityAction(named: "Renommer…", rename)
-        .accessibilityAction(named: "Supprimer…", delete)
+        .accessibilityAction(named: CollectionText.deleteMenu, delete)
     }
 }
 
