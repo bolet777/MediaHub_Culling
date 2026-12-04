@@ -16,6 +16,8 @@ Une vingt-et-unième, [021-write-file-rating](../specs/021-write-file-rating/spe
 
 Une vingt-deuxième, [022-direct-star-write](../specs/022-direct-star-write/spec.md) (**écrire en changeant les étoiles**), est **close le 2026-12-04** ([verification.md](../specs/022-direct-star-write/verification.md)). **1 434 tests** (43 ignorés), 0 échec. **Validation manuelle de Cyril le même jour**, distincte des tests : les cinq contrôles passent (premier 4 après autorisation du bon dossier, 2 puis 4 sans nouvelle confirmation, Sans note, PNG local, groupe sans écriture de fichiers). JPEG pris en charge seulement. HEIC et PNG restent locaux. La restauration suspendue, le HDR, les images auxiliaires et les originaux ne sont pas dans cette validation. Une note déjà posée, l'ouverture et l'actualisation n'écrivent pas. Commit local, aucun push.
 
+Une vingt-troisième, [023-heic-file-rating](../specs/023-heic-file-rating/spec.md) (**écrire la note dans un HEIC**), a son **jalon synthétique terminé le 2026-12-04** ([verification.md](../specs/023-heic-file-rating/verification.md)). Aucune classe n'est acceptée. La fonction HEIC n'est pas livrée. Le chantier reste ouvert pour une reprise. `retrait-remplacement` obtient l'absence de note et garde les payloads, y compris deux images distinctes. Les marques de compatibilité changent. `balise-nulle` ne retire pas la note. `xmp-en-place` ne trouve pas de `xpacket`. La carte de gain et le HEIF d'encodeur ne sont pas produits. T008 à T011 restent non exécutées.
+
 Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes, les collections et les décisions fonctionnent sans analyse IA ; celle-ci est une aide complémentaire.
 
 | Document | Contenu |
