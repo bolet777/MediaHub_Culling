@@ -12,8 +12,23 @@ struct OpenFolderAccess: FolderAccessing {
         return BookmarkGrant(bookmark: Data(path.utf8), volumeUUID: nil, canonicalPath: path, name: url.lastPathComponent)
     }
 
+    /// Nouveau signet d'écriture, construit depuis le chemin. Le signet de lecture n'est pas copié.
+    func makeWriteGrant(for url: URL) throws -> BookmarkGrant {
+        try makeGrant(for: url)
+    }
+
     func open(_ library: Bibliotheque) -> FolderAccessOutcome {
         .granted(FolderSession(url: URL(fileURLWithPath: library.lastPath), needsStop: false), refreshedBookmark: nil)
+    }
+
+    /// Le signet de lecture, souvent le chemin en UTF-8, n'ouvre pas l'écriture.
+    /// Seul `writeBookmark` égal au chemin canonique le fait.
+    func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
+        guard let data = library.writeBookmark, !data.isEmpty,
+              let path = String(data: data, encoding: .utf8),
+              PathNormalization.nfc(path) == PathNormalization.nfc(library.lastPath)
+        else { return .unavailable(.inaccessible) }
+        return .granted(FolderSession(url: URL(fileURLWithPath: library.lastPath), needsStop: false), refreshedBookmark: nil)
     }
 }
 

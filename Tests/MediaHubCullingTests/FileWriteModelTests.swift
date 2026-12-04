@@ -68,7 +68,8 @@ final class FileWriteModelTests: XCTestCase {
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
-            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil }
         )
         defer { model.shutDown() }
         await model.start()?.value
@@ -148,19 +149,512 @@ final class FileWriteModelTests: XCTestCase {
         host.model.rate(PhotoRating(4))
         await host.waitUntil { host.model.ratings[id]?.value == 4 }
         host.model.releaseNote()
-        XCTAssertEqual(host.model.fileWriteLaunches, 0)
+        XCTAssertEqual(host.model.fileWriteLaunches, 0, "sans signet d'écriture, noter et reprendre n'écrivent pas")
         let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
         try host.model.catalog?.updateWriteBookmark(Data([7]), forLibrary: libraryID)
         await host.waitUntil { host.model.selectedLibrary?.writeBookmark != nil }
         host.model.rate(PhotoRating(3))
-        await host.waitUntil { host.model.ratings[id]?.value == 3 }
-        XCTAssertEqual(host.model.fileWriteLaunches, 0)
-        host.model.writeSelectedFileRating()
-        host.model.writeSelectedFileRating()
-        host.model.restoreSelectedFileRating()
+        await host.waitUntil { host.model.ratings[id]?.value == 3 && host.model.fileWriteInFlight == false }
+        XCTAssertEqual(host.model.ratings[id]?.value, 3)
         XCTAssertEqual(host.model.fileWriteLaunches, 1)
-        XCTAssertTrue(host.model.fileWriteInFlight)
-        XCTAssertFalse(host.model.canWriteSelectedFile)
-        XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_file_write", at: host.databaseURL), [["0"]])
+        let seen = host.model.fileWriteLaunches
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(host.model.fileWriteLaunches, seen, "un échec d'accès ne relance pas l'écriture")
+        await host.waitUntil { host.model.fileWrites[id]?.kind == .failed }
+        XCTAssertEqual(host.model.fileWrites[id]?.failureReason, .access)
+        XCTAssertEqual(host.model.ratings[id]?.value, 3)
+        try host.select(["2024/03/b.jpg"])
+        let other = try host.id("2024/03/b.jpg")
+        host.model.rate(PhotoRating(1))
+        await host.waitUntil { host.model.ratings[other]?.value == 1 && host.model.fileWriteInFlight == false }
+        XCTAssertEqual(host.model.fileWrites[id]?.kind, .failed)
+        XCTAssertEqual(host.model.fileWrites[id]?.failureReason, .access)
+        XCTAssertEqual(host.model.ratings[id]?.value, 3)
+        try host.select(["2024/03/a.jpg"])
+        XCTAssertTrue(host.model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.access)))
+    }
+
+    func testTheQueueKeepsTheLastPendingIntentionForEachPhoto() {
+        var queue = DirectFileWriteQueue()
+        let first = DirectFileTarget(assetID: 1, relativePath: "a.jpg", libraryID: 8)
+        let second = DirectFileTarget(assetID: 2, relativePath: "b.jpg", libraryID: 8)
+        queue.stage(.write(first, ValeurEcrite(etoiles: 4)!, 0))
+        queue.stage(.write(first, ValeurEcrite(etoiles: 2)!, 0))
+        queue.stage(.write(first, ValeurEcrite(etoiles: 4)!, 0))
+        queue.stage(.write(second, ValeurEcrite(etoiles: 1)!, 0))
+        let taken = queue.takeNext()
+        XCTAssertEqual(taken, .write(first, ValeurEcrite(etoiles: 4)!, 0))
+        queue.stage(.restore(first))
+        queue.finish(1)
+        XCTAssertEqual(queue.takeNext(), .restore(first))
+        queue.finish(1)
+        XCTAssertEqual(queue.takeNext(), .write(second, ValeurEcrite(etoiles: 1)!, 0))
+    }
+
+    func testStarChangesWriteTheLastIntentionAndLeaveTheOtherPhotoUntouched() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let model = box.model
+        let first = box.url("a.jpg")
+        let second = box.url("b.jpg")
+        try KeywordFixtures.jpeg(shade: 0.2).write(to: first)
+        try KeywordFixtures.jpeg(shade: 0.8).write(to: second)
+        try await box.open()
+        try await box.authorize()
+        let photos = model.photos.sorted { $0.relativePath < $1.relativePath }
+        let low = try XCTUnwrap(photos.first { $0.relativePath == "a.jpg" })
+        let high = try XCTUnwrap(photos.first { $0.relativePath == "b.jpg" })
+        model.applySelection(SelectionState(order: [low.id], anchor: low.id))
+        model.rate(PhotoRating(4))
+        model.rate(PhotoRating(2))
+        model.rate(PhotoRating(4))
+        model.applySelection(SelectionState(order: [high.id], anchor: high.id))
+        await wait(model) { RatingFileWrite.relectureApplication(first) == .stars(4) && $0.fileWriteInFlight == false }
+        XCTAssertEqual(model.fileWriteLaunches, 1)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(second), .absent)
+        XCTAssertEqual(model.ratings[low.id]?.value, 4)
+        XCTAssertEqual(model.fileWrites[low.id]?.kind, .verified)
+    }
+
+    func testReleaseKeepsTheFileAndAnExplicitClearRemovesTheStar() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.4).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let id = try XCTUnwrap(box.model.photos.first).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.rate(PhotoRating(4))
+        await wait(box.model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileRatings[id] != nil
+        }
+        let launches = box.model.fileWriteLaunches
+        box.model.releaseNote()
+        try await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
+        XCTAssertEqual(box.model.fileWriteLaunches, launches)
+        XCTAssertNil(box.model.ratings[id])
+        box.model.rate(nil)
+        await wait(box.model) {
+            RatingFileWrite.relectureApplication(jpeg) == .absent
+                && $0.ratingClears[id] != nil
+                && $0.fileWrites[id]?.kind == .verified
+                && $0.fileWriteInFlight == false
+        }
+        XCTAssertNil(box.model.ratings[id])
+        XCTAssertEqual(box.model.fileWrites[id]?.kind, .verified)
+        XCTAssertEqual(box.model.fileWrites[id]?.requestedClear, true)
+    }
+
+    func testAPendingCancelARefusedFormatAndAGroupDoNotWrite() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        let other = box.url("autre.jpg")
+        let png = box.url("format-refuse.png")
+        let pngBytes = try KeywordFixtures.jpeg(shade: 0.1)
+        try pngBytes.write(to: png)
+        try KeywordFixtures.jpeg(shade: 0.3).write(to: jpeg)
+        try KeywordFixtures.jpeg(shade: 0.6).write(to: other)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let jpegID = try XCTUnwrap(model.photos.first { $0.relativePath == "note.jpg" }).id
+        let otherID = try XCTUnwrap(model.photos.first { $0.relativePath == "autre.jpg" }).id
+        let pngID = try XCTUnwrap(model.photos.first { $0.relativePath == "format-refuse.png" }).id
+        model.applySelection(SelectionState(order: [jpegID], anchor: jpegID))
+        model.rate(PhotoRating(4))
+        model.restoreSelectedFileRating()
+        await wait(model) { $0.fileWriteInFlight == false }
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertEqual(model.ratings[jpegID]?.value, 4)
+
+        model.applySelection(SelectionState(order: [pngID], anchor: pngID))
+        model.rate(PhotoRating(3))
+        await wait(model) { $0.ratings[pngID]?.value == 3 }
+        XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.refusedFormat))
+        XCTAssertEqual(try Data(contentsOf: png), pngBytes)
+        XCTAssertEqual(model.ratings[pngID]?.value, 3)
+
+        model.applySelection(SelectionState(order: [jpegID, otherID], anchor: jpegID))
+        let before = model.fileWriteLaunches
+        model.rate(PhotoRating(5))
+        await wait(model) { $0.ratings[jpegID]?.value == 5 && $0.ratings[otherID]?.value == 5 }
+        try await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertEqual(model.fileWriteLaunches, before)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(other), .absent)
+        XCTAssertEqual(model.ratings[jpegID]?.value, 5)
+        XCTAssertEqual(model.ratings[otherID]?.value, 5)
+    }
+
+    func testAReadFolderIsNotPromotedAndAnExistingNoteIsNotWrittenOnRefresh() async throws {
+        var asked = 0
+        let box = try DirectWriteBox(chooseWriteFolder: {
+            asked += 1
+            return nil
+        })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.5).write(to: jpeg)
+        try await box.open()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        model.rate(PhotoRating(2))
+        await wait(model) { $0.ratings[id]?.value == 2 }
+        XCTAssertEqual(asked, 1)
+        XCTAssertNil(model.selectedLibrary?.writeBookmark)
+        XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.needGrant))
+        XCTAssertEqual(model.fileWriteLaunches, 0)
+
+        try await box.authorize()
+        try model.catalog?.setRating(PhotoRating(4), forPhoto: id)
+        await wait(model) { $0.ratings[id]?.value == 4 }
+        model.refresh()
+        await wait(model) { $0.activeRun == nil && $0.fileWriteInFlight == false }
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertEqual(model.ratings[id]?.value, 4)
+    }
+
+    func testAFileReplacedWhileTheWriteWaitsKeepsTheNewBytesAndTheLocalNote() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.2).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        let gate = SuspendGate()
+        let holder = Task.detached {
+            await FileActivitySerializer.shared.run { await gate.enter() }
+        }
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        defer { gate.release() }
+        model.rate(PhotoRating(4))
+        let replacement = try KeywordFixtures.jpeg(shade: 0.91)
+        try replacement.write(to: jpeg)
+        let frozen = try Data(contentsOf: jpeg)
+        gate.release()
+        _ = await holder.value
+        await wait(model) { $0.fileWriteInFlight == false && $0.fileWrites[id]?.kind == .failed }
+        XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
+        XCTAssertEqual(model.ratings[id]?.value, 4)
+        XCTAssertEqual(model.fileWrites[id]?.failureReason, .externalChange)
+        XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.externalChange)))
+        XCTAssertNotEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
+    }
+
+    func testASuspendedWriteRunsOffTheMainThreadAndKeepsTheLastIntention() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let first = box.url("a.jpg")
+        let second = box.url("b.jpg")
+        try KeywordFixtures.jpeg(shade: 0.2).write(to: first)
+        try KeywordFixtures.jpeg(shade: 0.8).write(to: second)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let low = try XCTUnwrap(model.photos.first { $0.relativePath == "a.jpg" })
+        let high = try XCTUnwrap(model.photos.first { $0.relativePath == "b.jpg" })
+        let gate = SuspendGate()
+        DirectFileWriteProbe.shared.resetObservation()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        model.applySelection(SelectionState(order: [low.id], anchor: low.id))
+        model.rate(PhotoRating(2))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        model.rate(PhotoRating(4))
+        model.applySelection(SelectionState(order: [high.id], anchor: high.id))
+        XCTAssertEqual(model.selectedPhotoID, high.id)
+        gate.release()
+        model.applySelection(SelectionState(order: [low.id], anchor: low.id))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(first) == .stars(4) && $0.fileWriteInFlight == false
+        }
+        let launches = model.fileWriteLaunches
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(model.ratings[low.id]?.value, 4)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(second), .absent)
+        XCTAssertEqual(DirectFileWriteProbe.shared.offMainAtWrite(), true)
+    }
+
+    func testAGroupAndAReleaseDropWritesThatHaveNotReplacedTheFile() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("a.jpg")
+        let other = box.url("b.jpg")
+        let original = try KeywordFixtures.jpeg(shade: 0.3)
+        let otherBytes = try KeywordFixtures.jpeg(shade: 0.6)
+        try original.write(to: jpeg)
+        try otherBytes.write(to: other)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let jpegID = try XCTUnwrap(model.photos.first { $0.relativePath == "a.jpg" }).id
+        let otherID = try XCTUnwrap(model.photos.first { $0.relativePath == "b.jpg" }).id
+        let gate = SuspendGate()
+        DirectFileWriteProbe.shared.resetObservation()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        model.applySelection(SelectionState(order: [jpegID], anchor: jpegID))
+        model.rate(PhotoRating(4))
+        let groupEntered = await gate.waitUntilEntered()
+        XCTAssertTrue(groupEntered)
+        model.rate(PhotoRating(2))
+        model.applySelection(SelectionState(order: [jpegID, otherID], anchor: jpegID))
+        model.rate(PhotoRating(1))
+        gate.release()
+        await wait(model) { $0.fileWriteInFlight == false && $0.ratings[jpegID]?.value == 1 }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(try Data(contentsOf: jpeg), original)
+        XCTAssertEqual(try Data(contentsOf: other), otherBytes)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(other), .absent)
+        XCTAssertEqual(model.ratings[otherID]?.value, 1)
+        model.performGroupUndo()
+        await wait(model) { $0.ratings[jpegID]?.value == 2 && $0.ratings[otherID] == nil }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(try Data(contentsOf: jpeg), original)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+
+        model.applySelection(SelectionState(order: [jpegID], anchor: jpegID))
+        let releaseGate = SuspendGate()
+        DirectFileWriteProbe.shared.setHook { await releaseGate.enter() }
+        model.rate(PhotoRating(5))
+        let releaseEntered = await releaseGate.waitUntilEntered()
+        XCTAssertTrue(releaseEntered)
+        let during = try Data(contentsOf: jpeg)
+        model.releaseNote()
+        releaseGate.release()
+        await wait(model) { $0.ratings[jpegID] == nil && $0.fileWriteInFlight == false }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(try Data(contentsOf: jpeg), during)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertNil(model.ratings[jpegID])
+    }
+
+    func testAnAcceptedFolderWritesTheIntentionJustAuthorized() async throws {
+        let chosen = ChosenFolder()
+        let box = try DirectWriteBox(chooseWriteFolder: { chosen.choose() })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.4).write(to: jpeg)
+        try await box.open()
+        chosen.url = URL(fileURLWithPath: try XCTUnwrap(box.model.selectedLibrary).lastPath)
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        model.rate(PhotoRating(4))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(chosen.count, 1)
+        XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
+        XCTAssertNotNil(model.selectedLibrary?.writeBookmark)
+        XCTAssertNotEqual(model.selectedLibrary?.writeBookmark, Data())
+        model.rate(PhotoRating(2))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(chosen.count, 1)
+        XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
+    }
+
+    func testAWrongFolderLeavesTheNoteLocalAndTheReadBookmarkUntouched() async throws {
+        let chosen = ChosenFolder()
+        let box = try DirectWriteBox(chooseWriteFolder: { chosen.choose() })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.4).write(to: jpeg)
+        try await box.open()
+        chosen.url = URL(fileURLWithPath: "/tmp/culling-autre-dossier-\(UUID().uuidString)")
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        model.rate(PhotoRating(4))
+        await wait(model) { $0.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        XCTAssertEqual(chosen.count, 1)
+        XCTAssertNil(model.selectedLibrary?.writeBookmark)
+        XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
+        XCTAssertEqual(model.ratings[id]?.value, 4)
+        XCTAssertEqual(model.fileWriteLaunches, 0)
+    }
+
+    func testAnUnreadableFileKeepsTheFailureOnThatPhoto() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        let other = box.url("autre.jpg")
+        try KeywordFixtures.jpeg(shade: 0.2).write(to: jpeg)
+        try KeywordFixtures.jpeg(shade: 0.7).write(to: other)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first { $0.relativePath == "note.jpg" }).id
+        let otherID = try XCTUnwrap(model.photos.first { $0.relativePath == "autre.jpg" }).id
+        try FileManager.default.removeItem(at: jpeg)
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        model.rate(PhotoRating(4))
+        await wait(model) { $0.fileWrites[id]?.kind == .failed && $0.fileWriteInFlight == false }
+        XCTAssertEqual(model.fileWrites[id]?.failureReason, .unreadable)
+        XCTAssertEqual(model.ratings[id]?.value, 4)
+        let launches = model.fileWriteLaunches
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        model.applySelection(SelectionState(order: [otherID], anchor: otherID))
+        model.rate(PhotoRating(3))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(other) == .stars(3) && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(model.fileWrites[id]?.kind, .failed)
+        XCTAssertEqual(model.fileWrites[id]?.failureReason, .unreadable)
+        XCTAssertEqual(model.ratings[id]?.value, 4)
+        XCTAssertNil(model.decisionError)
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.unreadable)))
+    }
+}
+
+@MainActor
+private final class DirectWriteBox {
+    let model: AppModel
+    let library: TemporaryLibrary
+    let backups: TemporaryLibrary
+    let support: URL
+    let preferencesName: String
+
+    init(chooseWriteFolder: @escaping @MainActor () -> URL? = { nil }) throws {
+        support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-direct-\(UUID().uuidString)")
+        preferencesName = "culling-direct-\(UUID().uuidString)"
+        library = try TemporaryLibrary(prefix: "culling-direct-lib")
+        backups = try TemporaryLibrary(prefix: "culling-direct-bak")
+        model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: chooseWriteFolder, fileWriteBackups: backups.root
+        )
+    }
+
+    func url(_ name: String) -> URL { library.url(name) }
+
+    func open() async throws {
+        await model.start()?.value
+        await model.add(folder: library.root)
+        let deadline = Date().addingTimeInterval(8)
+        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(model.photos.isEmpty)
+        XCTAssertNil(model.activeRun)
+    }
+
+    func authorize() async throws {
+        let listed = try XCTUnwrap(model.selectedLibrary)
+        try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: listed.id)
+        let deadline = Date().addingTimeInterval(8)
+        while model.selectedLibrary?.writeBookmark == nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNotNil(model.selectedLibrary?.writeBookmark)
+    }
+
+    func close() {
+        model.shutDown()
+        library.remove()
+        backups.remove()
+        try? FileManager.default.removeItem(at: support)
+        UserDefaults().removePersistentDomain(forName: preferencesName)
+    }
+}
+
+private final class ChosenFolder: @unchecked Sendable {
+    var url: URL?
+    var count = 0
+
+    func choose() -> URL? {
+        count += 1
+        return url
+    }
+}
+
+private final class SuspendGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+    private var isEntered = false
+    private var isReleased = false
+
+    func enter() async {
+        if markEntered() { return }
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            if !storeOrResume(cont) { cont.resume() }
+        }
+    }
+
+    func waitUntilEntered(timeout: TimeInterval = 5) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if entered { return true }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return false
+    }
+
+    func release() {
+        resumeRelease()
+    }
+
+    private func markEntered() -> Bool {
+        lock.lock()
+        isEntered = true
+        let already = isReleased
+        lock.unlock()
+        return already
+    }
+
+    private var entered: Bool {
+        lock.lock()
+        let done = isEntered
+        lock.unlock()
+        return done
+    }
+
+    /// `true` si l'attente reste en place. `false` si le relâchement a déjà eu lieu.
+    private func storeOrResume(_ cont: CheckedContinuation<Void, Never>) -> Bool {
+        lock.lock()
+        let already = isReleased
+        if !already { releaseContinuation = cont }
+        lock.unlock()
+        return !already
+    }
+
+    private func resumeRelease() {
+        lock.lock()
+        isReleased = true
+        let waiter = releaseContinuation
+        releaseContinuation = nil
+        lock.unlock()
+        waiter?.resume()
     }
 }

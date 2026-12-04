@@ -66,7 +66,21 @@ public enum BookmarkAccess: Equatable, Sendable {
 /// (`research.md`, section 10).
 public protocol FolderAccessing: Sendable {
     func makeGrant(for url: URL) throws -> BookmarkGrant
+    /// Signet d'écriture distinct. Le signet de lecture n'est ni lu ni réécrit ici.
+    func makeWriteGrant(for url: URL) throws -> BookmarkGrant
     func open(_ library: Bibliotheque) -> FolderAccessOutcome
+    /// Signet d'écriture seulement. Un signet de lecture ne s'ouvre pas ici.
+    func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome
+}
+
+public extension FolderAccessing {
+    func makeWriteGrant(for url: URL) throws -> BookmarkGrant {
+        throw CatalogError.writeGrantMismatch
+    }
+
+    func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
+        .unavailable(.inaccessible)
+    }
 }
 
 /// Implémentation réelle : signets de sécurité propres à l'application, en
@@ -213,8 +227,7 @@ public struct LibraryAccess: Sendable {
         guard PathNormalization.canonicalPath(of: url) == PathNormalization.nfc(library.lastPath) else {
             throw CatalogError.writeGrantMismatch
         }
-        guard let system = folders as? SystemFolderAccess else { throw CatalogError.writeGrantMismatch }
-        let grant = try system.makeWriteGrant(for: url)
+        let grant = try folders.makeWriteGrant(for: url)
         try catalog.updateWriteBookmark(grant.bookmark, forLibrary: library.id)
         guard let updated = try catalog.library(id: library.id) else { throw CatalogError.libraryNotFound }
         return updated
@@ -222,8 +235,7 @@ public struct LibraryAccess: Sendable {
 
     /// Session d'écriture. Le signet de lecture n'est pas promu.
     public func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
-        guard let system = folders as? SystemFolderAccess else { return .unavailable(.inaccessible) }
-        let outcome = system.openWrite(library)
+        let outcome = folders.openWrite(library)
         if case let .granted(_, refreshed?) = outcome {
             try? catalog.updateWriteBookmark(refreshed, forLibrary: library.id)
         }

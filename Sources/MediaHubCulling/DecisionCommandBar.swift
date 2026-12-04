@@ -33,7 +33,7 @@ enum DecisionCommandID {
 enum DecisionRatingCopy {
     static let starCount = 5
     static let help =
-        "Note personnelle de 1 à 5. Elle ne change pas la décision et n'écrit rien dans le fichier. Raccourcis 1 à 5, 0 pour Sans note."
+        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG pris en charge est écrit dès que le dossier est autorisé, y compris par le choix accepté pour ce dossier. Un groupe, un format refusé et la reprise de la note n'écrivent pas. Raccourcis 1 à 5, 0 pour Sans note."
     static let clearLabel = "Sans note, raccourci 0"
     static let releaseLabel = "Reprendre la note du fichier"
     static let releaseHelp = "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."

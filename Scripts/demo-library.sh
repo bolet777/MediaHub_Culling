@@ -369,10 +369,10 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         echo "Démonstration prête : $target ($count fichiers)."
         echo "Ouvrir ensuite avec ./Scripts/run-app.sh, puis « Ajouter un dossier… » et choisir CE dossier temporaire."
         echo "1. Attendre la fin de la lecture. Ne pas choisir une photothèque personnelle."
-        echo "2. Sélectionner note-a-ecrire.jpg, poser 4 étoiles, puis « Autoriser l'écriture dans ce dossier » sur ce même dossier."
-        echo "3. « Écrire dans le fichier ». La ligne dit « 4 étoiles écrites dans le fichier ». La décision ne change pas."
-        echo "4. Changer la note de Culling pour 2. La ligne garde 4 étoiles écrites et signale que la note de Culling est différente."
-        echo "5. « Annuler l'écriture » sur le fichier intact ramène « Note enregistrée dans Culling ». format-refuse.png reste refusé."
+        echo "2. Sélectionner note-a-ecrire.jpg et poser 4. Autoriser ce même dossier : le fichier reçoit 4. Annuler, ou choisir un autre dossier, laisse la note locale et n'écrit pas."
+        echo "3. Poser 2, puis 4. Le fichier finit à 4, sans autre confirmation. La décision ne change pas."
+        echo "4. Choisir Sans note. Le fichier n'a plus d'étoile. La note locale reste."
+        echo "5. Noter format-refuse.png : la ligne dit que le format est refusé. Sélectionner les deux et noter : aucun fichier n'est écrit."
         exit 0
     fi
     if [ "$mode" = "selection" ]; then

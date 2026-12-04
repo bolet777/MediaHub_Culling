@@ -257,6 +257,10 @@ final class AppModel: ObservableObject {
     /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
     @Published private(set) var fileWriteInFlight = false
     private(set) var fileWriteLaunches = 0
+    private var directQueue = DirectFileWriteQueue()
+    private let fileWriteEpochs = FileWriteEpochs()
+    private var directWritePump: Task<Void, Never>?
+    private let fileWriteBackups: URL?
     /// Filtre de note en cours. Il n'est pas restauré au relancement.
     @Published private(set) var activeNoteFilter: NoteFilterChoice?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
@@ -461,10 +465,12 @@ final class AppModel: ObservableObject {
         preferences: UserDefaults = .standard,
         keywordIndexer: (@Sendable (Catalog) -> any KeywordIndexing)? = nil,
         chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() },
-        chooseWriteFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseWriteFolder() }
+        chooseWriteFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseWriteFolder() },
+        fileWriteBackups: URL? = nil
     ) {
         self.chooseFolder = chooseFolder
         self.chooseWriteFolder = chooseWriteFolder
+        self.fileWriteBackups = fileWriteBackups
         makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
         self.preferences = preferences
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
@@ -570,7 +576,11 @@ final class AppModel: ObservableObject {
         )
         if let photo {
             let ext = photo.fileExtension.lowercased()
-            if ext != "jpg" && ext != "jpeg" { text += " " + FileWriteCopy.refusedFormat }
+            if ext != "jpg" && ext != "jpeg" {
+                text += " " + FileWriteCopy.refusedFormat
+            } else if fileWrites[id] == nil, selectedLibrary?.writeBookmark == nil {
+                text += " " + FileWriteCopy.needGrant
+            }
         }
         return text
     }
@@ -585,13 +595,17 @@ final class AppModel: ObservableObject {
     }
 
     var canRestoreSelectedFile: Bool {
-        guard !fileWriteInFlight else { return false }
-        guard selectionCount < 2, let id = selectedPhotoID, let record = fileWrites[id] else { return false }
+        guard selectionCount < 2, let id = selectedPhotoID else { return false }
+        if case .write = directQueue.pending[id] { return true }
+        if directQueue.active == id { return true }
+        guard let record = fileWrites[id] else { return false }
         return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
     }
 
     var needsWriteGrant: Bool {
-        guard selectionCount < 2, selectedPhoto != nil, let library = selectedLibrary else { return false }
+        guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
+        let ext = photo.fileExtension.lowercased()
+        guard ext == "jpg" || ext == "jpeg" else { return false }
         return library.writeBookmark == nil
     }
 
@@ -2057,14 +2071,18 @@ final class AppModel: ObservableObject {
         defer { requestGridFocus() }
         do {
             let result: RatingWriteResult
+            let valeur: ValeurEcrite?
             if let stars {
                 result = try catalog.setRating(stars, forPhoto: photoID)
+                valeur = ValeurEcrite(etoiles: stars.value)
             } else if ExternalRatingRules.recordsClear(
                 stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: externalNote(for: photoID)
             ) {
                 result = try catalog.clearRating(forPhoto: photoID, identity: externalNote(for: photoID).identity)
+                valeur = ValeurEcrite(etoiles: nil)
             } else {
                 result = try catalog.setRating(nil, forPhoto: photoID)
+                valeur = nil
             }
             switch result {
             case .photoNotFound:
@@ -2072,94 +2090,206 @@ final class AppModel: ObservableObject {
             case .changed, .unchanged:
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
+                if let valeur {
+                    scheduleDirectFileWrite(photoID: photoID, valeur: valeur)
+                } else {
+                    abandonUnstartedWrites([photoID])
+                }
             }
         } catch {
             decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
         }
     }
 
-    /// Écrit la note locale dans le JPEG sélectionné. Les étoiles n'appellent pas cette fonction.
+    /// Reprend la note locale déjà enregistrée. Les étoiles d'un JPEG autorisé passent par la file.
     func writeSelectedFileRating() {
-        guard beginFileWrite() else { return }
-        guard let catalog, let access, let photo = selectedPhoto,
-              let library = selectedLibrary, let valeur = valeurLocaleEcrite(for: photo.id) else {
-            fileWriteInFlight = false
-            return
-        }
-        let observer = fileObserver
-        let backups = FileWriteBackup.directory()
-        decisionError = nil
-        fileWriteLaunches += 1
-        Task.detached(priority: .userInitiated) {
-            defer { Task { @MainActor in self.fileWriteInFlight = false } }
-            await FileActivitySerializer.shared.run {
-                let opened = access.openWrite(library)
-                guard case let .granted(session, _) = opened else {
-                    await MainActor.run { self.decisionError = FileWriteCopy.needGrant }
-                    return
-                }
-                defer { session.stop() }
-                let fileURL = session.url.appendingPathComponent(photo.relativePath)
-                guard let empreinte = RatingFileWrite.observer(fileURL) else {
-                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.unreadable) }
-                    return
-                }
-                do {
-                    _ = try FileWriteCoordination.ecrireUnePhoto(
-                        catalog: catalog, assetID: photo.id, url: fileURL, valeur: valeur,
-                        backups: backups, empreinte: empreinte, observer: observer, root: session.url
-                    )
-                    await MainActor.run { self.decisionError = nil }
-                } catch {
-                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.access) }
-                }
-            }
-        }
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else { return }
+        scheduleDirectFileWrite(photoID: photo.id, valeur: valeur, askForGrant: false)
     }
 
-    /// Restaure la sauvegarde si le fichier est encore celui qui a été écrit.
+    /// Retire une écriture pas commencée, ou restaure ensuite la sauvegarde vérifiée.
     func restoreSelectedFileRating() {
-        guard beginFileWrite(restore: true) else { return }
-        guard let catalog, let access, let photo = selectedPhoto, let library = selectedLibrary else {
-            fileWriteInFlight = false
-            return
-        }
-        let observer = fileObserver
-        let backups = FileWriteBackup.directory()
-        fileWriteLaunches += 1
-        Task.detached(priority: .userInitiated) {
-            defer { Task { @MainActor in self.fileWriteInFlight = false } }
-            await FileActivitySerializer.shared.run {
-                let opened = access.openWrite(library)
-                guard case let .granted(session, _) = opened else {
-                    await MainActor.run { self.decisionError = FileWriteCopy.needGrant }
-                    return
-                }
-                defer { session.stop() }
-                let fileURL = session.url.appendingPathComponent(photo.relativePath)
-                do {
-                    let etat = try FileWriteCoordination.restaurerUnePhoto(
-                        catalog: catalog, assetID: photo.id, url: fileURL, backups: backups,
-                        observer: observer, root: session.url
-                    )
-                    await MainActor.run {
-                        self.decisionError = etat.kind == .failed ? FileWriteCopy.failed(etat.failureReason.map {
-                            FileWriteFailure(rawValue: $0.rawValue) ?? .unreadable
-                        } ?? .unreadable) : nil
-                    }
-                } catch {
-                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.access) }
-                }
-            }
+        guard let photo = selectedPhoto, selectionCount < 2 else { return }
+        let target = DirectFileTarget(
+            assetID: photo.id, relativePath: photo.relativePath, libraryID: photo.libraryId
+        )
+        let record = fileWrites[photo.id]
+        let hasBackup = record?.kind == .verified && record?.backupName != nil && record?.writtenSHA256 != nil
+        if hasBackup || directQueue.active == photo.id {
+            directQueue.stage(.restore(target))
+            startDirectFilePump()
+        } else {
+            directQueue.dropPendingWrite(photo.id)
         }
     }
 
-    /// Vrai une seule fois, avant toute tâche. Le bouton suit cet état au prochain affichage.
-    private func beginFileWrite(restore: Bool = false) -> Bool {
-        guard !fileWriteInFlight else { return false }
-        guard restore ? canRestoreSelectedFile : canWriteSelectedFile else { return false }
+    /// Pose l'intention figée. Le panneau accepté pour ce dossier poursuit cette intention.
+    /// Annulation ou autre dossier : la note locale reste, rien n'est mis en file.
+    private func scheduleDirectFileWrite(photoID: Int64, valeur: ValeurEcrite, askForGrant: Bool = true) {
+        guard let photo = photos.first(where: { $0.id == photoID }) else { return }
+        let ext = photo.fileExtension.lowercased()
+        guard ext == "jpg" || ext == "jpeg", photo.state == .present else { return }
+        guard let library = libraries.first(where: { $0.id == photo.libraryId }) else { return }
+        guard let target = directTarget(for: photo, library: library) else {
+            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .unreadable)
+            return
+        }
+        if library.writeBookmark == nil {
+            guard askForGrant, offerWriteGrant(for: library) else {
+                if !askForGrant { decisionError = FileWriteCopy.needGrant }
+                return
+            }
+        }
+        directQueue.stage(.write(target, valeur, fileWriteEpochs.current(photo.id)))
+        startDirectFilePump()
+    }
+
+    /// Identité légère au geste. Le condensat du fichier n'est pas calculé ici.
+    private func directTarget(for photo: Photo, library: Bibliotheque) -> DirectFileTarget? {
+        let root = sessions[library.id]?.url ?? URL(fileURLWithPath: library.lastPath)
+        let rootPath = PathNormalization.canonicalPath(of: root)
+        let identity = fileObserver.rootIdentity(of: root)
+        guard let seen = fileObserver.observe(
+            fileAt: root.appendingPathComponent(photo.relativePath), root: identity, at: Date()
+        ) else { return nil }
+        return DirectFileTarget(
+            assetID: photo.id, relativePath: photo.relativePath, libraryID: photo.libraryId,
+            rootPath: rootPath, state: photo.state, byteSize: photo.byteSize,
+            modifiedAt: photo.modifiedAt.timeIntervalSince1970,
+            fileNo: seen.fileNo, size: seen.size, mtimeNs: seen.mtimeNs
+        )
+    }
+
+    /// Retire les écritures pas encore remplacées. Une écriture dont les octets
+    /// ont déjà été remplacés n'est pas défaite.
+    private func abandonUnstartedWrites(_ ids: [Int64]) {
+        fileWriteEpochs.bump(ids)
+        for id in ids { directQueue.dropPendingWrite(id) }
+    }
+
+    private func recordDirectFailure(assetID: Int64, valeur: ValeurEcrite?, reason: FileWriteFailure) {
+        decisionError = FileWriteCopy.failed(reason)
+        guard let catalog else { return }
+        try? catalog.recordFileWrite(
+            assetID: assetID, kind: .failed, failure: reason,
+            stars: valeur?.etoiles, requestedClear: valeur.map { $0.etoiles == nil } ?? false,
+            backupName: nil, writtenSHA256: nil, contentSHA256: nil,
+            adoption: nil, imageToken: nil
+        )
+    }
+
+    private func applyDirectOutcome(
+        _ outcome: DirectFileOutcome, target: DirectFileTarget, valeur: ValeurEcrite?
+    ) {
+        switch outcome {
+        case .skipped:
+            break
+        case let .refused(reason):
+            recordDirectFailure(assetID: target.assetID, valeur: valeur, reason: reason)
+        case let .completed(reason, rebase):
+            decisionError = reason.map { FileWriteCopy.failed($0) }
+            if reason == nil, let rebase { rebasePendingWrite(from: target, to: rebase) }
+        }
+    }
+
+    /// L'intention suivante, capturée avant ce remplacement, vise encore le fichier produit ici.
+    /// Un fichier différent au moment de la relecture n'est pas repris.
+    private func rebasePendingWrite(from old: DirectFileTarget, to fresh: DirectFileTarget) {
+        guard fileStill(fresh) else { return }
+        directQueue.rebasePendingWrite(assetID: old.assetID, from: old, to: fresh)
+    }
+
+    private func fileStill(_ target: DirectFileTarget) -> Bool {
+        let root = URL(fileURLWithPath: target.rootPath)
+        let identity = fileObserver.rootIdentity(of: root)
+        guard let seen = fileObserver.observe(
+            fileAt: root.appendingPathComponent(target.relativePath), root: identity, at: Date()
+        ) else { return false }
+        return seen.size == target.size && seen.mtimeNs == target.mtimeNs && seen.fileNo == target.fileNo
+    }
+
+    private func offerWriteGrant(for library: Bibliotheque) -> Bool {
+        guard let access else { return false }
+        let url = chooseWriteFolder()
+        requestGridFocus()
+        guard let url else {
+            decisionError = FileWriteCopy.needGrant
+            return false
+        }
+        do {
+            _ = try access.grantWrite(for: library, folder: url)
+            if let listed = try catalog?.libraries() { libraries = listed }
+            decisionError = nil
+            return true
+        } catch CatalogError.writeGrantMismatch {
+            decisionError = "Ce dossier n'est pas celui du parcours. Le signet de lecture est inchangé."
+            return false
+        } catch {
+            decisionError = FileWriteCopy.failed(.access)
+            return false
+        }
+    }
+
+    private func startDirectFilePump() {
+        guard directWritePump == nil else { return }
+        fileWriteLaunches += 1
         fileWriteInFlight = true
-        return true
+        directWritePump = Task { await self.drainDirectFileWrites() }
+    }
+
+    private func drainDirectFileWrites() async {
+        let backups = fileWriteBackups ?? FileWriteBackup.directory()
+        while !Task.isCancelled, let work = directQueue.takeNext() {
+            switch work {
+            case let .write(target, valeur, epoch):
+                await performDirectWrite(target, valeur: valeur, epoch: epoch, backups: backups)
+            case let .restore(target):
+                await performDirectRestore(target, backups: backups)
+            }
+            directQueue.finish(work.assetID)
+        }
+        directWritePump = nil
+        fileWriteInFlight = false
+        if !directQueue.pending.isEmpty, !Task.isCancelled {
+            startDirectFilePump()
+        }
+    }
+
+    private func performDirectWrite(
+        _ target: DirectFileTarget, valeur: ValeurEcrite, epoch: UInt64, backups: URL
+    ) async {
+        guard let catalog, let access else {
+            recordDirectFailure(assetID: target.assetID, valeur: valeur, reason: .access)
+            return
+        }
+        let observer = fileObserver
+        let epochs = fileWriteEpochs
+        let outcome = await FileActivitySerializer.shared.run {
+            await Task.detached {
+                await DirectFileWriteExecution.write(
+                    catalog: catalog, access: access, observer: observer, target: target,
+                    valeur: valeur, epoch: epoch, epochs: epochs, backups: backups
+                )
+            }.value
+        }
+        applyDirectOutcome(outcome, target: target, valeur: valeur)
+    }
+
+    private func performDirectRestore(_ target: DirectFileTarget, backups: URL) async {
+        guard let catalog, let access else {
+            decisionError = FileWriteCopy.failed(.access)
+            return
+        }
+        let observer = fileObserver
+        let outcome = await FileActivitySerializer.shared.run {
+            await Task.detached {
+                await DirectFileWriteExecution.restore(
+                    catalog: catalog, access: access, observer: observer,
+                    target: target, backups: backups
+                )
+            }.value
+        }
+        applyDirectOutcome(outcome, target: target, valeur: nil)
     }
 
     /// Choix explicite du dossier déjà parcouru. Le signet de lecture reste en place.
@@ -2200,6 +2330,7 @@ final class AppModel: ObservableObject {
             } else {
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
+                abandonUnstartedWrites([photoID])
             }
         } catch {
             decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
@@ -2235,6 +2366,7 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.releaseRatings(ids)
             decisionError = nil
+            abandonUnstartedWrites(ids)
             if result.changed.isEmpty {
                 expireGroupUndo()
             } else {
@@ -2274,6 +2406,7 @@ final class AppModel: ObservableObject {
                 result = try catalog.clearRatings(requests)
             }
             decisionError = nil
+            abandonUnstartedWrites(ids)
             if result.changed.isEmpty {
                 expireGroupUndo()
             } else {
@@ -2755,6 +2888,7 @@ final class AppModel: ObservableObject {
                 decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
             }
         case let .rating(_, previous, _):
+            abandonUnstartedWrites(previous.map(\.photoID))
             do {
                 let result = try catalog.restoreRatings(previous)
                 decisionRevision += 1
@@ -2810,6 +2944,9 @@ final class AppModel: ObservableObject {
     // MARK: - Fermeture
 
     func shutDown() {
+        directWritePump?.cancel()
+        directWritePump = nil
+        directQueue = DirectFileWriteQueue()
         expireGroupUndo()
         closeViewer()
         closeComparison()
