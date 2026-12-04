@@ -58,6 +58,21 @@ public struct KeywordIndexer: KeywordIndexing {
         retryUnreadable: Bool = false,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
+        await FileActivitySerializer.shared.run {
+            await self.runSerialized(
+                library: library, root: root, sidecarFiles: sidecarFiles,
+                retryUnreadable: retryUnreadable, progress: progress
+            )
+        }
+    }
+
+    private func runSerialized(
+        library: Bibliotheque,
+        root: URL,
+        sidecarFiles: [SidecarFile],
+        retryUnreadable: Bool,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome {
         let photos: [Photo]
         let pending: [Photo]
         let observations: [Int64: [SidecarObservation]]

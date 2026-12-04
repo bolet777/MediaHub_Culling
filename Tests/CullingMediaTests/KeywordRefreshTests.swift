@@ -340,7 +340,7 @@ final class KeywordRefreshTests: XCTestCase {
     // MARK: - Une lecture ancienne n'écrase pas une plus récente
 
     /// Lecteur qui a déjà lu l'image (l'ancien contenu) mais ne rend la main que quand le test le décide :
-    /// une lecture lente, devancée par une plus récente.
+    /// une lecture lente, devancée par une plus récente. L'attente est bornée : un oubli du signal ne bloque pas la suite.
     private final class SlowReader: KeywordMetadataReading, @unchecked Sendable {
         private let inner = MetadataReader()
         let entered = DispatchSemaphore(value: 0)
@@ -348,7 +348,7 @@ final class KeywordRefreshTests: XCTestCase {
         func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult {
             let result = inner.readImage(at: url, fileExtension: fileExtension)
             entered.signal()
-            release.wait()
+            _ = release.wait(timeout: .now() + 10)
             return result
         }
         func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
@@ -360,6 +360,8 @@ final class KeywordRefreshTests: XCTestCase {
             .runCollectingSidecars(library: library, root: folder.root) { _ in }
 
         // Lecture 1 : lit l'image (« Paris »), puis reste suspendue avant de la ranger.
+        // Elle tient le verrou partagé avec la découverte. Une seconde découverte attendrait
+        // ce verrou, et ce test attendrait cette découverte avant de la relâcher.
         let slow = SlowReader()
         let catalog = store.catalog, library = library!, root = folder.root
         let first = Task.detached {
@@ -367,11 +369,23 @@ final class KeywordRefreshTests: XCTestCase {
                 library: library, root: root, sidecarFiles: discovered.sidecars, retryUnreadable: false
             ) { _, _ in }
         }
+        defer { slow.release.signal() }
         XCTAssertEqual(slow.entered.wait(timeout: .now() + 10), .success)
 
-        // Pendant ce temps, l'image change et une lecture plus récente la range.
-        try KeywordFixtures.write(jpeg(["Nice"], shade: 0.9), to: "a.jpg", in: folder, modified: later())
-        await assertRefreshRereads(1)
+        // Le fichier change. Le résultat plus récent est rangé par le catalogue, avec un
+        // instant de lecture postérieur au début de la lecture suspendue.
+        let modified = later()
+        try KeywordFixtures.write(jpeg(["Nice"], shade: 0.9), to: "a.jpg", in: folder, modified: modified)
+        let values = try folder.url("a.jpg").resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let newer = PhotoKeywordRead(
+            imageSize: Int64(values.fileSize ?? 0),
+            imageMTime: (values.contentModificationDate ?? modified).timeIntervalSince1970,
+            imageStatus: .read, sidecars: [],
+            keywords: [RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Nice")],
+            people: PeopleExtraction(),
+            readAt: Date().addingTimeInterval(120)
+        )
+        XCTAssertEqual(try store.catalog.writeKeywordRead(newer, forPhoto: photo("a.jpg").id), .written)
         XCTAssertEqual(try info("a.jpg").summary, ["Nice [image]"])
         let meta = try store.rawQuery("SELECT image_size, image_mtime, read_at FROM src_meta")
 

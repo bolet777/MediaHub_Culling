@@ -35,6 +35,24 @@ copier ni les déplacer. Une écriture dans un dossier de photos, y compris un
 export, exige une décision explicite. Une slice de lecture NE DOIT PAS se
 l'autoriser.
 
+Exception limitée à la note, version 2.3.0. Elle s'ajoute aux phrases
+ci-dessus, qui restent. Sur un geste explicite, distinct du fait de noter
+dans Culling, l'application peut modifier un JPEG dont la structure est prise
+en charge, et seulement la note demandée. La valeur écrite est `xmp:Rating`
+de 1 à 5, ou l'absence d'étoile pour « Sans note ». L'absence n'est pas un
+rejet. Les champs de note déjà présents et concordants, `MicrosoftPhoto:Rating`
+et `acdsee:rating`, suivent cette valeur. Un champ de note absent n'est pas
+créé. Un champ discordant, un `Rating` EXIF, un `RatingPercent`, ou une autre
+famille de note bloque ce fichier. L'écriture ne modifie pas les pixels, le
+contenu compressé du scan, les mots-clés, les personnes, l'orientation, la
+couleur, ni les autres métadonnées. PNG, HEIC, DNG, GIF, WebP et tout JPEG
+dont la structure n'est pas prise en charge sont refusés. Aucun sidecar n'est
+créé ni réécrit. Le catalogue digiKam n'est pas ouvert. Un échec, un accès
+refusé ou une relecture différente n'est pas présenté comme une note écrite
+dans le fichier. La note enregistrée dans Culling et l'état d'écriture du
+fichier restent deux faits distincts. Toute autre écriture dans un dossier de
+photos reste interdite sans une décision explicite nouvelle.
+
 **Rationale** : les dossiers de photos restent sous la responsabilité de
 MediaHub et de la personne qui les possède (`docs/02-architecture.md`,
 sections 3 et 4).
@@ -44,8 +62,10 @@ sections 3 et 4).
 Le catalogue et les caches de Culling DOIVENT lui appartenir. Ils DOIVENT
 rester séparés des données de MediaHub, de Timeline, de Facet et de digiKam.
 Une donnée lue dans un fichier, une décision manuelle et un résultat
-d'analyse DOIVENT rester distincts. Une actualisation, un import ou une
-analyse NE DOIT PAS écraser une décision manuelle. Les mots-clés, les
+d'analyse DOIVENT rester distincts. Une relecture de fichier ne remplace pas
+une note posée dans Culling ni un effacement explicite de cette note. L'état
+d'écriture du fichier ne change pas cette note. Une actualisation, un import
+ou une analyse NE DOIT PAS écraser une décision manuelle. Les mots-clés, les
 personnes et les résultats d'analyse DOIVENT conserver leur provenance
 lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
 prévu par l'étude, suit la même séparation. Une slice NE DOIT créer que les
@@ -57,6 +77,9 @@ tables et les caches qu'elle utilise.
 ### V. Lectures externes et interface réactive
 
 L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
+Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
+JPEG déjà présent, dans la slice qui l'autorise, après un droit d'écriture
+distinct. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd
 DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
@@ -115,7 +138,7 @@ pas :
 - macOS, Swift, ImageIO et SQLite forment le socle (`docs/03-plan.md`, section 10).
 - La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
 - Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
-- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit, en lecture seule (`docs/02-architecture.md`, section 4).
+- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. L'écriture d'une note exige le droit `com.apple.security.files.user-selected.read-write` et un signet nouveau, créé sans l'option de lecture seule, conservé à part du signet de parcours (`docs/02-architecture.md`, section 4).
 - La référence visuelle validée est `Maquette/maquette2.png` : style Mac sombre, accents cuivre et pêche, interface épurée. Elle fixe l'apparence ; elle n'ajoute aucune fonction. Le périmètre fonctionnel reste celui des slices, et les ajustements structurels restent ceux de `docs/02-architecture.md`, section 5, établis d'abord d'après `Maquette/maquette1.png`, la première maquette, qui n'est plus la référence visuelle.
 
 Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
@@ -186,4 +209,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-02
+**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04

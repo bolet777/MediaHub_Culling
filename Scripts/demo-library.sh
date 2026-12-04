@@ -135,6 +135,7 @@ DEFAULT_VIEWER_TARGET="/tmp/culling-demo-viewer"
 DEFAULT_COMPARE_TARGET="/tmp/culling-demo-compare"
 DEFAULT_SELECTION_TARGET="/tmp/culling-demo-selection"
 DEFAULT_STARS_TARGET="/tmp/culling-demo-stars"
+DEFAULT_FILE_WRITE_TARGET="/tmp/culling-demo-file-write"
 DEFAULT_PERFORMANCE_TARGET="/tmp/culling-demo-performance"
 DEFAULT_PERFORMANCE_COUNT=5000
 MAXIMUM_PERFORMANCE_COUNT=50000
@@ -183,6 +184,9 @@ elif [ "${1:-}" = "--selection" ]; then
     shift
 elif [ "${1:-}" = "--stars" ]; then
     mode="stars"
+    shift
+elif [ "${1:-}" = "--file-write" ]; then
+    mode="file-write"
     shift
 elif [ "${1:-}" = "--selection-move" ]; then
     mode="selection-move"
@@ -254,6 +258,7 @@ case "$mode" in
     compare|compare-move) default="$DEFAULT_COMPARE_TARGET" ;;
     selection|selection-move) default="$DEFAULT_SELECTION_TARGET" ;;
     stars) default="$DEFAULT_STARS_TARGET" ;;
+    file-write) default="$DEFAULT_FILE_WRITE_TARGET" ;;
     performance) default="$DEFAULT_PERFORMANCE_TARGET" ;;
 esac
 target="${1:-$default}"
@@ -285,7 +290,7 @@ done
 [ "$allowed" -eq 1 ] || die "refus : \"$target\" n'est pas dans un répertoire temporaire (/tmp ou \$TMPDIR). Aucune vraie bibliothèque n'est accessible à ce script."
 [ ! -L "$target" ] || die "refus : \"$target\" est un lien symbolique."
 
-if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ] || [ "$mode" = "stars" ] || [ "$mode" = "performance" ]; then
+if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || [ "$mode" = "relocation" ] || [ "$mode" = "viewer" ] || [ "$mode" = "compare" ] || [ "$mode" = "selection" ] || [ "$mode" = "stars" ] || [ "$mode" = "file-write" ] || [ "$mode" = "performance" ]; then
     if [ -e "$target" ]; then
         [ -d "$target" ] || die "refus : \"$target\" existe et n'est pas un dossier."
         if [ -n "$(ls -A "$target")" ]; then
@@ -306,6 +311,11 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         fi
     elif [ "$mode" = "stars" ]; then
         if ! out="$(CULLING_EXPORT_STARS="$target" swift test --filter "RatingFixtureExportTests/testExportStarFixturesWhenAskedTo" 2>&1)"; then
+            echo "$out" | grep -E "error:|failed" >&2 || true
+            die "la création a échoué."
+        fi
+    elif [ "$mode" = "file-write" ]; then
+        if ! out="$(CULLING_EXPORT_FILE_WRITE="$target" swift test --filter "FileWriteFixtureExportTests/testExportFileWriteFixturesWhenAskedTo" 2>&1)"; then
             echo "$out" | grep -E "error:|failed" >&2 || true
             die "la création a échoué."
         fi
@@ -353,6 +363,16 @@ if [ "$mode" = "create" ] || [ "$mode" = "people" ] || [ "$mode" = "years" ] || 
         echo "Dans la COPIE ISOLÉE de l'application : « Ajouter un dossier… », choisissez ce dossier, attendez la fin de la lecture."
         echo "note-06.jpg contient une étoile dans le fichier ; le catalogue n'a aucune note tant que vous n'en posez pas."
         echo "Voir specs/018-star-rating/quickstart.md. Ouvrir l'application : ./Scripts/run-app.sh"
+        exit 0
+    fi
+    if [ "$mode" = "file-write" ]; then
+        echo "Démonstration prête : $target ($count fichiers)."
+        echo "Ouvrir ensuite avec ./Scripts/run-app.sh, puis « Ajouter un dossier… » et choisir CE dossier temporaire."
+        echo "1. Attendre la fin de la lecture. Ne pas choisir une photothèque personnelle."
+        echo "2. Sélectionner note-a-ecrire.jpg, poser 4 étoiles, puis « Autoriser l'écriture dans ce dossier » sur ce même dossier."
+        echo "3. « Écrire dans le fichier ». La ligne dit « 4 étoiles écrites dans le fichier ». La décision ne change pas."
+        echo "4. Changer la note de Culling pour 2. La ligne garde 4 étoiles écrites et signale que la note de Culling est différente."
+        echo "5. « Annuler l'écriture » sur le fichier intact ramène « Note enregistrée dans Culling ». format-refuse.png reste refusé."
         exit 0
     fi
     if [ "$mode" = "selection" ]; then

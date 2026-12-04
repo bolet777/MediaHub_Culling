@@ -6,9 +6,10 @@
          (catalogue dans Application Support, vignettes dans Caches). -->
     <key>com.apple.security.app-sandbox</key>
     <true/>
-    <!-- Dossiers choisis par la personne : lecture seule. Aucune écriture
-         dans un dossier de photos n'est possible. -->
-    <key>com.apple.security.files.user-selected.read-only</key>
+    <!-- Parcours : les signets restent créés en lecture seule.
+         L'écriture d'une note exige un second signet, sans l'option de lecture
+         seule. Ce droit ne transforme pas les signets déjà enregistrés. -->
+    <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
     <!-- Signets de sécurité propres à l'application, pour retrouver l'accès
          accordé après fermeture et relancement. -->

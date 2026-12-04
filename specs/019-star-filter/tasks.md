@@ -36,7 +36,7 @@ Lecture et filtre clos le 2026-12-03 sur les tests automatisés. T020 reste ouve
 
 ## Écriture — hors implémentation
 
-Ces tâches attendent un accord séparé, l'amendement proposé et un droit de sandbox distinct. Elles ne s'exécutent pas avec la 019. Leurs essais, le jour venu, n'utilisent que des copies temporaires.
+Ces tâches attendent un accord séparé, l'amendement proposé et un droit de sandbox distinct. Elles ne s'exécutent pas avec la 019. La slice 021 les reprend sans les recopier : W04 y devient un refus, pas un sidecar. Leurs essais, le jour venu, n'utilisent que des copies temporaires.
 
 - [ ] W01 Appliquer l'amendement seulement après acceptation du texte de `research.md`.
 - [ ] W02 Changer la sandbox et les signets dans une slice qui le dit. Ne pas réutiliser un signet de lecture.

@@ -122,7 +122,7 @@ Combiner **D** (socle), **C** (mode de fonctionnement) et **A** (moyen technique
 | Deux lectures, rien d'autre | lire `library.json` et `registry/index.json` en mémoire, puis les décoder. Aucun verrou, aucun fichier temporaire, aucune création de dossier. C'est exactement ce que fait le Core en lecture (`BaselineIndex.swift:392-414`). |
 | Aucun code d'écriture présent | le décodeur de Culling ne contient que des structures de décodage. Il n'existe aucun chemin, même accidentel, vers une écriture. |
 | `LibraryOpener.openLibrary` jamais appelé | cette méthode peut adopter un dossier hérité et y créer `.mediahub/library.json` (`LibraryOpening.swift:384-399`, `:194-238`). Avec un décodeur propre, elle n'est même pas liée à l'application. |
-| Accès en lecture seule imposé par le système | application sandboxée avec le droit « fichiers choisis par l'utilisateur, lecture seule », comme Timeline. macOS refuse alors toute écriture dans la bibliothèque, quel que soit le code. Cette garantie tient tant que Culling n'a pas besoin d'écrire dans les dossiers de photos, ce qui est le cas de toute cette étude. |
+| Parcours en lecture, note JPEG à part | les fichiers `.mediahub/` restent lus sans création ni modification. Le parcours d'un dossier de photos reste en lecture. Depuis l'amendement 2.3.0, un second droit, « fichiers choisis par l'utilisateur, lecture et écriture », sert seulement à écrire la note d'un JPEG dont la structure est prise en charge, après un geste explicite et un signet d'écriture distinct du signet de lecture. Un signet de lecture n'est pas promu. PNG, HEIC, DNG, GIF, WebP et un JPEG hors de cette structure ne sont pas écrits. Aucun sidecar n'est créé. Le catalogue digiKam n'est pas ouvert. Un seul segment SOS ne valide ni le HDR ni une image auxiliaire. Aucune photothèque personnelle n'a servi à valider cette écriture. |
 | Lecture cohérente | MediaHub remplace l'index par renommage atomique : une lecture voit l'ancienne ou la nouvelle version, jamais un fichier partiel. Un échec de décodage est retenté une fois, puis traité comme « index illisible ». |
 | L'index est un indice, pas une vérité | chaque entrée est confrontée à la taille et à la date réelles du fichier avant usage. Un hachage n'est repris que si elles concordent (voir « index ancien » ci-dessous). |
 | Test permanent | copier une bibliothèque synthétique, exécuter tous les chemins de lecture, puis comparer l'arborescence : mêmes fichiers, mêmes octets, mêmes dates de modification. |
@@ -519,7 +519,7 @@ Les cinq premières familles ne dépendent d'aucun moteur. Une collection conten
 
 ### Décisions sans modifier les originaux
 
-Les décisions vivent uniquement dans `cull_decision`, avec un journal `cull_event` pour l'annulation et l'audit. Aucune écriture dans les fichiers, ni fichier annexe à côté d'eux. Un export XMP pourra exister plus tard, comme action explicite ; il remettrait en cause l'accès en lecture seule de la section 4 et demanderait une décision à part.
+Les décisions vivent uniquement dans `cull_decision`, avec un journal `cull_event` pour l'annulation et l'audit. Elles n'écrivent aucun fichier, ni fichier annexe à côté d'eux. L'écriture de la note dans un JPEG pris en charge est l'exception de la section 4 : elle ne transporte pas une décision. Un export XMP des décisions resterait une décision explicite nouvelle.
 
 ## 7. Réutilisation du moteur Facet
 

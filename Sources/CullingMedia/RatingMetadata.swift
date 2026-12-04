@@ -30,7 +30,7 @@ enum RatingMetadata {
     }
 
     private static func isMicrosoft(prefix: String?, name: String, namespace: String?) -> Bool {
-        name == "Rating" && (prefix == "MicrosoftPhoto" || namespace == "http://ns.microsoft.com/photo/1.0/")
+        name == "Rating" && (prefix == "MicrosoftPhoto" || namespace == espaceMicrosoftPhoto || namespace == espaceMicrosoftPhoto + "/")
     }
 
     private static func isACDSee(prefix: String?, name: String, namespace: String?) -> Bool {

@@ -95,6 +95,17 @@ enum FolderPicker {
         panel.message = message
         return panel.runModal() == .OK ? panel.url : nil
     }
+
+    static func chooseWriteFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.prompt = "Autoriser l'écriture"
+        panel.message = "Choisissez le dossier déjà ajouté pour autoriser l'écriture de la note. Le parcours en lecture ne change pas."
+        return panel.runModal() == .OK ? panel.url : nil
+    }
 }
 
 enum DiscoveryStatus: Equatable {
@@ -241,6 +252,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var ratingClears: [Int64: String] = [:]
     /// Notes lues dans les fichiers et sidecars. Elles ne sont pas des intentions.
     @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:]
+    /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
+    @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
+    /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
+    @Published private(set) var fileWriteInFlight = false
+    private(set) var fileWriteLaunches = 0
     /// Filtre de note en cours. Il n'est pas restauré au relancement.
     @Published private(set) var activeNoteFilter: NoteFilterChoice?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
@@ -386,6 +402,7 @@ final class AppModel: ObservableObject {
 
     /// Le panneau d'ajout ; remplacé par un double dans les tests.
     private let chooseFolder: @MainActor () -> URL?
+    private let chooseWriteFolder: @MainActor () -> URL?
     let catalog: Catalog?
     private let access: LibraryAccess?
     private let preferences: UserDefaults
@@ -397,6 +414,7 @@ final class AppModel: ObservableObject {
     private var ratingSubscription: CatalogSubscription?
     private var ratingClearSubscription: CatalogSubscription?
     private var fileRatingSubscription: CatalogSubscription?
+    private var fileWriteSubscription: CatalogSubscription?
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
     var technicalGate: TechnicalRunGate?
@@ -442,9 +460,11 @@ final class AppModel: ObservableObject {
         comparison: CompareController? = nil,
         preferences: UserDefaults = .standard,
         keywordIndexer: (@Sendable (Catalog) -> any KeywordIndexing)? = nil,
-        chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() }
+        chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() },
+        chooseWriteFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseWriteFolder() }
     ) {
         self.chooseFolder = chooseFolder
+        self.chooseWriteFolder = chooseWriteFolder
         makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
         self.preferences = preferences
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
@@ -537,6 +557,42 @@ final class AppModel: ObservableObject {
     var canReleaseSelectedNote: Bool {
         guard let id = selectedPhotoID else { return false }
         return ratings[id] != nil || ratingClears[id] != nil
+    }
+
+    var selectedFileWriteCaption: String {
+        guard let id = selectedPhotoID, selectionCount < 2 else { return "" }
+        let stars = ratings[id]?.value
+        let clear = ratingClears[id] != nil
+        let photo = selectedPhoto
+        var text = FileWriteCopy.caption(
+            fileWrites[id], localStars: stars, localClear: clear,
+            photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
+        )
+        if let photo {
+            let ext = photo.fileExtension.lowercased()
+            if ext != "jpg" && ext != "jpeg" { text += " " + FileWriteCopy.refusedFormat }
+        }
+        return text
+    }
+
+    var canWriteSelectedFile: Bool {
+        guard !fileWriteInFlight else { return false }
+        guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
+        guard library.writeBookmark != nil else { return false }
+        let ext = photo.fileExtension.lowercased()
+        guard ext == "jpg" || ext == "jpeg" else { return false }
+        return valeurLocaleEcrite(for: photo.id) != nil
+    }
+
+    var canRestoreSelectedFile: Bool {
+        guard !fileWriteInFlight else { return false }
+        guard selectionCount < 2, let id = selectedPhotoID, let record = fileWrites[id] else { return false }
+        return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
+    }
+
+    var needsWriteGrant: Bool {
+        guard selectionCount < 2, selectedPhoto != nil, let library = selectedLibrary else { return false }
+        return library.writeBookmark == nil
     }
 
     func canReleaseGroupNote(ids: [Int64]) -> Bool {
@@ -705,6 +761,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        fileWriteSubscription = nil
         technicalSubscription = nil
         if libraryID != selectedLibraryID { abandonTechnicalReading() }
         decisionError = nil
@@ -727,6 +784,7 @@ final class AppModel: ObservableObject {
         ratings = [:]
         ratingClears = [:]
         fileRatings = [:]
+        fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
         requestGridFocus()
@@ -792,6 +850,10 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.fileRatings = ratings
             self.noteSourcesChanged()
+        }
+        fileWriteSubscription = catalog.observeFileWrites(inLibrary: libraryID) { [weak self] writes in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.fileWrites = writes
         }
         technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -1577,6 +1639,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        fileWriteSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         decisionError = nil
@@ -1607,6 +1670,7 @@ final class AppModel: ObservableObject {
         ratings = [:]
         ratingClears = [:]
         fileRatings = [:]
+        fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
         resetKeywordFilterState()
@@ -2012,6 +2076,113 @@ final class AppModel: ObservableObject {
         } catch {
             decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
         }
+    }
+
+    /// Écrit la note locale dans le JPEG sélectionné. Les étoiles n'appellent pas cette fonction.
+    func writeSelectedFileRating() {
+        guard beginFileWrite() else { return }
+        guard let catalog, let access, let photo = selectedPhoto,
+              let library = selectedLibrary, let valeur = valeurLocaleEcrite(for: photo.id) else {
+            fileWriteInFlight = false
+            return
+        }
+        let observer = fileObserver
+        let backups = FileWriteBackup.directory()
+        decisionError = nil
+        fileWriteLaunches += 1
+        Task.detached(priority: .userInitiated) {
+            defer { Task { @MainActor in self.fileWriteInFlight = false } }
+            await FileActivitySerializer.shared.run {
+                let opened = access.openWrite(library)
+                guard case let .granted(session, _) = opened else {
+                    await MainActor.run { self.decisionError = FileWriteCopy.needGrant }
+                    return
+                }
+                defer { session.stop() }
+                let fileURL = session.url.appendingPathComponent(photo.relativePath)
+                guard let empreinte = RatingFileWrite.observer(fileURL) else {
+                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.unreadable) }
+                    return
+                }
+                do {
+                    _ = try FileWriteCoordination.ecrireUnePhoto(
+                        catalog: catalog, assetID: photo.id, url: fileURL, valeur: valeur,
+                        backups: backups, empreinte: empreinte, observer: observer, root: session.url
+                    )
+                    await MainActor.run { self.decisionError = nil }
+                } catch {
+                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.access) }
+                }
+            }
+        }
+    }
+
+    /// Restaure la sauvegarde si le fichier est encore celui qui a été écrit.
+    func restoreSelectedFileRating() {
+        guard beginFileWrite(restore: true) else { return }
+        guard let catalog, let access, let photo = selectedPhoto, let library = selectedLibrary else {
+            fileWriteInFlight = false
+            return
+        }
+        let observer = fileObserver
+        let backups = FileWriteBackup.directory()
+        fileWriteLaunches += 1
+        Task.detached(priority: .userInitiated) {
+            defer { Task { @MainActor in self.fileWriteInFlight = false } }
+            await FileActivitySerializer.shared.run {
+                let opened = access.openWrite(library)
+                guard case let .granted(session, _) = opened else {
+                    await MainActor.run { self.decisionError = FileWriteCopy.needGrant }
+                    return
+                }
+                defer { session.stop() }
+                let fileURL = session.url.appendingPathComponent(photo.relativePath)
+                do {
+                    let etat = try FileWriteCoordination.restaurerUnePhoto(
+                        catalog: catalog, assetID: photo.id, url: fileURL, backups: backups,
+                        observer: observer, root: session.url
+                    )
+                    await MainActor.run {
+                        self.decisionError = etat.kind == .failed ? FileWriteCopy.failed(etat.failureReason.map {
+                            FileWriteFailure(rawValue: $0.rawValue) ?? .unreadable
+                        } ?? .unreadable) : nil
+                    }
+                } catch {
+                    await MainActor.run { self.decisionError = FileWriteCopy.failed(.access) }
+                }
+            }
+        }
+    }
+
+    /// Vrai une seule fois, avant toute tâche. Le bouton suit cet état au prochain affichage.
+    private func beginFileWrite(restore: Bool = false) -> Bool {
+        guard !fileWriteInFlight else { return false }
+        guard restore ? canRestoreSelectedFile : canWriteSelectedFile else { return false }
+        fileWriteInFlight = true
+        return true
+    }
+
+    /// Choix explicite du dossier déjà parcouru. Le signet de lecture reste en place.
+    func grantWriteAccess() {
+        guard let access, let library = selectedLibrary else { return }
+        let url = chooseWriteFolder()
+        requestGridFocus()
+        guard let url else { return }
+        do {
+            _ = try access.grantWrite(for: library, folder: url)
+            if let listed = try catalog?.libraries() { libraries = listed }
+            decisionError = nil
+        } catch CatalogError.writeGrantMismatch {
+            decisionError = "Ce dossier n'est pas celui du parcours. Le signet de lecture est inchangé."
+        } catch {
+            decisionError = FileWriteCopy.failed(.access)
+        }
+    }
+
+    private func valeurLocaleEcrite(for photoID: Int64) -> ValeurEcrite? {
+        if let stars = ratings[photoID] { return ValeurEcrite(etoiles: stars.value) }
+        if ratingClears[photoID] != nil { return ValeurEcrite(etoiles: nil) }
+        return nil
     }
 
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
@@ -2652,6 +2823,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        fileWriteSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         relocationSubscription = nil

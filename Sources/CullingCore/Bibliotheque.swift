@@ -20,8 +20,10 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
     public var id: Int64
     public var kind: LibraryKind
     public var name: String
-    /// Signet de sécurité accordé par le choix du dossier.
+    /// Signet de sécurité accordé par le choix du dossier. Lecture seule.
     public var bookmark: Data
+    /// Signet d'écriture, créé par un choix distinct. Absent : aucune écriture.
+    public var writeBookmark: Data?
     public var volumeUUID: String?
     /// Dernier chemin résolu, forme NFC. Identité de la bibliothèque.
     public var lastPath: String
@@ -34,6 +36,7 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         kind: LibraryKind = .folder,
         name: String,
         bookmark: Data,
+        writeBookmark: Data? = nil,
         volumeUUID: String?,
         lastPath: String,
         state: LibraryState,
@@ -43,6 +46,7 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         self.kind = kind
         self.name = name
         self.bookmark = bookmark
+        self.writeBookmark = writeBookmark
         self.volumeUUID = volumeUUID
         self.lastPath = lastPath
         self.state = state

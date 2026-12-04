@@ -40,7 +40,15 @@ struct DecisionPanel: View {
                 rate: { model.rate($0) },
                 clearHighlighted: model.selectedClearHighlighted,
                 releaseEnabled: model.canReleaseSelectedNote,
-                release: { model.releaseNote() }
+                release: { model.releaseNote() },
+                showsFileWrite: hasSelection && model.selectionCount < 2,
+                fileWriteCaption: model.selectedFileWriteCaption,
+                fileWriteEnabled: model.canWriteSelectedFile,
+                fileWrite: { model.writeSelectedFileRating() },
+                fileRestoreEnabled: model.canRestoreSelectedFile,
+                fileRestore: { model.restoreSelectedFileRating() },
+                fileGrantVisible: model.needsWriteGrant,
+                fileGrant: { model.grantWriteAccess() }
             )
 
             advanceToggle

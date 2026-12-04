@@ -45,6 +45,22 @@ public enum FolderAccessOutcome: Sendable {
     case unavailable(LibraryState)
 }
 
+/// Options de signet. Le parcours reste en lecture seule. L'écriture n'utilise
+/// pas ces options-là : un second signet est créé sans l'option de lecture seule.
+public enum BookmarkAccess: Equatable, Sendable {
+    case readOnly
+    case write
+
+    public var creationOptions: URL.BookmarkCreationOptions {
+        switch self {
+        case .readOnly:
+            return [.withSecurityScope, .securityScopeAllowOnlyReadAccess]
+        case .write:
+            return [.withSecurityScope]
+        }
+    }
+}
+
 /// Frontière testable de l'accès aux dossiers. Les tests de transition
 /// d'état utilisent un double ; les signets réels se jugent à la main
 /// (`research.md`, section 10).
@@ -59,8 +75,17 @@ public struct SystemFolderAccess: FolderAccessing {
     public init() {}
 
     public func makeGrant(for url: URL) throws -> BookmarkGrant {
+        try grant(for: url, access: .readOnly)
+    }
+
+    /// Signet d'écriture. Ne remplace pas le signet de parcours.
+    public func makeWriteGrant(for url: URL) throws -> BookmarkGrant {
+        try grant(for: url, access: .write)
+    }
+
+    private func grant(for url: URL, access: BookmarkAccess) throws -> BookmarkGrant {
         let data = try url.bookmarkData(
-            options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+            options: access.creationOptions,
             includingResourceValuesForKeys: [.volumeUUIDStringKey],
             relativeTo: nil
         )
@@ -115,6 +140,35 @@ public struct SystemFolderAccess: FolderAccessing {
         return .granted(session, refreshedBookmark: refreshed)
     }
 
+    /// Ouvre le signet d'écriture. Un signet de lecture ne sert pas ici.
+    /// Le signet rafraîchi, s'il y en a un, est un signet d'écriture.
+    public func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
+        guard let data = library.writeBookmark, !data.isEmpty else {
+            return .unavailable(.inaccessible)
+        }
+        var stale = false
+        let resolved: URL
+        do {
+            resolved = try URL(
+                resolvingBookmarkData: data,
+                options: [.withSecurityScope, .withoutUI],
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            )
+        } catch {
+            if Self.isNotFound(error) { return .unavailable(.missing) }
+            return .unavailable(.inaccessible)
+        }
+        guard PathNormalization.canonicalPath(of: resolved) == PathNormalization.nfc(library.lastPath) else {
+            return .unavailable(.missing)
+        }
+        let started = resolved.startAccessingSecurityScopedResource()
+        let session = FolderSession(url: resolved, needsStop: started)
+        var refreshed: Data?
+        if stale { refreshed = try? makeWriteGrant(for: resolved).bookmark }
+        return .granted(session, refreshedBookmark: refreshed)
+    }
+
     public static func isNotFound(_ error: Error) -> Bool {
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain {
@@ -153,6 +207,29 @@ public struct LibraryAccess: Sendable {
 
     /// Rouvre l'accès conservé, met l'état à jour dans le catalogue, et renvoie
     /// la session si le dossier est lisible.
+    /// Enregistre un signet d'écriture pour le dossier déjà choisi en lecture.
+    /// Un autre chemin est refusé. Le signet de parcours n'est pas réécrit.
+    public func grantWrite(for library: Bibliotheque, folder url: URL) throws -> Bibliotheque {
+        guard PathNormalization.canonicalPath(of: url) == PathNormalization.nfc(library.lastPath) else {
+            throw CatalogError.writeGrantMismatch
+        }
+        guard let system = folders as? SystemFolderAccess else { throw CatalogError.writeGrantMismatch }
+        let grant = try system.makeWriteGrant(for: url)
+        try catalog.updateWriteBookmark(grant.bookmark, forLibrary: library.id)
+        guard let updated = try catalog.library(id: library.id) else { throw CatalogError.libraryNotFound }
+        return updated
+    }
+
+    /// Session d'écriture. Le signet de lecture n'est pas promu.
+    public func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
+        guard let system = folders as? SystemFolderAccess else { return .unavailable(.inaccessible) }
+        let outcome = system.openWrite(library)
+        if case let .granted(_, refreshed?) = outcome {
+            try? catalog.updateWriteBookmark(refreshed, forLibrary: library.id)
+        }
+        return outcome
+    }
+
     public func reopen(_ library: Bibliotheque) throws -> FolderSession? {
         switch folders.open(library) {
         case let .granted(session, refreshedBookmark):

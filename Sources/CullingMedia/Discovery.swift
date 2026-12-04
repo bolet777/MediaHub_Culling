@@ -55,18 +55,22 @@ public struct LibraryDiscovery: Sendable {
     /// Geste explicite « Retirer quand même » : ne pas appliquer l'heuristique du dossier suspect. Les
     /// contrôles d'annulation, d'accès, de lecture complète et de volume restent appliqués.
     public let bypassesSuspectFolderGuard: Bool
+    /// Dossier des sauvegardes d'écriture. Nil : le conteneur de l'application.
+    public let backupDirectory: URL?
 
     public init(
         catalog: Catalog, batchSize: Int = 20,
         observer: any FileObserving = SystemFileObserver(),
         bypassesSuspectFolderGuard: Bool = false,
-        maximumBatchSize: Int = LibraryDiscovery.defaultMaximumBatchSize
+        maximumBatchSize: Int = LibraryDiscovery.defaultMaximumBatchSize,
+        backupDirectory: URL? = nil
     ) {
         self.catalog = catalog
         self.batchSize = max(1, batchSize)
         self.maximumBatchSize = max(self.batchSize, maximumBatchSize)
         self.observer = observer
         self.bypassesSuspectFolderGuard = bypassesSuspectFolderGuard
+        self.backupDirectory = backupDirectory
     }
 
     /// Seuil de l'heuristique du dossier suspect (`research.md`, section 8) : une valeur par défaut à
@@ -80,7 +84,9 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> DiscoveryOutcome {
-        scan(library: library, root: root, progress: progress).outcome
+        await FileActivitySerializer.shared.run {
+            self.scan(library: library, root: root, progress: progress).outcome
+        }
     }
 
     /// Comme `runCollectingSidecars`, et rend aussi ce que la découverte a fait des départs
@@ -90,8 +96,10 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> DiscoveryReport {
-        let result = scan(library: library, root: root, progress: progress)
-        return DiscoveryReport(outcome: result.outcome, sidecars: result.sidecars, relocation: result.relocation)
+        await FileActivitySerializer.shared.run {
+            let result = self.scan(library: library, root: root, progress: progress)
+            return DiscoveryReport(outcome: result.outcome, sidecars: result.sidecars, relocation: result.relocation)
+        }
     }
 
     /// Comme `run`, et rend aussi les sidecars `.xmp` vus pendant le parcours.
@@ -100,8 +108,10 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
-        let result = scan(library: library, root: root, progress: progress)
-        return (result.outcome, result.sidecars)
+        await FileActivitySerializer.shared.run {
+            let result = self.scan(library: library, root: root, progress: progress)
+            return (result.outcome, result.sidecars)
+        }
     }
 
     private func scan(
@@ -132,6 +142,17 @@ public struct LibraryDiscovery: Sendable {
             return markUnavailable(
                 SystemFolderAccess.isNotFound(error) ? .missing : .inaccessible, library: library
             )
+        }
+
+        // Une écriture interrompue est conclue avant que le parcours ne voie un nouveau numéro de fichier.
+        do {
+            try FileWriteCoordination.reprendre(
+                catalog: catalog, libraryID: library.id, root: root,
+                backups: backupDirectory ?? FileWriteBackup.directory(),
+                observer: observer
+            )
+        } catch {
+            return .failed("La reprise d'une écriture de note a échoué.")
         }
 
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]

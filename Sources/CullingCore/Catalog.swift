@@ -24,6 +24,8 @@ public enum CatalogError: Error, Equatable {
     case unsupportedExtension(String)
     case invalidRelativePath(String)
     case libraryNotFound
+    /// Le dossier choisi pour l'écriture n'est pas celui du parcours.
+    case writeGrantMismatch
     /// Chemin d'une bibliothèque retirée, mais les deux volumes sont connus et différents.
     /// Rien n'est écrit : la ligne masquée n'est pas une restauration.
     case withdrawnOnDifferentVolume
@@ -154,6 +156,12 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v11-file-rating") { db in
             try Self.createRatingClearTable(in: db)
             try Self.createFileRatingTable(in: db)
+        }
+        // v12 : état d'écriture et signet d'écriture. v9 reste le dernier
+        // identifiant au tri alphabétique, comme v10 et v11.
+        migrator.registerMigration("v12-cull-file-write") { db in
+            try db.execute(sql: "ALTER TABLE src_root ADD COLUMN write_bookmark BLOB")
+            try Self.createFileWriteTable(in: db)
         }
         return migrator
     }
@@ -559,6 +567,7 @@ public final class Catalog: @unchecked Sendable {
             kind: LibraryKind(rawValue: row["kind"]) ?? .folder,
             name: row["name"],
             bookmark: row["bookmark"],
+            writeBookmark: row["write_bookmark"],
             volumeUUID: row["volume_uuid"],
             lastPath: row["last_path"],
             state: LibraryState(rawValue: row["state"]) ?? .inaccessible,

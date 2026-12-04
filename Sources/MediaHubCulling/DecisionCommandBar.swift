@@ -10,6 +10,10 @@ enum DecisionCommandID {
     static let clearRating = "decision-rating-clear"
     static let releaseRating = "decision-rating-release"
     static let provenance = "decision-rating-provenance"
+    static let fileWriteState = "decision-file-write-state"
+    static let fileWrite = "decision-file-write"
+    static let fileRestore = "decision-file-restore"
+    static let fileGrant = "decision-file-grant"
     static let advance = "decision-advance"
 
     static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
@@ -52,6 +56,97 @@ enum DecisionRatingCopy {
         case nil: return "Sans note"
         default: return "\(stars!) étoiles sur 5"
         }
+    }
+}
+
+enum FileWriteCopy {
+    static let local = "Note enregistrée dans Culling"
+    static let pending = "Écriture en attente"
+    static let verified = "Écriture vérifiée"
+    static let writeButton = "Écrire dans le fichier"
+    static let restoreButton = "Annuler l'écriture"
+    static let grantButton = "Autoriser l'écriture dans ce dossier"
+    static let writeHelp = "Écrit la note enregistrée dans Culling dans ce JPEG. Une photo à la fois. Aucun autre format. Aucun fichier n'est créé à côté de la photo."
+    static let grantHelp = "Choix distinct du parcours en lecture. Le signet déjà enregistré n'est pas transformé. Le dossier doit être celui déjà ajouté."
+    static let restoreHelp = "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
+    static let refusedFormat = "Ce format est refusé."
+    static let needGrant = "L'écriture demande un choix de dossier distinct."
+
+    static func failed(_ reason: FileWriteFailure) -> String {
+        switch reason {
+        case .formatRefused: return "Format refusé."
+        case .externalChange: return "Le fichier a changé. La sauvegarde est conservée."
+        case .preservation: return "La vérification a échoué."
+        case .unreadable: return "Lecture impossible."
+        case .interrupted: return "Écriture interrompue."
+        case .access: return "Accès en écriture manquant."
+        }
+    }
+
+    /// `localStars` et `localClear` sont la note de Culling, pas celle du fichier.
+    /// `photoSize` et `photoMTime` viennent du catalogue déjà chargé. Aucun fichier n'est relu ici.
+    static func caption(
+        _ record: FileWriteRecord?, localStars: Int? = nil, localClear: Bool = false,
+        photoSize: Int64? = nil, photoMTime: TimeInterval? = nil
+    ) -> String {
+        guard let record else { return local }
+        switch record.kind {
+        case .local: return local
+        case .pending: return pending
+        case .verified:
+            return verifiedLine(
+                record, localStars: localStars, localClear: localClear,
+                photoSize: photoSize, photoMTime: photoMTime
+            )
+        case .failed:
+            return "Conflit ou échec. \(failed(record.failureReason ?? .unreadable))"
+        }
+    }
+
+    static func writtenValue(_ record: FileWriteRecord) -> String {
+        if record.requestedClear || record.stars == nil { return "Sans note écrit dans le fichier." }
+        let n = record.stars ?? 0
+        return n == 1 ? "1 étoile écrite dans le fichier." : "\(n) étoiles écrites dans le fichier."
+    }
+
+    private static func verifiedLine(
+        _ record: FileWriteRecord, localStars: Int?, localClear: Bool,
+        photoSize: Int64?, photoMTime: TimeInterval?
+    ) -> String {
+        var parts = [writtenValue(record)]
+        if let ecart = ecart(record, stars: localStars, clear: localClear) {
+            parts.append(ecart)
+        }
+        if stale(record, photoSize: photoSize, photoMTime: photoMTime) {
+            parts.append(
+                record.adoptedSize == nil
+                    ? "L'état du fichier n'est pas confirmé."
+                    : "Le fichier a changé depuis cette écriture."
+            )
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// Trois faits locaux, jamais confondus. Une valeur présente l'emporte sur un effacement résiduel.
+    /// Aucune branche ne change `kind` : l'égalité n'est pas une vérification.
+    private static func ecart(_ record: FileWriteRecord, stars: Int?, clear: Bool) -> String? {
+        let ecritEfface = record.requestedClear || record.stars == nil
+        if let stars {
+            if ecritEfface || stars != record.stars { return "La note de Culling est différente." }
+            return nil
+        }
+        if clear {
+            return ecritEfface ? nil : "La note de Culling est un effacement."
+        }
+        return "Culling n'a pas d'intention."
+    }
+
+    /// Une seconde d'écart, comme la comparaison déjà utilisée pour les indicateurs.
+    private static func stale(_ record: FileWriteRecord, photoSize: Int64?, photoMTime: TimeInterval?) -> Bool {
+        guard let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
+              let photoSize, let photoMTime else { return true }
+        let mtime = Double(nanos) / 1_000_000_000
+        return size != photoSize || abs(mtime - photoMTime) >= 1
     }
 }
 
@@ -168,6 +263,14 @@ struct DecisionCommandBar: View {
     var clearHighlighted = false
     var releaseEnabled = false
     var release: () -> Void = {}
+    var showsFileWrite = false
+    var fileWriteCaption = ""
+    var fileWriteEnabled = false
+    var fileWrite: () -> Void = {}
+    var fileRestoreEnabled = false
+    var fileRestore: () -> Void = {}
+    var fileGrantVisible = false
+    var fileGrant: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -187,6 +290,13 @@ struct DecisionCommandBar: View {
                 enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
                 releaseEnabled: releaseEnabled, release: release
             )
+            if showsFileWrite {
+                FileWriteRow(
+                    caption: fileWriteCaption, writeEnabled: fileWriteEnabled, write: fileWrite,
+                    restoreEnabled: fileRestoreEnabled, restore: fileRestore,
+                    grantVisible: fileGrantVisible, grant: fileGrant
+                )
+            }
             DecisionClearCommand(
                 isSelected: clearSelected,
                 isEnabled: clearEnabled,
@@ -338,6 +448,53 @@ private struct DecisionRatingRow: View {
         .accessibilityValue(absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
         .accessibilityAddTraits(absenceIsTheChoice ? .isSelected : [])
         .help("Sans note (0)")
+    }
+}
+
+private struct FileWriteRow: View {
+    var caption: String
+    var writeEnabled: Bool
+    var write: () -> Void
+    var restoreEnabled: Bool
+    var restore: () -> Void
+    var grantVisible: Bool
+    var grant: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(caption)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(DecisionCommandID.fileWriteState)
+            HStack(spacing: 8) {
+                if grantVisible {
+                    Button(FileWriteCopy.grantButton, action: grant)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
+                        .focusable(false)
+                        .help(FileWriteCopy.grantHelp)
+                        .accessibilityIdentifier(DecisionCommandID.fileGrant)
+                }
+                Button(FileWriteCopy.writeButton, action: write)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(writeEnabled ? Theme.textPrimary : Theme.textTertiary)
+                    .focusable(false)
+                    .disabled(!writeEnabled)
+                    .help(FileWriteCopy.writeHelp)
+                    .accessibilityIdentifier(DecisionCommandID.fileWrite)
+                Button(FileWriteCopy.restoreButton, action: restore)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(restoreEnabled ? Theme.textPrimary : Theme.textTertiary)
+                    .focusable(false)
+                    .disabled(!restoreEnabled)
+                    .help(FileWriteCopy.restoreHelp)
+                    .accessibilityIdentifier(DecisionCommandID.fileRestore)
+            }
+        }
     }
 }
 

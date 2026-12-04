@@ -262,6 +262,8 @@ public enum ExternalRatingRules {
         if exact { return agrees(number: number, acdsee: microsoft, exact: true) }
         guard let microsoft else { return true }
         guard let value = Int(microsoft.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        // `MicrosoftPhoto:Rating` est un pourcentage. ExifTool le nomme RatingPercent :
+        // 1, 25, 50, 75, 99 pour 1 à 5 étoiles. Ce n'est pas `xmp:RatingPercent`.
         let expected: Int
         switch number {
         case -1: expected = -1

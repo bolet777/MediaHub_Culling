@@ -103,7 +103,7 @@ final class RelocationCatalogTests: XCTestCase {
         _ = try store.reopen()
         _ = try store.reopen()
         XCTAssertEqual(try dump(["src_asset", "cull_decision", "cull_member"]), try dump(["src_asset", "cull_decision", "cull_member"]))
-        XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM grdb_migrations"), [["11"]])
+        XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM grdb_migrations"), [["12"]])
         XCTAssertTrue(try store.rawQuery("SELECT identifier FROM grdb_migrations").map(\.[0]).contains("v10-cull-rating"))
     }
 

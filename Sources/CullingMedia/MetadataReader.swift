@@ -163,7 +163,8 @@ public struct MetadataReader: KeywordMetadataReading {
         "http://purl.org/dc/elements/1.1/|subject": .dcSubject,
         "http://ns.adobe.com/lightroom/1.0/|hierarchicalSubject": .hierarchicalSubject,
         "http://www.digikam.org/ns/1.0/|TagsList": .digiKamTagsList,
-        "http://ns.microsoft.com/photo/1.0/|LastKeywordXMP": .microsoftLastKeyword,
+        "\(espaceMicrosoftPhoto)|LastKeywordXMP": .microsoftLastKeyword,
+        "\(espaceMicrosoftPhoto)/|LastKeywordXMP": .microsoftLastKeyword,
     ]
 
     private static func field(namespace: String?, prefix: String?, name: String) -> KeywordField? {
