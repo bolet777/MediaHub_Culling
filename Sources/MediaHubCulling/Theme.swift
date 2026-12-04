@@ -25,11 +25,19 @@ enum Theme {
 
     /// Fond de la pastille de décision : sombre, un peu translucide, pour rester
     /// lisible sur toute vignette sans cacher la photo.
-    static let nsBadgeBackground = NSColor(srgbRed: 0.11, green: 0.09, blue: 0.08, alpha: 0.86)
 
     /// Teinte du symbole et du liseré de la pastille. La couleur aide, elle ne
     /// porte pas l'information : chaque décision a aussi son propre symbole
     /// (coche, horloge, croix).
+    /// Fond du disque de décision dans la bande sous la vignette (symbole blanc dessus).
+    static func nsDecisionDisc(_ decision: PhotoDecision) -> NSColor {
+        switch decision {
+        case .keep: return NSColor(hex: 0x30B25C)
+        case .maybe: return NSColor(hex: 0xD98E1F)
+        case .reject: return NSColor(hex: 0xDC4B4B)
+        }
+    }
+
     static func nsDecisionTint(_ decision: PhotoDecision) -> NSColor {
         switch decision {
         case .keep: return NSColor(hex: 0x8FD3A4)

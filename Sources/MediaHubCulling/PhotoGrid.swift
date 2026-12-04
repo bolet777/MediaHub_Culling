@@ -739,6 +739,7 @@ final class PhotoItem: NSCollectionViewItem {
 
     private let tile = TileView()
     private let band = NoteBandView()
+    private let mark = DecisionMarkView()
     private var photo: Photo?
     private var canDecode = false
     private var request: ThumbnailRequest?
@@ -748,7 +749,7 @@ final class PhotoItem: NSCollectionViewItem {
     private var grouped = false
 
     override func loadView() {
-        view = NoteCellView(tile: tile, band: band)
+        view = NoteCellView(tile: tile, band: band, mark: mark)
     }
 
     override var isSelected: Bool {
@@ -763,15 +764,14 @@ final class PhotoItem: NSCollectionViewItem {
     private(set) var noteUpdateCount = 0
 
     /// Pastille actuellement montrée par la cellule, ou `nil` si elle n'en montre pas.
-    var decisionIndicator: DecisionIndicator? { tile.decisionIndicator }
+    var decisionIndicator: DecisionIndicator? { mark.indicator }
     var noteBand: NoteBand { band.shown }
     /// Cadre de l'image dans la cellule. La bande est en dessous, sans intersection.
     var imageFrame: NSRect { tile.frame }
     var noteFrame: NSRect { band.frame }
 
     func decisionBadgeFrameInCell() -> NSRect? {
-        guard let frame = tile.decisionBadgeFrame else { return nil }
-        return tile.convert(frame, to: view)
+        mark.isHidden ? nil : mark.frame
     }
 
     func configure(
@@ -792,7 +792,7 @@ final class PhotoItem: NSCollectionViewItem {
         tile.configure(state: photo.state, toolTip: photo.relativePath)
         view.toolTip = photo.relativePath
         view.alphaValue = photo.state == .unavailable ? 0.55 : 1
-        tile.setDecision(decision)
+        mark.setDecision(decision)
         band.show(NoteBand(key: noteKey))
         self.role = role
         self.grouped = grouped
@@ -816,11 +816,11 @@ final class PhotoItem: NSCollectionViewItem {
         )
     }
 
-    /// Change la pastille, sans toucher à la vignette ni à la sélection.
+    /// Change l'icône de décision, sans toucher à la vignette ni à la sélection.
     func updateDecision(_ decision: PhotoDecision?) {
-        guard tile.decision != decision else { return }
+        guard mark.decision != decision else { return }
         decisionUpdateCount += 1
-        tile.setDecision(decision)
+        mark.setDecision(decision)
     }
 
     /// Change la bande, sans recharger la vignette ni la sélection.
@@ -864,6 +864,7 @@ final class PhotoItem: NSCollectionViewItem {
         request = nil
         tile.setImage(nil)
         band.show(.stars(0))
+        mark.setDecision(nil)
         view.alphaValue = 1
         view.toolTip = nil
     }
@@ -877,16 +878,20 @@ struct DecisionIndicator: Equatable {
 }
 
 /// Image au-dessus, bande de note en dessous. La bande ne couvre pas la photo.
+/// Dans la bande, moitié gauche : les étoiles ; à droite, au bord de la photo : l'icône de décision.
 final class NoteCellView: NSView {
     let tile: TileView
     let band: NoteBandView
+    let mark: DecisionMarkView
 
-    init(tile: TileView, band: NoteBandView) {
+    init(tile: TileView, band: NoteBandView, mark: DecisionMarkView) {
         self.tile = tile
         self.band = band
+        self.mark = mark
         super.init(frame: .zero)
         addSubview(tile)
         addSubview(band)
+        addSubview(mark)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
@@ -898,10 +903,85 @@ final class NoteCellView: NSView {
         let imageHeight = max(0, bounds.height - bandHeight - gap)
         band.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bandHeight)
         tile.frame = NSRect(x: 0, y: bandHeight + gap, width: bounds.width, height: imageHeight)
+        // Collé au bord droit de la photo, centré verticalement dans la bande.
+        let side = DecisionMarkView.side
+        mark.frame = NSRect(
+            x: bounds.width - side, y: (bandHeight - side) / 2, width: side, height: side
+        )
     }
 }
 
-/// Cinq étoiles, ou le texte « À vérifier ». Les clics traversent : la cellule sélectionne.
+/// Coche, horloge ou croix de la décision, dans un disque plein, à droite de la bande, au bord de la photo.
+/// Cadre carré de taille fixe, symbole centré à son échelle naturelle : aucune déformation.
+/// Sans décision, la vue est cachée et l'emplacement reste vide. Les clics traversent.
+final class DecisionMarkView: NSImageView {
+    static let side: CGFloat = GridMetrics.noteBandHeight
+    private(set) var decision: PhotoDecision?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        imageScaling = .scaleNone
+        imageAlignment = .alignCenter
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: Self.side, height: Self.side) }
+
+    func setDecision(_ value: PhotoDecision?) {
+        decision = value
+        guard let value else {
+            isHidden = true
+            image = nil
+            setAccessibilityLabel(nil)
+            return
+        }
+        image = Self.disc(symbol: value.action.symbol, fill: Theme.nsDecisionDisc(value))
+        contentTintColor = nil
+        setAccessibilityLabel("Décision : \(DecisionPanel.stateText(value))")
+        isHidden = false
+    }
+
+    /// Disque plein de la couleur de la décision, symbole blanc au centre. Dessiné à une taille
+    /// fixe (16 pt, centré dans le cadre carré) : le disque reste rond à toutes les largeurs.
+    static let discDiameter: CGFloat = 16
+
+    private static func disc(symbol: String, fill: NSColor) -> NSImage {
+        let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .heavy))?
+            .withSymbolConfiguration(.init(paletteColors: [.white]))
+        let canvas = NSSize(width: side, height: side)
+        return NSImage(size: canvas, flipped: false) { rect in
+            let d = discDiameter
+            let circle = NSRect(x: (rect.width - d) / 2, y: (rect.height - d) / 2, width: d, height: d)
+            fill.setFill()
+            NSBezierPath(ovalIn: circle).fill()
+            if let glyph {
+                let g = glyph.size
+                glyph.draw(
+                    in: NSRect(x: circle.midX - g.width / 2, y: circle.midY - g.height / 2,
+                               width: g.width, height: g.height),
+                    from: .zero, operation: .sourceOver, fraction: 1
+                )
+            }
+            return true
+        }
+    }
+
+    var indicator: DecisionIndicator? {
+        guard !isHidden, let decision else { return nil }
+        return DecisionIndicator(
+            symbol: decision.action.symbol, accessibilityLabel: accessibilityLabel() ?? ""
+        )
+    }
+}
+
+/// Cinq étoiles, ou le texte « À vérifier », centrés dans la moitié gauche. Les clics traversent : la cellule sélectionne.
 final class NoteBandView: NSView {
     private(set) var shown = NoteBand.stars(0)
     private let stars = (0..<5).map { _ in NSImageView() }
@@ -937,13 +1017,15 @@ final class NoteBandView: NSView {
         let side: CGFloat = 12
         let gap: CGFloat = 3
         let total = 5 * side + 4 * gap
-        var x = (bounds.width - total) / 2
+        // Moitié gauche : l'icône de décision occupe la moitié droite.
+        let left = bounds.width / 2
+        var x = (left - total) / 2
         let y = (bounds.height - side) / 2
         for view in stars {
             view.frame = NSRect(x: x, y: y, width: side, height: side)
             x += side + gap
         }
-        review.frame = bounds.insetBy(dx: 4, dy: 0)
+        review.frame = NSRect(x: 4, y: 0, width: max(0, left - 8), height: bounds.height)
     }
 
     func show(_ band: NoteBand) {
@@ -970,13 +1052,11 @@ final class NoteBandView: NSView {
 }
 
 /// Vignette arrondie, anneau pêche à la sélection, marque pour une photo
-/// illisible ou indisponible, pastille de décision en haut à droite.
+/// illisible ou indisponible. L'icône de décision est dans la bande, pas sur la photo.
 final class TileView: NSView {
     private let imageLayer = CALayer()
     private let badge = NSImageView()
-    private let decisionBadge = NSImageView()
     private let checkBadge = NSImageView()
-    private(set) var decision: PhotoDecision?
     private var state: PhotoState = .present
     private var selected = false
     var hasImage: Bool { imageLayer.contents != nil }
@@ -1004,26 +1084,6 @@ final class TileView: NSView {
         ])
         badge.isHidden = true
 
-        // Pastille de décision : petit disque sombre, symbole et liseré teintés.
-        // Discrète (22 pt), au coin, hors du centre où se placent les marques d'état.
-        decisionBadge.imageScaling = .scaleNone
-        decisionBadge.imageAlignment = .alignCenter
-        decisionBadge.wantsLayer = true
-        decisionBadge.layer?.cornerRadius = Self.decisionBadgeSide / 2
-        decisionBadge.layer?.backgroundColor = Theme.nsBadgeBackground.cgColor
-        decisionBadge.layer?.borderWidth = 1.5
-        decisionBadge.translatesAutoresizingMaskIntoConstraints = false
-        decisionBadge.setAccessibilityElement(true)
-        decisionBadge.setAccessibilityRole(.image)
-        decisionBadge.isHidden = true
-        addSubview(decisionBadge)
-        NSLayoutConstraint.activate([
-            decisionBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            decisionBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            decisionBadge.widthAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
-            decisionBadge.heightAnchor.constraint(equalToConstant: Self.decisionBadgeSide),
-        ])
-
         checkBadge.imageScaling = .scaleNone
         checkBadge.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
@@ -1039,41 +1099,7 @@ final class TileView: NSView {
         ])
     }
 
-    private static let decisionBadgeSide: CGFloat = 22
-
     required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
-
-    /// Montre la pastille de la décision, ou la retire pour « Sans décision ».
-    func setDecision(_ value: PhotoDecision?) {
-        decision = value
-        guard let value else {
-            decisionBadge.isHidden = true
-            decisionBadge.image = nil
-            decisionBadge.setAccessibilityLabel(nil)
-            return
-        }
-        let tint = Theme.nsDecisionTint(value)
-        let symbol = value.action.symbol
-        decisionBadge.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 11, weight: .bold))
-        decisionBadge.contentTintColor = tint
-        decisionBadge.layer?.borderColor = tint.cgColor
-        decisionBadge.setAccessibilityLabel("Décision : \(DecisionPanel.stateText(value))")
-        decisionBadge.isHidden = false
-    }
-
-    var decisionIndicator: DecisionIndicator? {
-        guard !decisionBadge.isHidden, let decision else { return nil }
-        return DecisionIndicator(
-            symbol: decision.action.symbol,
-            accessibilityLabel: decisionBadge.accessibilityLabel() ?? ""
-        )
-    }
-
-    /// Cadre de la pastille dans la vignette, ou `nil` sans décision.
-    var decisionBadgeFrame: NSRect? {
-        decisionBadge.isHidden ? nil : decisionBadge.frame
-    }
 
     override func layout() {
         super.layout()

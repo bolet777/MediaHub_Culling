@@ -43,6 +43,8 @@ VoiceOver. Une photothèque personnelle. Le § 3 ne prouve pas les trois contrô
 
 ## 5. Réserves
 
+- **Amendement de présentation du 2026-12-04 (après la clôture)** : l'icône de décision a quitté le coin de la photo pour la droite de la bande, au bord de la photo, dans un disque plein, aligné avec les étoiles (moitié gauche) ; bande toujours à 18 pt. Les phrases « la pastille reste sur la photo » des § 3 et 4 décrivent l'état validé avant ce changement. Établi par `StarGridTests` (géométrie à 190, 300 et 760 pt, y compris la largeur minimale d'une cellule) et un rendu bitmap à 190 pt regardé par l'agent. **Non validé à la main par l'utilisateur** ; la fenêtre réelle n'a pas été essayée.
+
 - Le tableau de [docs/02-architecture.md](../../docs/02-architecture.md), section 5, n'est pas réécrit. Sa ligne « Étoiles et coche sous chaque vignette » les attribue encore à `cull_decision`. La bande livrée peint la note déjà calculée. La coche et la pastille restent sur la photo. Le score chiffré et « Meilleur choix » restent absents.
 - Les réserves de lecture de la slice 019 restent les siennes : GIF et WebP embarqués, `Rating` EXIF, catalogue digiKam. L'écriture de métadonnées reste reportée. Cette slice n'écrit rien.
 - Une clé absente est peinte comme « Sans note ». Il n'y a pas de troisième état d'attente.

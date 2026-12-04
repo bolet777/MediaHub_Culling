@@ -20,7 +20,8 @@ La note et le filtre restent ceux de `specs/019-star-filter/contracts/filtre-not
 | Sans note | cinq contours cuivre |
 | À vérifier | le texte « À vérifier », aucune étoile, aucun chiffre |
 
-- La bande est sous l'image. La pastille, la coche de groupe et la marque d'état restent sur l'image.
+- La bande est sous l'image. La coche de groupe et la marque d'état restent sur l'image.
+- **Amendement de présentation du 2026-12-04** : l'icône de décision (coche, horloge ou croix, cadre carré fixe de 18 pt, symbole non déformé, teinte de la décision) n'est plus sur la photo. Elle est dans la bande, sur la même ligne, à droite, alignée sur le bord droit de la photo et centrée verticalement ; les cinq étoiles (ou « À vérifier ») sont centrées dans la moitié gauche. Sans décision, l'emplacement reste vide. Hauteur de la bande inchangée (18 pt). Comportements, raccourcis et sélection inchangés.
 - Cliquer la bande sélectionne comme cliquer la photo. Cela ne note pas.
 - Noter, effacer ou reprendre la note du fichier met à jour la bande de cette photo. Les autres vignettes ne se rechargent pas. Le défilement ne saute pas.
 - Pas de score. Pas de « Meilleur choix ».

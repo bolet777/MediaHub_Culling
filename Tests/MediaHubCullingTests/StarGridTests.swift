@@ -87,7 +87,8 @@ final class StarGridTests: XCTestCase {
         XCTAssertFalse(rated.imageFrame.intersects(rated.noteFrame), "la bande recouvre la photo")
         XCTAssertGreaterThanOrEqual(rated.imageFrame.minY, rated.noteFrame.maxY - 0.5)
         let badge = try XCTUnwrap(rated.decisionBadgeFrameInCell())
-        XCTAssertTrue(rated.imageFrame.contains(badge), "la pastille quitte l'image")
+        XCTAssertFalse(rated.imageFrame.intersects(badge), "l'icône de décision recouvre la photo")
+        XCTAssertTrue(rated.noteFrame.contains(badge), "l'icône de décision quitte la bande")
         let hit = rated.view.hitTest(rated.view.convert(
             NSPoint(x: rated.noteFrame.midX, y: rated.noteFrame.midY), to: rated.view.superview
         ))
@@ -111,6 +112,74 @@ final class StarGridTests: XCTestCase {
         XCTAssertEqual(cell(0)?.noteUpdateCount, (updates[0] ?? 0) + 1)
         XCTAssertEqual(cell(1)?.noteBand, .review)
         XCTAssertEqual(cell(1)?.noteUpdateCount, updates[1] ?? 0)
+    }
+
+    /// Étoiles centrées à gauche, icône de décision centrée à droite sur la même ligne, bande de
+    /// 18 pt, y compris à la largeur minimale d'une cellule (190 pt) ; rien sans décision.
+    func testDecisionIconSitsRightOfTheStarsOnOneLineAtEveryWidth() async throws {
+        let ids = model.photos.map(\.id)
+        var keys = Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) })
+        keys[ids[0]] = 3
+        keys[ids[1]] = -1
+        keys[ids[2]] = 5
+        select(0)
+        model.decide(.keep)
+        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        select(1)
+        model.decide(.maybe)
+        await waitUntil { self.model.decisions[ids[1]] == .maybe }
+        select(2)
+        model.decide(.reject)
+        await waitUntil { self.model.decisions[ids[2]] == .reject }
+
+        for width in [CGFloat(190), 300, 760] {
+            let view = NoteCellView(tile: TileView(), band: NoteBandView(), mark: DecisionMarkView())
+            view.frame = NSRect(x: 0, y: 0, width: width, height: 150)
+            view.layoutSubtreeIfNeeded()
+            view.layout()
+            XCTAssertEqual(view.band.frame.height, GridMetrics.noteBandHeight, "hauteur de la bande, largeur \(width)")
+            view.band.show(.stars(3))
+            view.mark.setDecision(.keep)
+            view.band.layout()
+            view.layout()
+            let stars = view.band.subviews.compactMap { $0 as? NSImageView }.filter { !$0.isHidden }
+            XCTAssertEqual(stars.count, 5)
+            let starsMinX = try XCTUnwrap(stars.map(\.frame.minX).min())
+            let starsMaxX = try XCTUnwrap(stars.map(\.frame.maxX).max())
+            XCTAssertEqual((starsMinX + starsMaxX) / 2, width / 4, accuracy: 0.5, "étoiles centrées à gauche, \(width)")
+            XCTAssertLessThanOrEqual(starsMaxX, width / 2)
+            let mark = view.mark.frame
+            XCTAssertEqual(mark.maxX, width, accuracy: 0.5, "icône au bord droit de la photo, \(width)")
+            XCTAssertGreaterThan(mark.minX, width / 2, "icône dans la moitié droite, \(width)")
+            XCTAssertEqual(mark.width, mark.height, "cadre carré")
+            XCTAssertEqual(mark.size, NSSize(width: GridMetrics.noteBandHeight, height: GridMetrics.noteBandHeight))
+            XCTAssertEqual(mark.midY, stars[0].frame.midY, accuracy: 0.5, "même ligne que les étoiles, \(width)")
+            XCTAssertEqual(mark.midY, view.band.frame.midY, accuracy: 0.5)
+            XCTAssertTrue(view.band.frame.contains(mark))
+            XCTAssertNil(view.mark.hitTest(NSPoint(x: mark.midX, y: mark.midY)))
+            view.band.show(.review)
+            view.band.layout()
+            XCTAssertLessThanOrEqual(
+                view.band.subviews.compactMap { $0 as? NSTextField }.first?.frame.maxX ?? 0, width / 2,
+                "« À vérifier » reste à gauche"
+            )
+            view.mark.setDecision(nil)
+            XCTAssertTrue(view.mark.isHidden, "sans décision, l'emplacement reste vide")
+        }
+
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        let symbols = (0..<4).map { cell($0)?.decisionIndicator?.symbol }
+        XCTAssertEqual(symbols, ["checkmark", "clock", "xmark", nil])
+        for index in 0..<3 {
+            let item = try XCTUnwrap(cell(index))
+            let mark = try XCTUnwrap(item.decisionBadgeFrameInCell())
+            XCTAssertEqual(item.noteFrame.height, GridMetrics.noteBandHeight)
+            XCTAssertEqual(mark.midY, item.noteFrame.midY, accuracy: 0.5)
+            XCTAssertEqual(mark.maxX, item.noteFrame.maxX, accuracy: 0.5)
+            XCTAssertFalse(item.imageFrame.intersects(mark))
+        }
+        XCTAssertNil(cell(3)?.decisionBadgeFrameInCell())
     }
 
     func testRatingAndReleaseRepaintTheBandWithoutWritingTheFile() async throws {
