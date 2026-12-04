@@ -97,6 +97,8 @@ struct KeywordFilterBar: View {
                 .accessibilityLabel(model.isKeywordListOpen ? "Fermer la liste des mots-clés" : "Mots-clés : ouvrir la liste")
                 .help("Liste des mots-clés de la bibliothèque")
 
+                starFilterButton
+
                 if let collection = model.activeCollection {
                     activeCollection(collection)
                 } else if let manual = model.activeManualCollection {
@@ -182,6 +184,40 @@ struct KeywordFilterBar: View {
                 Self.announce(PeriodText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
+    }
+
+    /// Même filtre que la section « NOTES ». Fermé, le bouton dit « Étoiles » ou le nom du choix.
+    private var starFilterButton: some View {
+        let title = StarFilterMenu.buttonTitle(model.activeNoteFilter)
+        let counts = model.noteFilterCounts
+        return Menu {
+            ForEach(Array(StarFilterMenu.choices.enumerated()), id: \.offset) { _, choice in
+                Button {
+                    model.applyNoteFilter(choice)
+                } label: {
+                    Text(NoteFilterText.rowLabel(choice, count: StarFilterMenu.count(choice, in: counts)))
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "star").accessibilityHidden(true)
+                Text(title).lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .menuIndicator(.hidden)
+        .menuStyle(.borderlessButton)
+        .buttonStyle(QuietButtonStyle())
+        .focusable(false)
+        .background(LayoutMarker(
+            name: "star-filter-button",
+            label: title,
+            value: model.activeNoteFilter == nil ? "" : "actif"
+        ))
+        .accessibilityLabel(model.activeNoteFilter == nil ? "Étoiles : ouvrir les choix" : "Étoiles, \(title), filtre actif")
+        .help(title)
     }
 
     /// Collection sélectionnée : « Collection : Architecture · 8 photos sur 29 » et « Quitter la

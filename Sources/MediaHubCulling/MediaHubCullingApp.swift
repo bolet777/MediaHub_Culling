@@ -2036,6 +2036,8 @@ final class AppModel: ObservableObject {
     }
 
     func applyNoteFilter(_ choice: NoteFilterChoice) {
+        guard selectedLibraryID != nil else { return }
+        closeKeywordList()
         replaceScope(with: .note(choice))
     }
 

@@ -20,6 +20,7 @@ enum Theme {
     static let nsBackground = NSColor(hex: 0x1C1715)
     static let nsCard = NSColor(hex: 0x2F2826)
     static let nsPeach = NSColor(hex: 0xF6AE8F)
+    static let nsCopper = NSColor(hex: 0xC8825F)
     static let nsTextSecondary = NSColor(hex: 0xA79A93)
 
     /// Fond de la pastille de décision : sombre, un peu translucide, pour rester

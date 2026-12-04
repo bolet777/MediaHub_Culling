@@ -18,6 +18,9 @@ struct PhotoGrid: NSViewRepresentable {
     let focusToken: Int
     /// Décisions de la bibliothèque affichée ; une photo absente est « Sans décision ».
     let decisions: [Int64: PhotoDecision]
+    /// Clé déjà calculée pour chaque photo : -1 à vérifier, 0 sans note, 1 à 5 étoiles.
+    /// La cellule ne la recalcule pas.
+    var noteKeys: [Int64: Int] = [:]
     /// Sélection complète (ordre d'ajout, principale = dernier). La liaison ne porte que la principale.
     var selection: SelectionState = .empty
     @Binding var selectedID: Int64?
@@ -61,7 +64,7 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
-            decisions: decisions
+            decisions: decisions, noteKeys: noteKeys
         )
     }
 }
@@ -84,6 +87,9 @@ enum GridMetrics {
     static let spacing: CGFloat = 14
     static let inset: CGFloat = 24
     static let targetWidth: CGFloat = 190
+    /// Bande sous l'image. Même hauteur pour les étoiles et pour « À vérifier ».
+    static let noteBandHeight: CGFloat = 18
+    static let noteBandGap: CGFloat = 4
 
     static func columns(forWidth width: CGFloat) -> Int {
         let available = max(width - 2 * inset, targetWidth)
@@ -94,7 +100,8 @@ enum GridMetrics {
         let available = max(width - 2 * inset, targetWidth)
         let columns = CGFloat(self.columns(forWidth: width))
         let side = floor((available - (columns - 1) * spacing) / columns)
-        return NSSize(width: side, height: floor(side * 0.75))
+        let image = floor(side * 0.75)
+        return NSSize(width: side, height: image + noteBandGap + noteBandHeight)
     }
 
     /// Indice de la cellule atteinte par une flèche. Sans sélection, toute
@@ -361,6 +368,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var isApplying = false
     /// Décisions affichées, par identifiant de photo (absent : « Sans décision »).
     private(set) var decisions: [Int64: PhotoDecision] = [:]
+    /// Clés de note déjà calculées. Absente : « Sans note », comme la clé 0.
+    private(set) var noteKeys: [Int64: Int] = [:]
 
     /// Une grille n'impose aucune taille à SwiftUI : elle remplit la place donnée.
     override var intrinsicContentSize: NSSize {
@@ -441,7 +450,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         photos newPhotos: [Photo], libraryID newLibraryID: Int64, rootURL newRoot: URL?,
         thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?,
         selection: SelectionState? = nil, focusToken: Int,
-        decisions newDecisions: [Int64: PhotoDecision] = [:]
+        decisions newDecisions: [Int64: PhotoDecision] = [:],
+        noteKeys newNoteKeys: [Int64: Int] = [:]
     ) {
         isApplying = true
         defer { isApplying = false }
@@ -449,9 +459,11 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let rootChanged = rootURL != newRoot
         rootURL = newRoot
         // Avant tout rechargement : une cellule configurée ici lit déjà les
-        // décisions à jour.
+        // décisions et la bande à jour.
         let previousDecisions = decisions
+        let previousNotes = noteKeys
         decisions = newDecisions
+        noteKeys = newNoteKeys
 
         if libraryID != newLibraryID {
             libraryID = newLibraryID
@@ -463,6 +475,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             // cellules doivent refaire leur demande de vignette.
             if rootChanged, !reloaded { collectionView.reloadData() }
             refreshDecisionBadges(from: previousDecisions)
+            refreshNoteBands(from: previousNotes)
         }
         reflect(selection ?? SelectionState.single(selectedID), reveal: true)
 
@@ -485,6 +498,19 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
                   let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
             else { continue }
             item.updateDecision(decisions[id])
+        }
+    }
+
+    /// Même principe que la pastille : seules les cellules visibles dont la clé
+    /// a changé sont repeintes. Aucune vignette n'est rechargée.
+    private func refreshNoteBands(from previous: [Int64: Int]) {
+        guard previous != noteKeys else { return }
+        let ids = Set(noteKeys.keys).union(previous.keys)
+        for id in ids where (previous[id] ?? 0) != (noteKeys[id] ?? 0) {
+            guard let index = photos.firstIndex(where: { $0.id == id }),
+                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
+            else { continue }
+            item.updateNote(noteKeys[id] ?? 0)
         }
     }
 
@@ -656,7 +682,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let photo = photos[indexPath.item]
         cell.configure(
             photo: photo, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
-            decision: decisions[photo.id],
+            decision: decisions[photo.id], noteKey: noteKeys[photo.id] ?? 0,
             role: selectionRole(for: photo.id), grouped: appliedState.count >= 2
         )
         return cell
@@ -712,6 +738,7 @@ final class PhotoItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("PhotoItem")
 
     private let tile = TileView()
+    private let band = NoteBandView()
     private var photo: Photo?
     private var canDecode = false
     private var request: ThumbnailRequest?
@@ -721,7 +748,7 @@ final class PhotoItem: NSCollectionViewItem {
     private var grouped = false
 
     override func loadView() {
-        view = tile
+        view = NoteCellView(tile: tile, band: band)
     }
 
     override var isSelected: Bool {
@@ -733,13 +760,24 @@ final class PhotoItem: NSCollectionViewItem {
     /// toucher que la pastille de sa propre cellule.
     private(set) var configurationCount = 0
     private(set) var decisionUpdateCount = 0
+    private(set) var noteUpdateCount = 0
 
     /// Pastille actuellement montrée par la cellule, ou `nil` si elle n'en montre pas.
     var decisionIndicator: DecisionIndicator? { tile.decisionIndicator }
+    var noteBand: NoteBand { band.shown }
+    /// Cadre de l'image dans la cellule. La bande est en dessous, sans intersection.
+    var imageFrame: NSRect { tile.frame }
+    var noteFrame: NSRect { band.frame }
+
+    func decisionBadgeFrameInCell() -> NSRect? {
+        guard let frame = tile.decisionBadgeFrame else { return nil }
+        return tile.convert(frame, to: view)
+    }
 
     func configure(
         photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
-        decision: PhotoDecision? = nil, role: SelectionRole = .none, grouped: Bool = false
+        decision: PhotoDecision? = nil, noteKey: Int = 0,
+        role: SelectionRole = .none, grouped: Bool = false
     ) {
         cancelLoading()
         configurationCount += 1
@@ -752,7 +790,10 @@ final class PhotoItem: NSCollectionViewItem {
             modifiedAt: photo.modifiedAt, fileURL: file
         )
         tile.configure(state: photo.state, toolTip: photo.relativePath)
+        view.toolTip = photo.relativePath
+        view.alphaValue = photo.state == .unavailable ? 0.55 : 1
         tile.setDecision(decision)
+        band.show(NoteBand(key: noteKey))
         self.role = role
         self.grouped = grouped
         applyChrome()
@@ -780,6 +821,14 @@ final class PhotoItem: NSCollectionViewItem {
         guard tile.decision != decision else { return }
         decisionUpdateCount += 1
         tile.setDecision(decision)
+    }
+
+    /// Change la bande, sans recharger la vignette ni la sélection.
+    func updateNote(_ key: Int) {
+        let next = NoteBand(key: key)
+        guard band.shown != next else { return }
+        noteUpdateCount += 1
+        band.show(next)
     }
 
     func startLoading() {
@@ -814,6 +863,9 @@ final class PhotoItem: NSCollectionViewItem {
         photo = nil
         request = nil
         tile.setImage(nil)
+        band.show(.stars(0))
+        view.alphaValue = 1
+        view.toolTip = nil
     }
 }
 
@@ -822,6 +874,99 @@ final class PhotoItem: NSCollectionViewItem {
 struct DecisionIndicator: Equatable {
     var symbol: String
     var accessibilityLabel: String
+}
+
+/// Image au-dessus, bande de note en dessous. La bande ne couvre pas la photo.
+final class NoteCellView: NSView {
+    let tile: TileView
+    let band: NoteBandView
+
+    init(tile: TileView, band: NoteBandView) {
+        self.tile = tile
+        self.band = band
+        super.init(frame: .zero)
+        addSubview(tile)
+        addSubview(band)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func layout() {
+        super.layout()
+        let bandHeight = GridMetrics.noteBandHeight
+        let gap = GridMetrics.noteBandGap
+        let imageHeight = max(0, bounds.height - bandHeight - gap)
+        band.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bandHeight)
+        tile.frame = NSRect(x: 0, y: bandHeight + gap, width: bounds.width, height: imageHeight)
+    }
+}
+
+/// Cinq étoiles, ou le texte « À vérifier ». Les clics traversent : la cellule sélectionne.
+final class NoteBandView: NSView {
+    private(set) var shown = NoteBand.stars(0)
+    private let stars = (0..<5).map { _ in NSImageView() }
+    private let review = NSTextField(labelWithString: "À vérifier")
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        for view in stars {
+            view.imageScaling = .scaleProportionallyUpOrDown
+            view.setAccessibilityElement(false)
+            addSubview(view)
+        }
+        review.font = .systemFont(ofSize: 11, weight: .medium)
+        review.textColor = Theme.nsTextSecondary
+        review.alignment = .center
+        review.isEditable = false
+        review.isSelectable = false
+        review.isBezeled = false
+        review.drawsBackground = false
+        review.setAccessibilityElement(false)
+        addSubview(review)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        show(.stars(0))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        let side: CGFloat = 12
+        let gap: CGFloat = 3
+        let total = 5 * side + 4 * gap
+        var x = (bounds.width - total) / 2
+        let y = (bounds.height - side) / 2
+        for view in stars {
+            view.frame = NSRect(x: x, y: y, width: side, height: side)
+            x += side + gap
+        }
+        review.frame = bounds.insetBy(dx: 4, dy: 0)
+    }
+
+    func show(_ band: NoteBand) {
+        shown = band
+        setAccessibilityLabel(band.accessibilityLabel)
+        switch band {
+        case .review:
+            stars.forEach { $0.isHidden = true }
+            review.isHidden = false
+        case let .stars(count):
+            review.isHidden = true
+            for (index, view) in stars.enumerated() {
+                let filled = index < count
+                view.isHidden = false
+                view.image = NSImage(
+                    systemSymbolName: filled ? "star.fill" : "star", accessibilityDescription: nil
+                )
+                view.contentTintColor = filled ? Theme.nsPeach : Theme.nsCopper
+                view.symbolConfiguration = .init(pointSize: 11, weight: .semibold)
+            }
+        }
+        needsLayout = true
+    }
 }
 
 /// Vignette arrondie, anneau pêche à la sélection, marque pour une photo
@@ -925,6 +1070,11 @@ final class TileView: NSView {
         )
     }
 
+    /// Cadre de la pastille dans la vignette, ou `nil` sans décision.
+    var decisionBadgeFrame: NSRect? {
+        decisionBadge.isHidden ? nil : decisionBadge.frame
+    }
+
     override func layout() {
         super.layout()
         CATransaction.begin()
@@ -937,7 +1087,6 @@ final class TileView: NSView {
         self.state = state
         self.toolTip = toolTip
         updateBadge()
-        alphaValue = state == .unavailable ? 0.55 : 1
     }
 
     func setImage(_ image: CGImage?) {

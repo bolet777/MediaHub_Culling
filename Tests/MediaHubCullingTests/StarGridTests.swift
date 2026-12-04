@@ -1,0 +1,177 @@
+import AppKit
+import CullingCore
+import CullingMedia
+import CullingTestSupport
+@testable import MediaHubCulling
+import XCTest
+
+/// La bande peint une clé déjà calculée. Elle ne relit rien et ne recharge pas les autres vignettes.
+@MainActor
+final class StarGridTests: XCTestCase {
+    private var folder: TemporaryLibrary!
+    private var support: URL!
+    private var preferencesName = ""
+    private var window: NSWindow!
+    private var grid: PhotoGridView!
+    private var model: AppModel!
+    private let photoCount = 24
+
+    override func setUp() async throws {
+        _ = NSApplication.shared
+        support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-star-grid-\(UUID().uuidString)")
+        preferencesName = "culling-test-star-grid-\(UUID().uuidString)"
+        folder = try TemporaryLibrary(prefix: "culling-star-grid")
+        for photo in 0..<photoCount {
+            try folder.addImage("p/IMG_\(String(format: "%03d", photo)).jpg", shade: Double(photo) / 40)
+        }
+        model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
+        )
+        await model.start()?.value
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 520),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        grid = PhotoGridView(frame: NSRect(x: 0, y: 0, width: 760, height: 520))
+        grid.onSelectionChange = { [unowned self] in model.selectedPhotoID = $0 }
+        grid.onDecision = { [unowned self] in model.decide($0) }
+        grid.onRate = { [unowned self] in model.rate($0) }
+        grid.collectionView.windowIsMainAndActive = { _ in true }
+        window.contentView = grid
+        window.makeKeyAndOrderFront(nil)
+        await model.add(folder: folder.root)
+        await waitUntil { self.model.photos.count == self.photoCount }
+        render(keys: [:])
+        grid.layoutSubtreeIfNeeded()
+        await waitUntil { !self.grid.collectionView.indexPathsForVisibleItems().isEmpty }
+    }
+
+    override func tearDown() async throws {
+        model.shutDown()
+        window.orderOut(nil)
+        window = nil
+        grid = nil
+        model = nil
+        folder.remove()
+        try? FileManager.default.removeItem(at: support)
+        UserDefaults().removePersistentDomain(forName: preferencesName)
+    }
+
+    func testBandsStayUnderThePhotoAndAKeyChangeDoesNotReloadOrScroll() async throws {
+        let ids = model.photos.map(\.id)
+        var keys = Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) })
+        keys[ids[0]] = 4
+        keys[ids[1]] = -1
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        select(0)
+        model.decide(.keep)
+        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+
+        let rated = try XCTUnwrap(cell(0))
+        let review = try XCTUnwrap(cell(1))
+        let empty = try XCTUnwrap(cell(2))
+        XCTAssertEqual(rated.noteBand, .stars(4))
+        XCTAssertEqual(rated.noteBand.accessibilityLabel, "4 étoiles")
+        XCTAssertEqual(review.noteBand, .review)
+        XCTAssertEqual(review.noteBand.accessibilityLabel, "À vérifier")
+        XCTAssertEqual(empty.noteBand, .stars(0))
+        XCTAssertEqual(empty.noteBand.accessibilityLabel, "Sans note")
+        XCTAssertFalse(rated.imageFrame.intersects(rated.noteFrame), "la bande recouvre la photo")
+        XCTAssertGreaterThanOrEqual(rated.imageFrame.minY, rated.noteFrame.maxY - 0.5)
+        let badge = try XCTUnwrap(rated.decisionBadgeFrameInCell())
+        XCTAssertTrue(rated.imageFrame.contains(badge), "la pastille quitte l'image")
+        let hit = rated.view.hitTest(rated.view.convert(
+            NSPoint(x: rated.noteFrame.midX, y: rated.noteFrame.midY), to: rated.view.superview
+        ))
+        XCTAssertFalse(hit is NSImageView)
+        XCTAssertFalse(hit is NSTextField)
+        XCTAssertFalse(hit is NSButton)
+
+        grid.contentView.scroll(to: NSPoint(x: 0, y: 40))
+        grid.reflectScrolledClipView(grid.contentView)
+        let origin = grid.contentView.bounds.origin
+        let counts = visibleCells().map(\.configurationCount)
+        let updates = Dictionary(uniqueKeysWithValues: grid.collectionView.indexPathsForVisibleItems().compactMap { path -> (Int, Int)? in
+            guard let item = cell(path.item) else { return nil }
+            return (path.item, item.noteUpdateCount)
+        })
+        keys[ids[0]] = 2
+        render(keys: keys)
+        XCTAssertEqual(grid.contentView.bounds.origin, origin, "changer une note fait défiler")
+        XCTAssertEqual(visibleCells().map(\.configurationCount), counts, "les vignettes sont rechargées")
+        XCTAssertEqual(cell(0)?.noteBand, .stars(2))
+        XCTAssertEqual(cell(0)?.noteUpdateCount, (updates[0] ?? 0) + 1)
+        XCTAssertEqual(cell(1)?.noteBand, .review)
+        XCTAssertEqual(cell(1)?.noteUpdateCount, updates[1] ?? 0)
+    }
+
+    func testRatingAndReleaseRepaintTheBandWithoutWritingTheFile() async throws {
+        let before = try folder.snapshot()
+        let id = model.photos[0].id
+        select(0)
+        model.rate(PhotoRating(4))
+        await waitUntil { self.model.displayedRatingKey(id) == 4 }
+        render(keys: model.displayedRatingKeys)
+        XCTAssertEqual(cell(0)?.noteBand, .stars(4))
+
+        try writeRating(.stars(5), for: id)
+        await waitUntil { self.model.fileRatings[id]?.imageToken == .stars(5) }
+        model.releaseNote()
+        await waitUntil { self.model.ratings[id] == nil && self.model.displayedRatingKey(id) == 5 }
+        render(keys: model.displayedRatingKeys)
+        XCTAssertEqual(cell(0)?.noteBand, .stars(5))
+        XCTAssertEqual(cell(0)?.noteBand.accessibilityLabel, "5 étoiles")
+
+        let reviewID = model.photos[1].id
+        try writeRating(.rejected, for: reviewID)
+        await waitUntil { self.model.displayedRatingKey(reviewID) == -1 }
+        render(keys: model.displayedRatingKeys)
+        XCTAssertEqual(cell(1)?.noteBand, .review)
+        XCTAssertEqual(try folder.snapshot(), before)
+    }
+
+    private func render(keys: [Int64: Int]) {
+        guard let libraryID = model.selectedLibraryID else { return }
+        grid.apply(
+            photos: model.photos, libraryID: libraryID, rootURL: model.selectedRoot,
+            thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
+            focusToken: model.gridFocusToken, decisions: model.decisions, noteKeys: keys
+        )
+    }
+
+    private func select(_ index: Int) {
+        let path = IndexPath(item: index, section: 0)
+        grid.collectionView.selectionIndexPaths = [path]
+        grid.collectionView(grid.collectionView, didSelectItemsAt: [path])
+    }
+
+    private func cell(_ index: Int) -> PhotoItem? {
+        grid.collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
+    }
+
+    private func visibleCells() -> [PhotoItem] {
+        grid.collectionView.indexPathsForVisibleItems().sorted { $0.item < $1.item }.compactMap { cell($0.item) }
+    }
+
+    private func waitUntil(_ condition: @MainActor () -> Bool, timeout: TimeInterval = 5) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try? await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    private func writeRating(_ token: ExternalRatingToken, for photoID: Int64) throws {
+        let read = PhotoKeywordRead(
+            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+            fileRating: FileRatingRead(
+                imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+            )
+        )
+        XCTAssertEqual(try model.catalog?.writeKeywordRead(read, forPhoto: photoID), .written)
+    }
+}

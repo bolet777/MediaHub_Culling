@@ -504,6 +504,7 @@ struct PhotoArea: View {
                 thumbnails: model.thumbnails,
                 focusToken: model.gridFocusToken,
                 decisions: model.decisions,
+                noteKeys: model.displayedRatingKeys,
                 selection: model.selection,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },

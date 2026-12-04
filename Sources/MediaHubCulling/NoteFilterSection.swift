@@ -66,6 +66,68 @@ enum NoteFilterText {
     }
 }
 
+/// Traduction visuelle d'une clé déjà calculée. La cellule ne décide pas la note.
+enum NoteBand: Equatable {
+    case stars(Int)
+    case review
+
+    enum Kind: Equatable {
+        case stars
+        case review
+    }
+
+    init(key: Int) {
+        if key < 0 {
+            self = .review
+        } else {
+            self = .stars(min(max(key, 0), 5))
+        }
+    }
+
+    var kind: Kind {
+        switch self {
+        case .stars: return .stars
+        case .review: return .review
+        }
+    }
+
+    /// 0 à 5 pour des étoiles. Absent pour « À vérifier » : zéro n'est pas cet état.
+    var filledCount: Int? {
+        if case let .stars(count) = self { return count }
+        return nil
+    }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .review: return "À vérifier"
+        case .stars(0): return "Sans note"
+        case .stars(1): return "1 étoile"
+        case .stars(let count): return "\(count) étoiles"
+        }
+    }
+}
+
+/// Les sept choix du filtre déjà livré, dans l'ordre de la section « NOTES ».
+enum StarFilterMenu {
+    static let choices: [NoteFilterChoice] = [
+        .unrated, .atLeast(1), .atLeast(2), .atLeast(3), .atLeast(4), .atLeast(5), .review,
+    ]
+
+    static func count(
+        _ choice: NoteFilterChoice, in counts: (unrated: Int, atLeast: [Int: Int], review: Int)
+    ) -> Int {
+        switch choice {
+        case .unrated: return counts.unrated
+        case let .atLeast(stars): return counts.atLeast[stars] ?? 0
+        case .review: return counts.review
+        }
+    }
+
+    static func buttonTitle(_ choice: NoteFilterChoice?) -> String {
+        choice.map(NoteFilterText.choiceTitle) ?? "Étoiles"
+    }
+}
+
 struct NoteFilterSection: View {
     @ObservedObject var model: AppModel
 
@@ -148,6 +210,7 @@ struct NoteFilterBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
+            .layoutPriority(1)
             .background(LayoutMarker(name: "note-filter-clear", label: "Retirer le filtre"))
             .accessibilityIdentifier("note-filter-clear")
             .help("Retirer le filtre")
