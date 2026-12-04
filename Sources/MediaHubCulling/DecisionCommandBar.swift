@@ -247,7 +247,7 @@ enum DecisionChoiceMetrics {
     }
 }
 
-/// Trois grands boutons de même largeur, emplacement des étoiles, puis « Sans décision ».
+/// Trois grands boutons de même largeur, « Sans décision », puis les étoiles.
 /// Aucune de ces vues n'écrit autre chose que l'action de décision qu'on lui donne.
 struct DecisionCommandBar: View {
     var active: PhotoDecision?
@@ -271,6 +271,10 @@ struct DecisionCommandBar: View {
     var fileRestore: () -> Void = {}
     var fileGrantVisible = false
     var fileGrant: () -> Void = {}
+    /// Note du fichier, déjà formatée. `nil` : la ligne n'est pas affichée.
+    var fileNote: String? = nil
+    /// Une photo : pas de légende ni de « Sans note » sous les étoiles.
+    var compactRating = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -285,10 +289,16 @@ struct DecisionCommandBar: View {
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
+            DecisionClearCommand(
+                isSelected: clearSelected,
+                isEnabled: clearEnabled,
+                perform: { perform(.clear) }
+            )
             DecisionRatingRow(
                 rating: rating, mixed: ratingMixed, caption: ratingCaption,
                 enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
-                releaseEnabled: releaseEnabled, release: release
+                releaseEnabled: releaseEnabled, release: release,
+                fileNote: fileNote, compact: compactRating
             )
             if showsFileWrite {
                 FileWriteRow(
@@ -297,11 +307,6 @@ struct DecisionCommandBar: View {
                     grantVisible: fileGrantVisible, grant: fileGrant
                 )
             }
-            DecisionClearCommand(
-                isSelected: clearSelected,
-                isEnabled: clearEnabled,
-                perform: { perform(.clear) }
-            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: DecisionCommandID.bar))
@@ -321,6 +326,8 @@ private struct DecisionRatingRow: View {
     var rate: (PhotoRating?) -> Void
     var releaseEnabled: Bool
     var release: () -> Void
+    var fileNote: String?
+    var compact: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicType
 
@@ -344,32 +351,23 @@ private struct DecisionRatingRow: View {
                     starButton(rank)
                 }
             }
-            Text(caption)
-                .font(.system(size: captionSize, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(4)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
-            clearButton
-            if releaseEnabled {
-                Button(action: release) {
-                    Text(DecisionRatingCopy.releaseLabel)
-                        .font(.system(size: captionSize, weight: .regular))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity)
+            if compact {
+                if let fileNote {
+                    fileNoteLine(fileNote)
                 }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .background(LayoutMarker(
-                    name: DecisionCommandID.releaseRating,
-                    label: DecisionRatingCopy.releaseLabel,
-                    enabled: true
-                ))
-                .accessibilityIdentifier(DecisionCommandID.releaseRating)
-                .accessibilityLabel(DecisionRatingCopy.releaseLabel)
-                .help(DecisionRatingCopy.releaseHelp)
+            } else {
+                Text(caption)
+                    .font(.system(size: captionSize, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                    .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
+                clearButton
+                if releaseEnabled {
+                    releaseButton(DecisionRatingCopy.releaseLabel)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44)
@@ -420,6 +418,37 @@ private struct DecisionRatingRow: View {
         .accessibilityValue(selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(DecisionRatingCopy.starLabel(rank))
+    }
+
+    private func fileNoteLine(_ note: String) -> some View {
+        HStack(spacing: 8) {
+            Text("Note du fichier : \(note)")
+                .font(.system(size: captionSize))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if releaseEnabled {
+                releaseButton("Reprendre")
+            }
+        }
+    }
+
+    private func releaseButton(_ title: String) -> some View {
+        Button(action: release) {
+            Text(title)
+                .font(.system(size: captionSize, weight: .regular))
+                .foregroundStyle(Theme.copper)
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .background(LayoutMarker(
+            name: DecisionCommandID.releaseRating,
+            label: DecisionRatingCopy.releaseLabel,
+            enabled: true
+        ))
+        .accessibilityIdentifier(DecisionCommandID.releaseRating)
+        .accessibilityLabel(DecisionRatingCopy.releaseLabel)
+        .help(DecisionRatingCopy.releaseHelp)
     }
 
     private var clearButton: some View {
@@ -638,7 +667,7 @@ private struct DecisionChoiceCard: View {
     }
 }
 
-/// Commande secondaire. Le U reste affiché : le raccourci ne dépend pas du survol.
+/// Lien texte sous les trois boutons. Le U reste affiché : le raccourci ne dépend pas du survol.
 private struct DecisionClearCommand: View {
     let isSelected: Bool
     let isEnabled: Bool
@@ -681,46 +710,25 @@ private struct DecisionClearCommand: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: perform) {
-                HStack(spacing: 8) {
-                    Image(systemName: DecisionAction.clear.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.textTertiary)
-                        .accessibilityHidden(true)
+                HStack(spacing: 6) {
                     Text(DecisionAction.clear.label)
                         .font(.system(
                             size: labelSize,
                             weight: DecisionChoiceMetrics.labelWeight(active: isSelected, boldText: legibility == .bold)
                         ))
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                         .allowsTightening(true)
                     Text(DecisionAction.clear.shortcut)
                         .font(.system(size: min(12, labelSize), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Theme.textPrimary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4)
-                                .stroke(Theme.textSecondary, lineWidth: increasedContrast ? 1.5 : 1)
-                        )
+                        .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 6)
-                .padding(.bottom, 6 + reservedMark)
-                .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isSelected ? Theme.card : Color.clear)
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(
-                            isSelected ? Theme.textPrimary : (increasedContrast ? Theme.textSecondary : Theme.separator),
-                            lineWidth: style.borderWidth
-                        )
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(.horizontal, 4)
+                .padding(.top, 4)
+                .padding(.bottom, 4 + (isSelected ? reservedMark : 0))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)

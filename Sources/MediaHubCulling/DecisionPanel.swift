@@ -12,11 +12,6 @@ struct DecisionPanel: View {
 
     private var current: PhotoDecision? { model.selectedDecision }
     private var hasSelection: Bool { model.selectedPhotoID != nil }
-    private var advanceHelp: String {
-        if model.selectionCount >= 2 { return GroupActionText.noAdvance }
-        if model.isComparing { return CompareText.advanceDisabledHelp }
-        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -26,7 +21,7 @@ struct DecisionPanel: View {
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
 
-            stateLine
+            if current != nil { stateLine }
 
             DecisionCommandBar(
                 active: current,
@@ -48,10 +43,10 @@ struct DecisionPanel: View {
                 fileRestoreEnabled: model.canRestoreSelectedFile,
                 fileRestore: { model.restoreSelectedFileRating() },
                 fileGrantVisible: model.needsWriteGrant,
-                fileGrant: { model.grantWriteAccess() }
+                fileGrant: { model.grantWriteAccess() },
+                fileNote: fileNoteValue,
+                compactRating: true
             )
-
-            advanceToggle
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: DecisionCommandID.panel))
@@ -59,38 +54,23 @@ struct DecisionPanel: View {
         .accessibilityIdentifier(DecisionCommandID.panel)
     }
 
-    /// Option explicite, désactivée par défaut (FR-017). Elle n'est pas dans
-    /// l'ordre de focus clavier, comme les boutons : un clic ne doit pas retirer
-    /// le clavier à la grille. Le réglage rend d'ailleurs le focus à la grille.
-    private var advanceToggle: some View {
-        // Slice 010 : pendant la comparaison l'option est grisée ET n'agit pas (`AppModel.decide`) ; sa valeur
-        // enregistrée n'est pas touchée et reprend son effet au retour à la grille.
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(isOn: Binding(
-                get: { model.advanceAfterDecision },
-                set: { model.setAdvanceAfterDecision($0) }
-            )) {
-                Text("Passer à la photo suivante après une décision")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .toggleStyle(.checkbox)
-            .focusable(false)
-            .disabled(model.isComparing || model.selectionCount >= 2)
-            .help(advanceHelp)
-            if model.isComparing || model.selectionCount >= 2 {
-                Text(model.selectionCount >= 2 ? GroupActionText.noAdvance : CompareText.advanceDisabled)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
-            }
+    /// Valeur lue dans le fichier, seulement quand la note de Culling en diffère.
+    private var fileNoteValue: String? {
+        guard let id = model.selectedPhotoID else { return nil }
+        switch model.displayedNote(for: id) {
+        case .stars(_, .culling, true, _), .unrated(.culling, true, _):
+            break
+        default:
+            return nil
         }
-        .padding(.top, 2)
-        .background(LayoutMarker(
-            name: DecisionCommandID.advance,
-            label: "Passer à la photo suivante après une décision"
-        ))
-        .accessibilityIdentifier(DecisionCommandID.advance)
+        let external = model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
+        if let review = external.review {
+            return NoteFilterText.reviewTitle(review)
+        }
+        if case let .stars(value) = external.token {
+            return DecisionRatingCopy.state(value)
+        }
+        return DecisionRatingCopy.state(nil)
     }
 
     private var stateLine: some View {
@@ -122,6 +102,46 @@ struct DecisionPanel: View {
         case .maybe?: return "À revoir"
         case .reject?: return "Rejetée"
         }
+    }
+}
+
+/// Même case qu'auparavant, placée dans « Options ». Désactivée pendant une comparaison
+/// ou une sélection multiple : la valeur enregistrée n'est pas touchée.
+struct DecisionAdvanceToggle: View {
+    @ObservedObject var model: AppModel
+
+    private var advanceHelp: String {
+        if model.selectionCount >= 2 { return GroupActionText.noAdvance }
+        if model.isComparing { return CompareText.advanceDisabledHelp }
+        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(isOn: Binding(
+                get: { model.advanceAfterDecision },
+                set: { model.setAdvanceAfterDecision($0) }
+            )) {
+                Text("Passer à la photo suivante après une décision")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(.checkbox)
+            .focusable(false)
+            .disabled(model.isComparing || model.selectionCount >= 2)
+            .help(advanceHelp)
+            if model.isComparing || model.selectionCount >= 2 {
+                Text(model.selectionCount >= 2 ? GroupActionText.noAdvance : CompareText.advanceDisabled)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+        .background(LayoutMarker(
+            name: DecisionCommandID.advance,
+            label: "Passer à la photo suivante après une décision"
+        ))
+        .accessibilityIdentifier(DecisionCommandID.advance)
     }
 }
 

@@ -40,36 +40,36 @@ struct KeywordPanel: View {
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .withKeywords:
-            VStack(alignment: .leading, spacing: 6) {
+            ChipFlow(spacing: 6) {
                 ForEach(info.keywords) { keyword in
-                    // Cliquer un mot-clé applique le filtre de ce chemin. Le clavier
-                    // reste à la grille : le bouton ne prend pas le focus.
-                    Button {
-                        model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(keyword.displayText)
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(Theme.textPrimary)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 4)
-                            Text(keyword.sources.text)
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .help("Filtrer la grille sur ce mot-clé")
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
-                    .accessibilityHint("Filtre la grille sur ce mot-clé")
-                    .accessibilityAddTraits(.isButton)
+                    keywordChip(keyword)
                 }
             }
         }
+    }
+
+    /// Pastille cliquable. Le filtre et le libellé accessible restent ceux de la ligne.
+    private func keywordChip(_ keyword: PhotoKeyword) -> some View {
+        Button {
+            model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
+        } label: {
+            Text(keyword.displayText)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(Theme.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityHint("Filtre la grille sur ce mot-clé")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func noticeRow(_ text: String) -> some View {
@@ -148,5 +148,62 @@ struct KeywordPanel: View {
         count == 1
             ? "Une valeur vide ou mal formée a été ignorée."
             : "\(count) valeurs vides ou mal formées ont été ignorées."
+    }
+}
+
+/// Pastilles sur plusieurs lignes, dans la largeur du panneau.
+private struct ChipFlow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 280
+        let rows = rows(width: width, subviews: subviews)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = rows(width: bounds.width, subviews: subviews)
+        var y = bounds.minY
+        var index = 0
+        for row in rows {
+            var x = bounds.minX
+            for size in row.sizes {
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y),
+                    proposal: ProposedViewSize(width: size.width, height: size.height)
+                )
+                x += size.width + spacing
+                index += 1
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func rows(width: CGFloat, subviews: Subviews) -> [(sizes: [CGSize], height: CGFloat)] {
+        var rows: [(sizes: [CGSize], height: CGFloat)] = []
+        var sizes: [CGSize] = []
+        var rowWidth: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            var size = view.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
+            let next = rowWidth == 0 ? size.width : rowWidth + spacing + size.width
+            if rowWidth > 0, next > width {
+                rows.append((sizes, rowHeight))
+                sizes = [size]
+                rowWidth = size.width
+                rowHeight = size.height
+            } else {
+                sizes.append(size)
+                rowWidth = next
+                rowHeight = max(rowHeight, size.height)
+            }
+        }
+        if !sizes.isEmpty { rows.append((sizes, rowHeight)) }
+        return rows
     }
 }

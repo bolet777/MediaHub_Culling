@@ -140,7 +140,6 @@ struct GroupActionPanel: View {
                 release: { model.releaseNote() }
             )
 
-            advanceLine
             addMenu
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,30 +163,6 @@ struct GroupActionPanel: View {
     /// « Sans décision » en évidence seulement si aucune photo du groupe n'a de décision.
     private var clearSelected: Bool {
         summary.isUniform && summary.uniformDecision == .some(.none)
-    }
-
-    private var advanceLine: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(isOn: .constant(model.advanceAfterDecision)) {
-                Text("Passer à la photo suivante après une décision")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(3)
-            }
-            .toggleStyle(.checkbox)
-            .focusable(false)
-            .disabled(true)
-            .help(GroupActionText.noAdvance + " Une note ne fait pas passer à la photo suivante.")
-            Text(GroupActionText.noAdvance)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.textTertiary)
-                .lineLimit(2)
-        }
-        .background(LayoutMarker(
-            name: DecisionCommandID.advance,
-            label: "Passer à la photo suivante après une décision"
-        ))
-        .accessibilityIdentifier(DecisionCommandID.advance)
     }
 
     private var addMenu: some View {

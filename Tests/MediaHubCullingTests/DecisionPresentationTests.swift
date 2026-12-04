@@ -124,7 +124,7 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertEqual(columns, ["asset_id", "flag", "updated_at", "lib_id", "rel_path"])
 
         assertChoiceRow(in: view, marked: nil)
-        XCTAssertEqual(text(DecisionCommandID.state, in: view), "Décision de la photo : Sans décision")
+        XCTAssertEqual(text(DecisionCommandID.state, in: view), "", "« Sans décision » n'est dit qu'une fois, sous les boutons")
         XCTAssertEqual(value(DecisionCommandID.choice(.clear), in: view), DecisionChoiceCopy.notSelected)
         XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), false, outline(view))
         let untouched = try host.decisions()
@@ -270,9 +270,9 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertLessThanOrEqual(maybe.maxX, reject.minX + 1, file: file, line: line)
         XCTAssertEqual(keep.midY, maybe.midY, accuracy: 2, file: file, line: line)
         XCTAssertEqual(maybe.midY, reject.midY, accuracy: 2, file: file, line: line)
-        XCTAssertTrue(isAbove(keep, rating, flipped: root.isFlipped), "étoiles \(rating) sous les boutons \(keep)", file: file, line: line)
-        XCTAssertTrue(isAbove(rating, clear, flipped: root.isFlipped), file: file, line: line)
-        XCTAssertTrue(isAbove(clear, advance, flipped: root.isFlipped), file: file, line: line)
+        XCTAssertTrue(isAbove(keep, clear, flipped: root.isFlipped), "Sans décision \(clear) sous les boutons \(keep)", file: file, line: line)
+        XCTAssertTrue(isAbove(clear, rating, flipped: root.isFlipped), "étoiles \(rating) sous Sans décision \(clear)", file: file, line: line)
+        XCTAssertTrue(isAbove(rating, advance, flipped: root.isFlipped), file: file, line: line)
 
         for action in DecisionAction.primaryChoices {
             let expected = action == marked ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected

@@ -25,6 +25,9 @@ struct PhotoPreview: View {
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, 20)
                 TechnicalReadingControls(model: model)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                PreviewOptions(model: model, showsAdvance: false)
                     .padding(20)
             }
         }
@@ -66,54 +69,33 @@ private struct PreviewBody: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if model.selectionCount >= 2 {
-                GroupActionPanel(model: model)
-                Text(GroupActionText.primaryTitle(fileName: photo.fileName))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .accessibilityIdentifier("primary-photo-title")
-            } else {
-                Text("Aperçu")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-            }
-
             imageArea
                 .frame(maxWidth: .infinity)
                 .frame(height: 220)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(photo.fileName)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
-                if !photo.relativeFolder.isEmpty {
-                    Text(photo.relativeFolder)
+                Text(fileSummary)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if model.selectionCount >= 2 {
+                    Text(GroupActionText.primaryTitle(fileName: photo.fileName))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
-                        .truncationMode(.head)
+                        .truncationMode(.middle)
+                        .accessibilityIdentifier("primary-photo-title")
                 }
             }
-
-            TechnicalReadingPanel(model: model, photo: photo)
-
-            if model.selectionCount < 2 {
-                DecisionPanel(model: model)
-                Rectangle().fill(Theme.separator).frame(height: 1)
-                CollectionMembershipPanel(model: model)
-                Rectangle().fill(Theme.separator).frame(height: 1)
-            }
-            KeywordPanel(model: model)
-
-            Rectangle().fill(Theme.separator).frame(height: 1)
-            PersonPanel(model: model)
 
             if let message {
                 HStack(alignment: .top, spacing: 8) {
@@ -129,19 +111,32 @@ private struct PreviewBody: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
             }
 
-            Rectangle().fill(Theme.separator).frame(height: 1)
-            VStack(alignment: .leading, spacing: 8) {
-                detail("Format", photo.fileExtension.uppercased())
-                detail("Taille", Format.bytes(photo.byteSize))
-                detail("Modifiée", photo.modifiedAt.formatted(
-                    .dateTime.day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR"))
-                ))
+            if model.selectionCount >= 2 {
+                GroupActionPanel(model: model)
+            } else {
+                DecisionPanel(model: model)
             }
+
+            TechnicalReadingPanel(model: model, photo: photo)
+            KeywordPanel(model: model)
+            if model.selectionCount < 2 {
+                CollectionMembershipPanel(model: model)
+            }
+            PersonPanel(model: model)
+            PreviewOptions(model: model, showsAdvance: true)
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Une seule ligne à la place du bloc Format / Taille / Modifiée.
+    private var fileSummary: String {
+        let date = photo.modifiedAt.formatted(
+            .dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))
+        )
+        return "\(photo.fileExtension.uppercased()) · \(Format.bytes(photo.byteSize)) · \(date)"
     }
 
     @ViewBuilder
@@ -193,17 +188,24 @@ private struct PreviewBody: View {
         }
     }
 
-    private func detail(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 70, alignment: .leading)
-            Text(value)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textPrimary)
-            Spacer(minLength: 0)
+}
+
+/// Réglages du panneau, sous les personnes. Le fonctionnement des cases ne change pas.
+private struct PreviewOptions: View {
+    @ObservedObject var model: AppModel
+    var showsAdvance: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Options")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.textTertiary)
+            if showsAdvance {
+                DecisionAdvanceToggle(model: model)
+            }
+            TechnicalAutomaticToggle(model: model)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -211,52 +213,58 @@ private struct PreviewBody: View {
 struct TechnicalReadingPanel: View {
     @ObservedObject var model: AppModel
     let photo: Photo
+    @State private var sectionOpen = false
     @State private var detailsOpen = false
 
     var body: some View {
         let presentation = model.technicalPresentation(for: photo)
-        VStack(alignment: .leading, spacing: 8) {
+        DisclosureGroup(isExpanded: $sectionOpen) {
+            VStack(alignment: .leading, spacing: 8) {
+                if presentation.notice != TechnicalCopy.waiting {
+                    TechnicalReadingStatus(presentation: presentation)
+                }
+                if presentation.showsNumbers {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(presentation.rows.enumerated()), id: \.offset) { _, row in
+                            TechnicalMeasureLine(row: row)
+                        }
+                        Text(TechnicalChipRules.disclaimer)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if !presentation.details.isEmpty {
+                    DisclosureGroup(isExpanded: $detailsOpen) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(presentation.details.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .padding(.top, 4)
+                    } label: {
+                        Text(TechnicalCopy.detailsTitle)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.copper)
+                    }
+                    .tint(Theme.copper)
+                    .accessibilityIdentifier("technical-reading-details")
+                }
+                TechnicalReadingControls(model: model)
+            }
+            .padding(.top, 4)
+        } label: {
             Text(TechnicalCopy.title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            if presentation.notice != TechnicalCopy.waiting {
-                TechnicalReadingStatus(presentation: presentation)
-            }
-            if presentation.showsNumbers {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(presentation.rows.enumerated()), id: \.offset) { _, row in
-                        TechnicalMeasureLine(row: row)
-                    }
-                    Text(TechnicalChipRules.disclaimer)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            if !presentation.details.isEmpty {
-                DisclosureGroup(isExpanded: $detailsOpen) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(presentation.details.enumerated()), id: \.offset) { _, line in
-                            Text(line)
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    .padding(.top, 4)
-                } label: {
-                    Text(TechnicalCopy.detailsTitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.copper)
-                }
-                .tint(Theme.copper)
-                .accessibilityIdentifier("technical-reading-details")
-            }
-            TechnicalReadingControls(model: model)
         }
+        .tint(Theme.textSecondary)
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
@@ -303,8 +311,8 @@ private struct TechnicalReadingStatus: View {
         if let notice = presentation.notice {
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice)
-                    .font(.system(size: 12, weight: presentation.noticeIsAlert ? .medium : .regular))
-                    .foregroundStyle(presentation.noticeIsAlert ? Theme.peach : Theme.textSecondary)
+                    .font(.system(size: 12, weight: presentation.noticeIsAlert && !unsupported ? .medium : .regular))
+                    .foregroundStyle(unsupported ? Theme.textSecondary : (presentation.noticeIsAlert ? Theme.peach : Theme.textSecondary))
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail = presentation.noticeDetail, !detail.isEmpty {
                     Text(detail)
@@ -315,6 +323,14 @@ private struct TechnicalReadingStatus: View {
                 }
             }
         }
+    }
+
+    /// « Non pris en charge » reste un état, pas une alerte.
+    private var unsupported: Bool {
+        [presentation.notice, presentation.noticeDetail]
+            .compactMap { $0 }
+            .joined(separator: " ")
+            .localizedCaseInsensitiveContains("pris en charge")
     }
 }
 
@@ -341,6 +357,26 @@ private struct TechnicalReadingProgress: View {
     }
 }
 
+struct TechnicalAutomaticToggle: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { model.automaticTechnicalReading },
+            set: { model.setAutomaticTechnicalReading($0) }
+        )) {
+            Text(TechnicalCopy.automaticToggle)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .toggleStyle(.checkbox)
+        .focusable(false)
+        .help(TechnicalCopy.automaticHelp)
+        .accessibilityIdentifier("technical-reading-automatic")
+    }
+}
+
 struct TechnicalReadingControls: View {
     @ObservedObject var model: AppModel
 
@@ -348,19 +384,6 @@ struct TechnicalReadingControls: View {
         let action = model.technicalReadingAction()
         VStack(alignment: .leading, spacing: 8) {
             TechnicalReadingProgress(model: model)
-            Toggle(isOn: Binding(
-                get: { model.automaticTechnicalReading },
-                set: { model.setAutomaticTechnicalReading($0) }
-            )) {
-                Text(TechnicalCopy.automaticToggle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .toggleStyle(.checkbox)
-            .focusable(false)
-            .help(TechnicalCopy.automaticHelp)
-            .accessibilityIdentifier("technical-reading-automatic")
             if let notice = model.technicalNotice {
                 Text(notice)
                     .font(.system(size: 12))
