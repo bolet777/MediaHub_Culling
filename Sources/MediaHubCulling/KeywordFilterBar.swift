@@ -81,56 +81,35 @@ struct KeywordFilterBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Button { model.toggleKeywordList() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "tag").accessibilityHidden(true)
-                        Text("Mots-clés")
-                        Image(systemName: model.isKeywordListOpen ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .accessibilityHidden(true)
+            // La vue affichée (collection, personne, période, filtre ordinaire) : sa barre, comme avant.
+            if hasScopeBar {
+                HStack(spacing: 10) {
+                    if let collection = model.activeCollection {
+                        activeCollection(collection)
+                    } else if let manual = model.activeManualCollection {
+                        ManualCollectionBar(model: model, summary: manual)
+                    } else if let person = model.activePerson {
+                        PersonBar(model: model, person: person)
+                    } else if let period = model.activePeriod {
+                        PeriodBar(model: model, selection: period)
+                    } else if let note = model.activeNoteFilter {
+                        NoteFilterBar(model: model, choice: note)
+                    } else if let filter = model.keywordFilter {
+                        activeFilter(filter)
                     }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(QuietButtonStyle())
-                .focusable(false)
-                .background(LayoutMarker(name: "keyword-list-button"))
-                .accessibilityLabel(model.isKeywordListOpen ? "Fermer la liste des mots-clés" : "Mots-clés : ouvrir la liste")
-                .help("Liste des mots-clés de la bibliothèque")
-
-                starFilterButton
-
-                if let collection = model.activeCollection {
-                    activeCollection(collection)
-                } else if let manual = model.activeManualCollection {
-                    ManualCollectionBar(model: model, summary: manual)
-                } else if let person = model.activePerson {
-                    PersonBar(model: model, person: person)
-                } else if let period = model.activePeriod {
-                    PeriodBar(model: model, selection: period)
-                } else if let note = model.activeNoteFilter {
-                    NoteFilterBar(model: model, choice: note)
-                } else if let filter = model.keywordFilter {
-                    activeFilter(filter)
-                }
-                Spacer(minLength: 0)
             }
-            if model.canSaveCollection {
-                // Seule porte de création d'une collection : le filtre actif (hors collection).
-                Button { model.beginSavingCollection() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                        Text(CollectionText.save).lineLimit(1)
-                    }
-                }
-                .buttonStyle(QuietButtonStyle())
-                .focusable(false)
-                .accessibilityLabel("Enregistrer le filtre \(model.keywordFilter?.displayText ?? "") comme collection intelligente")
-                .help(CollectionText.createHelp)
+            // Slice 024 : les filtres combinables, qui s'appliquent dans cette vue.
+            FilterControls(model: model)
+            if !model.filters.isEmpty {
+                FilterChips(model: model)
             }
             if let manual = model.activeManualCollection, manual.missingCount > 0 {
                 MissingMembersNotice(model: model, summary: manual)
             }
-            if model.keywordFilter != nil, let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
+            if model.keywordFilter != nil || model.filters.keyword != nil || model.ruleCriteria?.keyword != nil,
+               let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 10.5))
@@ -177,6 +156,11 @@ struct KeywordFilterBar: View {
                 Self.announce(PeopleText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
+        .onChange(of: model.filters) { _, new in
+            Self.announce(FilterBarText.announcement(
+                filters: new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
+            ))
+        }
         .onChange(of: model.activePeriod) { old, new in
             if let new {
                 Self.announce(PeriodText.announcement(new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
@@ -186,38 +170,10 @@ struct KeywordFilterBar: View {
         }
     }
 
-    /// Même filtre que la section « NOTES ». Fermé, le bouton dit « Étoiles » ou le nom du choix.
-    private var starFilterButton: some View {
-        let title = StarFilterMenu.buttonTitle(model.activeNoteFilter)
-        let counts = model.noteFilterCounts
-        return Menu {
-            ForEach(Array(StarFilterMenu.choices.enumerated()), id: \.offset) { _, choice in
-                Button {
-                    model.applyNoteFilter(choice)
-                } label: {
-                    Text(NoteFilterText.rowLabel(choice, count: StarFilterMenu.count(choice, in: counts)))
-                }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "star").accessibilityHidden(true)
-                Text(title).lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-        }
-        .menuIndicator(.hidden)
-        .menuStyle(.borderlessButton)
-        .buttonStyle(QuietButtonStyle())
-        .focusable(false)
-        .background(LayoutMarker(
-            name: "star-filter-button",
-            label: title,
-            value: model.activeNoteFilter == nil ? "" : "actif"
-        ))
-        .accessibilityLabel(model.activeNoteFilter == nil ? "Étoiles : ouvrir les choix" : "Étoiles, \(title), filtre actif")
-        .help(title)
+    /// Une vue autre que la bibliothèque entière est affichée : sa barre reste au-dessus des filtres.
+    private var hasScopeBar: Bool {
+        model.activeCollection != nil || model.activeManualCollection != nil || model.activePerson != nil
+            || model.activePeriod != nil || model.activeNoteFilter != nil || model.keywordFilter != nil
     }
 
     /// Collection sélectionnée : « Collection : Architecture · 8 photos sur 29 » et « Quitter la
@@ -361,9 +317,10 @@ struct KeywordListView: View {
     /// composant. Avec recherche : le chemin entier, qui lève toute ambiguïté
     /// (Architecture seul, ou Lieux › Architecture) puisque les parents peuvent manquer.
     private func row(_ keyword: LibraryKeyword) -> some View {
-        let active = model.keywordFilter?.pathKey == keyword.pathKey
+        // Slice 024 : un mot-clé choisi dans la liste est un critère de la barre, qui se combine avec les autres.
+        let active = model.filters.keywordPathKey == keyword.pathKey
         return Button {
-            model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
+            model.setKeywordCriterion(pathKey: keyword.pathKey, components: keyword.components)
         } label: {
             HStack(spacing: 8) {
                 Text(searching ? keyword.displayText : (keyword.components.last ?? ""))

@@ -44,6 +44,30 @@ extension Catalog {
         let (name, key) = try CollectionName.validate(rawName)
         guard CollectionRule.isUsable(components) else { throw CollectionError.emptyRule }
         let json = CollectionRule.canonicalJSON(components: components)
+        return try insertSmartCollection(
+            libraryID: libraryID, name: name, key: key, version: CollectionRule.currentVersion, json: json, date: date
+        )
+    }
+
+    /// Slice 024 : crée une collection intelligente dont la règle est une combinaison de critères. Un mot-clé
+    /// seul s'enregistre comme avant (version 1) ; toute autre combinaison, en version 2. Critères vides ou
+    /// inutilisables : refusés, rien n'est écrit.
+    @discardableResult
+    public func createSmartCollection(
+        libraryID: Int64, name rawName: String, criteria: FilterCriteria, at date: Date = Date()
+    ) throws -> PhotoCollection {
+        let (name, key) = try CollectionName.validate(rawName)
+        guard let encoding = CollectionRule.encoding(of: criteria) else { throw CollectionError.emptyRule }
+        return try insertSmartCollection(
+            libraryID: libraryID, name: name, key: key, version: encoding.version, json: encoding.json, date: date
+        )
+    }
+
+    /// Une seule transaction : le nom pris est refusé **sans rien écrire**, et l'index unique tranche aussi
+    /// entre deux créations simultanées.
+    private func insertSmartCollection(
+        libraryID: Int64, name: String, key: String, version: Int, json: String, date: Date
+    ) throws -> PhotoCollection {
         do {
             return try pool.write { db in
                 if try Self.nameKeyExists(key, inLibrary: libraryID, excluding: nil, db: db) {
@@ -53,9 +77,7 @@ extension Catalog {
                     INSERT INTO cull_collection
                         (library_id, name, name_key, kind, rule_version, rule_json, created_at)
                     VALUES (?, ?, ?, 'smart', ?, ?, ?)
-                    """, arguments: [
-                        libraryID, name, key, CollectionRule.currentVersion, json, date.timeIntervalSince1970,
-                    ])
+                    """, arguments: [libraryID, name, key, version, json, date.timeIntervalSince1970])
                 let id = db.lastInsertedRowID
                 return try Self.fetchCollection(id: id, db: db)!
             }
@@ -158,7 +180,20 @@ extension Catalog {
     }
 
     static func fetchSummaries(libraryId: Int64, db: Database) throws -> [CollectionSummary] {
-        try fetchCollections(libraryId: libraryId, db: db).map { collection in
+        // Les données d'une combinaison (photos, décisions, notes) ne sont lues qu'une fois, et seulement
+        // s'il existe une règle de la version 2 : sans elle, la lecture est celle d'avant.
+        var context: FilterContext?
+        return try fetchCollections(libraryId: libraryId, db: db).map { collection in
+            if case let .combined(criteria) = collection.rule {
+                let loaded = try context ?? fetchFilterContext(libraryId: libraryId, db: db)
+                context = loaded
+                let keywordIDs = try criteria.keywordPathKey.map {
+                    Set(try fetchPhotoIDs(libraryId: libraryId, pathKey: $0, db: db))
+                } ?? []
+                return CollectionSummary(
+                    collection: collection, photoCount: loaded.matching(criteria, keywordIDs: keywordIDs).count
+                )
+            }
             // Une règle non reconnue n'est jamais évaluée : pas de nombre.
             guard let pathKey = collection.rule.pathKey else {
                 return CollectionSummary(collection: collection, photoCount: nil)
@@ -168,6 +203,17 @@ extension Catalog {
             ) ?? 0
             return CollectionSummary(collection: collection, photoCount: count)
         }
+    }
+
+    /// Les sources de l'affichage d'une combinaison : les mêmes lectures que les observations de l'interface.
+    static func fetchFilterContext(libraryId: Int64, db: Database) throws -> FilterContext {
+        FilterContext(
+            photos: try fetchPhotos(libraryId: libraryId, db: db),
+            decisions: try fetchDecisions(libraryId: libraryId, db: db),
+            ratings: try fetchRatings(libraryID: libraryId, db: db),
+            ratingClears: try fetchClears(libraryID: libraryId, db: db),
+            fileRatings: try fetchFileRatings(libraryID: libraryId, db: db)
+        )
     }
 
     static func collection(from row: Row) -> PhotoCollection? {

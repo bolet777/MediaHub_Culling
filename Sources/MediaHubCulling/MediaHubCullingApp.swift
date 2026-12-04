@@ -144,8 +144,9 @@ struct ActivePerson: Equatable {
 /// renommage. Le message d'erreur est affiché dans la feuille, qui reste ouverte.
 struct CollectionDraft: Equatable {
     enum Mode: Equatable {
-        /// Enregistrer le filtre actif : composantes du mot-clé, bibliothèque affichée.
-        case create(libraryID: Int64, components: [String])
+        /// Enregistrer la combinaison de filtres active (slice 024 ; un mot-clé seul reste la règle de la
+        /// slice 004), bibliothèque affichée.
+        case create(libraryID: Int64, criteria: FilterCriteria)
         /// Slice 005 : collection **manuelle**, vide, ou avec la photo sélectionnée à l'ouverture
         /// (capturée ici, comme une décision capture sa photo) : créée et remplie en une transaction.
         case createManual(libraryID: Int64, addingPhotoID: Int64?)
@@ -154,7 +155,7 @@ struct CollectionDraft: Equatable {
 
     let mode: Mode
     var name: String
-    /// « Mot-clé : Lieux › Architecture » (création d'une intelligente) ; vide sinon.
+    /// « Mot-clé : Lieux › Architecture », « Décisions : Conserver · Étoiles : … » (création d'une intelligente) ; vide sinon.
     let ruleText: String
     var message: String?
 }
@@ -263,6 +264,15 @@ final class AppModel: ObservableObject {
     private let fileWriteBackups: URL?
     /// Filtre de note en cours. Il n'est pas restauré au relancement.
     @Published private(set) var activeNoteFilter: NoteFilterChoice?
+    /// Filtres combinables de la barre (slice 024) : **indépendants de la vue**, ils s'appliquent dans la vue
+    /// courante (bibliothèque, collection, personne, période…). Non restaurés au relancement.
+    @Published private(set) var filters = FilterCriteria()
+    /// Texte tapé dans le champ de recherche, tel quel ; `filters.name` en est la forme normalisée.
+    @Published private(set) var filterSearchText = ""
+    /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
+    @Published private(set) var isFilterSearchFocused = false
+    /// Règle de la collection intelligente combinée affichée (slice 024), `nil` sinon. C'est la vue, pas un filtre.
+    @Published private(set) var ruleCriteria: FilterCriteria?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
     @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
     /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
@@ -448,6 +458,9 @@ final class AppModel: ObservableObject {
     private var personPhotoIDs: Set<Int64> = []
     /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
     private var filteredPhotoIDs: Set<Int64> = []
+    /// Photos qui portent le mot-clé du filtre de la barre (slice 024), tenues à jour par une observation.
+    private var filterKeywordIDs: Set<Int64> = []
+    private var filterKeywordSubscription: CatalogSubscription?
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
     private var started = false
     private var observers: [NSObjectProtocol] = []
@@ -519,7 +532,7 @@ final class AppModel: ObservableObject {
     /// Même règle tant qu'une feuille de nom ou une confirmation de suppression est
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     func requestGridFocus() {
-        guard !isKeywordListOpen, collectionDraft == nil, pendingCollectionDeletion == nil,
+        guard !isKeywordListOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
               pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil else { return }
         gridFocusToken &+= 1
     }
@@ -849,6 +862,8 @@ final class AppModel: ObservableObject {
         decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.decisions = decisions
+            // Slice 024 : un filtre de décision change ce que la grille montre. Sans lui, rien à recalculer.
+            if self.displayDependsOnDecisions { self.recomputeDisplayedPhotos() }
         }
         ratingSubscription = catalog.observeRatings(inLibrary: libraryID) { [weak self] ratings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -1186,20 +1201,25 @@ final class AppModel: ObservableObject {
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
     private func recomputeDisplayedPhotos() {
+        let scoped: [Photo]
         switch currentScope {
         case .library:
-            displayedPhotos = photos
+            scoped = photos
         case let .keyword(_, ids, _):
-            displayedPhotos = photos.filter { ids.contains($0.id) }
+            scoped = photos.filter { ids.contains($0.id) }
         case let .manualCollection(_, members):
-            displayedPhotos = photos.filter { members.contains($0.id) }
+            scoped = photos.filter { members.contains($0.id) }
         case let .person(_, ids):
-            displayedPhotos = photos.filter { ids.contains($0.id) }
+            scoped = photos.filter { ids.contains($0.id) }
         case let .period(selection):
-            displayedPhotos = periodIndex.photos(in: selection, of: photos)
+            scoped = periodIndex.photos(in: selection, of: photos)
         case let .note(choice):
-            displayedPhotos = photos.filter { choice.matches(displayedNote(for: $0.id)) }
+            scoped = photos.filter { choice.matches(displayedNote(for: $0.id)) }
+        case let .rule(_, criteria, keywordIDs):
+            scoped = photos.filter { matches(criteria, $0, keywordIDs: keywordIDs) }
         }
+        // Slice 024 : les filtres de la barre s'appliquent **dans** la vue, par ET.
+        displayedPhotos = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
         let ids = displayedPhotos.map(\.id)
         let next = pendingViewChange
             ? SelectionRules.afterViewChange(selection, displayed: ids)
@@ -1209,13 +1229,31 @@ final class AppModel: ObservableObject {
         syncComparisonAfterGridChange()
     }
 
+    private func matches(_ criteria: FilterCriteria, _ photo: Photo, keywordIDs: Set<Int64>) -> Bool {
+        criteria.matches(
+            photo: photo, decision: decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
+            note: { displayedNote(for: photo.id) }
+        )
+    }
+
+    /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
+    private var displayDependsOnDecisions: Bool {
+        !filters.decisions.isEmpty || !(ruleCriteria?.decisions.isEmpty ?? true)
+    }
+
+    /// Un critère d'étoiles est posé : la note affichée change ce que la grille montre.
+    private var displayDependsOnNotes: Bool {
+        activeNoteFilter != nil || filters.stars != nil || ruleCriteria?.stars != nil
+    }
+
     /// Photos de la grille et photos de la bibliothèque : « n photos sur N ».
     var displayedPhotoCount: Int { displayedPhotos.count }
     var libraryPhotoCount: Int { photos.count }
 
     /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
     var isFilterResultPartial: Bool {
-        guard keywordFilter != nil || activePerson != nil else { return false }
+        guard keywordFilter != nil || activePerson != nil || filters.keyword != nil
+            || ruleCriteria?.keyword != nil else { return false }
         if case .running = discovery { return true }
         if case .running = keywordIndexing { return true }
         return false
@@ -1265,7 +1303,7 @@ final class AppModel: ObservableObject {
         // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
         // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
         guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil || activePeriod != nil
-            || activeNoteFilter != nil else {
+            || activeNoteFilter != nil || ruleCriteria != nil else {
             activeCollectionID = nil
             return
         }
@@ -1282,6 +1320,9 @@ final class AppModel: ObservableObject {
     /// La vue active, relue dans les propriétés publiées : **une seule source de vérité**, que seul
     /// `replaceScope(with:)` remplace d'une vue à l'autre et que les observations tiennent à jour.
     private var currentScope: ViewScope {
+        if let criteria = ruleCriteria, let id = activeCollectionID {
+            return .rule(id: id, criteria: criteria, keywordIDs: filteredPhotoIDs)
+        }
         if let filter = keywordFilter {
             return .keyword(filter, ids: filteredPhotoIDs, collectionID: activeCollectionID)
         }
@@ -1314,6 +1355,7 @@ final class AppModel: ObservableObject {
         personPhotoIDs = []
         activePeriod = nil
         activeNoteFilter = nil
+        ruleCriteria = nil
         activeCollectionID = nil
     }
 
@@ -1348,6 +1390,10 @@ final class AppModel: ObservableObject {
             activePeriod = selection
         case let .note(choice):
             activeNoteFilter = choice
+        case let .rule(id, criteria, keywordIDs):
+            ruleCriteria = criteria
+            filteredPhotoIDs = keywordIDs
+            activeCollectionID = id
         }
         recomputeDisplayedPhotos()
         requestGridFocus()
@@ -1356,6 +1402,7 @@ final class AppModel: ObservableObject {
     /// Retire filtre, liste, recherche et limites : changement de bibliothèque.
     private func resetKeywordFilterState() {
         clearScopeState()
+        resetFilterBar()
         peopleSubscription = nil
         peopleLimitsSubscription = nil
         people = []
@@ -1442,10 +1489,24 @@ final class AppModel: ObservableObject {
         return false
     }
 
-    /// « Enregistrer comme collection… » : offert quand un filtre est actif **et** que la vue
-    /// n'est pas déjà une collection. On ne crée jamais une collection sans règle.
-    var canSaveCollection: Bool {
-        catalog != nil && selectedLibraryID != nil && keywordFilter != nil && activeCollectionID == nil
+    /// « Enregistrer comme collection intelligente… » : offert quand une combinaison de filtres est active
+    /// **et** que la vue est la bibliothèque entière (ou un filtre par mot-clé ordinaire, qui entre alors dans la
+    /// combinaison). Dans une collection, une personne, une période ou une vue des notes, la règle ne saurait pas
+    /// reproduire ce que la grille montre : le bouton n'est pas offert (report, `specs/024-combinable-filters`).
+    /// On ne crée jamais une collection sans règle.
+    var canSaveCollection: Bool { combinationToSave != nil }
+
+    /// La combinaison que le bouton enregistrerait : les filtres de la barre, plus le filtre par mot-clé ordinaire
+    /// de la vue. `nil` si elle n'est pas enregistrable exactement (deux mots-clés différents, vue non enregistrable).
+    var combinationToSave: FilterCriteria? {
+        guard catalog != nil, selectedLibraryID != nil, activeCollectionID == nil, memberPhotoIDs == nil,
+              activePerson == nil, activePeriod == nil, activeNoteFilter == nil, ruleCriteria == nil else { return nil }
+        var criteria = filters
+        if let scoped = keywordFilter {
+            if let own = criteria.keyword, KeywordNormalization.key(of: own) != scoped.pathKey { return nil }
+            criteria.keyword = scoped.components
+        }
+        return criteria.isSavable ? criteria : nil
     }
 
     /// Relit la liste et les nombres tout de suite après une écriture : l'interface n'attend
@@ -1458,11 +1519,11 @@ final class AppModel: ObservableObject {
 
     /// Ouvre la feuille de création : nom proposé (dernier composant du chemin), règle rappelée.
     func beginSavingCollection() {
-        guard canSaveCollection, collectionDraft == nil,
-              let libraryID = selectedLibraryID, let filter = keywordFilter else { return }
+        guard collectionDraft == nil, let libraryID = selectedLibraryID, let criteria = combinationToSave else { return }
+        // Nom proposé : le dernier composant du mot-clé quand il est seul ; sinon la personne choisit.
         collectionDraft = CollectionDraft(
-            mode: .create(libraryID: libraryID, components: filter.components),
-            name: filter.components.last ?? "", ruleText: CollectionRule.keyword(components: filter.components).displayText,
+            mode: .create(libraryID: libraryID, criteria: criteria),
+            name: criteria.isKeywordOnly ? (criteria.keyword?.last ?? "") : "", ruleText: criteria.summary,
             message: nil
         )
     }
@@ -1493,18 +1554,25 @@ final class AppModel: ObservableObject {
         guard let catalog, let draft = collectionDraft else { return }
         do {
             switch draft.mode {
-            case let .create(libraryID, components):
+            case let .create(libraryID, criteria):
                 guard libraryID == selectedLibraryID else {
                     collectionDraft = nil
                     return
                 }
                 let created = try catalog.createSmartCollection(
-                    libraryID: libraryID, name: draft.name, components: components
+                    libraryID: libraryID, name: draft.name, criteria: criteria
                 )
                 collectionDraft = nil
                 refreshCollectionsNow()
-                // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
-                if keywordFilter?.pathKey == created.rule.pathKey { activeCollectionID = created.id }
+                if criteria.isKeywordOnly, keywordFilter?.pathKey == created.rule.pathKey {
+                    // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
+                    activeCollectionID = created.id
+                } else {
+                    // Les filtres de la barre sont devenus la règle : la collection est la vue, les chips s'effacent.
+                    discardFilters()
+                    selectCollection(id: created.id)
+                    if activeCollectionID != created.id { recomputeDisplayedPhotos() }
+                }
             case let .createManual(libraryID, photoID):
                 guard libraryID == selectedLibraryID else {
                     collectionDraft = nil
@@ -1557,10 +1625,46 @@ final class AppModel: ObservableObject {
     /// même sélection, mêmes pastilles) et la marque active. Une règle non reconnue n'est
     /// jamais évaluée : rien ne se passe.
     func selectCollection(id: Int64) {
-        guard let summary = collections.first(where: { $0.id == id }),
-              case let .keyword(components) = summary.collection.rule,
-              let pathKey = summary.collection.rule.pathKey else { return }
-        applyFilter(pathKey: pathKey, components: components, collectionID: id)
+        guard let summary = collections.first(where: { $0.id == id }) else { return }
+        switch summary.collection.rule {
+        case let .keyword(components):
+            guard let pathKey = summary.collection.rule.pathKey else { return }
+            applyFilter(pathKey: pathKey, components: components, collectionID: id)
+        case let .combined(criteria):
+            applyRule(criteria: criteria, collectionID: id)
+        case .unrecognized:
+            return
+        }
+    }
+
+    /// Affiche une collection à règle combinée : ses critères sont la vue (les filtres de la barre s'y ajoutent).
+    /// Même observation du mot-clé que le filtre ordinaire, pour que le résultat reste exact pendant la lecture.
+    @discardableResult
+    private func applyRule(criteria: FilterCriteria, collectionID: Int64) -> Bool {
+        guard let catalog, let libraryID = selectedLibraryID else { return false }
+        let pathKey = criteria.keywordPathKey
+        var ids: Set<Int64> = []
+        if let pathKey {
+            do {
+                ids = Set(try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey))
+            } catch {
+                keywordError = "La collection n'a pas pu être ouverte : \(error.localizedDescription)"
+                return false
+            }
+        }
+        replaceScope(with: .rule(id: collectionID, criteria: criteria, keywordIDs: ids))
+        if let pathKey {
+            filterSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+                guard let self, self.selectedLibraryID == libraryID, self.activeCollectionID == collectionID,
+                      self.ruleCriteria == criteria else { return }
+                let updated = Set(ids)
+                guard updated != self.filteredPhotoIDs else { return }
+                self.filteredPhotoIDs = updated
+                self.recomputeDisplayedPhotos()
+            }
+        }
+        closeKeywordList()
+        return true
     }
 
     /// Quitte la collection : toute la bibliothèque, sélection conservée si sa photo y est.
@@ -1568,6 +1672,143 @@ final class AppModel: ObservableObject {
     func leaveCollection() {
         guard activeCollectionID != nil || activePerson != nil || activePeriod != nil else { return }
         clearKeywordFilter()
+    }
+
+    // MARK: - Filtres combinables (slice 024)
+
+    /// Un critère de la barre, tel que la rangée de chips le montre. Chaque chip se retire seule.
+    enum FilterChip: Hashable {
+        case decision(DecisionChoice)
+        case stars
+        case keyword
+        case name
+        case format(FileFormat)
+    }
+
+    /// Chips des critères actifs, dans l'ordre fixe de la barre.
+    var filterChips: [FilterChip] {
+        var chips: [FilterChip] = DecisionChoice.allCases.filter(filters.decisions.contains).map { .decision($0) }
+        if filters.stars != nil { chips.append(.stars) }
+        if filters.keyword != nil { chips.append(.keyword) }
+        if !filters.name.isEmpty { chips.append(.name) }
+        chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
+        return chips
+    }
+
+    /// Les formats présents dans la bibliothèque, dans l'ordre fixe : « Plus de filtres » n'offre que ce qui existe.
+    var availableFormats: [FileFormat] {
+        let present = Set(photos.compactMap { FileFormat(extension: $0.fileExtension) })
+        return FileFormat.allCases.filter { present.contains($0) || filters.formats.contains($0) }
+    }
+
+    /// Remplace les filtres sans toucher au catalogue. Un filtre inchangé ne recalcule rien. `requestFocus` est faux
+    /// pendant la saisie : la grille ne reprend jamais le focus au champ de recherche.
+    private func updateFilters(requestFocus: Bool = true, _ change: (inout FilterCriteria) -> Void) {
+        guard selectedLibraryID != nil else { return }
+        var next = filters
+        change(&next)
+        guard next != filters else { return }
+        if next.keyword == nil {
+            filterKeywordSubscription = nil
+            filterKeywordIDs = []
+        }
+        filters = next
+        recomputeDisplayedPhotos()
+        if requestFocus { requestGridFocus() }
+    }
+
+    /// Coche ou décoche une décision : plusieurs décisions choisies se combinent par OU.
+    func toggleDecisionFilter(_ choice: DecisionChoice) {
+        updateFilters { criteria in
+            if criteria.decisions.contains(choice) { criteria.decisions.remove(choice) } else { criteria.decisions.insert(choice) }
+        }
+    }
+
+    func setStarFilter(_ choice: NoteFilterChoice?) {
+        updateFilters { $0.stars = choice }
+    }
+
+    func toggleFormatFilter(_ format: FileFormat) {
+        updateFilters { criteria in
+            if criteria.formats.contains(format) { criteria.formats.remove(format) } else { criteria.formats.insert(format) }
+        }
+    }
+
+    /// Un mot-clé de la liste devient un critère de la barre (et non une vue) : il se combine avec les autres.
+    func setKeywordCriterion(pathKey: String, components: [String]) {
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        if filters.keywordPathKey == pathKey { closeKeywordList(); return }
+        let ids: [Int64]
+        do {
+            ids = try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey)
+        } catch {
+            // Pas de filtre à moitié appliqué : la grille reste telle quelle.
+            keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
+            return
+        }
+        filterKeywordIDs = Set(ids)
+        filterKeywordSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.filters.keywordPathKey == pathKey else { return }
+            let updated = Set(ids)
+            guard updated != self.filterKeywordIDs else { return }
+            self.filterKeywordIDs = updated
+            self.recomputeDisplayedPhotos()
+        }
+        filters.keyword = components
+        recomputeDisplayedPhotos()
+        closeKeywordList()
+    }
+
+    /// Texte du champ de recherche. La grille suit à chaque frappe ; le focus reste au champ.
+    func setFilterSearchText(_ text: String) {
+        filterSearchText = text
+        let normalized = FilterCriteria.normalizedName(text)
+        updateFilters(requestFocus: false) { $0.name = normalized }
+    }
+
+    func setFilterSearchFocused(_ focused: Bool) {
+        guard isFilterSearchFocused != focused else { return }
+        isFilterSearchFocused = focused
+    }
+
+    /// Entrée ou Échap dans le champ : le filtre reste, le clavier revient à la grille.
+    func leaveFilterSearch() {
+        isFilterSearchFocused = false
+        requestGridFocus()
+    }
+
+    func removeFilterChip(_ chip: FilterChip) {
+        switch chip {
+        case let .decision(choice): updateFilters { $0.decisions.remove(choice) }
+        case .stars: updateFilters { $0.stars = nil }
+        case .keyword: updateFilters { $0.keyword = nil }
+        case .name:
+            filterSearchText = ""
+            updateFilters { $0.name = "" }
+        case let .format(format): updateFilters { $0.formats.remove(format) }
+        }
+    }
+
+    /// « Tout effacer » : retire les filtres, **pas la vue** (collection, personne, période restent).
+    func clearAllFilters() {
+        guard !filters.isEmpty || !filterSearchText.isEmpty else { return }
+        discardFilters()
+        recomputeDisplayedPhotos()
+        requestGridFocus()
+    }
+
+    /// Remet les filtres à zéro sans recalculer la grille (l'appelant le fait).
+    private func discardFilters() {
+        filterKeywordSubscription = nil
+        filterKeywordIDs = []
+        filterSearchText = ""
+        filters = FilterCriteria()
+    }
+
+    /// Changement de bibliothèque : les filtres ne valent que pour celle qui est affichée.
+    private func resetFilterBar() {
+        discardFilters()
+        isFilterSearchFocused = false
     }
 
     // MARK: - Retrait d'une bibliothèque
@@ -2349,7 +2590,7 @@ final class AppModel: ObservableObject {
     }
 
     private func noteSourcesChanged() {
-        guard activeNoteFilter != nil else { return }
+        guard displayDependsOnNotes else { return }
         recomputeDisplayedPhotos()
     }
 

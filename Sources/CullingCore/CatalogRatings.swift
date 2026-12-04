@@ -365,7 +365,7 @@ extension Catalog {
         ).flatMap(PhotoRating.init)
     }
 
-    private static func fetchClears(libraryID: Int64, db: Database) throws -> [Int64: String] {
+    static func fetchClears(libraryID: Int64, db: Database) throws -> [Int64: String] {
         var result: [Int64: String] = [:]
         for row in try Row.fetchAll(db, sql: """
             SELECT c.asset_id AS id, c.identity AS identity FROM cull_rating_clear c
@@ -378,7 +378,7 @@ extension Catalog {
         return result
     }
 
-    private static func fetchFileRatings(libraryID: Int64, db: Database) throws -> [Int64: FileRatingRead] {
+    static func fetchFileRatings(libraryID: Int64, db: Database) throws -> [Int64: FileRatingRead] {
         var result: [Int64: FileRatingRead] = [:]
         for row in try Row.fetchAll(db, sql: """
             SELECT r.asset_id AS id, r.image_token AS image, r.image_failed AS image_failed,

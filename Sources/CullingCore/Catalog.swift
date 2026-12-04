@@ -473,7 +473,7 @@ public final class Catalog: @unchecked Sendable {
         return (.changed, previous)
     }
 
-    private static func fetchDecisions(libraryId: Int64, db: Database) throws -> [Int64: PhotoDecision] {
+    static func fetchDecisions(libraryId: Int64, db: Database) throws -> [Int64: PhotoDecision] {
         var result: [Int64: PhotoDecision] = [:]
         for row in try Row.fetchAll(db, sql: """
             SELECT d.asset_id AS id, d.flag AS flag FROM cull_decision d

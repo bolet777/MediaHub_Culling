@@ -330,7 +330,10 @@ private struct LibraryContent: View {
                         .frame(width: 14, height: 14)
                     Text("Recherche des photos… \(Format.photoCount(max(found, model.photos.count))) trouvées")
                 } else {
-                    Text(Format.photoCount(model.photos.count))
+                    // Filtres de la barre actifs : « 42 photos sur 3 336 ».
+                    Text(model.filters.isEmpty
+                         ? Format.photoCount(model.photos.count)
+                         : FilterBarText.count(shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
                     if library.state != .online && !model.photos.isEmpty {
                         Text("· indisponibles")
                     }
@@ -421,6 +424,23 @@ private struct LibraryContent: View {
             } else {
                 Spacer()
             }
+        } else if model.displayedPhotos.isEmpty, !model.filters.isEmpty {
+            // Slice 024 : les filtres de la barre ne laissent rien. La barre reste (chips et « Tout effacer ») ;
+            // aucun second bouton ici : il ferait grandir la hauteur minimale de la colonne.
+            // Compact : la barre peut porter plusieurs rangées de chips, la hauteur minimale de la fenêtre ne bouge pas.
+            VStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(Theme.copper)
+                    .accessibilityHidden(true)
+                Text(FilterBarText.noResult)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .combine)
         } else if model.displayedPhotos.isEmpty, model.keywordFilter != nil {
             // Filtre sans résultat : la barre reste, le filtre n'est pas retiré seul.
             VStack(spacing: 14) {

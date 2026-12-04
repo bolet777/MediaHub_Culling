@@ -81,16 +81,21 @@ public enum CollectionName {
 
 // MARK: - Règle
 
-/// Règle d'une collection intelligente. Seule la version 1 est reconnue : un
-/// mot-clé (chemin), descendants compris (`contracts/regle-collection.md`).
+/// Règle d'une collection intelligente. Deux versions sont reconnues : la version 1, un
+/// mot-clé (chemin), descendants compris (`contracts/regle-collection.md`), et la version 2
+/// (slice 024), une combinaison de critères (`specs/024-combinable-filters/spec.md`). La
+/// version 1 n'est jamais réécrite ni convertie.
 public enum CollectionRule: Equatable, Sendable {
     /// Règle reconnue : composantes du chemin du mot-clé, orthographe d'origine.
     case keyword(components: [String])
+    /// Règle de la version 2 : décisions, étoiles, mot-clé, nom, format, combinés par ET.
+    case combined(FilterCriteria)
     /// Autre version, autre champ, plusieurs règles, valeur invalide… Conservée,
     /// jamais évaluée, jamais réécrite.
     case unrecognized
 
     public static let currentVersion = 1
+    public static let combinedVersion = 2
 
     /// Clé du mot-clé (celle du filtre), `nil` pour une règle non reconnue.
     public var pathKey: String? {
@@ -100,8 +105,11 @@ public enum CollectionRule: Equatable, Sendable {
 
     /// « Mot-clé : Lieux › Architecture » ; « Règle non reconnue » sinon.
     public var displayText: String {
-        guard case let .keyword(components) = self else { return "Règle non reconnue" }
-        return "Mot-clé : " + components.joined(separator: " › ")
+        switch self {
+        case let .keyword(components): return "Mot-clé : " + components.joined(separator: " › ")
+        case let .combined(criteria): return criteria.summary
+        case .unrecognized: return "Règle non reconnue"
+        }
     }
 
     /// Composantes utilisables : non vides une fois normalisées.
@@ -126,6 +134,7 @@ public enum CollectionRule: Equatable, Sendable {
     /// Reconnaît une règle enregistrée. **Strict** : tout ce qui n'est pas exactement
     /// la forme de la version 1 est non reconnu, y compris une clé en plus.
     public static func parse(version: Int, json: String) -> CollectionRule {
+        if version == combinedVersion { return parseCombined(json) }
         guard version == currentVersion,
               let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let root = object as? [String: Any],
@@ -144,6 +153,112 @@ public enum CollectionRule: Equatable, Sendable {
               isUsable(components)
         else { return .unrecognized }
         return .keyword(components: components)
+    }
+
+    // MARK: Version 2 (slice 024)
+
+    /// Version et JSON à enregistrer pour ces critères. Seul le mot-clé posé : exactement la règle de la
+    /// version 1, pour qu'une collection par mot-clé reste lisible par l'ancienne forme. `nil` : critères
+    /// vides ou inutilisables, on ne crée jamais une collection sans règle.
+    public static func encoding(of criteria: FilterCriteria) -> (version: Int, json: String)? {
+        guard criteria.isSavable else { return nil }
+        if criteria.isKeywordOnly, let keyword = criteria.keyword {
+            return (currentVersion, canonicalJSON(components: keyword))
+        }
+        var rules: [[String: Any]] = []
+        if !criteria.decisions.isEmpty {
+            rules.append([
+                "field": "cull.decision", "op": "in",
+                "value": DecisionChoice.allCases.filter(criteria.decisions.contains).map(\.rawValue),
+            ])
+        }
+        if let stars = criteria.stars {
+            rules.append(["field": "cull.rating", "op": "is", "value": ratingCode(stars)])
+        }
+        if let keyword = criteria.keyword {
+            rules.append(["field": "file.tag", "op": "is", "value": keyword, "descendants": true])
+        }
+        if !criteria.name.isEmpty {
+            rules.append(["field": "file.name", "op": "contains", "value": criteria.name])
+        }
+        if !criteria.formats.isEmpty {
+            rules.append([
+                "field": "file.format", "op": "in",
+                "value": FileFormat.allCases.filter(criteria.formats.contains).map(\.rawValue),
+            ])
+        }
+        let root: [String: Any] = ["match": "all", "rules": rules, "version": combinedVersion]
+        let data = try! JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])
+        return (combinedVersion, String(decoding: data, as: UTF8.self))
+    }
+
+    private static func ratingCode(_ choice: NoteFilterChoice) -> String {
+        switch choice {
+        case .unrated: return "unrated"
+        case let .atLeast(stars): return "atLeast:\(stars)"
+        case .review: return "review"
+        }
+    }
+
+    private static func ratingChoice(_ code: String) -> NoteFilterChoice? {
+        switch code {
+        case "unrated": return .unrated
+        case "review": return .review
+        default:
+            guard code.hasPrefix("atLeast:"), let value = Int(code.dropFirst(8)), (1 ... 5).contains(value),
+                  code == "atLeast:\(value)" else { return nil }
+            return .atLeast(value)
+        }
+    }
+
+    /// Reconnaît la forme exacte de la version 2 : de une à cinq règles, chaque champ au plus une fois,
+    /// chaque valeur valide. Tout le reste est non reconnu (conservé, jamais évalué ni réécrit).
+    private static func parseCombined(_ json: String) -> CollectionRule {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
+              let root = object as? [String: Any],
+              Set(root.keys) == ["version", "match", "rules"],
+              isInteger(root["version"], equalTo: combinedVersion),
+              root["match"] as? String == "all",
+              let rules = root["rules"] as? [Any], (1 ... 5).contains(rules.count)
+        else { return .unrecognized }
+        var criteria = FilterCriteria()
+        var seen: Set<String> = []
+        for item in rules {
+            guard let rule = item as? [String: Any], let field = rule["field"] as? String,
+                  seen.insert(field).inserted else { return .unrecognized }
+            switch field {
+            case "cull.decision":
+                guard Set(rule.keys) == ["field", "op", "value"], rule["op"] as? String == "in",
+                      let values = rule["value"] as? [Any], !values.isEmpty else { return .unrecognized }
+                let choices = values.compactMap { ($0 as? String).flatMap(DecisionChoice.init(rawValue:)) }
+                guard choices.count == values.count, Set(choices).count == choices.count else { return .unrecognized }
+                criteria.decisions = Set(choices)
+            case "cull.rating":
+                guard Set(rule.keys) == ["field", "op", "value"], rule["op"] as? String == "is",
+                      let code = rule["value"] as? String, let choice = ratingChoice(code) else { return .unrecognized }
+                criteria.stars = choice
+            case "file.tag":
+                guard Set(rule.keys) == ["field", "op", "value", "descendants"], rule["op"] as? String == "is",
+                      isTrue(rule["descendants"]), let value = rule["value"] as? [Any],
+                      case let components = value.compactMap({ $0 as? String }),
+                      components.count == value.count, isUsable(components) else { return .unrecognized }
+                criteria.keyword = components
+            case "file.name":
+                guard Set(rule.keys) == ["field", "op", "value"], rule["op"] as? String == "contains",
+                      let text = rule["value"] as? String, !text.isEmpty,
+                      FilterCriteria.normalizedName(text) == text else { return .unrecognized }
+                criteria.name = text
+            case "file.format":
+                guard Set(rule.keys) == ["field", "op", "value"], rule["op"] as? String == "in",
+                      let values = rule["value"] as? [Any], !values.isEmpty else { return .unrecognized }
+                let formats = values.compactMap { ($0 as? String).flatMap(FileFormat.init(rawValue:)) }
+                guard formats.count == values.count, Set(formats).count == formats.count else { return .unrecognized }
+                criteria.formats = Set(formats)
+            default:
+                return .unrecognized
+            }
+        }
+        return criteria.isSavable ? .combined(criteria) : .unrecognized
     }
 
     private static func isBoolean(_ value: Any?) -> Bool {

@@ -8,9 +8,9 @@ enum CollectionText {
     static let sectionTitle = "COLLECTIONS INTELLIGENTES"
     /// Section vide, une fois la liste connue. L'aide à la création est l'infobulle du bouton « + ».
     static let emptyState = "Aucune collection intelligente"
-    static let createHelp = "Filtrez par mot-clé, puis choisissez « Enregistrer comme collection… ». Le filtre actif est la règle de la collection."
+    static let createHelp = "Posez un ou plusieurs filtres, puis choisissez « Enregistrer comme collection intelligente… ». La combinaison de filtres est la règle de la collection."
     static let unrecognizedRule = "Règle non reconnue"
-    static let save = "Enregistrer comme collection…"
+    static let save = "Enregistrer comme collection intelligente…"
     static let leave = "Quitter la collection"
 
     static let createTitle = "Nouvelle collection intelligente"
@@ -57,10 +57,15 @@ enum CollectionText {
     /// « Collection intelligente Architecture, règle : mot-clé Lieux › Architecture, 8 photos ».
     static func rowLabel(_ summary: CollectionSummary, provisional: Bool) -> String {
         let name = summary.collection.name
-        guard case let .keyword(components) = summary.collection.rule, let count = summary.photoCount else {
+        guard summary.collection.rule != .unrecognized, let count = summary.photoCount else {
             return "Collection intelligente \(name), règle non reconnue"
         }
-        let rule = "règle : mot-clé " + components.joined(separator: " › ")
+        let rule: String
+        if case let .keyword(components) = summary.collection.rule {
+            rule = "règle : mot-clé " + components.joined(separator: " › ")
+        } else {
+            rule = "règle : " + summary.collection.rule.displayText
+        }
         let size = provisional ? "nombre provisoire" : Format.photoCount(count)
         return "Collection intelligente \(name), \(rule), \(size)"
     }

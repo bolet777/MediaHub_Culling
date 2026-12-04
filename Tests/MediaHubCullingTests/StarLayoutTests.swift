@@ -4,6 +4,8 @@ import SwiftUI
 import XCTest
 
 /// Fenêtre minimale : le choix actif se lit, et « Retirer le filtre » reste dans la fenêtre.
+/// Slice 024 : le bouton « Étoiles » de la barre écrit un critère de la barre (`filters.stars`) et non la vue ;
+/// la vue « Note » (entrée héritée, `applyNoteFilter`) garde sa propre barre et son retrait.
 @MainActor
 final class StarLayoutTests: XCTestCase {
     func testTheStarButtonAndTheClearControlFitTheMinimumWindow() async throws {
@@ -37,8 +39,8 @@ final class StarLayoutTests: XCTestCase {
 
         XCTAssertFalse(host.model.isKeywordListOpen)
         XCTAssertEqual(host.model.activeNoteFilter, .unrated)
-        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Sans note")
-        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityValue() as? String, "actif")
+        // Règle changée (slice 024) : le bouton ne reflète plus la vue, seulement les critères de la barre.
+        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
         assertClearStaysInside(view)
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "le filtre Sans note retire la grille")
         XCTAssertEqual(view.fittingSize, before)
@@ -46,9 +48,6 @@ final class StarLayoutTests: XCTestCase {
         host.model.applyNoteFilter(.atLeast(5))
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
-        let active = try XCTUnwrap(marker("star-filter-button", in: view))
-        XCTAssertEqual(active.accessibilityLabel(), "Au moins 5 étoiles")
-        XCTAssertEqual(active.accessibilityValue() as? String, "actif")
         assertClearStaysInside(view)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
@@ -59,6 +58,21 @@ final class StarLayoutTests: XCTestCase {
         XCTAssertNil(host.model.activeNoteFilter)
         XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "retirer le filtre ne rend pas la grille")
+
+        // Le critère de la barre : le bouton se lit, la fenêtre ne bouge pas, rien ne sort.
+        host.model.setStarFilter(.atLeast(5))
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        let active = try XCTUnwrap(marker("star-filter-button", in: view))
+        XCTAssertEqual(active.accessibilityLabel(), "Au moins 5 étoiles")
+        XCTAssertEqual(active.accessibilityValue() as? String, "actif")
+        XCTAssertNil(host.model.activeNoteFilter, "un critère de la barre n'est pas une vue")
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
+        XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
+        host.model.clearAllFilters()
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
         window.orderOut(nil)
     }
 

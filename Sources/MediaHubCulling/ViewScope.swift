@@ -19,4 +19,7 @@ enum ViewScope {
     case period(PeriodSelection)
     /// Filtre sur la note affichée. Le choix n'est pas enregistré.
     case note(NoteFilterChoice)
+    /// Collection intelligente à règle combinée (slice 024) : les photos qui satisfont ses critères ;
+    /// `keywordIDs` : photos de son mot-clé (vide sans critère de mot-clé).
+    case rule(id: Int64, criteria: FilterCriteria, keywordIDs: Set<Int64>)
 }
