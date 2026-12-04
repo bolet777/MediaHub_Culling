@@ -51,7 +51,7 @@ enum CollectionText {
         return number(count) + (provisional ? "…" : "")
     }
 
-    /// Règle en clair sous le nom.
+    /// Règle en clair (infobulle au survol, libellé d'accessibilité).
     static func ruleLine(_ rule: CollectionRule) -> String { rule.displayText }
 
     /// « Collection intelligente Architecture, règle : mot-clé Lieux › Architecture, 8 photos ».
@@ -90,8 +90,8 @@ enum CollectionText {
 
 /// Section « Collections intelligentes » de la bibliothèque affichée. Elle vit dans la
 /// zone qui défile avec la liste des bibliothèques. Règle de disposition (régression de la slice 003) : aucun
-/// `.fixedSize(horizontal: false, vertical: true)` ; noms et règles sont tronqués sur
-/// une ligne, complets dans l'infobulle et le libellé d'accessibilité.
+/// `.fixedSize(horizontal: false, vertical: true)` ; le nom est tronqué sur une ligne,
+/// la règle complète dans l'infobulle et le libellé d'accessibilité.
 struct CollectionSection: View {
     @ObservedObject var model: AppModel
 
@@ -130,19 +130,12 @@ struct CollectionRowView: View {
     private var content: some View {
         HStack(alignment: .center, spacing: SidebarMetrics.iconGap) {
             SmartCollectionIcon(tint: isRecognized ? Theme.textSecondary : Theme.peach)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(summary.collection.name)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .background(LayoutMarker(name: "sidebar-name", label: summary.collection.name))
-                Text(CollectionText.ruleLine(summary.collection.rule))
-                    .font(.system(size: 11))
-                    .foregroundStyle(isRecognized ? Theme.textTertiary : Theme.peach)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
+            Text(summary.collection.name)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .background(LayoutMarker(name: "sidebar-name", label: summary.collection.name))
             Spacer(minLength: 4)
             if let count = CollectionText.count(summary.photoCount, provisional: provisional) {
                 SidebarCount(text: count)
@@ -165,7 +158,7 @@ struct CollectionRowView: View {
                 content
             }
         }
-        .help("\(summary.collection.name)\n\(CollectionText.ruleLine(summary.collection.rule))")
+        .help(CollectionText.ruleLine(summary.collection.rule))
         .contextMenu {
             Button("Renommer…", action: rename)
             Button(CollectionText.deleteMenu, role: .destructive, action: delete)
