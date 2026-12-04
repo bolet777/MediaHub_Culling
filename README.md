@@ -125,7 +125,20 @@ rebuilt bundle. The catalog, folder permissions, libraries, collections and
 decisions stay in that bundle's sandbox container. Nothing is installed in
 `/Applications`. `.build/app-test/` remains available for automated checks
 (`./Scripts/run-app.sh --isolated` builds it and does not launch it); it is
-not the everyday app. The manual walkthroughs are
+not the everyday app.
+
+The application icon keeps the transparent copper diaphragm in
+[Resources/AppIcon/MediaHubCulling-diaphragme.png](Resources/AppIcon/MediaHubCulling-diaphragme.png),
+a byte copy of `MediaHub_Culling-diaphragme-1024.png`. A transparent icon was
+previously filled by macOS with its light gray plate. `./Scripts/build-icon.sh`
+leaves that PNG unchanged, paints a separate opaque dark bronze ground behind
+it (full square, no rounded mask and no border), and writes
+`Resources/AppIcon/MediaHubCulling.icns`. `./Scripts/run-app.sh` runs that step
+and copies the `.icns` into the bundle (`CFBundleIconFile`). To replace the
+drawing, put the new transparent PNG at both the source path and the resource
+path, then run `./Scripts/build-icon.sh`.
+
+The manual walkthroughs are
 [specs/001-browse-library/quickstart.md](specs/001-browse-library/quickstart.md) and
 [specs/002-photo-decisions/quickstart.md](specs/002-photo-decisions/quickstart.md).
 

@@ -20,6 +20,11 @@
 #
 # CULLING_BUNDLE_ID et CULLING_SIGN_IDENTITY sont ignorés : une variable
 # restante ne change ni la copie, ni la signature, ni le catalogue.
+#
+# L'icône vient de Resources/AppIcon/MediaHubCulling.icns. Le dessin
+# transparent reste Resources/AppIcon/MediaHubCulling-diaphragme.png ;
+# ./Scripts/build-icon.sh y ajoute le fond bronze, puis ce script copie
+# l'icns dans Contents/Resources avant la signature.
 set -euo pipefail
 
 HABITUAL_BUNDLE_ID="com.mediahub.MediaHubCulling"
@@ -226,6 +231,10 @@ main() {
         echo "run-app.sh : le binaire compilé est absent. Rien n'a été remplacé." >&2
         exit 1
     }
+    if ! "$root/Scripts/build-icon.sh"; then
+        echo "run-app.sh : l'icône n'a pas pu être construite. L'application en cours n'a pas été quittée ni remplacée." >&2
+        exit 1
+    fi
     reference="$(build_reference)"
 
     STAGE_ROOT=$(mktemp -d "$root/.build/stage.XXXXXX")
@@ -234,6 +243,7 @@ main() {
     stage_app="$stage_root/$app_name.app"
     mkdir -p "$stage_app/Contents/MacOS" "$stage_app/Contents/Resources"
     cp "$binary" "$stage_app/Contents/MacOS/$app_name"
+    cp "$root/Resources/AppIcon/MediaHubCulling.icns" "$stage_app/Contents/Resources/MediaHubCulling.icns"
     cat > "$stage_app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -244,6 +254,7 @@ main() {
     <key>CFBundleIdentifier</key><string>$bundle_id</string>
     <key>CFBundleExecutable</key><string>$app_name</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>MediaHubCulling</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CullingBuildReference</key><string>$reference</string>
