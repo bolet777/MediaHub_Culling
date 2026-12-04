@@ -61,6 +61,21 @@ fichier dont les notes se contredisent ou dont la structure n'est pas comprise
 est refusé avant toute écriture. Pour un JPEG, la règle de la version 2.3.0
 reste.
 
+Exception limitée à la décision digiKam, version 2.5.0. Elle s'ajoute aux
+phrases ci-dessus. Quand un signet d'écriture existe déjà pour le dossier, ou
+quand la personne demande explicitement d'enregistrer la décision dans
+l'image, l'application peut modifier un JPEG `.jpg` ou `.jpeg` qui contient
+au plus un paquet XMP standard (`http://ns.adobe.com/xap/1.0/\0`), et
+seulement `digiKam:PickLabel` du namespace `http://www.digikam.org/ns/1.0/`.
+Les valeurs écrites sont `0` (sans décision), `1` (rejeter), `2` (à revoir)
+et `3` (conserver). « Sans décision » écrit `0` ; le champ n'est pas retiré.
+Un second paquet XMP standard, un XMP étendu, ou tout autre format (HEIC,
+PNG, TIFF, GIF, WebP, RAW, DNG) n'est pas modifié et ne reçoit pas de
+sidecar. L'écriture ne modifie pas les pixels, le scan compressé, les
+étoiles, les mots-clés, les personnes, ni les autres métadonnées. La valeur
+est relue après remplacement ; un écart restaure la copie et n'est pas
+présenté comme une décision écrite dans le fichier.
+
 Aucun sidecar n'est créé ni réécrit. Le catalogue digiKam n'est pas ouvert. Un échec, un accès
 refusé ou une relecture différente n'est pas présenté comme une note écrite
 dans le fichier. La note enregistrée dans Culling et l'état d'écriture du
@@ -79,7 +94,17 @@ Une donnée lue dans un fichier, une décision manuelle et un résultat
 d'analyse DOIVENT rester distincts. Une relecture de fichier ne remplace pas
 une note posée dans Culling ni un effacement explicite de cette note. L'état
 d'écriture du fichier ne change pas cette note. Une actualisation, un import
-ou une analyse NE DOIT PAS écraser une décision manuelle. Les mots-clés, les
+ou une analyse NE DOIT PAS écraser une décision manuelle.
+
+Exception limitée à `digiKam:PickLabel`, version 2.5.0. Une relecture du
+fichier peut changer la décision manuelle seulement si le dernier état
+synchronisé montre que le fichier seul est passé à `0`, `1`, `2` ou `3`, ou
+si la personne choisit explicitement la valeur du fichier. L'absence du champ
+ne l'efface pas. Une valeur hors `0`…`3` n'est pas une décision. Si Culling et
+le fichier ont changé vers des sens différents depuis ce dernier état, les
+deux restent visibles et aucun n'est choisi à la place de la personne.
+
+Les mots-clés, les
 personnes et les résultats d'analyse DOIVENT conserver leur provenance
 lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
 prévu par l'étude, suit la même séparation. Une slice NE DOIT créer que les
@@ -93,7 +118,8 @@ tables et les caches qu'elle utilise.
 L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
 Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
 JPEG déjà présent, dans la slice qui l'autorise, après un droit d'écriture
-distinct. Un format refusé ne crée aucun fichier à côté de la photo.
+distinct. Le même droit couvre l'écriture de `digiKam:PickLabel` sur un JPEG
+pris en charge. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd
 DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
@@ -223,4 +249,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.4.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04
+**Version**: 2.5.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04

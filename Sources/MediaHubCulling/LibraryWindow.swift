@@ -344,6 +344,19 @@ private struct LibraryContent: View {
                             .frame(width: 14, height: 14)
                         Text(total > 0 ? "· Lecture des mots-clés et des personnes… \(done) sur \(total)" : "· Lecture des mots-clés et des personnes…")
                     }
+                    if case let .running(done, total) = model.pickSync {
+                        Text("· \(PickSyncText.progress(done: done, total: total))")
+                            .lineLimit(1)
+                    } else if model.pickAttention.conflicts > 0 {
+                        Text("· \(PickSyncText.conflicts(model.pickAttention.conflicts))")
+                            .lineLimit(1)
+                        Button("Voir") { model.showNextPickConflict() }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 12.5))
+                    } else if model.pickAttention.writeFailures > 0 {
+                        Text("· \(PickSyncText.failures(model.pickAttention.writeFailures))")
+                            .lineLimit(1)
+                    }
                 }
             }
             .font(.system(size: 12.5))
@@ -544,7 +557,8 @@ struct PhotoArea: View {
                     model.reduceSelectionToPrimary()
                     return model.selection
                 },
-                undoManager: model.undoManager
+                undoManager: model.undoManager,
+                onVisiblePhotos: { model.noteVisiblePhotos($0) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

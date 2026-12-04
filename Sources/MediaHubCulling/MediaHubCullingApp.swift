@@ -262,6 +262,18 @@ final class AppModel: ObservableObject {
     private let fileWriteEpochs = FileWriteEpochs()
     private var directWritePump: Task<Void, Never>?
     private let fileWriteBackups: URL?
+    /// Décisions visibles dans la grille, pour lire d'abord leur fichier.
+    let pickVisible = PickVisibleIDs()
+    private var visiblePickCache: [Int64] = []
+    private var pickEpochs = FileWriteEpochs()
+    private var pickJobs: [(assetID: Int64, epoch: UInt64, force: Bool, rebind: Bool)] = []
+    /// Identité produite par une écriture de cette file, pour enchaîner une annulation sans la prendre pour une modification externe.
+    private var pickWrittenIdentity: [Int64: PickLabelFile.Fingerprint] = [:]
+    private var pickPump: Task<Void, Never>?
+    private var pickAttentionSubscription: CatalogSubscription?
+    @Published private(set) var pickSync: PickSyncStatus = .idle
+    @Published private(set) var pickNotice: PickNotice?
+    @Published private(set) var pickAttention = PickAttention()
     /// Filtre de note en cours. Il n'est pas restauré au relancement.
     @Published private(set) var activeNoteFilter: NoteFilterChoice?
     /// Filtres combinables de la barre (slice 024) : **indépendants de la vue**, ils s'appliquent dans la vue
@@ -299,6 +311,7 @@ final class AppModel: ObservableObject {
                 // la ferme ; une autre sélection que celle de la comparaison elle-même est ramenée à une règle pure.
                 if isComparing { applyExternalSelectionToComparison() }
                 scheduleAutomaticReading()
+                refreshPickNotice()
             }
         }
     }
@@ -782,6 +795,12 @@ final class AppModel: ObservableObject {
         refreshReport = nil
         discovery = .idle
         keywordIndexing = .idle
+        pickSync = .idle
+        pickNotice = nil
+        pickAttention = PickAttention()
+        pickAttentionSubscription = nil
+        pickJobs.removeAll()
+        pickWrittenIdentity.removeAll()
         keywordError = nil
         photoSubscription = nil
         decisionSubscription = nil
@@ -864,6 +883,11 @@ final class AppModel: ObservableObject {
             self.decisions = decisions
             // Slice 024 : un filtre de décision change ce que la grille montre. Sans lui, rien à recalculer.
             if self.displayDependsOnDecisions { self.recomputeDisplayedPhotos() }
+            self.refreshPickNotice()
+        }
+        pickAttentionSubscription = catalog.observePickAttention(inLibrary: libraryID) { [weak self] attention in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.pickAttention = attention
         }
         ratingSubscription = catalog.observeRatings(inLibrary: libraryID) { [weak self] ratings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -1887,6 +1911,12 @@ final class AppModel: ObservableObject {
         refreshReport = nil
         discovery = .idle
         keywordIndexing = .idle
+        pickSync = .idle
+        pickNotice = nil
+        pickAttention = PickAttention()
+        pickAttentionSubscription = nil
+        pickJobs.removeAll()
+        pickWrittenIdentity.removeAll()
         keywordError = nil
         keywordFreshness = .current
         photoSubscription = nil
@@ -2282,9 +2312,12 @@ final class AppModel: ObservableObject {
             case .photoNotFound:
                 // La photo a disparu entre la sélection et l'action : rien n'est écrit.
                 if selectedPhotoID == photoID { selectedPhotoID = nil }
-            case .changed, .unchanged:
+            case .changed:
                 noteSuccessfulDecisionWrite()
-                // Slice 010 : jamais d'avance pendant la comparaison (la valeur enregistrée de l'option n'est pas touchée).
+                schedulePickWrites([photoID])
+                if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+            case .unchanged:
+                noteSuccessfulDecisionWrite()
                 if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
             }
         } catch {
@@ -2925,6 +2958,12 @@ final class AppModel: ObservableObject {
                     libraryID: libraryID, scope: scope, outcome: result.outcome, relocation: result.relocation
                 )
                 guard case .completed = result.outcome, !Task.isCancelled else { return }
+                let forcePick = kind == .refresh
+                scope.launch(priority: .utility) {
+                    await model.runPickSync(
+                        libraryID: libraryID, root: session.url, force: forcePick, scope: scope
+                    )
+                }
                 await model.keywordIndexingStarted(libraryID: libraryID, scope: scope)
                 let throttle = ProgressThrottle()
                 let outcome = await indexer.run(
@@ -3055,6 +3094,7 @@ final class AppModel: ObservableObject {
             } else {
                 noteSuccessfulDecisionWrite()
                 registerGroupUndo(action: action, previous: result.previous)
+                schedulePickWrites(result.changed)
             }
             groupResult = GroupResult(
                 text: GroupActionText.decisionResult(
@@ -3124,6 +3164,7 @@ final class AppModel: ObservableObject {
                     text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
                     undoAvailable: false
                 )
+                schedulePickWrites(result.changed)
                 requestGridFocus()
             } catch {
                 decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
@@ -3177,6 +3218,223 @@ final class AppModel: ObservableObject {
     }
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
+    func noteVisiblePhotos(_ ids: [Int64]) {
+        guard ids != visiblePickCache else { return }
+        visiblePickCache = ids
+        pickVisible.set(ids)
+    }
+
+    /// Relit les décisions intégrées même si la taille et la date n'ont pas changé.
+    func recheckPickLabels() {
+        guard let libraryID = selectedLibraryID, let root = selectedRoot else { return }
+        let scope = self.scope ?? WorkScope()
+        if self.scope == nil { self.scope = scope }
+        scope.launch(priority: .utility) {
+            await self.runPickSync(libraryID: libraryID, root: root, force: true, scope: scope)
+        }
+    }
+
+    func writeSelectedPick() {
+        guard let id = selectedPhotoID else { return }
+        schedulePickWrites([id], askForGrant: true, rebind: true)
+    }
+
+    func keepLocalPick() {
+        guard let id = selectedPhotoID else { return }
+        schedulePickWrites([id], askForGrant: true, force: true, rebind: true)
+    }
+
+    func showNextPickConflict() {
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        guard let id = try? catalog.nextPickConflict(inLibrary: libraryID, after: selectedPhotoID) else { return }
+        applySelection(SelectionState(order: [id], anchor: id))
+        requestGridFocus()
+    }
+
+    func adoptFilePick() {
+        guard let catalog, let id = selectedPhotoID else { return }
+        do {
+            _ = try catalog.adoptPickFile(assetID: id)
+            decisionError = nil
+            refreshPickNotice()
+        } catch {
+            decisionError = "La décision de l'image n'a pas été reprise."
+        }
+    }
+
+    private func runPickSync(libraryID: Int64, root: URL, force: Bool, scope: WorkScope) async {
+        guard let catalog else { return }
+        await MainActor.run {
+            guard libraryID == selectedLibraryID, self.scope === scope else { return }
+            pickSync = .running(done: 0, total: 0)
+        }
+        let indexer = PickSyncIndexer(catalog: catalog)
+        let stats = await indexer.run(libraryID: libraryID, root: root, force: force, visible: { [pickVisible] in
+            pickVisible.get()
+        }) { done, total in
+            Task { @MainActor in
+                guard libraryID == self.selectedLibraryID, self.scope === scope else { return }
+                self.pickSync = .running(done: done, total: total)
+            }
+        }
+        await MainActor.run {
+            guard libraryID == selectedLibraryID, self.scope === scope else { return }
+            pickSync = .idle
+            refreshPickNotice()
+            _ = stats
+        }
+    }
+
+    private func schedulePickWrites(_ ids: [Int64], askForGrant: Bool = false, force: Bool = false, rebind: Bool = false) {
+        guard let catalog else { return }
+        var candidates: [Int64] = []
+        for id in ids {
+            guard let photo = photos.first(where: { $0.id == id }) else { continue }
+            let writable = PickLabelFile.isWritable(photo.fileExtension) && photo.state == .present
+            try? catalog.notePickLocalChange(
+                assetID: id, writable: writable, size: photo.byteSize,
+                mtime: photo.modifiedAt.timeIntervalSince1970
+            )
+            if writable { candidates.append(id) }
+        }
+        refreshPickNotice()
+        guard !candidates.isEmpty else { return }
+        var granted = selectedLibrary?.writeBookmark != nil
+        if !granted, askForGrant, let library = selectedLibrary {
+            granted = offerWriteGrant(for: library)
+        }
+        guard granted else { return }
+        let queued = candidates
+        pickEpochs.bump(queued)
+        for id in queued {
+            pickJobs.removeAll { $0.assetID == id }
+            pickJobs.append((id, pickEpochs.current(id), force, rebind))
+        }
+        startPickPump()
+    }
+
+    private func startPickPump() {
+        guard pickPump == nil else { return }
+        pickPump = Task { await self.drainPickWrites() }
+    }
+
+    private func drainPickWrites() async {
+        let backups = fileWriteBackups ?? FileWriteBackup.directory()
+        while !Task.isCancelled, !pickJobs.isEmpty {
+            let job = pickJobs.removeFirst()
+            if pickEpochs.current(job.assetID) != job.epoch { continue }
+            await writePick(
+                assetID: job.assetID, epoch: job.epoch, force: job.force, rebind: job.rebind, backups: backups
+            )
+        }
+        pickPump = nil
+        if !pickJobs.isEmpty { startPickPump() }
+    }
+
+    private func writePick(assetID: Int64, epoch: UInt64, force: Bool, rebind: Bool, backups: URL) async {
+        guard let catalog, let access else { return }
+        guard let photo = try? catalog.photo(id: assetID),
+              let library = try? catalog.library(id: photo.libraryId)
+        else { return }
+        let stored: PhotoDecision?
+        do { stored = try catalog.decision(forPhoto: assetID) }
+        catch { return }
+        guard pickEpochs.current(assetID) == epoch else { return }
+        let opened = access.openWrite(library)
+        guard case let .granted(session, _) = opened else {
+            try? catalog.notePickFailure(assetID: assetID, failure: "access")
+            await MainActor.run { refreshPickNotice() }
+            return
+        }
+        defer { session.stop() }
+        let url = session.url.appendingPathComponent(photo.relativePath)
+        guard let live = PickLabelFile.fingerprint(of: url) else {
+            try? catalog.notePickFailure(assetID: assetID, failure: "unreadable")
+            await MainActor.run { refreshPickNotice() }
+            return
+        }
+        let catalogIdentity = PickLabelFile.Fingerprint(
+            size: Int(photo.byteSize), mtime: photo.modifiedAt.timeIntervalSince1970
+        )
+        let own = pickWrittenIdentity[assetID]?.matches(live) ?? false
+        let baseline = try? catalog.pickBaseline(forPhoto: assetID)
+        let header = PickLabelFile.readHeader(at: url).kind
+        let gate = PickSyncRules.writeGate(
+            local: stored, file: header, baseline: baseline,
+            identityMatches: rebind || live.matches(catalogIdentity), ownWrite: own, force: force
+        )
+        let label = PickFileLabel.written(for: stored)
+        switch gate {
+        case .conflict:
+            if case let .label(fileLabel) = header {
+                try? catalog.notePickConflict(assetID: assetID, label: fileLabel)
+            } else {
+                try? catalog.notePickFailure(assetID: assetID, failure: "externalChange")
+            }
+            await MainActor.run { refreshPickNotice() }
+            return
+        case .externalChange:
+            try? catalog.notePickFailure(assetID: assetID, failure: "externalChange")
+            await MainActor.run { refreshPickNotice() }
+            return
+        case .unreadable:
+            try? catalog.notePickFailure(assetID: assetID, failure: "unreadable")
+            await MainActor.run { refreshPickNotice() }
+            return
+        case .already:
+            try? catalog.notePickWritten(
+                assetID: assetID, label: label, decision: stored,
+                observedSize: photo.byteSize, observedMTime: photo.modifiedAt, adoption: nil
+            )
+            await MainActor.run { refreshPickNotice() }
+            return
+        case .write:
+            break
+        }
+        guard pickEpochs.current(assetID) == epoch else { return }
+        let failure = await FileActivitySerializer.shared.run {
+            PickLabelFile.write(at: url, label: label, backupDirectory: backups, fingerprint: live)
+        }
+        let confirmed = failure == nil
+            && PickLabelFile.readHeader(at: url).kind == .label(label)
+            ? PickLabelFile.fingerprint(of: url) : nil
+        if let produced = confirmed {
+            pickWrittenIdentity[assetID] = produced
+        }
+        guard pickEpochs.current(assetID) == epoch else { return }
+        if let produced = confirmed {
+            let identity = fileObserver.rootIdentity(of: session.url)
+            var seen = fileObserver.observe(fileAt: url, root: identity, at: Date())
+            seen?.basis = .observed
+            let adoption = seen.map {
+                FileWriteAdoption(
+                    size: Int64(produced.size),
+                    modifiedAt: Date(timeIntervalSince1970: produced.mtime),
+                    observation: $0
+                )
+            }
+            try? catalog.notePickWritten(
+                assetID: assetID, label: label, decision: stored,
+                observedSize: Int64(produced.size),
+                observedMTime: Date(timeIntervalSince1970: produced.mtime),
+                adoption: adoption
+            )
+        } else if failure != nil {
+            try? catalog.notePickFailure(assetID: assetID, failure: failure ?? "unreadable")
+        } else {
+            try? catalog.notePickFailure(assetID: assetID, failure: "externalChange")
+        }
+        await MainActor.run { refreshPickNotice() }
+    }
+
+    private func refreshPickNotice() {
+        guard let catalog, let id = selectedPhotoID else {
+            pickNotice = nil
+            return
+        }
+        pickNotice = (try? catalog.pickStatus(forPhoto: id)).flatMap(PickNotice.make)
+    }
+
     func integrateTechnicalReading(_ record: TechnicalRecord) {
         guard record.libraryID == selectedLibraryID else { return }
         technicalReadings[record.assetID] = record
@@ -3187,6 +3445,10 @@ final class AppModel: ObservableObject {
     func shutDown() {
         directWritePump?.cancel()
         directWritePump = nil
+        pickPump?.cancel()
+        pickPump = nil
+        pickJobs.removeAll()
+        pickWrittenIdentity.removeAll()
         directQueue = DirectFileWriteQueue()
         expireGroupUndo()
         closeViewer()
@@ -3202,6 +3464,7 @@ final class AppModel: ObservableObject {
         ratingClearSubscription = nil
         fileRatingSubscription = nil
         fileWriteSubscription = nil
+        pickAttentionSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         relocationSubscription = nil

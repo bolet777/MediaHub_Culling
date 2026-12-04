@@ -163,6 +163,11 @@ public final class Catalog: @unchecked Sendable {
             try db.execute(sql: "ALTER TABLE src_root ADD COLUMN write_bookmark BLOB")
             try Self.createFileWriteTable(in: db)
         }
+        // v13 : copie de synchronisation de digiKam:PickLabel. v9 reste le dernier
+        // identifiant au tri alphabétique.
+        migrator.registerMigration("v13-cull-pick") { db in
+            try Self.createPickTable(in: db)
+        }
         return migrator
     }
 

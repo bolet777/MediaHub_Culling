@@ -20,6 +20,8 @@ Une vingt-troisième, [023-heic-file-rating](../specs/023-heic-file-rating/spec.
 
 Une vingt-quatrième, [024-combinable-filters](../specs/024-combinable-filters/spec.md) (**barre de filtres combinables**), est **implémentée le 2026-12-04, essayable, non validée à la main** ([verification.md](../specs/024-combinable-filters/verification.md)). Décisions, Étoiles, Mots-clés, nom de fichier et formats se combinent (ET entre catégories, OU dans une catégorie) dans la vue courante ; chips retirables, « Tout effacer » (la vue reste), compteur « n photos sur N ». « Enregistrer comme collection intelligente… » sauvegarde la combinaison (règle version 2, sans migration de schéma) ; un mot-clé seul reste une règle version 1, inchangée. 1 500 tests, 0 échec. Aucune écriture dans un dossier de photos. Commit et push non faits.
 
+Une vingt-cinquième, [025-digikam-pick-label](../specs/025-digikam-pick-label/spec.md) (**décision dans `digiKam:PickLabel`**), est **implémentée le 2026-12-04, essayable, non validée à la main**. JPEG `.jpg` / `.jpeg` à un paquet XMP standard seulement ; constitution 2.5.0. La copie catalogue sert à l'affichage. L'absence n'efface pas une décision. digiKam n'est pas installé : la compatibilité n'est pas vérifiée. **Écart avec [02-architecture.md](02-architecture.md)** (section 4, non réécrit) : l'écriture décrite est encore celle des étoiles.
+
 Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes, les collections et les décisions fonctionnent sans analyse IA ; celle-ci est une aide complémentaire.
 
 | Document | Contenu |

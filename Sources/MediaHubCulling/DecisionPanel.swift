@@ -47,6 +47,9 @@ struct DecisionPanel: View {
                 fileNote: fileNoteValue,
                 compactRating: true
             )
+            if let notice = model.pickNotice {
+                PickNoticeView(notice: notice, model: model)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: DecisionCommandID.panel))
@@ -272,6 +275,43 @@ struct KeywordErrorBanner: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card)
             .overlay(alignment: .top) { Rectangle().fill(Theme.copper.opacity(0.6)).frame(height: 1) }
+        }
+    }
+}
+
+/// Avertissement de la décision de fichier, sous les boutons. Discret : pas de feuille.
+private struct PickNoticeView: View {
+    var notice: PickNotice
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(notice.text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                if let primary = notice.primary {
+                    Button(primary) { perform(primary: true) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
+                if let secondary = notice.secondary {
+                    Button(secondary) { perform(primary: false) }
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func perform(primary: Bool) {
+        if primary {
+            if notice.secondary != nil { model.keepLocalPick() }
+            else { model.writeSelectedPick() }
+        } else {
+            model.adoptFilePick()
         }
     }
 }

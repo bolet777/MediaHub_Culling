@@ -39,6 +39,8 @@ struct PhotoGrid: NSViewRepresentable {
     var onSelectAll: () -> SelectionState = { .empty }
     var onReduceSelection: () -> SelectionState = { .empty }
     var undoManager: UndoManager? = nil
+    /// Photos actuellement à l'écran, pour lire d'abord leur décision de fichier.
+    var onVisiblePhotos: ([Int64]) -> Void = { _ in }
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -60,6 +62,7 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onSelectionGesture = onSelectionGesture
         nsView.onSelectAll = onSelectAll
         nsView.onReduceSelection = onReduceSelection
+        nsView.onVisiblePhotos = onVisiblePhotos
         nsView.collectionView.groupUndoManager = undoManager
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
@@ -357,6 +360,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     }
     var onSelectAll: (() -> SelectionState)?
     var onReduceSelection: (() -> SelectionState)?
+    var onVisiblePhotos: (([Int64]) -> Void)?
     private var appliedState = SelectionState.empty
     private var primaryID: Int64?
 
@@ -483,6 +487,23 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             lastFocusToken = focusToken
             focusSoon()
         }
+        reportVisiblePhotos()
+    }
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        reportVisiblePhotos()
+    }
+
+    private func reportVisiblePhotos() {
+        let ids = collectionView.indexPathsForVisibleItems()
+            .sorted { $0.item < $1.item }
+            .prefix(400)
+            .compactMap { index -> Int64? in
+                guard photos.indices.contains(index.item) else { return nil }
+                return photos[index.item].id
+            }
+        onVisiblePhotos?(Array(ids))
     }
 
     /// Met à jour la pastille des seules cellules affichées dont la décision a
