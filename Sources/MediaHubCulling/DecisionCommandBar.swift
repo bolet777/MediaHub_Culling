@@ -33,7 +33,7 @@ enum DecisionCommandID {
 enum DecisionRatingCopy {
     static let starCount = 5
     static let help =
-        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG pris en charge est écrit dès que le dossier est autorisé, y compris par le choix accepté pour ce dossier. Un groupe, un format refusé et la reprise de la note n'écrivent pas. Raccourcis 1 à 5, 0 pour Sans note."
+        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG pris en charge ou un HEIC pris en charge est écrit dès que le dossier est autorisé, y compris par le choix accepté pour ce dossier. Un groupe, un format refusé et la reprise de la note n'écrivent pas. Raccourcis 1 à 5, 0 pour Sans note."
     static let clearLabel = "Sans note, raccourci 0"
     static let releaseLabel = "Reprendre la note du fichier"
     static let releaseHelp = "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
@@ -66,7 +66,7 @@ enum FileWriteCopy {
     static let writeButton = "Écrire dans le fichier"
     static let restoreButton = "Annuler l'écriture"
     static let grantButton = "Autoriser l'écriture dans ce dossier"
-    static let writeHelp = "Écrit la note enregistrée dans Culling dans ce JPEG. Une photo à la fois. Aucun autre format. Aucun fichier n'est créé à côté de la photo."
+    static let writeHelp = "Écrit la note enregistrée dans Culling dans ce JPEG ou ce HEIC. Une photo à la fois. Aucun autre format. Aucun fichier n'est créé à côté de la photo."
     static let grantHelp = "Choix distinct du parcours en lecture. Le signet déjà enregistré n'est pas transformé. Le dossier doit être celui déjà ajouté."
     static let restoreHelp = "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
     static let refusedFormat = "Ce format est refusé."

@@ -576,7 +576,7 @@ final class AppModel: ObservableObject {
         )
         if let photo {
             let ext = photo.fileExtension.lowercased()
-            if ext != "jpg" && ext != "jpeg" {
+            if !RatingFileWrite.extensionEcrivable(ext) {
                 text += " " + FileWriteCopy.refusedFormat
             } else if fileWrites[id] == nil, selectedLibrary?.writeBookmark == nil {
                 text += " " + FileWriteCopy.needGrant
@@ -590,7 +590,7 @@ final class AppModel: ObservableObject {
         guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
         guard library.writeBookmark != nil else { return false }
         let ext = photo.fileExtension.lowercased()
-        guard ext == "jpg" || ext == "jpeg" else { return false }
+        guard RatingFileWrite.extensionEcrivable(ext) else { return false }
         return valeurLocaleEcrite(for: photo.id) != nil
     }
 
@@ -605,7 +605,7 @@ final class AppModel: ObservableObject {
     var needsWriteGrant: Bool {
         guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
         let ext = photo.fileExtension.lowercased()
-        guard ext == "jpg" || ext == "jpeg" else { return false }
+        guard RatingFileWrite.extensionEcrivable(ext) else { return false }
         return library.writeBookmark == nil
     }
 
@@ -2101,7 +2101,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Reprend la note locale déjà enregistrée. Les étoiles d'un JPEG autorisé passent par la file.
+    /// Reprend la note locale déjà enregistrée. Les étoiles d'un JPEG ou d'un HEIC autorisé passent par la file.
     func writeSelectedFileRating() {
         guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else { return }
         scheduleDirectFileWrite(photoID: photo.id, valeur: valeur, askForGrant: false)
@@ -2128,7 +2128,7 @@ final class AppModel: ObservableObject {
     private func scheduleDirectFileWrite(photoID: Int64, valeur: ValeurEcrite, askForGrant: Bool = true) {
         guard let photo = photos.first(where: { $0.id == photoID }) else { return }
         let ext = photo.fileExtension.lowercased()
-        guard ext == "jpg" || ext == "jpeg", photo.state == .present else { return }
+        guard RatingFileWrite.extensionEcrivable(ext), photo.state == .present else { return }
         guard let library = libraries.first(where: { $0.id == photo.libraryId }) else { return }
         guard let target = directTarget(for: photo, library: library) else {
             recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .unreadable)

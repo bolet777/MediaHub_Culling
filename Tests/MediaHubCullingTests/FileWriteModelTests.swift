@@ -289,6 +289,48 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.ratings[otherID]?.value, 5)
     }
 
+    func testASupportedHEICIsWrittenAndAnUnsupportedOneStaysLocal() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let gain: Data
+        do { gain = try HEICWriteFixtures.heic(shade: 0.3, xmp: false, gainMap: true) }
+        catch { throw XCTSkip("encodeur HEIC avec carte de gain indisponible") }
+        let supported = box.url("prise.heic")
+        let simple = box.url("simple.heic")
+        let simpleBytes = try HEICWriteFixtures.heic(shade: 0.6, xmp: false, gainMap: false)
+        try gain.write(to: supported)
+        try simpleBytes.write(to: simple)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let supportedID = try XCTUnwrap(model.photos.first { $0.relativePath == "prise.heic" }).id
+        let simpleID = try XCTUnwrap(model.photos.first { $0.relativePath == "simple.heic" }).id
+        let pixels = try XCTUnwrap(HEICWriteFixtures.pixels(gain))
+
+        model.applySelection(SelectionState(order: [supportedID], anchor: supportedID))
+        model.rate(PhotoRating(4))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(supported) == .stars(4) && $0.fileWrites[supportedID]?.kind == .verified && $0.fileWriteInFlight == false
+        }
+        let written = try Data(contentsOf: supported)
+        XCTAssertEqual(HEICWriteFixtures.pixels(written), pixels)
+        XCTAssertEqual(HEICWriteFixtures.gainMapBytes(written), HEICWriteFixtures.gainMapBytes(gain))
+        XCTAssertEqual(model.ratings[supportedID]?.value, 4)
+
+        model.rate(nil)
+        await wait(model) {
+            RatingFileWrite.relectureApplication(supported) == .absent && $0.fileWrites[supportedID]?.kind == .verified && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(HEICWriteFixtures.pixels(try Data(contentsOf: supported)), pixels)
+
+        model.applySelection(SelectionState(order: [simpleID], anchor: simpleID))
+        model.rate(PhotoRating(2))
+        await wait(model) { $0.fileWrites[simpleID]?.kind == .failed && $0.fileWriteInFlight == false }
+        XCTAssertEqual(model.fileWrites[simpleID]?.failureReason, .formatRefused)
+        XCTAssertEqual(model.ratings[simpleID]?.value, 2)
+        XCTAssertEqual(try Data(contentsOf: simple), simpleBytes)
+    }
+
     func testAReadFolderIsNotPromotedAndAnExistingNoteIsNotWrittenOnRefresh() async throws {
         var asked = 0
         let box = try DirectWriteBox(chooseWriteFolder: {

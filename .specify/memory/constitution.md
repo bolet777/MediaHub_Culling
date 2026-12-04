@@ -45,9 +45,23 @@ et `acdsee:rating`, suivent cette valeur. Un champ de note absent n'est pas
 créé. Un champ discordant, un `Rating` EXIF, un `RatingPercent`, ou une autre
 famille de note bloque ce fichier. L'écriture ne modifie pas les pixels, le
 contenu compressé du scan, les mots-clés, les personnes, l'orientation, la
-couleur, ni les autres métadonnées. PNG, HEIC, DNG, GIF, WebP et tout JPEG
-dont la structure n'est pas prise en charge sont refusés. Aucun sidecar n'est
-créé ni réécrit. Le catalogue digiKam n'est pas ouvert. Un échec, un accès
+couleur, ni les autres métadonnées. PNG, DNG, GIF, WebP, tout JPEG et tout
+HEIC dont la structure n'est pas prise en charge sont refusés.
+
+Extension HEIC, version 2.4.0. Pour un HEIC dont la structure est prise en
+charge, l'application peut écrire ou retirer la note dans l'item XMP de
+l'image principale, y compris en le faisant grandir ou en le créant, à
+condition que tous les autres octets du fichier soient conservés (aux seuls
+décalages et tailles de conteneur près), que les données auxiliaires, la carte
+de gain et les métadonnées hors note soient inchangées, et que le résultat soit
+vérifié avant le remplacement du fichier. Les champs `Rating` et
+`RatingPercent` d'un item Exif ne sont jamais modifiés : un fichier qui en
+porte est refusé. Un champ Microsoft ou ACDSee absent n'est pas créé. Un
+fichier dont les notes se contredisent ou dont la structure n'est pas comprise
+est refusé avant toute écriture. Pour un JPEG, la règle de la version 2.3.0
+reste.
+
+Aucun sidecar n'est créé ni réécrit. Le catalogue digiKam n'est pas ouvert. Un échec, un accès
 refusé ou une relecture différente n'est pas présenté comme une note écrite
 dans le fichier. La note enregistrée dans Culling et l'état d'écriture du
 fichier restent deux faits distincts. Toute autre écriture dans un dossier de
@@ -209,4 +223,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04
+**Version**: 2.4.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04

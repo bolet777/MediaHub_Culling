@@ -3,9 +3,15 @@ import CryptoKit
 import Foundation
 import ImageIO
 
-/// Essai d'écriture de la note dans un JPEG synthétique. PNG et HEIC sont refusés.
-/// Le segment compressé n'est pas réencodé : seul le paquet XMP change.
+/// Écriture de la note dans un JPEG ou un HEIC pris en charge. PNG et tout autre format sont refusés.
+/// Rien n'est réencodé. JPEG : seul le paquet XMP change. HEIC : seul l'item XMP de l'image principale change
+/// (voir `HEICNoteWriter`), et les octets des autres items restent ceux du fichier.
 public enum RatingFileWrite {
+    /// Extensions dont l'écriture est proposée : `jpg`, `jpeg` et `heic`. Le format réel est décidé sur les octets au moment de l'écriture.
+    public static func extensionEcrivable(_ extensionNom: String) -> Bool {
+        ["jpg", "jpeg", "heic"].contains(extensionNom.lowercased())
+    }
+
     public static func observer(_ url: URL) -> EmpreinteFichier? {
         guard let attributs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let taille = attributs[.size] as? NSNumber,
@@ -49,23 +55,23 @@ public enum RatingFileWrite {
         guard let data = try? Data(contentsOf: url) else {
             return bilan(etat: .echec(.unreadable), format: nil, constats: .nonVerifies)
         }
-        let format = formatDe(extensionNom, data: data)
-        if format != .jpeg {
-            return bilan(etat: .echec(.formatRefused), format: format, constats: .nonVerifies)
+        let detecte = formatDe(extensionNom, data: data)
+        guard let format = detecte, format == .jpeg || format == .heic else {
+            return bilan(etat: .echec(.formatRefused), format: detecte, constats: .nonVerifies)
         }
         guard empreinteCorrespond(empreinte, url: url, data: data) else {
-            return bilan(etat: .echec(.externalChange), format: .jpeg, constats: .nonVerifies)
+            return bilan(etat: .echec(.externalChange), format: format, constats: .nonVerifies)
         }
         guard sauvegardeHorsPhoto(dossier, photo: url) else {
-            return bilan(etat: .echec(.access), format: .jpeg, constats: .nonVerifies)
+            return bilan(etat: .echec(.access), format: format, constats: .nonVerifies)
         }
         let nouveau: Data
         do {
-            nouveau = try preparer(data, valeur: valeur)
+            nouveau = try preparer(data, valeur: valeur, format: format)
         } catch let erreur as EcritureFailure {
-            return bilan(etat: .echec(erreur), format: .jpeg, constats: .nonVerifies)
+            return bilan(etat: .echec(erreur), format: format, constats: .nonVerifies)
         } catch {
-            return bilan(etat: .echec(.unreadable), format: .jpeg, constats: .nonVerifies)
+            return bilan(etat: .echec(.unreadable), format: format, constats: .nonVerifies)
         }
 
         let sauvegardeURL = dossier.appendingPathComponent("\(UUID().uuidString).octets")
@@ -73,7 +79,7 @@ public enum RatingFileWrite {
             try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
             try data.write(to: sauvegardeURL, options: .atomic)
         } catch {
-            return bilan(etat: .echec(.access), format: .jpeg, constats: .nonVerifies)
+            return bilan(etat: .echec(.access), format: format, constats: .nonVerifies)
         }
         let sauvegarde = SauvegardeEcriture(emplacement: sauvegardeURL, restaurable: false)
         if let journal {
@@ -81,32 +87,32 @@ public enum RatingFileWrite {
                 try journal(sauvegardeURL, nouveau)
             } catch {
                 try? FileManager.default.removeItem(at: sauvegardeURL)
-                return bilan(etat: .echec(.access), format: .jpeg, constats: .nonVerifies)
+                return bilan(etat: .echec(.access), format: format, constats: .nonVerifies)
             }
         }
         if injection == .avantRemplacement {
-            return bilan(etat: .echec(.interrupted), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.interrupted), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
         }
         if case let .pendantPreparation(intrus) = injection {
             try? intrus.write(to: url, options: .atomic)
         }
         switch lireOctets(url) {
         case .illisible:
-            return bilan(etat: .echec(.unreadable), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.unreadable), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
         case let .octets(relu):
             guard relu == data else {
-                return bilan(etat: .echec(.externalChange), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+                return bilan(etat: .echec(.externalChange), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
             }
         }
 
         let remplace = remplacer(url, par: nouveau, noter: noterTemporaire)
         guard remplace == nil else {
-            return bilan(etat: .echec(.access), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.access), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
         }
         if injection == .apresRemplacement {
             let refus = restaurerAutomatique(url, depuis: sauvegardeURL, attendus: nouveau)
             return bilan(
-                etat: .echec(refus ?? .interrupted), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde
+                etat: .echec(refus ?? .interrupted), format: format, constats: .nonVerifies, sauvegarde: sauvegarde
             )
         }
         if case let .remplacementExterne(intrus) = injection {
@@ -117,10 +123,10 @@ public enum RatingFileWrite {
         }
 
         guard case let .octets(ecrit) = lireOctets(url) else {
-            return bilan(etat: .echec(.unreadable), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.unreadable), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
         }
         guard ecrit == nouveau else {
-            return bilan(etat: .echec(.externalChange), format: .jpeg, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.externalChange), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
         }
         if case let .pendantRelecture(intrus) = injection {
             try? intrus.write(to: url, options: .atomic)
@@ -128,22 +134,22 @@ public enum RatingFileWrite {
         let constats = constater(avant: data, apres: ecrit, attendu: valeur, relecture: relecture(url))
         switch lireOctets(url) {
         case .illisible:
-            return bilan(etat: .echec(.unreadable), format: .jpeg, constats: constats, sauvegarde: sauvegarde)
+            return bilan(etat: .echec(.unreadable), format: format, constats: constats, sauvegarde: sauvegarde)
         case let .octets(confirmation):
             guard confirmation == ecrit else {
-                return bilan(etat: .echec(.externalChange), format: .jpeg, constats: constats, sauvegarde: sauvegarde)
+                return bilan(etat: .echec(.externalChange), format: format, constats: constats, sauvegarde: sauvegarde)
             }
             if constats.autorisentVerification {
                 var conservee = sauvegarde
                 conservee.restaurable = true
                 return bilan(
                     etat: EtatEcriture(kind: .verified, failureReason: nil),
-                    format: .jpeg, constats: constats, sauvegarde: conservee
+                    format: format, constats: constats, sauvegarde: conservee
                 )
             }
             let refus = restaurerAutomatique(url, depuis: sauvegardeURL, attendus: ecrit)
             return bilan(
-                etat: .echec(refus ?? .preservation), format: .jpeg, constats: constats, sauvegarde: sauvegarde
+                etat: .echec(refus ?? .preservation), format: format, constats: constats, sauvegarde: sauvegarde
             )
         }
     }
@@ -174,7 +180,8 @@ public enum RatingFileWrite {
         return EtatEcriture(kind: .local, failureReason: nil)
     }
 
-    private static func preparer(_ data: Data, valeur: ValeurEcrite) throws -> Data {
+    private static func preparer(_ data: Data, valeur: ValeurEcrite, format: FormatEcriture) throws -> Data {
+        if format == .heic { return try preparerHEIC(data, valeur: valeur) }
         guard data.starts(with: Data([0xFF, 0xD8])) else { throw EcritureFailure.unreadable }
         let segments = try segmentsJPEG(data)
         if segments.filter(\.estXMP).count > 1 || segments.contains(where: \.xmpEtendu) {
@@ -195,6 +202,21 @@ public enum RatingFileWrite {
         let charge = Data("http://ns.adobe.com/xap/1.0/\0".utf8).count + Data(modifie.utf8).count + 2
         if !modifie.isEmpty, charge > Int(UInt16.max) { throw EcritureFailure.preservation }
         return reconstruire(segments, paquet: modifie)
+    }
+}
+
+/// HEIC : calcul en mémoire, puis autocontrôle octet par octet. Rien n'est écrit si l'un ou l'autre refuse.
+/// Une structure non comprise est `formatRefused`. Une note Exif, une note discordante ou un échec de vérification
+/// est `preservation`, comme pour un JPEG.
+private func preparerHEIC(_ data: Data, valeur: ValeurEcrite) throws -> Data {
+    do {
+        let sortie = try HEICNoteWriter.apply(data, stars: valeur.etoiles)
+        guard HEICNoteWriter.verify(before: data, output: sortie, stars: valeur.etoiles).isEmpty else {
+            throw EcritureFailure.preservation
+        }
+        return Data(sortie.data)
+    } catch let refus as HEICNoteRefusal {
+        throw refus.echec
     }
 }
 
@@ -308,6 +330,7 @@ private func bilan(
 }
 
 private func formatDe(_ extensionNom: String, data: Data) -> FormatEcriture? {
+    if HEICNotePreservation.estHEIC(data) { return .heic }
     switch extensionNom.lowercased() {
     case "jpg", "jpeg": return .jpeg
     case "png": return .png
@@ -956,6 +979,16 @@ private func constater(
     let note: ConstatPreservation.Constat
     if lu == relecture, attenduCorrespond(attendu, lu) { note = .identique }
     else { note = .modifie }
+    if HEICNotePreservation.estHEIC(avant) || HEICNotePreservation.estHEIC(apres) {
+        let heic = HEICNotePreservation.constater(avant: avant, apres: apres)
+        return ConstatPreservation(
+            note: note,
+            pixels: pixelsIdentiques(avant, apres) ? .identique : .modifie,
+            contenuCompresse: heic.contenuCompresse,
+            imagesAuxiliaires: heic.imagesAuxiliaires,
+            metadonneesEtrangeres: heic.metadonneesEtrangeres
+        )
+    }
     let compresses = entropie(avant).flatMap { gauche in entropie(apres).map { (gauche, $0) } }
     let images = compteImages(avant).flatMap { gauche in compteImages(apres).map { (gauche, $0) } }
     let etrangeres = horsNote(avant).flatMap { gauche in horsNote(apres).map { (gauche, $0) } }
@@ -1074,9 +1107,10 @@ private func paquetNote(_ etoiles: Int) -> String {
 
 private extension MetadataReader {
     func readImageData(_ data: Data) -> ExternalRatingToken {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("culling-note-\(UUID().uuidString).jpg")
+        let extensionNom = HEICNotePreservation.estHEIC(data) ? "heic" : "jpg"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("culling-note-\(UUID().uuidString).\(extensionNom)")
         defer { try? FileManager.default.removeItem(at: url) }
         guard (try? data.write(to: url)) != nil else { return .unreadable }
-        return readImage(at: url, fileExtension: "jpg").rating ?? .unreadable
+        return readImage(at: url, fileExtension: extensionNom).rating ?? .unreadable
     }
 }

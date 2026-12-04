@@ -6,7 +6,7 @@ import SwiftUI
 /// Bloc « Votre décision » de la zone d'aperçu (`contracts/decisions-photo.md`) :
 /// l'état courant en toutes lettres, trois grands boutons, puis « Sans décision ».
 /// « Rejeter » est une décision, pas une suppression : le symbole est une croix.
-/// La rangée d'étoiles note la photo. Un JPEG pris en charge, dans un dossier déjà autorisé, est aussi écrit. Elle ne fait pas avancer.
+/// La rangée d'étoiles note la photo. Un JPEG ou un HEIC pris en charge, dans un dossier déjà autorisé, est aussi écrit. Elle ne fait pas avancer.
 struct DecisionPanel: View {
     @ObservedObject var model: AppModel
 
