@@ -21,7 +21,7 @@ Le clic donne le focus à la grille. **Aucun** geste n'écrit dans le catalogue.
 
 | Touche | Garde | Effet |
 |---|---|---|
-| ⌘A | **⌘ seul**, pas de répétition, grille premier répondeur, fenêtre principale et active, ni feuille ni modal | sélectionne toutes les photos affichées (FR-004). Aussi **Édition > Tout sélectionner** (même chemin, grisé hors garde). |
+| ⌘A | **⌘ seul**, pas de répétition, grille premier répondeur, fenêtre principale et active, ni feuille ni modal | sélectionne toutes les photos du résultat affiché, y compris hors écran (FR-004). Un résultat vide vide la sélection. Aussi **Édition > Tout sélectionner** (même chemin ; un champ de texte garde le sien). |
 | Échap | garde de la 010 (`viewerKey == .escape`) | 1) retire la marque « À comparer » s'il y en a une ; sinon 2) réduit la sélection multiple à la principale ; sinon n'est pas pris |
 | ← → ↑ ↓ | aucun modificateur bloquant (⇧ n'en est pas un) | sélection = `{voisine de la principale}` ; ⇧ tenu : même effet (D2) |
 | `P` `R` `X` `U` | `DecisionShortcut.isAllowed` (002), **inchangée** | 0-1 photo : 002 inchangée ; **≥ 2** : décision groupée (FR-016) |

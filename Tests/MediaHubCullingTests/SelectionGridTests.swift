@@ -111,22 +111,61 @@ final class SelectionGridTests: XCTestCase {
         XCTAssertEqual(state, .single(list[2].id))
     }
 
-    func testSelectAllDoesNothingForATextFieldOrWithoutTheModelPath() {
+    func testSelectAllDoesNothingForATextFieldOrWithoutTheModelPath() throws {
         show()
         click(1)
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 80, height: 22))
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 22))
+        field.isEditable = true
+        field.isSelectable = true
+        field.stringValue = "Camille"
         window.contentView?.addSubview(field)
         XCTAssertTrue(window.makeFirstResponder(field))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let before = state
         grid.collectionView.selectAll(nil)
         press(keyCode: 0, characters: "a", modifiers: .command, to: window.firstResponder)
-        XCTAssertEqual(state, .single(list[1].id))
+        window.firstResponder?.perform(#selector(NSResponder.selectAll(_:)), with: nil)
+        XCTAssertEqual(state, before)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView, "le champ est le premier répondeur")
+        XCTAssertEqual(editor.string, "Camille")
+        XCTAssertEqual(editor.selectedRange().length, "Camille".count, "⌘A dans le champ sélectionne le texte")
 
-        let before = grid.collectionView.selectionIndexPaths
+        let paths = grid.collectionView.selectionIndexPaths
         grid.onSelectionGesture = nil
         grid.onSelectAll = nil
         grid.collectionView.selectAll(nil)
-        XCTAssertEqual(grid.collectionView.selectionIndexPaths, before)
-        XCTAssertNotEqual(before.count, list.count)
+        XCTAssertEqual(grid.collectionView.selectionIndexPaths, paths)
+        XCTAssertNotEqual(paths.count, list.count)
+    }
+
+    func testCommandAKeyEquivalentSelectsEveryDisplayedPhoto() {
+        show()
+        click(2)
+        let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "a",
+            charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
+        )!
+        XCTAssertTrue(grid.collectionView.performKeyEquivalent(with: event))
+        XCTAssertEqual(Set(state.order), Set(list.map(\.id)))
+        XCTAssertEqual(state.primary, list[2].id)
+        click(4)
+        XCTAssertEqual(state, .single(list[4].id), "un clic après ⌘A remplace la sélection")
+    }
+
+    func testSelectAllIncludesPhotosOutsideTheVisibleArea() {
+        list = photos(30)
+        window.setContentSize(NSSize(width: 760, height: 220))
+        grid.frame = NSRect(x: 0, y: 0, width: 760, height: 220)
+        show()
+        let visible = grid.collectionView.indexPathsForVisibleItems().count
+        XCTAssertGreaterThan(visible, 0)
+        XCTAssertLessThan(visible, list.count, "le résultat dépasse les cellules à l'écran")
+        click(0)
+        grid.collectionView.selectAll(nil)
+        XCTAssertEqual(Set(state.order), Set(list.map(\.id)))
+        XCTAssertEqual(state.primary, list[0].id)
+        XCTAssertEqual(grid.collectionView.selectionIndexPaths.count, list.count)
     }
 
     func testDoubleClickOpensOnlyWithoutModifiers() {

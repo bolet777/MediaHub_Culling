@@ -157,13 +157,22 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     /// Un champ de saisie a son propre gestionnaire : ⌘Z n'annule pas le groupe.
     override var undoManager: UndoManager? { groupUndoManager ?? super.undoManager }
 
+    /// ⌘A arrive ici avant le menu quand la grille est le premier répondeur.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard selectsAll(event) else { return super.performKeyEquivalent(with: event) }
+        onSelectAll?()
+        return true
+    }
+
+    /// Édition › Tout sélectionner, et le même sélecteur quand le menu livre l'action.
+    /// Un champ de texte n'est pas concerné : il reçoit l'action lui-même.
     override func selectAll(_ sender: Any?) {
-        guard selectAllIsAllowed else { return }
+        guard menuSelectAllIsAllowed else { return }
         onSelectAll?()
     }
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(NSResponder.selectAll(_:)) { return selectAllIsAllowed }
+        if item.action == #selector(NSResponder.selectAll(_:)) { return menuSelectAllIsAllowed }
         return true
     }
 
@@ -188,11 +197,28 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
         }
     }
 
-    private var selectAllIsAllowed: Bool {
-        guard let environment = guardEnvironment(gridIsFirstResponder: window?.firstResponder === self) else { return false }
+    /// La commande du menu est adressée à la grille. Pendant que le menu est ouvert, le premier
+    /// répondeur peut être la fenêtre : la commande reste valable. Un champ de texte la refuse.
+    private var menuSelectAllIsAllowed: Bool {
+        guard let window else { return false }
+        if let responder = window.firstResponder {
+            if isTextInput(responder) { return false }
+            if responder !== self, responder !== window { return false }
+        }
+        let environment = DecisionShortcut.Environment(
+            gridIsFirstResponder: true,
+            windowIsMainAndActive: windowIsMainAndActive(window),
+            hasAttachedSheet: window.attachedSheet != nil,
+            hasModalPanel: NSApp.modalWindow != nil,
+            hasSelection: !selectionIndexPaths.isEmpty
+        )
         return DecisionShortcut.selectAllKey(
             keyCode: 0, characters: "a", modifiers: .command, isRepeat: false, environment: environment
         )
+    }
+
+    private func isTextInput(_ responder: NSResponder) -> Bool {
+        responder is NSText || responder is NSTextField
     }
 
     private func selectsAll(_ event: NSEvent) -> Bool {

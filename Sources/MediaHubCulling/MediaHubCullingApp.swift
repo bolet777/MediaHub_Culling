@@ -35,6 +35,12 @@ struct MediaHubCullingApp: App {
                     .keyboardShortcut("o", modifiers: .command)
                 RefreshMenuItem(model: model)
             }
+            // Édition › Tout sélectionner. Le premier répondeur décide : un champ sélectionne son texte,
+            // la grille sélectionne le résultat affiché. Le brouillon de filtres n'entre pas dans ce résultat.
+            CommandGroup(replacing: .textEditing) {
+                Button("Tout sélectionner") { EditSelectionCommand.selectAll() }
+                    .keyboardShortcut("a", modifiers: .command)
+            }
         }
     }
 }

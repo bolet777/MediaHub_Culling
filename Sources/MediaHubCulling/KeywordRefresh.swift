@@ -177,6 +177,14 @@ struct KeywordRefreshStatusLine: View {
     }
 }
 
+/// « Tout sélectionner » du menu Édition. L'action est livrée au premier répondeur :
+/// la grille sélectionne le résultat affiché, un champ de texte sélectionne son texte.
+enum EditSelectionCommand {
+    static func selectAll() {
+        NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: nil, from: nil)
+    }
+}
+
 /// Commande « Actualiser » (⌘R) du menu Fichier : active seulement quand une
 /// bibliothèque est affichée et qu'aucune découverte ni lecture n'est en cours.
 struct RefreshMenuItem: View {

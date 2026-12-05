@@ -74,7 +74,14 @@ final class SelectionRulesTests: XCTestCase {
         let fromEmpty = SelectionRules.apply(.selectAll, to: .empty, displayed: grid)
         XCTAssertEqual(fromEmpty.primary, 1)
         XCTAssertEqual(fromEmpty.order, [2, 3, 4, 5, 6, 7, 8, 1])
-        XCTAssertEqual(SelectionRules.apply(.selectAll, to: .single(3), displayed: []), .single(3))
+        XCTAssertEqual(SelectionRules.apply(.selectAll, to: .single(3), displayed: []), .empty)
+        let hidden = SelectionRules.apply(
+            .selectAll, to: SelectionState(order: [99, 3], anchor: 99), displayed: grid
+        )
+        XCTAssertEqual(hidden.ids, Set(grid))
+        XCTAssertFalse(hidden.ids.contains(99))
+        XCTAssertEqual(hidden.primary, 3)
+        XCTAssertEqual(hidden.anchor, 3)
     }
 
     func testEscapeAndCollapseReduceToThePrimary() {
@@ -182,7 +189,7 @@ private struct ReferenceSelection: Equatable {
         case let .emptyArea(held):
             return held ? self : .empty
         case .selectAll:
-            guard let first = displayed.first else { return self }
+            guard let first = displayed.first else { return .empty }
             let primary = order.last.flatMap { displayed.contains($0) ? $0 : nil } ?? first
             return ReferenceSelection(order: displayed.filter { $0 != primary } + [primary], anchor: primary)
         case .escape, .collapse:

@@ -46,7 +46,7 @@ Vide : `order = []`, `anchor = nil`. Une photo : `order = [p]`, `anchor = p`.
 | `commandShift(p)` sans ancre | comme `click(p)` |
 | `emptyArea(false)` | vide |
 | `emptyArea(true)` | **inchangé** |
-| `selectAll` | `order = displayed` avec la **principale actuelle déplacée en dernier** ; sinon la **première** photo affichée est principale (placée en dernier) ; `anchor = principale` ; grille vide : **inchangé** |
+| `selectAll` | `order = displayed` avec la **principale actuelle déplacée en dernier** ; sinon la **première** photo affichée est principale (placée en dernier) ; `anchor = principale` ; une photo absente du résultat n'est pas conservée ; résultat vide : **sélection vide** |
 | `escape`, `collapse` | `order = [primary]`, `anchor = primary` ; vide : inchangé |
 
 `plage(a…p)` : indices de `a` et `p` dans `displayed`, du plus petit au plus grand, **bornes incluses** ; si `a` ou `p` n'est pas affiché, le geste vaut `click(p)` (si `p` est affiché) ou **ne fait rien**.

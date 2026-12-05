@@ -116,8 +116,11 @@ public enum SelectionRules {
         return slice
     }
 
+    /// Remplace la sélection par le résultat affiché. La principale actuelle le reste si elle y figure ;
+    /// sinon c'est la première photo. Une photo absente du résultat n'est pas conservée.
+    /// Résultat vide : la sélection devient vide.
     private static func selectAll(_ state: SelectionState, displayed: [Int64]) -> SelectionState {
-        guard let first = displayed.first else { return state }
+        guard let first = displayed.first else { return .empty }
         let primary = state.primary.flatMap { displayed.contains($0) ? $0 : nil } ?? first
         return SelectionState(order: displayed.filter { $0 != primary } + [primary], anchor: primary)
     }
