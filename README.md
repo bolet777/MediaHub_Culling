@@ -116,16 +116,32 @@ The study is in [docs/README.md](docs/README.md) (in French).
 ```bash
 swift test               # automated tests, synthetic images in temporary folders
 ./Scripts/run-app.sh     # builds and opens the development app
+./Scripts/install-app.sh # Release build, installs the .app (default: /Applications)
+./Scripts/install-app.sh --destination <dossier>
 ```
 
-`./Scripts/run-app.sh` is the only habitual launch. It rebuilds
+`./Scripts/run-app.sh` is the habitual development launch. It rebuilds
 `.build/app/MediaHubCulling.app` (`com.mediahub.MediaHubCulling`), asks the
 running instance of that copy to quit when it is not writing, then opens the
 rebuilt bundle. The catalog, folder permissions, libraries, collections and
-decisions stay in that bundle's sandbox container. Nothing is installed in
-`/Applications`. `.build/app-test/` remains available for automated checks
-(`./Scripts/run-app.sh --isolated` builds it and does not launch it); it is
-not the everyday app.
+decisions stay in that bundle's sandbox container. This command installs
+nothing in `/Applications`. `.build/app-test/` remains available for automated
+checks (`./Scripts/run-app.sh --isolated` builds it and does not launch it); it
+is not the everyday app.
+
+`./Scripts/install-app.sh` is the separate Release install. It compiles with
+`-c release`, builds the icon, and assembles `MediaHubCulling.app` (binary,
+`Info.plist`, `MediaHubCulling.icns`, sandbox entitlements and signature).
+The default folder is `/Applications`; `--destination <dossier>` chooses
+another existing folder and writes `<dossier>/MediaHubCulling.app`. An existing
+bundle is moved aside to `MediaHubCulling.app.previous` in that same folder and
+removed only after the new bundle is in place; if the replacement fails, the
+previous bundle is put back. A running copy of that installed bundle is asked
+to quit, then sent `SIGTERM`, and never force-stopped. If it is writing its
+catalog, or does not exit, the script stops and leaves the installed bundle
+unchanged. The sandbox container, catalog, bookmarks and preferences are not
+deleted or reset. The development app in `.build/app` is neither quit nor
+replaced. A failed compile quits nothing and replaces nothing.
 
 The application icon keeps the transparent copper diaphragm in
 [Resources/AppIcon/MediaHubCulling-diaphragme.png](Resources/AppIcon/MediaHubCulling-diaphragme.png),
@@ -133,8 +149,9 @@ a byte copy of `MediaHub_Culling-diaphragme-1024.png`. A transparent icon was
 previously filled by macOS with its light gray plate. `./Scripts/build-icon.sh`
 leaves that PNG unchanged, paints a separate opaque dark bronze ground behind
 it (full square, no rounded mask and no border), and writes
-`Resources/AppIcon/MediaHubCulling.icns`. `./Scripts/run-app.sh` runs that step
-and copies the `.icns` into the bundle (`CFBundleIconFile`). To replace the
+`Resources/AppIcon/MediaHubCulling.icns`. `./Scripts/run-app.sh` and
+`./Scripts/install-app.sh` run that step and copy the `.icns` into the bundle
+(`CFBundleIconFile`). To replace the
 drawing, put the new transparent PNG at both the source path and the resource
 path, then run `./Scripts/build-icon.sh`.
 
