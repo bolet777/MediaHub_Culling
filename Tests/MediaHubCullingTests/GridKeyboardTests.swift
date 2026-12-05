@@ -39,6 +39,21 @@ final class GridMetricsTests: XCTestCase {
         XCTAssertEqual(GridMetrics.columns(forWidth: 0), 1)
         XCTAssertGreaterThan(GridMetrics.columns(forWidth: 1200), GridMetrics.columns(forWidth: 500))
     }
+
+    func testItemHeightLeavesRoomForTheFileNameUnderThePhoto() {
+        let width: CGFloat = 800
+        let size = GridMetrics.itemSize(forWidth: width)
+        let columns = CGFloat(GridMetrics.columns(forWidth: width))
+        let available = max(width - 2 * GridMetrics.inset, GridMetrics.targetWidth)
+        let side = floor((available - (columns - 1) * GridMetrics.spacing) / columns)
+        let image = floor(side * 0.75)
+        XCTAssertEqual(size.width, side)
+        XCTAssertEqual(
+            size.height,
+            image + GridMetrics.noteBandGap + GridMetrics.fileNameHeight
+                + GridMetrics.fileNameGap + GridMetrics.noteBandHeight
+        )
+    }
 }
 
 /// La grille dans une vraie fenêtre (hors écran, sans souris) : focus,

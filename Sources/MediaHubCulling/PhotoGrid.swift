@@ -94,7 +94,10 @@ enum GridMetrics {
     static let spacing: CGFloat = 14
     static let inset: CGFloat = 24
     static let targetWidth: CGFloat = 190
-    /// Bande sous l'image. Même hauteur pour les étoiles et pour « À vérifier ».
+    /// Nom de fichier sous l'image, serré contre la bande de note. Même hauteur
+    /// de bande pour les étoiles et pour « À vérifier ».
+    static let fileNameHeight: CGFloat = 14
+    static let fileNameGap: CGFloat = 0
     static let noteBandHeight: CGFloat = 18
     static let noteBandGap: CGFloat = 4
 
@@ -108,7 +111,10 @@ enum GridMetrics {
         let columns = CGFloat(self.columns(forWidth: width))
         let side = floor((available - (columns - 1) * spacing) / columns)
         let image = floor(side * 0.75)
-        return NSSize(width: side, height: image + noteBandGap + noteBandHeight)
+        return NSSize(
+            width: side,
+            height: image + noteBandGap + fileNameHeight + fileNameGap + noteBandHeight
+        )
     }
 
     /// Indice de la cellule atteinte par une flèche. Sans sélection, toute
@@ -900,6 +906,7 @@ final class PhotoItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("PhotoItem")
 
     private let tile = TileView()
+    private let caption = FileNameLabel()
     private let band = NoteBandView()
     private let mark = DecisionMarkView()
     private var photo: Photo?
@@ -911,7 +918,7 @@ final class PhotoItem: NSCollectionViewItem {
     private var grouped = false
 
     override func loadView() {
-        view = NoteCellView(tile: tile, band: band, mark: mark)
+        view = NoteCellView(tile: tile, caption: caption, band: band, mark: mark)
     }
 
     override var isSelected: Bool {
@@ -928,8 +935,10 @@ final class PhotoItem: NSCollectionViewItem {
     /// Pastille actuellement montrée par la cellule, ou `nil` si elle n'en montre pas.
     var decisionIndicator: DecisionIndicator? { mark.indicator }
     var noteBand: NoteBand { band.shown }
-    /// Cadre de l'image dans la cellule. La bande est en dessous, sans intersection.
+    var fileNameText: String { caption.stringValue }
+    /// Cadre de l'image dans la cellule. Le nom puis la bande sont en dessous, sans intersection.
     var imageFrame: NSRect { tile.frame }
+    var fileNameFrame: NSRect { caption.frame }
     var noteFrame: NSRect { band.frame }
 
     func decisionBadgeFrameInCell() -> NSRect? {
@@ -952,6 +961,7 @@ final class PhotoItem: NSCollectionViewItem {
             modifiedAt: photo.modifiedAt, fileURL: file
         )
         tile.configure(state: photo.state, toolTip: photo.relativePath)
+        caption.stringValue = photo.fileName
         view.toolTip = photo.relativePath
         view.alphaValue = photo.state == .unavailable ? 0.55 : 1
         mark.setDecision(decision)
@@ -1025,6 +1035,7 @@ final class PhotoItem: NSCollectionViewItem {
         photo = nil
         request = nil
         tile.setImage(nil)
+        caption.stringValue = ""
         band.show(.stars(0))
         mark.setDecision(nil)
         view.alphaValue = 1
@@ -1039,19 +1050,22 @@ struct DecisionIndicator: Equatable {
     var accessibilityLabel: String
 }
 
-/// Image au-dessus, bande de note en dessous. La bande ne couvre pas la photo.
-/// Dans la bande, moitié gauche : les étoiles ; à droite, au bord de la photo : l'icône de décision.
+/// Image au-dessus, nom de fichier, puis bande de note. Ni le nom ni la bande ne couvrent la photo.
+/// Le nom et les étoiles partent du bord gauche de la photo. L'icône de décision reste au bord droit.
 final class NoteCellView: NSView {
     let tile: TileView
+    let caption: FileNameLabel
     let band: NoteBandView
     let mark: DecisionMarkView
 
-    init(tile: TileView, band: NoteBandView, mark: DecisionMarkView) {
+    init(tile: TileView, caption: FileNameLabel, band: NoteBandView, mark: DecisionMarkView) {
         self.tile = tile
+        self.caption = caption
         self.band = band
         self.mark = mark
         super.init(frame: .zero)
         addSubview(tile)
+        addSubview(caption)
         addSubview(band)
         addSubview(mark)
     }
@@ -1061,16 +1075,56 @@ final class NoteCellView: NSView {
     override func layout() {
         super.layout()
         let bandHeight = GridMetrics.noteBandHeight
-        let gap = GridMetrics.noteBandGap
-        let imageHeight = max(0, bounds.height - bandHeight - gap)
+        let nameHeight = GridMetrics.fileNameHeight
+        let nameGap = GridMetrics.fileNameGap
+        let imageGap = GridMetrics.noteBandGap
+        let belowImage = bandHeight + nameGap + nameHeight + imageGap
+        let imageHeight = max(0, bounds.height - belowImage)
         band.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bandHeight)
-        tile.frame = NSRect(x: 0, y: bandHeight + gap, width: bounds.width, height: imageHeight)
+        caption.frame = NSRect(
+            x: 0, y: bandHeight + nameGap, width: bounds.width, height: nameHeight
+        )
+        tile.frame = NSRect(x: 0, y: belowImage, width: bounds.width, height: imageHeight)
         // Collé au bord droit de la photo, centré verticalement dans la bande.
         let side = DecisionMarkView.side
         mark.frame = NSRect(
             x: bounds.width - side, y: (bandHeight - side) / 2, width: side, height: side
         )
     }
+}
+
+/// Nom de fichier, une ligne alignée sur le bord gauche de la photo.
+/// Tronqué au milieu pour garder l'extension. Les clics traversent : la cellule sélectionne.
+final class FileNameLabel: NSTextField {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        cell = FlushLabelCell(textCell: "")
+        isEditable = false
+        isSelectable = false
+        isBezeled = false
+        drawsBackground = false
+        font = .systemFont(ofSize: 11, weight: .regular)
+        textColor = Theme.nsTextSecondary
+        alignment = .left
+        maximumNumberOfLines = 1
+        lineBreakMode = .byTruncatingMiddle
+        if let cell = cell as? NSTextFieldCell {
+            cell.wraps = false
+            cell.lineBreakMode = .byTruncatingMiddle
+            cell.truncatesLastVisibleLine = true
+        }
+        setAccessibilityRole(.staticText)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// Champ sans le retrait interne d'AppKit, pour que le glyphe parte du bord gauche du cadre.
+final class FlushLabelCell: NSTextFieldCell {
+    override func titleRect(forBounds rect: NSRect) -> NSRect { rect }
+    override func drawingRect(forBounds rect: NSRect) -> NSRect { rect }
 }
 
 /// Coche, horloge ou croix de la décision, dans un disque plein, à droite de la bande, au bord de la photo.
@@ -1143,7 +1197,8 @@ final class DecisionMarkView: NSImageView {
     }
 }
 
-/// Cinq étoiles, ou le texte « À vérifier », centrés dans la moitié gauche. Les clics traversent : la cellule sélectionne.
+/// Cinq étoiles, ou le texte « À vérifier », alignés sur le bord gauche de la photo.
+/// Les clics traversent : la cellule sélectionne.
 final class NoteBandView: NSView {
     private(set) var shown = NoteBand.stars(0)
     private let stars = (0..<5).map { _ in NSImageView() }
@@ -1156,9 +1211,10 @@ final class NoteBandView: NSView {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
+        review.cell = FlushLabelCell(textCell: "À vérifier")
         review.font = .systemFont(ofSize: 11, weight: .medium)
         review.textColor = Theme.nsTextSecondary
-        review.alignment = .center
+        review.alignment = .left
         review.isEditable = false
         review.isSelectable = false
         review.isBezeled = false
@@ -1178,16 +1234,13 @@ final class NoteBandView: NSView {
         super.layout()
         let side: CGFloat = 12
         let gap: CGFloat = 3
-        let total = 5 * side + 4 * gap
-        // Moitié gauche : l'icône de décision occupe la moitié droite.
-        let left = bounds.width / 2
-        var x = (left - total) / 2
+        var x: CGFloat = 0
         let y = (bounds.height - side) / 2
         for view in stars {
             view.frame = NSRect(x: x, y: y, width: side, height: side)
             x += side + gap
         }
-        review.frame = NSRect(x: 4, y: 0, width: max(0, left - 8), height: bounds.height)
+        review.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
     }
 
     func show(_ band: NoteBand) {

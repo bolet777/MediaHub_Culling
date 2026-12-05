@@ -84,8 +84,17 @@ final class StarGridTests: XCTestCase {
         XCTAssertEqual(review.noteBand.accessibilityLabel, "À vérifier")
         XCTAssertEqual(empty.noteBand, .stars(0))
         XCTAssertEqual(empty.noteBand.accessibilityLabel, "Sans note")
+        XCTAssertEqual(rated.fileNameText, model.photos[0].fileName)
+        XCTAssertFalse(rated.imageFrame.intersects(rated.fileNameFrame), "le nom recouvre la photo")
+        XCTAssertFalse(rated.fileNameFrame.intersects(rated.noteFrame), "le nom recouvre la bande")
+        XCTAssertGreaterThanOrEqual(rated.fileNameFrame.minY, rated.noteFrame.maxY - 0.5)
+        XCTAssertGreaterThanOrEqual(rated.imageFrame.minY, rated.fileNameFrame.maxY - 0.5)
         XCTAssertFalse(rated.imageFrame.intersects(rated.noteFrame), "la bande recouvre la photo")
         XCTAssertGreaterThanOrEqual(rated.imageFrame.minY, rated.noteFrame.maxY - 0.5)
+        let nameHit = rated.view.hitTest(rated.view.convert(
+            NSPoint(x: rated.fileNameFrame.midX, y: rated.fileNameFrame.midY), to: rated.view.superview
+        ))
+        XCTAssertFalse(nameHit is NSTextField)
         let badge = try XCTUnwrap(rated.decisionBadgeFrameInCell())
         XCTAssertFalse(rated.imageFrame.intersects(badge), "l'icône de décision recouvre la photo")
         XCTAssertTrue(rated.noteFrame.contains(badge), "l'icône de décision quitte la bande")
@@ -114,8 +123,8 @@ final class StarGridTests: XCTestCase {
         XCTAssertEqual(cell(1)?.noteUpdateCount, updates[1] ?? 0)
     }
 
-    /// Étoiles centrées à gauche, icône de décision centrée à droite sur la même ligne, bande de
-    /// 18 pt, y compris à la largeur minimale d'une cellule (190 pt) ; rien sans décision.
+    /// Étoiles et nom au bord gauche de la photo, icône de décision au bord droit, sur la même
+    /// ligne, bande de 18 pt, y compris à la largeur minimale d'une cellule (190 pt) ; rien sans décision.
     func testDecisionIconSitsRightOfTheStarsOnOneLineAtEveryWidth() async throws {
         let ids = model.photos.map(\.id)
         var keys = Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) })
@@ -133,10 +142,21 @@ final class StarGridTests: XCTestCase {
         await waitUntil { self.model.decisions[ids[2]] == .reject }
 
         for width in [CGFloat(190), 300, 760] {
-            let view = NoteCellView(tile: TileView(), band: NoteBandView(), mark: DecisionMarkView())
+            let view = NoteCellView(
+                tile: TileView(), caption: FileNameLabel(), band: NoteBandView(), mark: DecisionMarkView()
+            )
             view.frame = NSRect(x: 0, y: 0, width: width, height: 150)
+            view.caption.stringValue = "DSC_1037.jpg"
             view.layoutSubtreeIfNeeded()
             view.layout()
+            XCTAssertEqual(view.caption.stringValue, "DSC_1037.jpg")
+            XCTAssertEqual(view.caption.alignment, .left)
+            XCTAssertEqual(view.caption.lineBreakMode, .byTruncatingMiddle)
+            XCTAssertFalse(view.tile.frame.intersects(view.caption.frame), "le nom recouvre la photo, \(width)")
+            XCTAssertFalse(view.caption.frame.intersects(view.band.frame), "le nom recouvre la bande, \(width)")
+            XCTAssertGreaterThanOrEqual(view.caption.frame.minY, view.band.frame.maxY - 0.5)
+            XCTAssertGreaterThanOrEqual(view.tile.frame.minY, view.caption.frame.maxY - 0.5)
+            XCTAssertEqual(view.caption.frame.minX, view.tile.frame.minX, accuracy: 0.5, "nom au bord gauche de la photo, \(width)")
             XCTAssertEqual(view.band.frame.height, GridMetrics.noteBandHeight, "hauteur de la bande, largeur \(width)")
             view.band.show(.stars(3))
             view.mark.setDecision(.keep)
@@ -146,9 +166,10 @@ final class StarGridTests: XCTestCase {
             XCTAssertEqual(stars.count, 5)
             let starsMinX = try XCTUnwrap(stars.map(\.frame.minX).min())
             let starsMaxX = try XCTUnwrap(stars.map(\.frame.maxX).max())
-            XCTAssertEqual((starsMinX + starsMaxX) / 2, width / 4, accuracy: 0.5, "étoiles centrées à gauche, \(width)")
-            XCTAssertLessThanOrEqual(starsMaxX, width / 2)
+            XCTAssertEqual(starsMinX, view.tile.frame.minX, accuracy: 0.5, "étoiles au bord gauche de la photo, \(width)")
+            XCTAssertEqual(view.caption.frame.minX, starsMinX, accuracy: 0.5, "le nom et les étoiles partent du même bord")
             let mark = view.mark.frame
+            XCTAssertLessThan(starsMaxX, mark.minX, "les étoiles ne rencontrent pas l'icône")
             XCTAssertEqual(mark.maxX, width, accuracy: 0.5, "icône au bord droit de la photo, \(width)")
             XCTAssertGreaterThan(mark.minX, width / 2, "icône dans la moitié droite, \(width)")
             XCTAssertEqual(mark.width, mark.height, "cadre carré")
@@ -159,10 +180,9 @@ final class StarGridTests: XCTestCase {
             XCTAssertNil(view.mark.hitTest(NSPoint(x: mark.midX, y: mark.midY)))
             view.band.show(.review)
             view.band.layout()
-            XCTAssertLessThanOrEqual(
-                view.band.subviews.compactMap { $0 as? NSTextField }.first?.frame.maxX ?? 0, width / 2,
-                "« À vérifier » reste à gauche"
-            )
+            let review = try XCTUnwrap(view.band.subviews.compactMap { $0 as? NSTextField }.first)
+            XCTAssertEqual(review.alignment, .left)
+            XCTAssertEqual(review.frame.minX, 0, accuracy: 0.5, "« À vérifier » au bord gauche")
             view.mark.setDecision(nil)
             XCTAssertTrue(view.mark.isHidden, "sans décision, l'emplacement reste vide")
         }
