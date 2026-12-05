@@ -420,6 +420,10 @@ final class AppModel: ObservableObject {
 
     /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
     static let advancePreferenceKey = "advanceAfterDecision"
+    /// Bibliothèque affichée au dernier choix. Une préférence d'interface, pas une donnée de tri :
+    /// les collections restent dans le catalogue, rattachées à leur bibliothèque. Au relancement, ouvrir
+    /// la première de la liste les masquait sans les effacer.
+    static let displayedLibraryPreferenceKey = "displayedLibraryID"
 
     let thumbnails: ThumbnailLoader
     let preview: PreviewController
@@ -738,8 +742,9 @@ final class AppModel: ObservableObject {
             let restored = await LaunchRestore.restore(libraries: known, access: access)
             sessions = restored
             isRestoring = false
-            if let first = ((try? catalog.libraries()) ?? known).first {
-                select(libraryID: first.id)
+            let listed = (try? catalog.libraries()) ?? known
+            if let library = Self.libraryToOpen(among: listed, rememberedID: rememberedLibraryID()) {
+                select(libraryID: library.id)
             }
         }
     }
@@ -848,6 +853,7 @@ final class AppModel: ObservableObject {
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
+        rememberDisplayedLibrary(libraryID)
         requestGridFocus()
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -2101,6 +2107,27 @@ final class AppModel: ObservableObject {
         return now.first
     }
 
+    /// Bibliothèque à afficher au lancement : celle qui l'était, si elle est encore dans la liste.
+    /// Sinon la première, comme avant. Une bibliothèque retirée n'est pas rouverte.
+    private static func libraryToOpen(among listed: [Bibliotheque], rememberedID: Int64?) -> Bibliotheque? {
+        if let rememberedID, let match = listed.first(where: { $0.id == rememberedID }) {
+            return match
+        }
+        return listed.first
+    }
+
+    private func rememberedLibraryID() -> Int64? {
+        (preferences.object(forKey: Self.displayedLibraryPreferenceKey) as? NSNumber)?.int64Value
+    }
+
+    private func rememberDisplayedLibrary(_ id: Int64) {
+        preferences.set(NSNumber(value: id), forKey: Self.displayedLibraryPreferenceKey)
+    }
+
+    private func forgetDisplayedLibrary() {
+        preferences.removeObject(forKey: Self.displayedLibraryPreferenceKey)
+    }
+
     /// Plus aucune bibliothèque affichée : les tâches de la précédente sont annulées,
     /// et un résultat tardif ne peut plus s'appliquer.
     private func clearDisplayedLibrary() {
@@ -2162,6 +2189,7 @@ final class AppModel: ObservableObject {
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
+        forgetDisplayedLibrary()
         resetKeywordFilterState()
         requestGridFocus()
     }

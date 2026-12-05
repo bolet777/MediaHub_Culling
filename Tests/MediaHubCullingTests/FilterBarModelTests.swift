@@ -592,6 +592,94 @@ final class FilterBarModelTests: XCTestCase {
         again.shutDown()
     }
 
+    /// Les deux boutons écrivent dans le catalogue. Un nouveau modèle, ouvert sur ce même stockage,
+    /// retrouve le nom et les critères sur la bibliothèque qui les possède — même si une autre
+    /// bibliothèque est la première de la liste. Renommer et supprimer survivent aussi.
+    func testBothSaveButtonsPersistNameAndCriteriaAcrossANewModelOnTheOwningLibrary() async throws {
+        try await prepare()
+        let ownerID = try XCTUnwrap(model.selectedLibraryID)
+        let earlier = try TemporaryLibrary(prefix: "aaa-culling-before")
+        defer { earlier.remove() }
+        try earlier.addImage("only.jpg")
+        await model.add(folder: earlier.root)
+        await host.waitUntil { self.model.libraries.count == 2 && self.model.selectedLibraryID != ownerID }
+        let firstListed = try XCTUnwrap(model.libraries.first)
+        XCTAssertNotEqual(firstListed.id, ownerID, "la bibliothèque qui porte la collection n'est pas la première")
+        model.select(libraryID: ownerID)
+        await host.waitUntil {
+            self.model.selectedLibraryID == ownerID && self.model.photos.count == SelectionTestHost.paths.count
+                && self.model.activeRun == nil
+        }
+
+        // Bouton d'en-tête : le panneau est fermé.
+        model.toggleDecisionFilter(.keep)
+        XCTAssertEqual(model.filterPanel.phase, .absent)
+        model.requestSavingSmartCollection()
+        XCTAssertNotNil(model.collectionDraft)
+        model.setCollectionDraftName("À garder")
+        model.submitCollectionDraft()
+        XCTAssertNil(model.collectionDraft)
+        XCTAssertEqual(model.collections.map(\.collection.name), ["À garder"])
+        XCTAssertEqual(model.collections.first?.collection.rule.displayText, "Décisions : Conserver")
+
+        // Bouton du panneau.
+        model.leaveCollection()
+        model.toggleDecisionFilter(.reject)
+        model.openFilterPanel()
+        XCTAssertEqual(model.filterPanel.phase, .open)
+        model.requestSavingSmartCollection()
+        XCTAssertNotNil(model.collectionDraft)
+        model.setCollectionDraftName("Rejetées")
+        model.submitCollectionDraft()
+        XCTAssertNil(model.collectionDraft)
+        XCTAssertEqual(Set(model.collections.map(\.collection.name)), ["À garder", "Rejetées"])
+
+        model.shutDown()
+        let again = relaunchedModel()
+        await again.start()?.value
+        await host.waitUntil {
+            again.selectedLibraryID == ownerID && again.collections.count == 2
+                && again.photos.count == SelectionTestHost.paths.count
+        }
+        XCTAssertEqual(again.selectedLibraryID, ownerID, "la bibliothèque affichée revient, pas la première de la liste")
+        let stored = try XCTUnwrap(again.catalog?.collections(inLibrary: ownerID))
+        XCTAssertEqual(Set(stored.map(\.name)), ["À garder", "Rejetées"])
+        XCTAssertEqual(stored.first { $0.name == "À garder" }?.rule.displayText, "Décisions : Conserver")
+        XCTAssertEqual(stored.first { $0.name == "Rejetées" }?.rule.displayText, "Décisions : Rejeter")
+        let otherID = try XCTUnwrap(again.libraries.first { $0.id != ownerID }?.id)
+        XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
+        let keep = try XCTUnwrap(again.collections.first { $0.collection.name == "À garder" })
+        again.selectCollection(id: keep.id)
+        await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
+
+        again.beginRenamingCollection(id: keep.id)
+        again.setCollectionDraftName("Conservées")
+        again.submitCollectionDraft()
+        let rejected = try XCTUnwrap(again.collections.first { $0.collection.name == "Rejetées" })
+        again.requestCollectionDeletion(id: rejected.id)
+        again.confirmCollectionDeletion()
+        XCTAssertEqual(again.collections.map(\.collection.name), ["Conservées"])
+
+        again.shutDown()
+        let third = relaunchedModel()
+        await third.start()?.value
+        await host.waitUntil { third.selectedLibraryID == ownerID && third.collections.count == 1 }
+        XCTAssertEqual(third.collections.map(\.collection.name), ["Conservées"])
+        XCTAssertEqual(third.collections.first?.collection.rule.displayText, "Décisions : Conserver")
+        third.selectCollection(id: try XCTUnwrap(third.collections.first).id)
+        await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
+        third.shutDown()
+    }
+
+    private func relaunchedModel() -> AppModel {
+        AppModel(
+            catalogDirectory: host.support.appendingPathComponent("catalog"),
+            cacheDirectory: host.support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: host.preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
+        )
+    }
+
     func testAnOldKeywordCollectionKeepsWorkingAndASavedKeywordAloneStaysTheSameKind() async throws {
         try tag(a, [path]); try tag(b, [path]); try tag(e, ["Portrait"])
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
