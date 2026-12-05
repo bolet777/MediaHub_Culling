@@ -296,5 +296,21 @@ struct CollectionDialogs: ViewModifier {
                     Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0))
                 }
             )
+            // Slice 026 : « Quels critères souhaitez-vous enregistrer ? ». Un support de plus : jamais en même temps que la
+            // feuille de nom (`collectionDraft`), que la session tient avant de l'ouvrir. Échap vaut « Annuler ».
+            .background(
+                Color.clear.confirmationDialog(
+                    FilterBarText.savePromptTitle,
+                    isPresented: Binding(
+                        get: { model.isFilterSavePromptPresented },
+                        set: { if !$0, model.isFilterSavePromptPresented { model.resolveFilterSavePrompt(.cancel) } }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button(FilterBarText.applyThenSave) { model.resolveFilterSavePrompt(.applyThenSave) }
+                    Button(FilterBarText.saveApplied) { model.resolveFilterSavePrompt(.saveApplied) }
+                    Button(FilterBarText.cancel, role: .cancel) { model.resolveFilterSavePrompt(.cancel) }
+                }
+            )
     }
 }

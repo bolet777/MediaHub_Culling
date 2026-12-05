@@ -238,10 +238,13 @@ final class KeywordLayoutTests: XCTestCase {
         XCTAssertEqual(reference.fitting.height, 640, "point de départ : la taille minimale est celle du cadre de l'application")
         await assertGridScrolls("avant")
 
-        model.openKeywordList()
+        // Slice 026 (règle changée) : la liste est une section du panneau, posé **sur** la grille. Elle ne prend plus
+        // de place « au-dessus de la grille, aux dépens de la grille » : la grille garde exactement sa place.
+        model.openFilterPanel()
+        model.loadKeywordList()
         let open = await settle()
         assertLayoutIsStable(open, against: reference, "liste ouverte")
-        XCTAssertLessThan(open.grid.height, reference.grid.height, "la liste prend sa place au-dessus de la grille, aux dépens de la grille seule")
+        XCTAssertEqual(open.grid, reference.grid, "le panneau est une surface au-dessus : la grille ne bouge pas")
         XCTAssertGreaterThan(open.grid.height, 150, "la grille garde une hauteur utilisable")
         await assertGridScrolls("liste ouverte")
 
@@ -252,7 +255,8 @@ final class KeywordLayoutTests: XCTestCase {
         model.setKeywordSearchText("")
         assertLayoutIsStable(await settle(), against: reference, "recherche effacée")
 
-        model.closeKeywordList()
+        model.abandonFilterDraft()
+        XCTAssertFalse(model.isKeywordListOpen, "abandonner le panneau referme la liste")
         let closed = await settle()
         assertLayoutIsStable(closed, against: reference, "liste refermée")
         XCTAssertEqual(closed, reference, "fermée, la disposition est exactement celle d'avant")

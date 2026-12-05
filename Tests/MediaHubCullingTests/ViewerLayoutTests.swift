@@ -417,8 +417,9 @@ final class ViewerLayoutTests: XCTestCase {
         let gridFrame = windowFrame(of: grid)
         let removed = headerFrame.maxY - keywordFrame.minY
         XCTAssertGreaterThan(removed, 40, "l'en-tête occupe une hauteur mesurable (\(headerFrame), \(keywordFrame))")
-        XCTAssertNotNil(identified("keyword-list-button", in: host), "le bouton Mots-clés est dans l'en-tête")
-        XCTAssertGreaterThan(headerFrame.height, 48, "le nom et le nombre tiennent dans l'en-tête")
+        // Slice 026 (règle changée) : l'en-tête compact porte « Filtres » ; « Mots-clés » est dans le panneau.
+        XCTAssertNotNil(identified("filters-button", in: host), "le bouton Filtres est dans l'en-tête")
+        XCTAssertGreaterThan(headerFrame.height, 48, "le nom, le nombre, la recherche et Filtres tiennent dans l'en-tête")
         XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5)
 
@@ -439,7 +440,7 @@ final class ViewerLayoutTests: XCTestCase {
 
         XCTAssertNil(identified("library-header", in: host), "le nom et le nombre ne gardent pas de vue")
         XCTAssertNil(identified("keyword-filter-bar", in: host), "la barre des mots-clés ne garde pas de vue")
-        XCTAssertNil(identified("keyword-list-button", in: host), "le bouton Mots-clés ne garde pas de vue")
+        XCTAssertNil(identified("filters-button", in: host), "le bouton Filtres ne garde pas de vue")
         let bar = try XCTUnwrap(identified("viewer-bar", in: host), "la barre de la photo reste")
         let canvas = try XCTUnwrap(find(ViewerCanvasView.self, in: host).first)
         host.layoutSubtreeIfNeeded()
@@ -467,7 +468,10 @@ final class ViewerLayoutTests: XCTestCase {
         let gained = canvasFrame.maxY - gridFrame.maxY
         let spentOnBar = barFrame.maxY - canvasFrame.maxY
         XCTAssertEqual(gained, removed - spentOnBar, accuracy: 3, "l'image gagne exactement la place de l'en-tête moins la barre (retiré \(removed), gagné \(gained), barre \(spentOnBar))")
-        XCTAssertGreaterThan(gained, 0, "l'image est plus haute que la grille")
+        // Slice 026 (règle changée) : l'en-tête compact est plus court que celui d'avant, il ne libère donc plus
+        // plus de place que la barre de la photo ne prend. L'image reste exploitable : au plus 20 pt de moins
+        // que la grille, et l'égalité exacte ci-dessus reste vraie.
+        XCTAssertGreaterThan(gained, -20, "l'image reste aussi haute que la grille, à la barre près")
         XCTAssertLessThanOrEqual(canvasFrame.maxX, host.bounds.width - 340 + 1, "le panneau de droite reste")
         XCTAssertGreaterThan(canvasFrame.minX, 150, "la barre latérale reste")
         XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
@@ -534,40 +538,51 @@ final class ViewerLayoutTests: XCTestCase {
                 && self.find(ViewerCanvasView.self, in: host).isEmpty
         }
         XCTAssertEqual(model.selectedPhotoID, next.id, "la sélection suivie dans la vue est celle de la grille")
-        XCTAssertNotNil(identified("keyword-list-button", in: host), "le bouton Mots-clés revient")
+        XCTAssertNotNil(identified("filters-button", in: host), "le bouton Filtres revient")
         XCTAssertNil(identified("viewer-bar", in: host))
         let restoredGrid = windowFrame(of: try XCTUnwrap(find(PhotoGridView.self, in: host).first))
         XCTAssertEqual(restoredGrid.minY, gridFrame.minY, accuracy: 2)
         XCTAssertEqual(restoredGrid.maxY, gridFrame.maxY, accuracy: 2, "la grille reprend sa hauteur")
 
-        let collapsed = windowFrame(of: try XCTUnwrap(identified("keyword-filter-bar", in: host))).height
-        model.openKeywordList()
+        // Slice 026 : la liste des mots-clés est la section du panneau « Filtrer les photos ». Elle suit la session :
+        // la vue agrandie masque l'en-tête et le panneau sans vider le brouillon ; le retour les ramène.
+        model.openFilterPanel()
+        model.loadKeywordList()
+        model.toggleDraftDecision(.keep)
+        XCTAssertTrue(model.isFilterPanelOpen)
         XCTAssertTrue(model.isKeywordListOpen)
-        try await waitUntil("liste des mots-clés") {
+        try await waitUntil("panneau et liste des mots-clés") {
             host.layoutSubtreeIfNeeded()
-            guard let bar = self.identified("keyword-filter-bar", in: host) else { return false }
-            return self.windowFrame(of: bar).height > collapsed + 20
+            return self.identified("filter-panel", in: host) != nil
+                && self.identified("filter-section-keywords", in: host) != nil
         }
+        let draftBefore = model.filterPanel.draft
         model.openViewer()
-        try await waitUntil("liste masquée avec l'en-tête") {
+        try await waitUntil("panneau masqué avec l'en-tête") {
             host.layoutSubtreeIfNeeded()
-            return model.isViewerOpen && self.identified("keyword-filter-bar", in: host) == nil
-                && self.identified("keyword-list-button", in: host) == nil
+            return model.isViewerOpen && self.identified("filter-panel", in: host) == nil
+                && self.identified("filters-button", in: host) == nil
+                && self.identified("filter-panel-veil", in: host) == nil
                 && self.find(ViewerCanvasView.self, in: host).first != nil
         }
+        XCTAssertTrue(model.filterPanel.isPresent, "la session est tenue, pas vidée")
+        XCTAssertFalse(model.isFilterPanelOpen)
         XCTAssertTrue(model.isKeywordListOpen, "la liste reste ouverte dans le modèle")
+        XCTAssertEqual(model.filterPanel.draft, draftBefore)
+        XCTAssertTrue(model.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
         XCTAssertNil(identified("library-header", in: host))
-        XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5, "la liste masquée n'exige pas une fenêtre plus haute")
+        XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5, "le panneau masqué n'exige pas une fenêtre plus haute")
         model.closeViewer()
-        try await waitUntil("liste revenue avec l'en-tête") {
+        try await waitUntil("panneau revenu avec l'en-tête") {
             host.layoutSubtreeIfNeeded()
-            guard let bar = self.identified("keyword-filter-bar", in: host),
-                  self.identified("library-header", in: host) != nil
-            else { return false }
-            return self.windowFrame(of: bar).height > collapsed + 20
+            return !model.isViewerOpen && self.identified("library-header", in: host) != nil
+                && self.identified("filter-panel", in: host) != nil
         }
+        XCTAssertTrue(model.isFilterPanelOpen)
+        XCTAssertEqual(model.filterPanel.draft, draftBefore)
         XCTAssertTrue(model.isKeywordListOpen)
         XCTAssertEqual(model.selectedPhotoID, next.id)
+        model.abandonFilterDraft()
     }
 
     private struct WaitError: Error, CustomStringConvertible {

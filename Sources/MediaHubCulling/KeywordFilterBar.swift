@@ -100,11 +100,8 @@ struct KeywordFilterBar: View {
                     Spacer(minLength: 0)
                 }
             }
-            // Slice 024 : les filtres combinables, qui s'appliquent dans cette vue.
-            FilterControls(model: model)
-            if !model.filters.isEmpty {
-                FilterChips(model: model)
-            }
+            // Slice 026 : les contrôles de filtres, leurs pastilles et la liste des mots-clés ne sont plus ici. Les
+            // pastilles sont dans l'en-tête, la liste dans le panneau « Filtrer les photos ».
             if let manual = model.activeManualCollection, manual.missingCount > 0 {
                 MissingMembersNotice(model: model, summary: manual)
             }
@@ -122,12 +119,9 @@ struct KeywordFilterBar: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Avertissement. \(incomplete)")
             }
-            if model.isKeywordListOpen {
-                KeywordListView(model: model)
-            }
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, 10)
+        .padding(.bottom, hasContent ? 10 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "keyword-filter-bar"))
         .accessibilityIdentifier("keyword-filter-bar")
@@ -168,6 +162,15 @@ struct KeywordFilterBar: View {
                 Self.announce(PeriodText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
+    }
+
+    /// Rien à dire : la barre ne prend aucune place (l'en-tête compact porte la recherche et « Filtres »).
+    private var hasContent: Bool {
+        if hasScopeBar { return true }
+        if let manual = model.activeManualCollection, manual.missingCount > 0 { return true }
+        if model.keywordFilter != nil || model.filters.keyword != nil || model.ruleCriteria?.keyword != nil,
+           KeywordFilterText.incomplete(model.keywordReadLimits) != nil { return true }
+        return false
     }
 
     /// Une vue autre que la bibliothèque entière est affichée : sa barre reste au-dessus des filtres.
@@ -269,7 +272,7 @@ struct KeywordListView: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityLabel("Rechercher un mot-clé dans la liste")
-                .onExitCommand { model.closeKeywordList() }
+                .onExitCommand { model.abandonFilterDraft() }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -296,7 +299,7 @@ struct KeywordListView: View {
                         ForEach(rows) { keyword in row(keyword) }
                     }
                 }
-                .frame(height: 240)
+                .frame(height: 200)
             }
 
             Text(KeywordFilterText.countMeaning)
@@ -317,10 +320,10 @@ struct KeywordListView: View {
     /// composant. Avec recherche : le chemin entier, qui lève toute ambiguïté
     /// (Architecture seul, ou Lieux › Architecture) puisque les parents peuvent manquer.
     private func row(_ keyword: LibraryKeyword) -> some View {
-        // Slice 024 : un mot-clé choisi dans la liste est un critère de la barre, qui se combine avec les autres.
-        let active = model.filters.keywordPathKey == keyword.pathKey
+        // Slice 026 : un mot-clé choisi dans la liste n'écrit que le brouillon du panneau ; « Appliquer » le résout.
+        let active = model.filterPanel.draft?.keyword.map { KeywordNormalization.key(of: $0) } == keyword.pathKey
         return Button {
-            model.setKeywordCriterion(pathKey: keyword.pathKey, components: keyword.components)
+            model.setDraftKeyword(active ? nil : keyword.components)
         } label: {
             HStack(spacing: 8) {
                 Text(searching ? keyword.displayText : (keyword.components.last ?? ""))

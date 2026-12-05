@@ -218,7 +218,14 @@ final class AppModel: ObservableObject {
     /// Oubli des membres introuvables en attente de confirmation (identifiant de la collection).
     @Published private(set) var pendingMissingForgetID: Int64?
     /// Feuille de nom ouverte (création ou renommage), `nil` sinon.
-    @Published private(set) var collectionDraft: CollectionDraft?
+    @Published private(set) var collectionDraft: CollectionDraft? {
+        didSet {
+            // Slice 026 : la feuille fermée sans enregistrement rend le panneau tenu dessous, avec son brouillon.
+            guard collectionDraft == nil, filterPanel.phase == .held, filterPanel.cover == .sheet else { return }
+            filterPanel.sheetCancelled()
+            filterPanelFocusToken &+= 1
+        }
+    }
     /// Suppression en attente de confirmation, `nil` sinon. Rien n'est supprimé avant.
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Retrait d'une bibliothèque en attente de confirmation, `nil` sinon. Rien n'est masqué avant.
@@ -283,6 +290,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var filterSearchText = ""
     /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
     @Published private(set) var isFilterSearchFocused = false
+    /// Slice 026 : session du panneau « Filtres » (brouillon des décisions, étoiles, mot-clé et formats). Les critères
+    /// appliqués restent `filters` ; le brouillon ne les touche qu'à « Appliquer ».
+    @Published private(set) var filterPanel = FilterPanelSession()
+    /// Jetons de focus : le panneau reçoit le clavier (ouverture, retour), le bouton « Filtres » le reçoit (abandon).
+    @Published private(set) var filterPanelFocusToken = 0
+    @Published private(set) var filtersButtonFocusToken = 0
     /// Règle de la collection intelligente combinée affichée (slice 024), `nil` sinon. C'est la vue, pas un filtre.
     @Published private(set) var ruleCriteria: FilterCriteria?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
@@ -544,9 +557,11 @@ final class AppModel: ObservableObject {
     /// et la fermeture de la liste, elles, le rendent à la grille.
     /// Même règle tant qu'une feuille de nom ou une confirmation de suppression est
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
+    /// Slice 026 : et tant que le panneau « Filtres » est ouvert ou que le dialogue d'enregistrement est affiché.
     func requestGridFocus() {
         guard !isKeywordListOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
-              pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil else { return }
+              pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil,
+              !filterPanel.isOpen, !filterPanel.isShowingPrompt else { return }
         gridFocusToken &+= 1
     }
 
@@ -1448,6 +1463,13 @@ final class AppModel: ObservableObject {
     /// à jour tant qu'elle est ouverte). Le clavier reste à la grille ; la saisie
     /// commence au clic dans le champ de recherche.
     func openKeywordList() {
+        guard !isKeywordListOpen else { return }
+        loadKeywordList()
+        gridFocusToken &+= 1
+    }
+
+    /// Lit la liste et la tient à jour, sans toucher au focus. Slice 026 : la section « Mots-clés » du panneau.
+    func loadKeywordList() {
         guard let catalog, let libraryID = selectedLibraryID, !isKeywordListOpen else { return }
         keywordSearchText = ""
         libraryKeywords = (try? catalog.keywords(inLibrary: libraryID)) ?? []
@@ -1456,17 +1478,22 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID, self.isKeywordListOpen else { return }
             self.libraryKeywords = keywords
         }
-        gridFocusToken &+= 1
     }
 
     /// Ferme la liste et rend le clavier à la grille. Le texte de recherche est effacé.
     func closeKeywordList() {
         guard isKeywordListOpen else { return }
+        releaseKeywordList()
+        requestGridFocus()
+    }
+
+    /// Ferme la liste sans toucher au focus : la section du panneau se replie, ou le panneau prend fin.
+    func releaseKeywordList() {
+        guard isKeywordListOpen else { return }
         isKeywordListOpen = false
         keywordListSubscription = nil
         libraryKeywords = []
         keywordSearchText = ""
-        requestGridFocus()
     }
 
     func setKeywordSearchText(_ text: String) {
@@ -1587,6 +1614,8 @@ final class AppModel: ObservableObject {
                     libraryID: libraryID, name: draft.name, criteria: criteria
                 )
                 collectionDraft = nil
+                // Slice 026 : un enregistrement réussi termine la session ; le brouillon ne recrée pas les pastilles.
+                endFilterPanelSession()
                 refreshCollectionsNow()
                 if criteria.isKeywordOnly, keywordFilter?.pathKey == created.rule.pathKey {
                     // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
@@ -1760,17 +1789,31 @@ final class AppModel: ObservableObject {
 
     /// Un mot-clé de la liste devient un critère de la barre (et non une vue) : il se combine avec les autres.
     func setKeywordCriterion(pathKey: String, components: [String]) {
-        guard let catalog, let libraryID = selectedLibraryID else { return }
+        guard selectedLibraryID != nil else { return }
         if filters.keywordPathKey == pathKey { closeKeywordList(); return }
-        let ids: [Int64]
+        guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return }
+        observeFilterKeyword(pathKey: pathKey, ids: ids)
+        filters.keyword = components
+        recomputeDisplayedPhotos()
+        closeKeywordList()
+    }
+
+    /// Résout le mot-clé dans le catalogue. Pas de filtre à moitié appliqué : en cas d'échec, l'erreur non modale est
+    /// posée, rien n'est changé et le résultat est `nil`.
+    private func resolveFilterKeywordIDs(pathKey: String) -> Set<Int64>? {
+        guard let catalog, let libraryID = selectedLibraryID else { return nil }
         do {
-            ids = try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey)
+            return Set(try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey))
         } catch {
-            // Pas de filtre à moitié appliqué : la grille reste telle quelle.
             keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
-            return
+            return nil
         }
-        filterKeywordIDs = Set(ids)
+    }
+
+    /// Installe les photos du mot-clé et leur observation : le résultat reste exact pendant la lecture.
+    private func observeFilterKeyword(pathKey: String, ids: Set<Int64>) {
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        filterKeywordIDs = ids
         filterKeywordSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
             guard let self, self.selectedLibraryID == libraryID, self.filters.keywordPathKey == pathKey else { return }
             let updated = Set(ids)
@@ -1778,21 +1821,26 @@ final class AppModel: ObservableObject {
             self.filterKeywordIDs = updated
             self.recomputeDisplayedPhotos()
         }
-        filters.keyword = components
-        recomputeDisplayedPhotos()
-        closeKeywordList()
     }
 
     /// Texte du champ de recherche. La grille suit à chaque frappe ; le focus reste au champ.
     func setFilterSearchText(_ text: String) {
+        // Le champ réécrit parfois le même texte (perte ou prise de focus) : ce n'est pas une saisie.
+        guard text != filterSearchText else { return }
         filterSearchText = text
         let normalized = FilterCriteria.normalizedName(text)
         updateFilters(requestFocus: false) { $0.name = normalized }
+        // Slice 026 : la recherche est hors du panneau. Son effet est déjà écrit ; la session prend fin.
+        endFilterPanelSession()
     }
 
     func setFilterSearchFocused(_ focused: Bool) {
         guard isFilterSearchFocused != focused else { return }
         isFilterSearchFocused = focused
+        // Entrer dans le champ est un geste hors du panneau : le brouillon des autres critères est abandonné. Une session
+        // tenue (dialogue, feuille de nom, vue agrandie) ne l'est pas : le focus que le système rend au premier champ
+        // pendant qu'une surface se ferme n'est pas un geste de la personne.
+        if focused, filterPanel.phase == .open { endFilterPanelSession() }
     }
 
     /// Entrée ou Échap dans le champ : le filtre reste, le clavier revient à la grille.
@@ -1811,6 +1859,11 @@ final class AppModel: ObservableObject {
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
         }
+        // Slice 026 : l'effet immédiat est écrit ; le reste du brouillon est abandonné, sans être réécrit.
+        if filterPanel.isPresent {
+            endFilterPanelSession()
+            requestGridFocus()
+        }
     }
 
     /// « Tout effacer » : retire les filtres, **pas la vue** (collection, personne, période restent).
@@ -1821,12 +1874,163 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
+    // MARK: - Panneau « Filtres » (slice 026)
+
+    /// Le panneau est affiché : session ouverte (une vue agrandie ou une comparaison la tiennent, sans l'afficher).
+    var isFilterPanelOpen: Bool { filterPanel.isOpen }
+
+    /// Le dialogue « Quels critères souhaitez-vous enregistrer ? » est affiché.
+    var isFilterSavePromptPresented: Bool { filterPanel.isShowingPrompt }
+
+    /// Nombre de conditions appliquées : celui des pastilles. Le brouillon ne compte pas.
+    var appliedFilterCount: Int { filterChips.count }
+
+    /// Ouvre le panneau : le brouillon est une copie des critères appliqués. Sans effet sans bibliothèque, pendant une
+    /// vue agrandie ou une comparaison, ou si une session existe déjà.
+    func openFilterPanel() {
+        guard selectedLibraryID != nil, !isViewerOpen, !isComparing, !filterPanel.isPresent else { return }
+        filterPanel.open(from: filters)
+        if isFilterSearchFocused { isFilterSearchFocused = false }
+        filterPanelFocusToken &+= 1
+    }
+
+    /// Le bouton « Filtres » : ouvre le panneau, ou l'abandonne (second clic).
+    func toggleFilterPanel() {
+        if filterPanel.isOpen { abandonFilterDraft() } else { openFilterPanel() }
+    }
+
+    /// Fermer, Échap, second clic sur « Filtres », clic sur le voile : rien n'est écrit, le focus revient à « Filtres ».
+    func abandonFilterDraft() {
+        guard filterPanel.isOpen else { return }
+        filterPanel.abandon()
+        releaseKeywordList()
+        filtersButtonFocusToken &+= 1
+    }
+
+    /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.
+    func editFilterDraft(_ change: (inout FilterDraft) -> Void) {
+        filterPanel.edit(change)
+    }
+
+    func toggleDraftDecision(_ choice: DecisionChoice) {
+        editFilterDraft { draft in
+            if draft.decisions.contains(choice) { draft.decisions.remove(choice) } else { draft.decisions.insert(choice) }
+        }
+    }
+
+    func setDraftStars(_ choice: NoteFilterChoice?) {
+        editFilterDraft { $0.stars = choice }
+    }
+
+    func toggleDraftFormat(_ format: FileFormat) {
+        editFilterDraft { draft in
+            if draft.formats.contains(format) { draft.formats.remove(format) } else { draft.formats.insert(format) }
+        }
+    }
+
+    /// Un mot-clé choisi dans la liste du panneau : seulement le chemin dans le brouillon, la résolution a lieu à
+    /// « Appliquer ». `nil` retire le critère du brouillon. La recherche de la liste ne filtre jamais la grille.
+    func setDraftKeyword(_ components: [String]?) {
+        editFilterDraft { $0.keyword = components }
+    }
+
+    /// « Appliquer » : les quatre champs remplacent ceux des critères appliqués, le nom est conservé, le panneau se
+    /// ferme et le focus revient à la grille. Si le mot-clé ne se résout pas, rien n'est écrit : le panneau reste
+    /// ouvert avec son brouillon et l'erreur non modale actuelle. Un brouillon identique ne recalcule rien.
+    @discardableResult
+    func applyFilterDraft() -> Bool {
+        applyFilterDraft(requestFocus: true)
+    }
+
+    @discardableResult
+    private func applyFilterDraft(requestFocus: Bool) -> Bool {
+        guard filterPanel.isOpen || filterPanel.isShowingPrompt, let draft = filterPanel.draft else { return false }
+        let next = draft.replacingFields(of: filters)
+        var keywordIDs: Set<Int64>?
+        if next != filters, let pathKey = next.keywordPathKey, pathKey != filters.keywordPathKey {
+            // Résolution **avant** toute écriture : un échec n'en laisse aucune à moitié.
+            guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return false }
+            keywordIDs = ids
+        }
+        var criteria = filters
+        let changed = filterPanel.apply(to: &criteria)
+        releaseKeywordList()
+        if changed {
+            if criteria.keyword == nil {
+                filterKeywordSubscription = nil
+                filterKeywordIDs = []
+            } else if let pathKey = criteria.keywordPathKey, let keywordIDs {
+                observeFilterKeyword(pathKey: pathKey, ids: keywordIDs)
+            }
+            filters = criteria
+            recomputeDisplayedPhotos()
+        }
+        if requestFocus { requestGridFocus() }
+        return true
+    }
+
+    /// Fin de session après un geste immédiat ou une remise à zéro. Ne touche pas au focus.
+    private func endFilterPanelSession() {
+        guard filterPanel.isPresent else { return }
+        filterPanel.finishAfterImmediateGesture()
+        releaseKeywordList()
+    }
+
+    /// La vue agrandie et la comparaison retirent l'en-tête : la session est tenue, pas vidée. Au retour, le panneau
+    /// revient.
+    private func syncFilterPanelWithSurface() {
+        if isViewerOpen || isComparing {
+            filterPanel.hideBehindSurface()
+        } else if filterPanel.cover == .hidden {
+            filterPanel.revealAfterSurface()
+            filterPanelFocusToken &+= 1
+        }
+    }
+
+    // MARK: - Enregistrer depuis l'en-tête ou le panneau (slice 026)
+
+    /// « Collection intelligente… » de l'en-tête et « Enregistrer comme collection intelligente… » du panneau : la
+    /// même demande. Session absente ou brouillon identique : la feuille de nom actuelle, sur les critères appliqués.
+    /// Brouillon différent : le dialogue à trois choix, sans rien appliquer ni abandonner.
+    func requestSavingSmartCollection() {
+        guard canSaveCollection, collectionDraft == nil else { return }
+        switch filterPanel.requestSave(applied: filters) {
+        case .openSheet?: beginSavingCollection()
+        case .askWhichCriteria?, nil: break
+        }
+    }
+
+    /// Les trois issues du dialogue.
+    func resolveFilterSavePrompt(_ choice: FilterPanelSession.PromptChoice) {
+        switch filterPanel.resolvePrompt(choice) {
+        case .backToPanel:
+            filterPanelFocusToken &+= 1
+        case .openSheetOnApplied:
+            beginSavingCollection()
+            // La feuille n'a pas pu s'ouvrir (combinaison devenue non enregistrable) : le panneau revient.
+            if collectionDraft == nil {
+                filterPanel.sheetCancelled()
+                filterPanelFocusToken &+= 1
+            }
+        case .applyThenSave:
+            guard applyFilterDraft(requestFocus: false) else {
+                filterPanel.applyFailed()
+                filterPanelFocusToken &+= 1
+                return
+            }
+            // La feuille ne s'ouvre que si la combinaison appliquée reste enregistrable. Sinon les filtres restent
+            // appliqués, aucune collection n'est créée.
+            if canSaveCollection { beginSavingCollection() } else { requestGridFocus() }
+        }
+    }
+
     /// Remet les filtres à zéro sans recalculer la grille (l'appelant le fait).
     private func discardFilters() {
         filterKeywordSubscription = nil
         filterKeywordIDs = []
         filterSearchText = ""
         filters = FilterCriteria()
+        endFilterPanelSession()
     }
 
     /// Changement de bibliothèque : les filtres ne valent que pour celle qui est affichée.
@@ -2719,6 +2923,7 @@ final class AppModel: ObservableObject {
         guard !isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
         isViewerOpen = true
         syncViewer()
+        syncFilterPanelWithSurface()
     }
 
     /// Ferme la vue agrandie : demandes annulées, images libérées, clavier rendu à la grille. La sélection est
@@ -2727,6 +2932,7 @@ final class AppModel: ObservableObject {
         guard isViewerOpen else { return }
         isViewerOpen = false
         viewer.close()
+        syncFilterPanelWithSurface()
         requestGridFocus()
     }
 
@@ -2796,6 +3002,7 @@ final class AppModel: ObservableObject {
         }
         comparison.open(leftPhoto: leftPhoto, rightPhoto: rightPhoto, library: selectedLibrary, root: selectedRoot)
         isComparing = true
+        syncFilterPanelWithSurface()
         // C2 : la photo active (la seconde) est la photo sélectionnée.
         if selectedPhotoID != right { selectedPhotoID = right }
         requestGridFocus()
@@ -2807,6 +3014,7 @@ final class AppModel: ObservableObject {
         guard isComparing else { return }
         isComparing = false
         comparison.close()
+        syncFilterPanelWithSurface()
         requestGridFocus()
     }
 

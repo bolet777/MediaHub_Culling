@@ -11,6 +11,9 @@ struct LibraryWindow: View {
     var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
+                .overlay {
+                    if model.isFilterPanelOpen { FilterVeil(model: model, name: "filter-panel-veil-sidebar") }
+                }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 300)
         } detail: {
             Group {
@@ -32,6 +35,11 @@ struct LibraryWindow: View {
                             PhotoPreview(model: model, library: library)
                                 .frame(width: 340)
                                 .background(Theme.panel.ignoresSafeArea(edges: .top))
+                                .overlay {
+                                    if model.isFilterPanelOpen {
+                                        FilterVeil(model: model, name: "filter-panel-veil-preview").ignoresSafeArea(edges: .top)
+                                    }
+                                }
                         }
                         // Les boutons de la fenêtre sont au-dessus de la barre latérale.
                         // Le centre et l'aperçu montent dans cette bande.
@@ -297,7 +305,7 @@ private struct LibraryContent: View {
             // Vue agrandie : le nom, le nombre et « Mots-clés » disparaissent tout de suite,
             // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
             // Le filtre, la liste et la sélection restent dans le modèle.
-            if !model.isViewerOpen {
+            if !model.isViewerOpen, !model.isComparing {
                 header
             }
             if library.state != .online { banner }
@@ -313,54 +321,33 @@ private struct LibraryContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(nil, value: model.isViewerOpen)
+        // Slice 026 : le panneau « Filtrer les photos » et son voile, dans la même fenêtre, sous l'en-tête.
+        .overlayPreferenceValue(FilterPanelAnchorKey.self) { anchors in
+            FilterPanelOverlay(model: model, anchors: anchors)
+        }
     }
 
+    /// Slice 026 : l'en-tête compact. Ligne 1 : nom (tronqué) et compteur. Une ligne d'état seulement si un message
+    /// a quelque chose à dire. Ligne 2 : recherche et « Filtres ». Puis les pastilles, s'il y en a. Ni « Trier » ni
+    /// « Affichage » : l'ordre et la densité de la grille ne changent pas.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(library.name)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-            HStack(spacing: 8) {
-                // Pendant une actualisation, la grille et son compte restent : sa progression a sa propre ligne.
-                if case let .running(found) = model.discovery, model.activeRun != .refresh {
-                    ProgressView()
-                        .controlSize(.small)
-                        .scaleEffect(0.7)
-                        .frame(width: 14, height: 14)
-                    Text("Recherche des photos… \(Format.photoCount(max(found, model.photos.count))) trouvées")
-                } else {
-                    // Filtres de la barre actifs : « 42 photos sur 3 336 ».
-                    Text(model.filters.isEmpty
-                         ? Format.photoCount(model.photos.count)
-                         : FilterBarText.count(shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
-                    if library.state != .online && !model.photos.isEmpty {
-                        Text("· indisponibles")
-                    }
-                    if case let .running(done, total) = model.keywordIndexing, model.activeRun != .refresh {
-                        ProgressView()
-                            .controlSize(.small)
-                            .scaleEffect(0.7)
-                            .frame(width: 14, height: 14)
-                        Text(total > 0 ? "· Lecture des mots-clés et des personnes… \(done) sur \(total)" : "· Lecture des mots-clés et des personnes…")
-                    }
-                    if case let .running(done, total) = model.pickSync {
-                        Text("· \(PickSyncText.progress(done: done, total: total))")
-                            .lineLimit(1)
-                    } else if model.pickAttention.conflicts > 0 {
-                        Text("· \(PickSyncText.conflicts(model.pickAttention.conflicts))")
-                            .lineLimit(1)
-                        Button("Voir") { model.showNextPickConflict() }
-                            .buttonStyle(.borderless)
-                            .font(.system(size: 12.5))
-                    } else if model.pickAttention.writeFailures > 0 {
-                        Text("· \(PickSyncText.failures(model.pickAttention.writeFailures))")
-                            .lineLimit(1)
-                    }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(library.name)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .background(LayoutMarker(name: "header-title", label: library.name))
+                counter
+                    .layoutPriority(1)
+                Spacer(minLength: 4)
+                if model.canSaveCollection {
+                    SmartCollectionHeaderButton(model: model)
+                        .layoutPriority(1)
                 }
             }
-            .font(.system(size: 12.5))
-            .foregroundStyle(Theme.textSecondary)
+            if hasStatusLine { statusLine }
             if let refresh = KeywordRefreshText.progress(
                 model.activeRun, discovery: model.discovery, indexing: model.keywordIndexing
             ) {
@@ -376,12 +363,88 @@ private struct LibraryContent: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(refresh)
             }
+            FilterSearchRow(model: model)
+            if !model.filters.isEmpty {
+                FilterChips(model: model)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
         .background(LayoutMarker(name: "library-header"))
         .accessibilityIdentifier("library-header")
+        .anchorPreference(key: FilterPanelAnchorKey.self, value: .bounds) { FilterPanelAnchors(header: $0) }
+    }
+
+    /// Le compteur. Pendant une actualisation, la grille et son compte restent : sa progression a sa propre ligne.
+    @ViewBuilder private var counter: some View {
+        if case let .running(found) = model.discovery, model.activeRun != .refresh {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.7)
+                    .frame(width: 14, height: 14)
+                Text("Recherche des photos… \(Format.photoCount(max(found, model.photos.count))) trouvées")
+                    .lineLimit(1)
+            }
+            .font(.system(size: 12.5))
+            .foregroundStyle(Theme.textSecondary)
+        } else {
+            // Filtres actifs : « 42 photos sur 3 336 ».
+            Text(model.filters.isEmpty
+                 ? Format.photoCount(model.photos.count)
+                 : FilterBarText.count(shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .background(LayoutMarker(name: "header-counter"))
+        }
+    }
+
+    private var discoveryRunning: Bool {
+        if case .running = model.discovery, model.activeRun != .refresh { return true }
+        return false
+    }
+
+    /// Mentions d'état actuelles : bibliothèque indisponible, lecture des mots-clés, synchronisation des choix.
+    private var hasStatusLine: Bool {
+        if discoveryRunning { return false }
+        if library.state != .online && !model.photos.isEmpty { return true }
+        if case .running = model.keywordIndexing, model.activeRun != .refresh { return true }
+        if case .running = model.pickSync { return true }
+        return model.pickAttention.conflicts > 0 || model.pickAttention.writeFailures > 0
+    }
+
+    private var statusLine: some View {
+        FlowLayout(spacing: 8, rowSpacing: 4) {
+            if library.state != .online && !model.photos.isEmpty {
+                Text("Indisponibles").lineLimit(1)
+            }
+            if case let .running(done, total) = model.keywordIndexing, model.activeRun != .refresh {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                        .frame(width: 14, height: 14)
+                    Text(total > 0 ? "Lecture des mots-clés et des personnes… \(done) sur \(total)" : "Lecture des mots-clés et des personnes…")
+                        .lineLimit(1)
+                }
+            }
+            if case let .running(done, total) = model.pickSync {
+                Text(PickSyncText.progress(done: done, total: total)).lineLimit(1)
+            } else if model.pickAttention.conflicts > 0 {
+                HStack(spacing: 6) {
+                    Text(PickSyncText.conflicts(model.pickAttention.conflicts)).lineLimit(1)
+                    Button("Voir") { model.showNextPickConflict() }
+                        .buttonStyle(.borderless)
+                        .font(.system(size: 12.5))
+                }
+            } else if model.pickAttention.writeFailures > 0 {
+                Text(PickSyncText.failures(model.pickAttention.writeFailures)).lineLimit(1)
+            }
+        }
+        .font(.system(size: 12.5))
+        .foregroundStyle(Theme.textSecondary)
     }
 
     private var banner: some View {

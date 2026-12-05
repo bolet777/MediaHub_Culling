@@ -4,8 +4,10 @@ import SwiftUI
 import XCTest
 
 /// Fenêtre minimale : le choix actif se lit, et « Retirer le filtre » reste dans la fenêtre.
-/// Slice 024 : le bouton « Étoiles » de la barre écrit un critère de la barre (`filters.stars`) et non la vue ;
+/// Slice 024 : le critère « Étoiles » écrit un critère de la barre (`filters.stars`) et non la vue ;
 /// la vue « Note » (entrée héritée, `applyNoteFilter`) garde sa propre barre et son retrait.
+/// Slice 026 (règle changée) : ce critère se choisit dans la section « Étoiles » du panneau, plus dans un bouton de
+/// l'en-tête ; l'en-tête fermé ne porte que « Filtres » et sa pastille (voir `verification.md`).
 @MainActor
 final class StarLayoutTests: XCTestCase {
     func testTheStarButtonAndTheClearControlFitTheMinimumWindow() async throws {
@@ -25,8 +27,8 @@ final class StarLayoutTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
 
-        let closed = try XCTUnwrap(marker("star-filter-button", in: view))
-        XCTAssertEqual(closed.accessibilityLabel(), "Étoiles")
+        XCTAssertNil(marker("star-filter-button", in: view), "plus de bouton Étoiles dans l'en-tête")
+        XCTAssertEqual(try XCTUnwrap(marker("filters-button", in: view)).accessibilityLabel(), "Filtres")
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "la grille manque avant le filtre")
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
@@ -39,8 +41,9 @@ final class StarLayoutTests: XCTestCase {
 
         XCTAssertFalse(host.model.isKeywordListOpen)
         XCTAssertEqual(host.model.activeNoteFilter, .unrated)
-        // Règle changée (slice 024) : le bouton ne reflète plus la vue, seulement les critères de la barre.
-        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
+        // Règle changée (slice 024) : la vue « Note » n'est pas un critère de la barre : aucune pastille, aucun badge.
+        XCTAssertNil(marker("filters-badge", in: view))
+        XCTAssertNil(marker("filter-chip", in: view))
         assertClearStaysInside(view)
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "le filtre Sans note retire la grille")
         XCTAssertEqual(view.fittingSize, before)
@@ -56,23 +59,30 @@ final class StarLayoutTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertNil(host.model.activeNoteFilter)
-        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "retirer le filtre ne rend pas la grille")
 
         // Le critère de la barre : le bouton se lit, la fenêtre ne bouge pas, rien ne sort.
         host.model.setStarFilter(.atLeast(5))
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
-        let active = try XCTUnwrap(marker("star-filter-button", in: view))
-        XCTAssertEqual(active.accessibilityLabel(), "Au moins 5 étoiles")
-        XCTAssertEqual(active.accessibilityValue() as? String, "actif")
+        let chip = try XCTUnwrap(marker("filter-chip", in: view), "le critère de la barre est une pastille")
+        XCTAssertEqual(chip.accessibilityLabel(), "Au moins 5 étoiles")
+        XCTAssertEqual(marker("filters-button", in: view)?.accessibilityValue() as? String, "1 filtre appliqué")
         XCTAssertNil(host.model.activeNoteFilter, "un critère de la barre n'est pas une vue")
+        // Le panneau montre la section « Étoiles » active, qui se lit sans la couleur.
+        host.model.openFilterPanel()
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        let section = try XCTUnwrap(marker("filter-section-stars", in: view))
+        XCTAssertEqual(section.accessibilityLabel(), "Étoiles")
+        XCTAssertEqual(section.accessibilityValue() as? String, "actif")
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
+        host.model.abandonFilterDraft()
         host.model.clearAllFilters()
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertEqual(marker("star-filter-button", in: view)?.accessibilityLabel(), "Étoiles")
+        XCTAssertNil(marker("filter-chip", in: view))
         window.orderOut(nil)
     }
 
