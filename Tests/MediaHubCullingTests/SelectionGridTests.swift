@@ -191,7 +191,9 @@ final class SelectionGridTests: XCTestCase {
         XCTAssertEqual(grid.selectedID, list[4].id)
     }
 
-    func testThereIsNoDrag() {
+    func testTheCollectionViewDoesNotPublishItsOwnDragWriter() {
+        // Le glissement vers une collection est une session à part. L'écrivain de la collection
+        // reste vide : un clic ne lance pas un second glissement de vignettes.
         show()
         XCTAssertNil(grid.collectionView(grid.collectionView, pasteboardWriterForItemAt: IndexPath(item: 0, section: 0)))
     }

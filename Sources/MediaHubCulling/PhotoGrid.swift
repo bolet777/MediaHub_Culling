@@ -38,6 +38,8 @@ struct PhotoGrid: NSViewRepresentable {
     var onSelectionGesture: (SelectionGesture) -> SelectionState = { _ in .empty }
     var onSelectAll: () -> SelectionState = { .empty }
     var onReduceSelection: () -> SelectionState = { .empty }
+    var onPhotoDragBegan: (PhotoDrag.Payload) -> Void = { _ in }
+    var onPhotoDragFinished: () -> Void = {}
     var undoManager: UndoManager? = nil
     /// Photos actuellement à l'écran, pour lire d'abord leur décision de fichier.
     var onVisiblePhotos: ([Int64]) -> Void = { _ in }
@@ -62,6 +64,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onSelectionGesture = onSelectionGesture
         nsView.onSelectAll = onSelectAll
         nsView.onReduceSelection = onReduceSelection
+        nsView.onPhotoDragBegan = onPhotoDragBegan
+        nsView.onPhotoDragFinished = onPhotoDragFinished
         nsView.onVisiblePhotos = onVisiblePhotos
         nsView.collectionView.groupUndoManager = undoManager
         nsView.apply(
@@ -140,6 +144,9 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     var onCompare: (() -> Void)?
     var onCancelMark: (() -> Bool)?
     var onSelectionGesture: ((SelectionGesture) -> Void)?
+    var makeDragOffer: ((Int64) -> PhotoDrag.Payload?)?
+    var onPhotoDragBegan: ((PhotoDrag.Payload) -> Void)?
+    var onPhotoDragFinished: (() -> Void)?
     var onSelectAll: (() -> Void)?
     var onReduceSelection: (() -> Void)?
     var usesModelSelection = false
@@ -299,8 +306,12 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
         let point = convert(event.locationInWindow, from: nil)
         let command = event.modifierFlags.contains(.command)
         let shift = event.modifierFlags.contains(.shift)
-        if let path = indexPathForItem(at: point), photoIDAt(path) != nil {
-            let id = photoIDAt(path)!
+        if let path = indexPathForItem(at: point), let id = photoIDAt(path) {
+            // ⌘ et ⇧ restent des gestes de sélection : ils ne démarrent pas un glissement.
+            // Un clic sans déplacement non plus : la sélection change comme avant.
+            if event.clickCount == 1, !command, !shift, trackPhotoDrag(from: event, photoID: id) {
+                return
+            }
             let gesture: SelectionGesture
             if command, shift { gesture = .commandShift(id) }
             else if command { gesture = .command(id) }
@@ -312,6 +323,74 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
             }
         } else {
             onSelectionGesture?(.emptyArea(commandOrShiftHeld: command || shift))
+        }
+    }
+
+    /// `true` si un glissement a commencé. Le clic simple n'est alors pas rejoué :
+    /// la sélection a déjà été ajustée par l'offre de glissement.
+    private func trackPhotoDrag(from event: NSEvent, photoID: Int64) -> Bool {
+        guard let window, shouldTrackDrag(in: window) else { return false }
+        let origin = event.locationInWindow
+        let mask: NSEvent.EventTypeMask = [.leftMouseDragged, .leftMouseUp]
+        // Bouton réellement enfoncé : on attend le mouvement. Sinon (essai qui a déjà posté
+        // le glissement) on ne bloque pas au-delà d'un court délai.
+        let until: Date = NSEvent.pressedMouseButtons != 0
+            ? .distantFuture
+            : Date().addingTimeInterval(0.2)
+        while let next = window.nextEvent(matching: mask, until: until, inMode: .eventTracking, dequeue: true)
+            ?? window.nextEvent(matching: mask, until: until, inMode: .default, dequeue: true) {
+            switch next.type {
+            case .leftMouseUp:
+                return false
+            case .leftMouseDragged:
+                let dx = next.locationInWindow.x - origin.x
+                let dy = next.locationInWindow.y - origin.y
+                if hypot(dx, dy) >= PhotoDrag.movementThreshold {
+                    return startPhotoDrag(photoID: photoID, event: event, window: window)
+                }
+            default:
+                break
+            }
+        }
+        return false
+    }
+
+    private func shouldTrackDrag(in window: NSWindow) -> Bool {
+        if NSEvent.pressedMouseButtons != 0 { return true }
+        let dragged: NSEvent.EventTypeMask = [.leftMouseDragged]
+        if window.nextEvent(matching: dragged, until: Date(), inMode: .eventTracking, dequeue: false) != nil {
+            return true
+        }
+        return window.nextEvent(matching: dragged, until: Date(), inMode: .default, dequeue: false) != nil
+    }
+
+    private func startPhotoDrag(photoID: Int64, event: NSEvent, window: NSWindow) -> Bool {
+        guard let payload = makeDragOffer?(photoID) else { return false }
+        onPhotoDragBegan?(payload)
+        guard NSEvent.pressedMouseButtons != 0 else {
+            // Essai sans bouton physique : la session AppKit ne démarre pas. On retire les événements
+            // déjà postés pour qu'ils ne deviennent pas un second clic.
+            drainQueuedMouse(in: window)
+            return true
+        }
+        let image = PhotoDragImage.make(count: payload.count)
+        let writer = PhotoDragWriter(count: payload.count)
+        let item = NSDraggingItem(pasteboardWriter: writer)
+        var origin = convert(event.locationInWindow, from: nil)
+        origin.x -= image.size.width / 2
+        origin.y -= image.size.height / 2
+        item.setDraggingFrame(NSRect(origin: origin, size: image.size), contents: image)
+        let session = beginDraggingSession(with: [item], event: event, source: self)
+        session.draggingFormation = .none
+        return true
+    }
+
+    private func drainQueuedMouse(in window: NSWindow) {
+        let mask: NSEvent.EventTypeMask = [.leftMouseUp, .leftMouseDragged]
+        while true {
+            let next = window.nextEvent(matching: mask, until: Date(), inMode: .eventTracking, dequeue: true)
+                ?? window.nextEvent(matching: mask, until: Date(), inMode: .default, dequeue: true)
+            if next == nil { return }
         }
     }
 
@@ -359,6 +438,22 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     }
 }
 
+extension GridCollectionView {
+    override func draggingSession(
+        _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
+        // Ajout d'appartenances, seulement dans cette application. Aucun fichier ne sort.
+        context == .withinApplication ? .copy : []
+    }
+
+    override func draggingSession(
+        _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+    ) {
+        // L'écriture, s'il y en a une, a déjà eu lieu au dépôt. Ici on retire seulement l'état de glissement.
+        onPhotoDragFinished?()
+    }
+}
+
 @MainActor
 final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
     let collectionView = GridCollectionView()
@@ -386,6 +481,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     }
     var onSelectAll: (() -> SelectionState)?
     var onReduceSelection: (() -> SelectionState)?
+    var onPhotoDragBegan: ((PhotoDrag.Payload) -> Void)?
+    var onPhotoDragFinished: (() -> Void)?
     var onVisiblePhotos: (([Int64]) -> Void)?
     private var appliedState = SelectionState.empty
     private var primaryID: Int64?
@@ -442,6 +539,9 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             guard let self, let state = self.onSelectionGesture?(gesture) else { return }
             self.reflect(state, reveal: false)
         }
+        collectionView.makeDragOffer = { [weak self] id in self?.makeDragOffer(for: id) }
+        collectionView.onPhotoDragBegan = { [weak self] payload in self?.onPhotoDragBegan?(payload) }
+        collectionView.onPhotoDragFinished = { [weak self] in self?.onPhotoDragFinished?() }
         documentView = collectionView
         hasVerticalScroller = true
         drawsBackground = false
@@ -598,6 +698,21 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     }
 
     // MARK: Sélection
+
+    /// Photos emportées si l'on glisse celle d'identifiant `photoID`. Une photo non sélectionnée
+    /// devient la seule sélection. Une photo déjà sélectionnée laisse la sélection en place.
+    func makeDragOffer(for photoID: Int64) -> PhotoDrag.Payload? {
+        guard let libraryID else { return nil }
+        let displayed = photos.map(\.id)
+        guard let payload = PhotoDrag.payload(
+            dragging: photoID, libraryID: libraryID, selection: appliedState, displayed: displayed
+        ) else { return nil }
+        let next = PhotoDrag.selectionAfterStart(dragging: photoID, selection: appliedState, displayed: displayed)
+        if next != appliedState, let state = onSelectionGesture?(.click(photoID)) {
+            reflect(state, reveal: false)
+        }
+        return payload
+    }
 
     var selectedID: Int64? {
         if collectionView.usesModelSelection { return primaryID }

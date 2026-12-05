@@ -51,6 +51,19 @@ final class SelectionTestHost {
         opened = true
     }
 
+    /// Ferme le modèle et en ouvre un autre sur le même catalogue temporaire.
+    func reopen() async {
+        model.shutDown()
+        model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil }
+        )
+        await model.start()?.value
+    }
+
     func close() {
         if opened { model.shutDown() }
         library.remove()

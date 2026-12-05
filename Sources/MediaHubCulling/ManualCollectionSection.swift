@@ -118,6 +118,7 @@ struct ManualCollectionSection: View {
                     ManualCollectionRowView(
                         summary: summary,
                         isActive: summary.id == model.activeCollectionID && model.memberPhotoIDs != nil,
+                        dropChrome: model.photoDropChrome(manualID: summary.id),
                         select: { model.selectManualCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }
@@ -131,6 +132,7 @@ struct ManualCollectionSection: View {
 struct ManualCollectionRowView: View {
     let summary: ManualCollectionSummary
     let isActive: Bool
+    var dropChrome: PhotoDropChrome = .none
     let select: () -> Void
     let rename: () -> Void
     let delete: () -> Void
@@ -155,8 +157,13 @@ struct ManualCollectionRowView: View {
             SidebarCount(text: ManualCollectionText.count(summary))
         }
         .sidebarRowSurface(selected: isActive)
+        .photoDropChrome(dropChrome)
         .background(LayoutMarker(
             name: "sidebar-manual-row", label: summary.collection.name, value: isActive ? "selected" : ""
+        ))
+        .background(LayoutMarker(
+            name: "sidebar-drop-state", label: summary.collection.name,
+            value: dropChrome == .accept ? "accept" : (dropChrome == .refuse ? "refuse" : "")
         ))
     }
 

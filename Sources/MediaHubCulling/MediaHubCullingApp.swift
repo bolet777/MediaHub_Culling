@@ -349,6 +349,12 @@ final class AppModel: ObservableObject {
     }()
     /// Message non modal de la dernière action groupée.
     @Published private(set) var groupResult: GroupResult?
+    /// Nombre de photos du glissement en cours. `nil` : aucun glissement. La barre s'en sert pour laisser passer les clics.
+    @Published private(set) var photoDragCount: Int?
+    /// Collection sous le pointeur pendant le glissement.
+    @Published private(set) var photoDropCue: PhotoDropCue?
+    /// Photos figées au départ du glissement. L'annulation ne les écrit pas.
+    private var draggedPhotos: PhotoDrag.Payload?
     /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
     var beforeGroupWrite: (() -> Void)?
     private var pendingGroupUndo: PendingGroupUndo?
@@ -1531,6 +1537,7 @@ final class AppModel: ObservableObject {
         collectionDraft = nil
         pendingCollectionDeletion = nil
         pendingMissingForgetID = nil
+        finishPhotoDrag()
     }
 
     /// La collection **intelligente** sélectionnée, telle que la barre latérale la montre.
@@ -3348,6 +3355,132 @@ final class AppModel: ObservableObject {
         } catch {
             decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count)
         }
+    }
+
+    // MARK: - Glisser vers une collection
+
+    func photoDropChrome(manualID: Int64) -> PhotoDropChrome {
+        if case let .accept(id) = photoDropCue, id == manualID { return .accept }
+        return .none
+    }
+
+    func photoDropChrome(smartID: Int64) -> PhotoDropChrome {
+        if case let .refuseSmart(id) = photoDropCue, id == smartID { return .refuse }
+        return .none
+    }
+
+    func manualCollectionID(named name: String) -> Int64? {
+        manualCollections.first { $0.collection.name == name }?.id
+    }
+
+    func smartCollectionID(named name: String) -> Int64? {
+        collections.first { $0.collection.name == name }?.id
+    }
+
+    /// Fige les photos transportées. N'écrit rien.
+    func beginPhotoDrag(_ payload: PhotoDrag.Payload) {
+        guard !payload.photoIDs.isEmpty else { return }
+        draggedPhotos = payload
+        photoDragCount = payload.photoIDs.count
+        photoDropCue = nil
+    }
+
+    /// Fin du glissement sans dépôt, ou après le dépôt. N'écrit rien.
+    func finishPhotoDrag() {
+        guard draggedPhotos != nil || photoDragCount != nil || photoDropCue != nil else { return }
+        draggedPhotos = nil
+        photoDragCount = nil
+        photoDropCue = nil
+    }
+
+    func clearPhotoDropTarget() {
+        guard photoDropCue != nil else { return }
+        photoDropCue = nil
+    }
+
+    /// Surbrillance selon la ligne sous le pointeur. Une collection d'une autre bibliothèque est refusée.
+    func setPhotoDropTarget(_ target: PhotoDropTarget) {
+        guard let payload = draggedPhotos else {
+            photoDropCue = nil
+            return
+        }
+        switch target {
+        case let .manual(id):
+            if manualCollections.contains(where: {
+                $0.id == id && $0.collection.libraryID == payload.libraryID && payload.libraryID == selectedLibraryID
+            }) {
+                photoDropCue = .accept(id)
+            } else {
+                photoDropCue = .refuseIncompatible
+            }
+        case let .smart(id):
+            photoDropCue = .refuseSmart(id)
+        case .none:
+            photoDropCue = .refuseIncompatible
+        }
+    }
+
+    /// Dépose les photos figées dans une collection manuelle de la même bibliothèque.
+    /// Ajout : les appartenances précédentes restent. Un échec n'écrit rien et n'est pas annoncé comme une réussite.
+    @discardableResult
+    func dropDraggedPhotos(on collectionID: Int64) -> Bool {
+        guard let payload = draggedPhotos, let catalog else { return false }
+        guard payload.libraryID == selectedLibraryID,
+              let summary = manualCollections.first(where: { $0.id == collectionID }),
+              summary.collection.kind == .manual,
+              summary.collection.libraryID == payload.libraryID
+        else {
+            groupResult = GroupResult(text: PhotoDragText.incompatibleRefusal, undoAvailable: false)
+            finishPhotoDrag()
+            return false
+        }
+        let name = summary.collection.name
+        let ids = payload.photoIDs
+        defer {
+            finishPhotoDrag()
+            requestGridFocus()
+        }
+        beforeGroupWrite?()
+        do {
+            let result = try catalog.addPhotos(ids, toCollection: collectionID)
+            refreshCollectionsNow()
+            refreshMembershipNow()
+            if memberPhotoIDs != nil, activeCollectionID == collectionID { refreshMemberScopeNow() }
+            groupResult = GroupResult(
+                text: GroupActionText.addResult(
+                    name: name, total: ids.count, added: result.added.count,
+                    already: result.alreadyMember.count, missing: result.missing.count
+                ),
+                undoAvailable: false
+            )
+            return true
+        } catch let error as CollectionError {
+            refreshCollectionsNow()
+            groupResult = GroupResult(
+                text: GroupActionText.addError(cause: CollectionText.message(for: error)),
+                undoAvailable: false
+            )
+            return false
+        } catch {
+            refreshCollectionsNow()
+            groupResult = GroupResult(
+                text: GroupActionText.addError(cause: error.localizedDescription),
+                undoAvailable: false
+            )
+            return false
+        }
+    }
+
+    /// Dépôt refusé (collection intelligente ou zone incompatible). Aucune appartenance n'est écrite.
+    func refusePhotoDrop(_ target: PhotoDropTarget) {
+        guard draggedPhotos != nil else { return }
+        let text: String
+        switch target {
+        case .smart: text = PhotoDragText.smartRefusal
+        case .manual, .none: text = PhotoDragText.incompatibleRefusal
+        }
+        groupResult = GroupResult(text: text, undoAvailable: false)
+        finishPhotoDrag()
     }
 
     /// Ajoute la cible copiée à une collection manuelle. Ni la sélection ni la vue ne changent.

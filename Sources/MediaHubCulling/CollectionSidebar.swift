@@ -107,6 +107,7 @@ struct CollectionSection: View {
                         summary: summary,
                         isActive: summary.id == model.activeCollectionID,
                         provisional: model.areCollectionCountsProvisional,
+                        dropChrome: model.photoDropChrome(smartID: summary.id),
                         select: { model.selectCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }
@@ -121,6 +122,7 @@ struct CollectionRowView: View {
     let summary: CollectionSummary
     let isActive: Bool
     let provisional: Bool
+    var dropChrome: PhotoDropChrome = .none
     let select: () -> Void
     let rename: () -> Void
     let delete: () -> Void
@@ -142,8 +144,13 @@ struct CollectionRowView: View {
             }
         }
         .sidebarRowSurface(selected: isActive)
+        .photoDropChrome(dropChrome)
         .background(LayoutMarker(
             name: "sidebar-smart-row", label: summary.collection.name, value: isActive ? "selected" : ""
+        ))
+        .background(LayoutMarker(
+            name: "sidebar-drop-state", label: summary.collection.name,
+            value: dropChrome == .refuse ? "refuse" : ""
         ))
     }
 

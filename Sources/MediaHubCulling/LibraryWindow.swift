@@ -189,6 +189,25 @@ private struct SidebarView: View {
                 }
                 .padding(.horizontal, 10)
             }
+            .overlay {
+                SidebarDragSurface(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .overlay(alignment: .bottom) {
+                if model.photoDropCue == .refuseIncompatible {
+                    Text(PhotoDragText.incompatibleBanner)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Theme.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.peach, lineWidth: 1))
+                        .padding(.bottom, 8)
+                        .accessibilityLabel(PhotoDragText.incompatibleRefusal)
+                        .background(LayoutMarker(name: "sidebar-drop-banner", label: PhotoDragText.incompatibleBanner))
+                        .allowsHitTesting(false)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
@@ -620,6 +639,8 @@ struct PhotoArea: View {
                     model.reduceSelectionToPrimary()
                     return model.selection
                 },
+                onPhotoDragBegan: { model.beginPhotoDrag($0) },
+                onPhotoDragFinished: { model.finishPhotoDrag() },
                 undoManager: model.undoManager,
                 onVisiblePhotos: { model.noteVisiblePhotos($0) }
             )
