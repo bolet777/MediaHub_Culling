@@ -27,7 +27,7 @@ struct PhotoGrid: NSViewRepresentable {
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
     let onDecision: (DecisionAction) -> Void
-    /// Chiffre produit `0` à `5`. La cible (une photo ou le groupe) est décidée par le modèle.
+    /// `nil` éteint la note. La cible (une photo ou le groupe) est décidée par le modèle.
     var onRate: (PhotoRating?) -> Void = { _ in }
     /// Espace ou double-clic sur une vignette : ouvrir la vue agrandie (slice 009).
     var onOpenViewer: () -> Void = {}
@@ -143,6 +143,8 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     var onMove: ((GridMove) -> Void)?
     var onDecision: ((DecisionAction) -> Void)?
     var onRate: ((PhotoRating?) -> Void)?
+    /// Clic sur une étoile de vignette : l'identifiant est celui de la cellule, le rang va de 1 à 5.
+    var onThumbnailStar: ((Int64, Int) -> Void)?
     /// Espace ou double-clic sur une vignette, **sous la garde des décisions** (slice 009).
     var onOpenViewer: (() -> Void)?
     /// Slice 010 : `C` et Échap (avec une marque), sous la même garde que les décisions. Tab n'est **jamais** pris
@@ -302,6 +304,15 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     /// Double-clic : le premier clic a déjà sélectionné la vignette (et le clic donne le focus à la grille, donc
     /// « premier répondeur » vaut vrai). Même garde que les décisions pour le reste.
     override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if event.clickCount == 1,
+           let path = indexPathForItem(at: point),
+           let id = photoIDAt(path),
+           let item = item(at: path) as? PhotoItem,
+           let rank = item.starRank(at: convert(point, to: item.view)) {
+            onThumbnailStar?(id, rank)
+            return
+        }
         guard usesModelSelection else {
             super.mouseDown(with: event)
             guard event.clickCount == 2 else { return }
@@ -309,7 +320,6 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
             return
         }
         window?.makeFirstResponder(self)
-        let point = convert(event.locationInWindow, from: nil)
         let command = event.modifierFlags.contains(.command)
         let shift = event.modifierFlags.contains(.shift)
         if let path = indexPathForItem(at: point), let id = photoIDAt(path) {
@@ -528,6 +538,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.onMove = { [weak self] in self?.moveSelection($0) }
         collectionView.onDecision = { [weak self] in self?.onDecision?($0) }
         collectionView.onRate = { [weak self] in self?.onRate?($0) }
+        collectionView.onThumbnailStar = { [weak self] id, rank in self?.applyStarClick(photoID: id, rank: rank) }
         collectionView.currentSelection = { [weak self] in self?.appliedState ?? .empty }
         collectionView.photoIDAt = { [weak self] path in
             guard let self, path.item < self.photos.count else { return nil }
@@ -828,6 +839,45 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         publishSelection()
     }
 
+    /// Une étoile de la cellule. La photo cliquée hors sélection devient la sélection, puis
+    /// `onRate` note cette sélection : une photo, ou tout le groupe s'il y en a plusieurs.
+    /// Recliquer l'étoile 1 n'éteint la note que si la cible affiche déjà 1.
+    private func applyStarClick(photoID: Int64, rank: Int) {
+        if !selectionContains(photoID) {
+            if collectionView.usesModelSelection {
+                collectionView.onSelectionGesture?(.click(photoID))
+            } else if let index = photos.firstIndex(where: { $0.id == photoID }) {
+                let path = IndexPath(item: index, section: 0)
+                collectionView.selectionIndexPaths = [path]
+                publishSelection()
+            }
+        }
+        onRate?(ThumbnailStarClick.value(clicked: rank, current: sharedStarNote()))
+    }
+
+    private func selectionContains(_ photoID: Int64) -> Bool {
+        if collectionView.usesModelSelection { return appliedState.ids.contains(photoID) }
+        return collectionView.selectionIndexPaths.contains { path in
+            path.item < photos.count && photos[path.item].id == photoID
+        }
+    }
+
+    /// Note commune des photos sélectionnées encore affichées. Nil si elles ne portent pas toutes la même.
+    private func sharedStarNote() -> Int? {
+        let ids: [Int64]
+        if collectionView.usesModelSelection {
+            ids = SelectionRules.target(appliedState, displayed: photos.map(\.id))
+        } else {
+            ids = collectionView.selectionIndexPaths.map(\.item).sorted().compactMap { item in
+                item < photos.count ? photos[item].id : nil
+            }
+        }
+        guard let first = ids.first else { return nil }
+        let key = noteKeys[first] ?? 0
+        guard (0 ... 5).contains(key), ids.allSatisfy({ (noteKeys[$0] ?? 0) == key }) else { return nil }
+        return key
+    }
+
     /// Synchrone : le modèle reflète toujours la sélection la plus récente.
     /// Une publication différée laissait une mise à jour de vue ancienne
     /// annuler une flèche pressée entre-temps.
@@ -853,6 +903,9 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             decision: decisions[photo.id], noteKey: noteKeys[photo.id] ?? 0,
             role: selectionRole(for: photo.id), grouped: appliedState.count >= 2
         )
+        cell.onStarClick = { [weak self] rank in
+            self?.applyStarClick(photoID: photo.id, rank: rank)
+        }
         return cell
     }
 
@@ -935,11 +988,25 @@ final class PhotoItem: NSCollectionViewItem {
     /// Pastille actuellement montrée par la cellule, ou `nil` si elle n'en montre pas.
     var decisionIndicator: DecisionIndicator? { mark.indicator }
     var noteBand: NoteBand { band.shown }
+    var onStarClick: ((Int) -> Void)? {
+        get { band.onStar }
+        set { band.onStar = newValue }
+    }
     var fileNameText: String { caption.stringValue }
     /// Cadre de l'image dans la cellule. Le nom puis la bande sont en dessous, sans intersection.
     var imageFrame: NSRect { tile.frame }
     var fileNameFrame: NSRect { caption.frame }
     var noteFrame: NSRect { band.frame }
+
+    /// Rang 1 à 5 si `point` (coordonnées de la cellule) tombe sur une étoile affichée.
+    func starRank(at point: NSPoint) -> Int? {
+        band.starRank(at: band.convert(point, from: view))
+    }
+
+    func starFrameInCell(rank: Int) -> NSRect? {
+        guard let frame = band.starFrame(rank: rank) else { return nil }
+        return view.convert(frame, from: band)
+    }
 
     func decisionBadgeFrameInCell() -> NSRect? {
         mark.isHidden ? nil : mark.frame
@@ -1036,6 +1103,7 @@ final class PhotoItem: NSCollectionViewItem {
         request = nil
         tile.setImage(nil)
         caption.stringValue = ""
+        onStarClick = nil
         band.show(.stars(0))
         mark.setDecision(nil)
         view.alphaValue = 1
@@ -1197,10 +1265,19 @@ final class DecisionMarkView: NSImageView {
     }
 }
 
+/// Clic sur une étoile de vignette. Recliquer 1 alors que la cible est déjà à 1 éteint la note.
+enum ThumbnailStarClick {
+    static func value(clicked rank: Int, current: Int?) -> PhotoRating? {
+        if rank == 1, current == 1 { return nil }
+        return PhotoRating(rank)
+    }
+}
+
 /// Cinq étoiles, ou le texte « À vérifier », alignés sur le bord gauche de la photo.
-/// Les clics traversent : la cellule sélectionne.
+/// Un clic sur une étoile note. Le reste de la bande laisse passer le clic : la cellule sélectionne.
 final class NoteBandView: NSView {
     private(set) var shown = NoteBand.stars(0)
+    var onStar: ((Int) -> Void)?
     private let stars = (0..<5).map { _ in NSImageView() }
     private let review = NSTextField(labelWithString: "À vérifier")
 
@@ -1226,14 +1303,39 @@ final class NoteBandView: NSView {
         show(.stars(0))
     }
 
+    private static let starSide: CGFloat = 12
+    private static let starGap: CGFloat = 3
+
     required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        starRank(at: convert(point, from: superview)) == nil ? nil : self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard event.clickCount == 1 else { return }
+        guard let rank = starRank(at: convert(event.locationInWindow, from: nil)) else { return }
+        onStar?(rank)
+    }
+
+    /// Rang 1 à 5, ou rien si le point n'est pas sur une étoile affichée.
+    func starRank(at point: NSPoint) -> Int? {
+        guard case .stars = shown, bounds.contains(point) else { return nil }
+        let pitch = Self.starSide + Self.starGap
+        let width = 5 * Self.starSide + 4 * Self.starGap
+        guard point.x >= 0, point.x < width else { return nil }
+        return min(4, Int(point.x / pitch)) + 1
+    }
+
+    func starFrame(rank: Int) -> NSRect? {
+        guard (1 ... 5).contains(rank), case .stars = shown else { return nil }
+        return stars[rank - 1].frame
+    }
 
     override func layout() {
         super.layout()
-        let side: CGFloat = 12
-        let gap: CGFloat = 3
+        let side = Self.starSide
+        let gap = Self.starGap
         var x: CGFloat = 0
         let y = (bounds.height - side) / 2
         for view in stars {

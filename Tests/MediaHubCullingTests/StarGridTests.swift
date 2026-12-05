@@ -5,6 +5,18 @@ import CullingTestSupport
 @testable import MediaHubCulling
 import XCTest
 
+/// Recliquer l'étoile 1 éteint la note. Un autre rang pose cette note, même s'il est déjà affiché.
+final class ThumbnailStarClickTests: XCTestCase {
+    func testRepeatedOneClearsAndAnyOtherRankSets() {
+        XCTAssertNil(ThumbnailStarClick.value(clicked: 1, current: 1))
+        XCTAssertEqual(ThumbnailStarClick.value(clicked: 1, current: 0), PhotoRating(1))
+        XCTAssertEqual(ThumbnailStarClick.value(clicked: 1, current: 3), PhotoRating(1))
+        XCTAssertEqual(ThumbnailStarClick.value(clicked: 1, current: nil), PhotoRating(1))
+        XCTAssertEqual(ThumbnailStarClick.value(clicked: 3, current: 3), PhotoRating(3))
+        XCTAssertEqual(ThumbnailStarClick.value(clicked: 5, current: 1), PhotoRating(5))
+    }
+}
+
 /// La bande peint une clé déjà calculée. Elle ne relit rien et ne recharge pas les autres vignettes.
 @MainActor
 final class StarGridTests: XCTestCase {
@@ -202,6 +214,64 @@ final class StarGridTests: XCTestCase {
         XCTAssertNil(cell(3)?.decisionBadgeFrameInCell())
     }
 
+    func testClickingAStarRatesTheSelectionAndClearsOnlyARepeatedOne() async throws {
+        var received: [PhotoRating?] = []
+        grid.onRate = { received.append($0) }
+        var state = SelectionState.empty
+        let ids = model.photos.map(\.id)
+        grid.onSelectionGesture = { gesture in
+            state = SelectionRules.apply(gesture, to: state, displayed: ids)
+            return state
+        }
+        var keys = Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) })
+        keys[ids[0]] = 4
+        keys[ids[1]] = 1
+        keys[ids[2]] = 3
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+
+        clickStar(0, rank: 2)
+        XCTAssertEqual(received, [PhotoRating(2)])
+        XCTAssertEqual(state, .single(ids[0]))
+
+        keys[ids[0]] = 1
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        clickStar(0, rank: 1)
+        XCTAssertNil(received.last!)
+
+        keys[ids[0]] = 3
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        clickStar(0, rank: 3)
+        XCTAssertEqual(received.last!, PhotoRating(3))
+
+        keys[ids[0]] = 1
+        keys[ids[1]] = 1
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        grid.collectionView.onSelectionGesture?(.click(ids[0]))
+        grid.collectionView.onSelectionGesture?(.command(ids[1]))
+        clickStar(0, rank: 1)
+        XCTAssertNil(received.last!)
+        XCTAssertEqual(state.ids, Set([ids[0], ids[1]]))
+
+        keys[ids[0]] = 1
+        keys[ids[1]] = 4
+        render(keys: keys)
+        grid.layoutSubtreeIfNeeded()
+        grid.collectionView.onSelectionGesture?(.click(ids[0]))
+        grid.collectionView.onSelectionGesture?(.command(ids[1]))
+        clickStar(1, rank: 1)
+        XCTAssertEqual(received.last!, PhotoRating(1))
+        XCTAssertEqual(state.ids, Set([ids[0], ids[1]]))
+
+        grid.collectionView.onSelectionGesture?(.click(ids[0]))
+        clickStar(2, rank: 2)
+        XCTAssertEqual(received.last!, PhotoRating(2))
+        XCTAssertEqual(state, .single(ids[2]))
+    }
+
     func testRatingAndReleaseRepaintTheBandWithoutWritingTheFile() async throws {
         let before = try folder.snapshot()
         let id = model.photos[0].id
@@ -234,6 +304,18 @@ final class StarGridTests: XCTestCase {
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
             focusToken: model.gridFocusToken, decisions: model.decisions, noteKeys: keys
         )
+    }
+
+    private func clickStar(_ index: Int, rank: Int) {
+        let item = cell(index)!
+        let frame = item.starFrameInCell(rank: rank)!
+        let point = item.view.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+        let event = NSEvent.mouseEvent(
+            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 1,
+            windowNumber: window.windowNumber, context: nil, eventNumber: index + rank,
+            clickCount: 1, pressure: 1
+        )!
+        grid.collectionView.mouseDown(with: event)
     }
 
     private func select(_ index: Int) {
