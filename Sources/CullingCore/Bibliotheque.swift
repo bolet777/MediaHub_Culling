@@ -22,8 +22,12 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
     public var name: String
     /// Signet de sécurité accordé par le choix du dossier. Lecture seule.
     public var bookmark: Data
-    /// Signet d'écriture, créé par un choix distinct. Absent : aucune écriture.
+    /// Signet d'écriture, pris au choix du dossier. Absent : l'accès macOS manque.
     public var writeBookmark: Data?
+    /// Choix d'écrire les notes. `nil` : pas encore répondu. Distinct du signet.
+    public var notesWriteEnabled: Bool?
+    /// Choix d'écrire les décisions. Distinct du choix des notes et du signet.
+    public var decisionsWriteEnabled: Bool?
     public var volumeUUID: String?
     /// Dernier chemin résolu, forme NFC. Identité de la bibliothèque.
     public var lastPath: String
@@ -37,6 +41,8 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         name: String,
         bookmark: Data,
         writeBookmark: Data? = nil,
+        notesWriteEnabled: Bool? = nil,
+        decisionsWriteEnabled: Bool? = nil,
         volumeUUID: String?,
         lastPath: String,
         state: LibraryState,
@@ -47,6 +53,8 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         self.name = name
         self.bookmark = bookmark
         self.writeBookmark = writeBookmark
+        self.notesWriteEnabled = notesWriteEnabled
+        self.decisionsWriteEnabled = decisionsWriteEnabled
         self.volumeUUID = volumeUUID
         self.lastPath = lastPath
         self.state = state

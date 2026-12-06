@@ -81,7 +81,7 @@ struct PickNotice: Equatable {
             )
         case .invalid:
             return PickNotice(
-                text: "La valeur dans l'image n'est pas 0, 1, 2 ou 3. La décision de Culling est conservée.",
+                text: "La valeur digiKam:PickLabel dans l'image n'est pas 0, 1, 2 ou 3. La décision de Culling est conservée.",
                 primary: "Enregistrer dans l'image", secondary: nil
             )
         case .unsupported:

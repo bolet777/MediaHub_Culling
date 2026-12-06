@@ -42,8 +42,9 @@ struct DecisionPanel: View {
                 fileWrite: { model.writeSelectedFileRating() },
                 fileRestoreEnabled: model.canRestoreSelectedFile,
                 fileRestore: { model.restoreSelectedFileRating() },
-                fileGrantVisible: model.needsWriteGrant,
-                fileGrant: { model.grantWriteAccess() },
+                fileGrantVisible: model.needsWriteGrant || model.showsNotesActivation,
+                fileGrantTitle: model.needsWriteGrant ? FileWriteCopy.grantButton : FileWriteCopy.activateButton,
+                fileGrant: { model.needsWriteGrant ? model.grantWriteAccess() : model.activateNotesWriting() },
                 fileNote: fileNoteValue,
                 compactRating: true
             )

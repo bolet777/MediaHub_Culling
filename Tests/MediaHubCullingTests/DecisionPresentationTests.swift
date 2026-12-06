@@ -59,8 +59,57 @@ final class DecisionChoiceStyleTests: XCTestCase {
         XCTAssertNotEqual(DecisionAction.reject.symbol, "trash")
         XCTAssertEqual(DecisionAction.clear.shortcut, "U")
         XCTAssertEqual(DecisionRatingCopy.starCount, 5)
-        XCTAssertTrue(DecisionRatingCopy.help.contains("JPEG pris en charge"))
-        XCTAssertTrue(DecisionRatingCopy.help.contains("n'écrivent pas"))
+        XCTAssertTrue(DecisionRatingCopy.help.contains("JPEG"))
+        XCTAssertTrue(DecisionRatingCopy.help.contains("PNG"))
+        XCTAssertTrue(DecisionRatingCopy.help.contains("TIFF"))
+        XCTAssertTrue(DecisionRatingCopy.help.contains("reste dans Culling"))
+        XCTAssertEqual(FileWriteCopy.grantButton, "Choisir le dossier pour autoriser…")
+        let panel = FileWriteCopy.grantPanel(libraryName: "Librairie_Amateur")
+        XCTAssertFalse(panel.contains("Enregistrer les étoiles dans vos photos ?"))
+        XCTAssertTrue(panel.contains("Librairie_Amateur"))
+        XCTAssertTrue(panel.contains("sans modifier l'image"))
+        XCTAssertTrue(panel.contains("Annuler laisse la note dans Culling"))
+        XCTAssertEqual(FileWriteCopy.notesTitle, "Enregistrer les notes dans les photos ?")
+        XCTAssertEqual(FileWriteCopy.activateButton, "Activer l'écriture")
+        XCTAssertEqual(FileWriteCopy.activateMenu, "Activer l'écriture des notes")
+        XCTAssertEqual(FileWriteCopy.deactivateMenu, "Désactiver l'écriture des notes")
+        let notes = FileWriteCopy.notesPrompt(libraryName: "Librairie_Amateur")
+        XCTAssertTrue(notes.contains("Librairie_Amateur"))
+        XCTAssertTrue(notes.contains("sans modifier les pixels ni les autres métadonnées"))
+        XCTAssertTrue(notes.contains("notes en attente"))
+        let refused = FileWriteCopy.blocked(
+            fileName: "IMG.HEIC", reason: .structure,
+            detail: "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
+        )
+        XCTAssertTrue(refused.contains("n'a pas été écrite"))
+        XCTAssertTrue(refused.contains("La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."))
+        XCTAssertEqual(FileWriteCopy.decisionsTitle, "Enregistrer les décisions dans les photos ?")
+        XCTAssertEqual(FileWriteCopy.activateDecisionsButton, "Activer l'écriture des décisions")
+        XCTAssertEqual(FileWriteCopy.activateDecisionsMenu, "Activer l'écriture des décisions")
+        XCTAssertEqual(FileWriteCopy.deactivateDecisionsMenu, "Désactiver l'écriture des décisions")
+        let decisions = FileWriteCopy.decisionsPrompt(libraryName: "Librairie_Amateur")
+        XCTAssertTrue(decisions.contains("Librairie_Amateur"))
+        XCTAssertTrue(decisions.contains("fichiers compatibles"))
+        XCTAssertTrue(decisions.contains("sans modifier les pixels ni les autres métadonnées"))
+        XCTAssertTrue(decisions.contains("décisions en attente"))
+        XCTAssertFalse(decisions.contains("digiKam:PickLabel"))
+        XCTAssertFalse(decisions.contains(FileWriteCopy.activateButton))
+        XCTAssertTrue(FileWriteCopy.decisionsHelp.contains("digiKam:PickLabel"))
+        XCTAssertFalse(FileWriteCopy.notesHelp.contains("digiKam:PickLabel"))
+        assertActivationAlert(
+            DecisionsWriteAlert.prepared(libraryName: "Librairie_Amateur"),
+            title: FileWriteCopy.decisionsTitle,
+            body: decisions,
+            first: FileWriteCopy.activateDecisionsButton,
+            help: FileWriteCopy.decisionsHelp
+        )
+        assertActivationAlert(
+            NotesWriteAlert.prepared(libraryName: "Librairie_Amateur"),
+            title: FileWriteCopy.notesTitle,
+            body: notes,
+            first: FileWriteCopy.activateButton,
+            help: FileWriteCopy.notesHelp
+        )
         XCTAssertEqual(DecisionRatingCopy.state(nil), "Sans note")
         XCTAssertEqual(DecisionRatingCopy.state(1), "1 étoile")
         XCTAssertEqual(DecisionRatingCopy.state(3), "3 étoiles")
@@ -79,6 +128,21 @@ final class DecisionChoiceStyleTests: XCTestCase {
     private func parts(_ color: NSColor) -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
         let converted = color.usingColorSpace(.sRGB) ?? color
         return (converted.redComponent, converted.greenComponent, converted.blueComponent)
+    }
+
+    /// Texte simple à l'écran, nom technique seulement dans l'aide, Retour et Échap sur les boutons.
+    private func assertActivationAlert(
+        _ alert: NSAlert, title: String, body: String, first: String, help: String
+    ) {
+        XCTAssertEqual(alert.messageText, title)
+        XCTAssertEqual(alert.informativeText, body)
+        XCTAssertFalse(body.contains("digiKam:PickLabel"))
+        XCTAssertEqual(alert.buttons.map(\.title), [first, "Pas maintenant"])
+        XCTAssertEqual(alert.buttons[0].keyEquivalent, "\r")
+        XCTAssertEqual(alert.buttons[1].keyEquivalent, "\u{1b}")
+        XCTAssertEqual(alert.window.accessibilityHelp(), help)
+        XCTAssertEqual(alert.buttons.map { $0.accessibilityLabel() }, [first, "Pas maintenant"])
+        XCTAssertTrue(alert.buttons.allSatisfy { $0.isEnabled })
     }
 }
 

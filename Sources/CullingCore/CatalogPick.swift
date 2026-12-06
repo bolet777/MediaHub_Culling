@@ -216,6 +216,7 @@ extension Catalog {
                     arguments: [adoption.size, adoption.modifiedAt.timeIntervalSince1970, assetID]
                 )
                 try Self.writeObservation(adoption.observation, assetID: assetID, db: db)
+                try Self.adoptOwnWriteIdentity(assetID: assetID, adoption: adoption, db: db)
             }
         }
     }

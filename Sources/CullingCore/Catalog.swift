@@ -168,6 +168,22 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v13-cull-pick") { db in
             try Self.createPickTable(in: db)
         }
+        migrator.registerMigration("v14-file-write-reason") { db in
+            try Self.widenFileWriteReasons(in: db)
+        }
+        // v15 : préférence d'écriture des notes, à part du signet. v9 reste dernier au tri.
+        migrator.registerMigration("v15-notes-write-choice") { db in
+            try db.execute(sql: """
+                ALTER TABLE src_root ADD COLUMN notes_write_enabled INTEGER
+                    CHECK (notes_write_enabled IS NULL OR notes_write_enabled IN (0, 1));
+                """)
+        }
+        migrator.registerMigration("v16-decisions-write-choice") { db in
+            try db.execute(sql: """
+                ALTER TABLE src_root ADD COLUMN decisions_write_enabled INTEGER
+                    CHECK (decisions_write_enabled IS NULL OR decisions_write_enabled IN (0, 1));
+                """)
+        }
         return migrator
     }
 
@@ -205,7 +221,8 @@ public final class Catalog: @unchecked Sendable {
     /// différents : alors rien n'est écrit (`withdrawnOnDifferentVolume`).
     @discardableResult
     public func addOrUpdateLibrary(
-        path: String, name: String, bookmark: Data, volumeUUID: String?
+        path: String, name: String, bookmark: Data, volumeUUID: String?,
+        writeBookmark: Data? = nil
     ) throws -> Bibliotheque {
         let lastPath = PathNormalization.nfc(path)
         guard !lastPath.isEmpty else { throw CatalogError.emptyPath }
@@ -231,14 +248,15 @@ public final class Catalog: @unchecked Sendable {
                 volumeToStore = volume
             }
             try db.execute(sql: """
-                INSERT INTO src_root (kind, name, bookmark, volume_uuid, last_path, state, hidden)
-                VALUES ('folder', ?, ?, ?, ?, 'online', 0)
+                INSERT INTO src_root (kind, name, bookmark, write_bookmark, volume_uuid, last_path, state, hidden)
+                VALUES ('folder', ?, ?, ?, ?, ?, 'online', 0)
                 ON CONFLICT(last_path) DO UPDATE SET
                     name = excluded.name,
                     bookmark = excluded.bookmark,
+                    write_bookmark = COALESCE(excluded.write_bookmark, src_root.write_bookmark),
                     volume_uuid = excluded.volume_uuid,
                     hidden = 0
-                """, arguments: [PathNormalization.nfc(name), bookmark, volumeToStore, lastPath])
+                """, arguments: [PathNormalization.nfc(name), bookmark, writeBookmark, volumeToStore, lastPath])
             let row = try Row.fetchOne(
                 db, sql: "SELECT * FROM src_root WHERE last_path = ?", arguments: [lastPath]
             )!
@@ -573,6 +591,14 @@ public final class Catalog: @unchecked Sendable {
             name: row["name"],
             bookmark: row["bookmark"],
             writeBookmark: row["write_bookmark"],
+            notesWriteEnabled: {
+                let flag: Int64? = row["notes_write_enabled"]
+                return flag.map { $0 != 0 }
+            }(),
+            decisionsWriteEnabled: {
+                let flag: Int64? = row["decisions_write_enabled"]
+                return flag.map { $0 != 0 }
+            }(),
             volumeUUID: row["volume_uuid"],
             lastPath: row["last_path"],
             state: LibraryState(rawValue: row["state"]) ?? .inaccessible,

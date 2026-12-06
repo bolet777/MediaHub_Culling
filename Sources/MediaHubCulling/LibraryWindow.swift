@@ -112,6 +112,10 @@ enum LibraryText {
     static let withdrawalMessage = "Les fichiers du disque ne seront ni supprimés ni déplacés. La bibliothèque disparaît de la liste. Ses décisions et ses collections restent dans le catalogue."
 
     static let volumeRefusal = "Ce dossier n'a pas été ajouté. Une bibliothèque retirée a déjà ce chemin, mais le volume n'est pas le même : elle reste masquée. Rien n'a été modifié."
+
+    /// L'accueil ne promet pas un dossier figé : la lecture vient d'abord,
+    /// puis chaque écriture après son propre accord.
+    static let welcomeDetail = "Choisissez un dossier de photos pour les parcourir. Culling les lit. Les étoiles et les décisions ne sont écrites dans les fichiers qu'après une activation séparée pour chacune."
 }
 
 // MARK: - Barre latérale
@@ -664,7 +668,7 @@ private struct WelcomeView: View {
             Text("Aucune bibliothèque")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text("Choisissez un dossier de photos pour les parcourir. MediaHubCulling le lit sans jamais le modifier.")
+            Text(LibraryText.welcomeDetail)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)

@@ -147,6 +147,7 @@ public final class TestCatalog {
         let code = sqlite3_open_v2(url.path, &db, flags, nil)
         defer { sqlite3_close(db) }
         guard code == SQLITE_OK else { throw RawSQLiteError.open(code) }
+        sqlite3_busy_timeout(db, 3_000)
         sqlite3_exec(db, "PRAGMA foreign_keys = ON", nil, nil, nil)
         return try body(db)
     }

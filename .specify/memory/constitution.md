@@ -62,9 +62,9 @@ est refusé avant toute écriture. Pour un JPEG, la règle de la version 2.3.0
 reste.
 
 Exception limitée à la décision digiKam, version 2.5.0. Elle s'ajoute aux
-phrases ci-dessus. Quand un signet d'écriture existe déjà pour le dossier, ou
-quand la personne demande explicitement d'enregistrer la décision dans
-l'image, l'application peut modifier un JPEG `.jpg` ou `.jpeg` qui contient
+phrases ci-dessus. Quand la personne a activé l'écriture des décisions pour
+cette bibliothèque, et qu'un signet d'écriture utilisable existe, l'application
+peut modifier un JPEG `.jpg` ou `.jpeg` qui contient
 au plus un paquet XMP standard (`http://ns.adobe.com/xap/1.0/\0`), et
 seulement `digiKam:PickLabel` du namespace `http://www.digikam.org/ns/1.0/`.
 Les valeurs écrites sont `0` (sans décision), `1` (rejeter), `2` (à revoir)
@@ -117,9 +117,10 @@ tables et les caches qu'elle utilise.
 
 L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
 Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
-JPEG déjà présent, dans la slice qui l'autorise, après un droit d'écriture
-distinct. Le même droit couvre l'écriture de `digiKam:PickLabel` sur un JPEG
-pris en charge. Un format refusé ne crée aucun fichier à côté de la photo.
+JPEG ou le HEIC déjà présent, dans la slice qui l'autorise, après un droit
+d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
+pris en charge, après une activation propre aux décisions, distincte de celle
+des notes. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd
 DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
@@ -178,7 +179,7 @@ pas :
 - macOS, Swift, ImageIO et SQLite forment le socle (`docs/03-plan.md`, section 10).
 - La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
 - Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
-- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. L'écriture d'une note exige le droit `com.apple.security.files.user-selected.read-write` et un signet nouveau, créé sans l'option de lecture seule, conservé à part du signet de parcours (`docs/02-architecture.md`, section 4).
+- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. Au même choix, le droit `com.apple.security.files.user-selected.read-write` permet un second signet, créé sans l'option de lecture seule et conservé à part. Ce signet est une capacité : il n'est utilisé qu'après l'activation explicite de la catégorie concernée, notes ou décisions. Ces deux choix sont mémorisés à part du signet et l'un de l'autre. Une bibliothèque qui n'a que le signet de lecture, ou dont le signet d'écriture ne se résout plus après le renouvellement prévu par macOS, redemande le dossier une fois (`docs/02-architecture.md`, section 4).
 - La référence visuelle validée est `Maquette/maquette2.png` : style Mac sombre, accents cuivre et pêche, interface épurée. Elle fixe l'apparence ; elle n'ajoute aucune fonction. Le périmètre fonctionnel reste celui des slices, et les ajustements structurels restent ceux de `docs/02-architecture.md`, section 5, établis d'abord d'après `Maquette/maquette1.png`, la première maquette, qui n'est plus la référence visuelle.
 
 Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
@@ -249,4 +250,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.5.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-04
+**Version**: 2.5.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-05

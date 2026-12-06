@@ -19,12 +19,17 @@ final class FileWriteCatalogTests: XCTestCase {
         let access = LibraryAccess(catalog: store.catalog, folders: SystemFolderAccess())
         let library = try access.add(folder: folder.root)
         let readBookmark = library.bookmark
-        XCTAssertNil(library.writeBookmark)
+        let writeBookmark = try XCTUnwrap(library.writeBookmark)
+        XCTAssertNotEqual(writeBookmark, readBookmark)
+        XCTAssertNil(library.notesWriteEnabled)
+        XCTAssertNil(library.decisionsWriteEnabled)
         XCTAssertThrowsError(try LibraryAccess(catalog: store.catalog, folders: ReadOnlyFakeFolders()).grantWrite(for: library, folder: folder.root)) {
             XCTAssertEqual($0 as? CatalogError, .writeGrantMismatch)
         }
-        XCTAssertNil(try store.catalog.library(id: library.id)?.writeBookmark)
+        XCTAssertEqual(try store.catalog.library(id: library.id)?.writeBookmark, writeBookmark)
         XCTAssertEqual(try store.catalog.library(id: library.id)?.bookmark, readBookmark)
+        XCTAssertNil(try store.catalog.library(id: library.id)?.notesWriteEnabled)
+        XCTAssertNil(try store.catalog.library(id: library.id)?.decisionsWriteEnabled)
 
         let grant = Data("ecriture".utf8)
         try store.catalog.updateWriteBookmark(grant, forLibrary: library.id)

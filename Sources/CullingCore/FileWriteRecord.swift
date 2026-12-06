@@ -7,6 +7,7 @@ public enum FileWriteKind: String, Equatable, Sendable {
 
 public enum FileWriteFailure: String, Equatable, Sendable {
     case formatRefused, externalChange, preservation, unreadable, interrupted, access
+    case structure, missing, readOnly, locked
 }
 
 /// `write` prépare une note. `restore` remet la sauvegarde, journalisée avant le remplacement.

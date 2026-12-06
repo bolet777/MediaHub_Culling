@@ -68,6 +68,8 @@ public protocol FolderAccessing: Sendable {
     func makeGrant(for url: URL) throws -> BookmarkGrant
     /// Signet d'écriture distinct. Le signet de lecture n'est ni lu ni réécrit ici.
     func makeWriteGrant(for url: URL) throws -> BookmarkGrant
+    /// Signet d'écriture pris pendant le choix initial du dossier. Absent chez un double de test.
+    func makeInitialWriteGrant(for url: URL) throws -> BookmarkGrant
     func open(_ library: Bibliotheque) -> FolderAccessOutcome
     /// Signet d'écriture seulement. Un signet de lecture ne s'ouvre pas ici.
     func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome
@@ -75,6 +77,10 @@ public protocol FolderAccessing: Sendable {
 
 public extension FolderAccessing {
     func makeWriteGrant(for url: URL) throws -> BookmarkGrant {
+        throw CatalogError.writeGrantMismatch
+    }
+
+    func makeInitialWriteGrant(for url: URL) throws -> BookmarkGrant {
         throw CatalogError.writeGrantMismatch
     }
 
@@ -95,6 +101,11 @@ public struct SystemFolderAccess: FolderAccessing {
     /// Signet d'écriture. Ne remplace pas le signet de parcours.
     public func makeWriteGrant(for url: URL) throws -> BookmarkGrant {
         try grant(for: url, access: .write)
+    }
+
+    /// Même URL que le choix d'ajout : l'accès macOS est encore celui du sélecteur.
+    public func makeInitialWriteGrant(for url: URL) throws -> BookmarkGrant {
+        try makeWriteGrant(for: url)
     }
 
     private func grant(for url: URL, access: BookmarkAccess) throws -> BookmarkGrant {
@@ -155,23 +166,37 @@ public struct SystemFolderAccess: FolderAccessing {
     }
 
     /// Ouvre le signet d'écriture. Un signet de lecture ne sert pas ici.
-    /// Le signet rafraîchi, s'il y en a un, est un signet d'écriture.
+    /// Un signet seulement périmé est renouvelé avant d'être tenu pour perdu.
     public func openWrite(_ library: Bibliotheque) -> FolderAccessOutcome {
         guard let data = library.writeBookmark, !data.isEmpty else {
             return .unavailable(.inaccessible)
         }
+        if let outcome = resolveWrite(data, library: library, options: [.withSecurityScope, .withoutUI]) {
+            return outcome
+        }
+        if let outcome = resolveWrite(data, library: library, options: [.withSecurityScope]) {
+            return outcome
+        }
+        return .unavailable(.inaccessible)
+    }
+
+    /// `nil` : la résolution a échoué et un autre essai reste possible.
+    /// Un dossier introuvable n'est pas retenté.
+    private func resolveWrite(
+        _ data: Data, library: Bibliotheque, options: URL.BookmarkResolutionOptions
+    ) -> FolderAccessOutcome? {
         var stale = false
         let resolved: URL
         do {
             resolved = try URL(
                 resolvingBookmarkData: data,
-                options: [.withSecurityScope, .withoutUI],
+                options: options,
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
             )
         } catch {
             if Self.isNotFound(error) { return .unavailable(.missing) }
-            return .unavailable(.inaccessible)
+            return nil
         }
         guard PathNormalization.canonicalPath(of: resolved) == PathNormalization.nfc(library.lastPath) else {
             return .unavailable(.missing)
@@ -213,9 +238,11 @@ public struct LibraryAccess: Sendable {
     /// Ajoute (ou met à jour) la bibliothèque d'un dossier explicitement choisi.
     public func add(folder url: URL) throws -> Bibliotheque {
         let grant = try folders.makeGrant(for: url)
+        let write = try? folders.makeInitialWriteGrant(for: url)
         return try catalog.addOrUpdateLibrary(
             path: grant.canonicalPath, name: grant.name,
-            bookmark: grant.bookmark, volumeUUID: grant.volumeUUID
+            bookmark: grant.bookmark, volumeUUID: grant.volumeUUID,
+            writeBookmark: write?.bookmark
         )
     }
 

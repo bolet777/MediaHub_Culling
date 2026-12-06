@@ -52,8 +52,12 @@ public enum RatingFileWrite {
         injection: InjectionEcriture = .aucune
     ) -> BilanEcriture {
         let extensionNom = url.pathExtension
-        guard let data = try? Data(contentsOf: url) else {
-            return bilan(etat: .echec(.unreadable), format: nil, constats: .nonVerifies)
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            let classe = EcritureDiagnostic.classify(error)
+            return bilan(etat: .echec(classe.reason), format: nil, constats: .nonVerifies, diagnostic: classe.detail)
         }
         let detecte = formatDe(extensionNom, data: data)
         guard let format = detecte, format == .jpeg || format == .heic else {
@@ -107,7 +111,10 @@ public enum RatingFileWrite {
 
         let remplace = remplacer(url, par: nouveau, noter: noterTemporaire)
         guard remplace == nil else {
-            return bilan(etat: .echec(.access), format: format, constats: .nonVerifies, sauvegarde: sauvegarde)
+            return bilan(
+                etat: .echec(remplace?.reason ?? .unreadable), format: format, constats: .nonVerifies,
+                sauvegarde: sauvegarde, diagnostic: remplace?.detail
+            )
         }
         if injection == .apresRemplacement {
             let refus = restaurerAutomatique(url, depuis: sauvegardeURL, attendus: nouveau)
@@ -233,14 +240,16 @@ public struct ValeurEcrite: Equatable, Sendable {
 public struct EtatEcriture: Equatable, Sendable {
     public var kind: Kind
     public var failureReason: EcritureFailure?
+    public var diagnostic: String?
 
     public enum Kind: String, Equatable, Sendable {
         case local, pending, verified, failed
     }
 
-    public init(kind: Kind, failureReason: EcritureFailure?) {
+    public init(kind: Kind, failureReason: EcritureFailure?, diagnostic: String? = nil) {
         self.kind = kind
         self.failureReason = kind == .failed ? failureReason : nil
+        self.diagnostic = kind == .failed ? diagnostic : nil
     }
 
     static func echec(_ raison: EcritureFailure) -> EtatEcriture {
@@ -250,6 +259,35 @@ public struct EtatEcriture: Equatable, Sendable {
 
 public enum EcritureFailure: String, Equatable, Sendable, Error {
     case formatRefused, externalChange, preservation, unreadable, interrupted, access
+    case structure, missing, readOnly, locked
+}
+
+public enum EcritureDiagnostic {
+    public static func classify(_ error: Error) -> (reason: EcritureFailure, detail: String) {
+        let ns = error as NSError
+        let detail = "\(ns.domain) \(ns.code) — \(ns.localizedDescription)"
+        if ns.domain != NSPOSIXErrorDomain, let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            let inner = classify(underlying)
+            if inner.reason != .unreadable { return (inner.reason, detail) }
+        }
+        if ns.domain == NSPOSIXErrorDomain {
+            switch ns.code {
+            case Int(POSIXError.EACCES.rawValue), Int(POSIXError.EPERM.rawValue): return (.locked, detail)
+            case Int(POSIXError.EROFS.rawValue): return (.readOnly, detail)
+            case Int(POSIXError.ENOENT.rawValue): return (.missing, detail)
+            default: return (.unreadable, detail)
+            }
+        }
+        if ns.domain == NSCocoaErrorDomain {
+            switch ns.code {
+            case NSFileWriteNoPermissionError, NSFileReadNoPermissionError: return (.locked, detail)
+            case NSFileWriteVolumeReadOnlyError: return (.readOnly, detail)
+            case NSFileNoSuchFileError, NSFileReadNoSuchFileError: return (.missing, detail)
+            default: return (.unreadable, detail)
+            }
+        }
+        return (.unreadable, detail)
+    }
 }
 
 public struct EmpreinteFichier: Equatable, Sendable {
@@ -300,6 +338,8 @@ public struct BilanEcriture: Equatable, Sendable {
     public var preuve: PreuveFormat?
     public var constats: ConstatPreservation
     public var sauvegarde: SauvegardeEcriture?
+    /// Détail technique quand la cause précise n'est pas établie, ou le message du système.
+    public var diagnostic: String?
 }
 
 public enum InjectionEcriture: Equatable, Sendable {
@@ -323,10 +363,10 @@ public struct VerificationReprise: Equatable, Sendable {
 
 private func bilan(
     etat: EtatEcriture, format: FormatEcriture?, constats: ConstatPreservation,
-    sauvegarde: SauvegardeEcriture? = nil
+    sauvegarde: SauvegardeEcriture? = nil, diagnostic: String? = nil
 ) -> BilanEcriture {
     let preuve = format.map { PreuveFormat(format: $0, acceptee: etat.kind == .verified && constats.autorisentVerification) }
-    return BilanEcriture(etat: etat, preuve: preuve, constats: constats, sauvegarde: sauvegarde)
+    return BilanEcriture(etat: etat, preuve: preuve, constats: constats, sauvegarde: sauvegarde, diagnostic: diagnostic)
 }
 
 private func formatDe(_ extensionNom: String, data: Data) -> FormatEcriture? {
@@ -357,7 +397,12 @@ private func sauvegardeHorsPhoto(_ dossier: URL, photo: URL) -> Bool {
     return backup != photoDir && !backup.hasPrefix(photoDir + "/")
 }
 
-private func remplacer(_ url: URL, par data: Data, noter: ((URL) throws -> Void)? = nil) -> EcritureFailure? {
+private struct RemplacementEchec {
+    var reason: EcritureFailure
+    var detail: String
+}
+
+private func remplacer(_ url: URL, par data: Data, noter: ((URL) throws -> Void)? = nil) -> RemplacementEchec? {
     let temporaire = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).culling-tmp")
     do {
         if let noter { try noter(temporaire) }
@@ -368,7 +413,8 @@ private func remplacer(_ url: URL, par data: Data, noter: ((URL) throws -> Void)
         if FileManager.default.fileExists(atPath: temporaire.path) {
             try? FileManager.default.removeItem(at: temporaire)
         }
-        return .access
+        let classe = EcritureDiagnostic.classify(error)
+        return RemplacementEchec(reason: classe.reason, detail: classe.detail)
     }
 }
 
@@ -396,7 +442,7 @@ private func lireOctets(_ url: URL) -> LectureOctets {
 @discardableResult
 private func remettre(_ url: URL, depuis sauvegarde: URL, noter: ((URL) throws -> Void)? = nil) -> EcritureFailure? {
     guard let data = try? Data(contentsOf: sauvegarde) else { return .access }
-    return remplacer(url, par: data, noter: noter)
+    return remplacer(url, par: data, noter: noter)?.reason
 }
 
 private struct SegmentJPEG {

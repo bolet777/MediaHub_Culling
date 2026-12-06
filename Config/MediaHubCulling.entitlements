@@ -6,9 +6,9 @@
          (catalogue dans Application Support, vignettes dans Caches). -->
     <key>com.apple.security.app-sandbox</key>
     <true/>
-    <!-- Parcours : les signets restent créés en lecture seule.
-         L'écriture d'une note exige un second signet, sans l'option de lecture
-         seule. Ce droit ne transforme pas les signets déjà enregistrés. -->
+    <!-- Deux signets au choix du dossier : le parcours reste en lecture seule.
+         Le second, sans l'option de lecture seule, est une capacité. Les notes et les décisions s'en servent après leur activation propre.
+         Ce droit ne transforme pas un signet de lecture déjà enregistré. -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
     <!-- Signets de sécurité propres à l'application, pour retrouver l'accès

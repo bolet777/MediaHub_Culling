@@ -33,7 +33,7 @@ enum DecisionCommandID {
 enum DecisionRatingCopy {
     static let starCount = 5
     static let help =
-        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG pris en charge ou un HEIC pris en charge est écrit dès que le dossier est autorisé, y compris par le choix accepté pour ce dossier. Un groupe, un format refusé et la reprise de la note n'écrivent pas. Raccourcis 1 à 5, 0 pour Sans note."
+        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG, un HEIC, un PNG ou un TIFF pris en charge est écrit dès que le dossier est autorisé. Un format non pris en charge reste dans Culling. Raccourcis 1 à 5, 0 pour Sans note."
     static let clearLabel = "Sans note, raccourci 0"
     static let releaseLabel = "Reprendre la note du fichier"
     static let releaseHelp = "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
@@ -61,25 +61,112 @@ enum DecisionRatingCopy {
 
 enum FileWriteCopy {
     static let local = "Note enregistrée dans Culling"
-    static let pending = "Écriture en attente"
+    static let pending = "Note enregistrée dans Culling, en attente d'écriture dans la photo"
     static let verified = "Écriture vérifiée"
     static let writeButton = "Écrire dans le fichier"
+    static let retryButton = "Réessayer l'écriture"
     static let restoreButton = "Annuler l'écriture"
-    static let grantButton = "Autoriser l'écriture dans ce dossier"
-    static let writeHelp = "Écrit la note enregistrée dans Culling dans ce JPEG ou ce HEIC. Une photo à la fois. Aucun autre format. Aucun fichier n'est créé à côté de la photo."
-    static let grantHelp = "Choix distinct du parcours en lecture. Le signet déjà enregistré n'est pas transformé. Le dossier doit être celui déjà ajouté."
+    static let grantButton = "Choisir le dossier pour autoriser…"
+    static let activateButton = "Activer l'écriture"
+    static let activateMenu = "Activer l'écriture des notes"
+    static let deactivateMenu = "Désactiver l'écriture des notes"
+    static let activateDecisionsMenu = "Activer l'écriture des décisions"
+    static let deactivateDecisionsMenu = "Désactiver l'écriture des décisions"
+    static let activateDecisionsButton = "Activer l'écriture des décisions"
+    static let notesTitle = "Enregistrer les notes dans les photos ?"
+    static let decisionsTitle = "Enregistrer les décisions dans les photos ?"
+    static let notesLater = "La note reste dans Culling. L'écriture dans les photos n'est pas activée."
+    static let decisionsLater = "La décision reste dans Culling. L'écriture dans les photos n'est pas activée."
+    static let writeHelp = "Recopie la note de Culling dans un JPEG, un HEIC, un PNG ou un TIFF pris en charge. Aucun fichier n'est créé à côté de la photo."
+    static let notesHelp = "Enregistre les étoiles dans les fichiers compatibles. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+    static let decisionsHelp = "Enregistre la décision dans digiKam:PickLabel d'un JPEG compatible. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+    static let grantHelp = "Ouvre le sélecteur de dossier. macOS n'accorde l'écriture qu'après ce choix. La note reste dans Culling tant que le dossier n'est pas désigné."
     static let restoreHelp = "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
-    static let refusedFormat = "Ce format est refusé."
-    static let needGrant = "L'écriture demande un choix de dossier distinct."
+    static let refusedFormat = "Ce format n'est pas encore pris en charge par Culling. La note reste dans Culling et le fichier n'est pas modifié."
+    static let needGrant = "La note reste dans Culling et n'a pas été recopiée dans le fichier. Choisissez le dossier de la bibliothèque pour autoriser l'écriture."
+
+    static func notesPrompt(libraryName: String) -> String {
+        "Vos notes seront enregistrées dans les fichiers compatibles de la bibliothèque « \(libraryName) », sans modifier les pixels ni les autres métadonnées. Les notes en attente seront également écrites."
+    }
+
+    static func decisionsPrompt(libraryName: String) -> String {
+        "Vos décisions seront enregistrées dans les fichiers compatibles de la bibliothèque « \(libraryName) », sans modifier les pixels ni les autres métadonnées. Les décisions en attente seront également écrites."
+    }
+
+    static func grantPanel(libraryName: String) -> String {
+        "Culling enregistrera aussi vos notes dans les fichiers de la bibliothèque « \(libraryName) », sans modifier l'image. macOS n'accorde l'écriture qu'une fois ce dossier désigné. Annuler laisse la note dans Culling, sans modifier les fichiers."
+    }
+
+    static func grantMismatch(libraryName: String) -> String {
+        "Ce dossier n'est pas « \(libraryName) ». Sélectionnez ce dossier pour autoriser l'écriture. La note reste dans Culling et les fichiers n'ont pas changé."
+    }
+
+    static func parts(_ reason: FileWriteFailure) -> (why: String, action: String) {
+        switch reason {
+        case .access:
+            return ("L'autorisation d'écriture macOS manque ou n'est plus valable.", "Choisissez le dossier de la bibliothèque.")
+        case .locked:
+            return ("Le fichier est verrouillé ou les droits ne permettent pas de le modifier.", "Vérifiez les droits, puis réessayez.")
+        case .readOnly:
+            return ("Le support de stockage est en lecture seule.", "Rendez-le accessible en écriture, puis réessayez.")
+        case .missing:
+            return ("Le fichier est absent ou son emplacement n'est pas disponible.", "Vérifiez l'emplacement, puis réessayez.")
+        case .formatRefused:
+            return ("Ce format n'est pas encore pris en charge par Culling.", "La note reste dans Culling.")
+        case .structure:
+            return ("La structure des métadonnées n'est pas prise en charge.", "Le fichier n'a pas été modifié. La note reste dans Culling.")
+        case .unreadable:
+            return ("La lecture ou l'écriture a échoué.", "Réessayez.")
+        case .preservation:
+            return ("La vérification a échoué.", "Le fichier d'origine est remis en place lorsque c'est encore possible.")
+        case .externalChange:
+            return ("Le fichier a changé entre-temps.", "La note dans Culling est conservée. Ce changement n'est pas écrasé.")
+        case .interrupted:
+            return ("L'écriture a été interrompue.", "Réessayez. La note dans Culling est conservée.")
+        }
+    }
 
     static func failed(_ reason: FileWriteFailure) -> String {
+        let part = parts(reason)
+        return "\(part.why) \(part.action)"
+    }
+
+    static func blocked(fileName: String, reason: FileWriteFailure, detail: String?) -> String {
+        var text = "\(fileName) : la note est enregistrée dans Culling, mais elle n'a pas été écrite dans le fichier. \(failed(reason))"
+        if let detail, !detail.isEmpty,
+           reason == .unreadable || reason == .structure || reason == .preservation {
+            text += " Détail : \(detail)."
+        }
+        return text
+    }
+
+    static func groupBalance(written: [String], failed: [(String, FileWriteFailure)], unsupported: [String], missing: [String]) -> String {
+        var lines: [String] = []
+        if written.isEmpty, failed.isEmpty, unsupported.isEmpty, missing.isEmpty {
+            return "Les notes sont enregistrées dans Culling."
+        }
+        if !written.isEmpty {
+            lines.append(written.count == 1
+                ? "1 photo écrite dans le fichier : \(written[0])."
+                : "\(written.count) photos écrites dans le fichier : \(written.joined(separator: ", ")).")
+        }
+        if !failed.isEmpty {
+            let detail = failed.map { "\($0.0) — \(parts($0.1).why)" }.joined(separator: " ")
+            lines.append(failed.count == 1 ? "1 échec. \(detail)" : "\(failed.count) échecs. \(detail)")
+        }
+        if !unsupported.isEmpty {
+            lines.append("Non pris en charge par Culling : \(unsupported.joined(separator: ", ")). La note reste dans Culling.")
+        }
+        if !missing.isEmpty {
+            lines.append("Absentes : \(missing.joined(separator: ", ")).")
+        }
+        return lines.joined(separator: " ")
+    }
+
+    static func retries(_ reason: FileWriteFailure?) -> Bool {
         switch reason {
-        case .formatRefused: return "Format refusé."
-        case .externalChange: return "Le fichier a changé. La sauvegarde est conservée."
-        case .preservation: return "La vérification a échoué."
-        case .unreadable: return "Lecture impossible."
-        case .interrupted: return "Écriture interrompue."
-        case .access: return "Accès en écriture manquant."
+        case .externalChange, .formatRefused, .structure, .missing: return false
+        default: return true
         }
     }
 
@@ -99,7 +186,7 @@ enum FileWriteCopy {
                 photoSize: photoSize, photoMTime: photoMTime
             )
         case .failed:
-            return "Conflit ou échec. \(failed(record.failureReason ?? .unreadable))"
+            return failed(record.failureReason ?? .unreadable)
         }
     }
 
@@ -270,6 +357,7 @@ struct DecisionCommandBar: View {
     var fileRestoreEnabled = false
     var fileRestore: () -> Void = {}
     var fileGrantVisible = false
+    var fileGrantTitle = FileWriteCopy.grantButton
     var fileGrant: () -> Void = {}
     /// Note du fichier, déjà formatée. `nil` : la ligne n'est pas affichée.
     var fileNote: String? = nil
@@ -304,7 +392,7 @@ struct DecisionCommandBar: View {
                 FileWriteRow(
                     caption: fileWriteCaption, writeEnabled: fileWriteEnabled, write: fileWrite,
                     restoreEnabled: fileRestoreEnabled, restore: fileRestore,
-                    grantVisible: fileGrantVisible, grant: fileGrant
+                    grantVisible: fileGrantVisible, grantTitle: fileGrantTitle, grant: fileGrant
                 )
             }
         }
@@ -487,6 +575,7 @@ private struct FileWriteRow: View {
     var restoreEnabled: Bool
     var restore: () -> Void
     var grantVisible: Bool
+    var grantTitle: String
     var grant: () -> Void
 
     var body: some View {
@@ -498,7 +587,7 @@ private struct FileWriteRow: View {
                 .accessibilityIdentifier(DecisionCommandID.fileWriteState)
             HStack(spacing: 8) {
                 if grantVisible {
-                    Button(FileWriteCopy.grantButton, action: grant)
+                    Button(grantTitle, action: grant)
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)

@@ -3,9 +3,18 @@ import CullingMedia
 import SwiftUI
 
 /// Message non modal d'une action groupée. Le bouton « Annuler » n'est là que si une décision a changé.
+struct GroupWriteLedger {
+    var written: [String] = []
+    var failed: [(String, FileWriteFailure)] = []
+    var unsupported: [String] = []
+    var missing: [String] = []
+    var pending = 0
+}
+
 struct GroupResult: Equatable {
     var text: String
     var undoAvailable: Bool
+    var retryFileWrite = false
 }
 
 enum PendingGroupUndo {
@@ -59,9 +68,14 @@ struct GroupResultBanner: View {
                 Text(result.text)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(4)
+                    .lineLimit(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(result.text)
+                if result.retryFileWrite {
+                    Button(FileWriteCopy.retryButton) { model.retryPendingFileWrites() }
+                        .buttonStyle(QuietButtonStyle())
+                        .focusable(false)
+                }
                 if result.undoAvailable {
                     Button(GroupActionText.undoButton) { model.undoManager.undo() }
                         .buttonStyle(QuietButtonStyle())

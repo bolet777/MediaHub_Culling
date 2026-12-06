@@ -93,7 +93,7 @@ final class PhotoDragGridTests: XCTestCase {
     private func show() {
         window.contentView = grid
         window.makeKeyAndOrderFront(nil)
-        grid.frame = NSRect(x: 0, y: 0, width: 760, height: 220)
+        grid.frame = NSRect(x: 0, y: 0, width: 760, height: 520)
         grid.apply(
             photos: list, libraryID: 4, rootURL: nil, thumbnails: thumbnails,
             selectedID: state.primary, selection: state, focusToken: 1, decisions: [:]

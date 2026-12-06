@@ -99,14 +99,22 @@ public enum FileWriteCoordination {
                 backupName: nil, writtenSHA256: nil, contentSHA256: nil,
                 adoption: nil, imageToken: nil, at: date
             )
-            return bilan.etat
+            var etat = bilan.etat
+            etat.diagnostic = bilan.diagnostic
+            return etat
         }
         try conclure(
             catalog: catalog, assetID: assetID, url: url, valeur: valeur,
             bilan: bilan, observer: observer, root: root, at: date
         )
-        guard let library = try libraryID(catalog, assetID: assetID) else { return bilan.etat }
-        return (try catalog.fileWrites(inLibrary: library))[assetID].map(etat(de:)) ?? bilan.etat
+        guard let library = try libraryID(catalog, assetID: assetID) else {
+            var etat = bilan.etat
+            etat.diagnostic = bilan.diagnostic
+            return etat
+        }
+        var rendu = (try catalog.fileWrites(inLibrary: library))[assetID].map { etat(de: $0) } ?? bilan.etat
+        rendu.diagnostic = bilan.diagnostic
+        return rendu
     }
 
     public static func restaurerUnePhoto(

@@ -29,7 +29,12 @@ final class PickWriteModelTests: XCTestCase {
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, fileWriteBackups: backups.root
+            chooseWriteFolder: { nil },
+            chooseDecisionsActivation: { _ in
+                XCTFail("la préférence des décisions est déjà oui")
+                return false
+            },
+            fileWriteBackups: backups.root
         )
         defer { model.shutDown() }
         await model.start()?.value
@@ -41,9 +46,11 @@ final class PickWriteModelTests: XCTestCase {
         XCTAssertEqual(model.photos.count, 2)
         let listed = try XCTUnwrap(model.selectedLibrary)
         try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: listed.id)
-        while model.selectedLibrary?.writeBookmark == nil, Date() < deadline {
+        try model.catalog?.setDecisionsWriteEnabled(true, forLibrary: listed.id)
+        while model.selectedLibrary?.writeBookmark == nil || model.selectedLibrary?.decisionsWriteEnabled != true, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
+        XCTAssertNotEqual(model.selectedLibrary?.notesWriteEnabled, true)
         let ids = model.photos.map(\.id)
         model.applySelection(SelectionState(order: ids, anchor: ids[0]))
         model.decide(.keep)
