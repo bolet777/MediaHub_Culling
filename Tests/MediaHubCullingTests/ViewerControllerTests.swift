@@ -1,6 +1,6 @@
 import CoreGraphics
 import CullingCore
-import CullingMedia
+@testable import CullingMedia
 @testable import MediaHubCulling
 import XCTest
 
@@ -165,8 +165,10 @@ final class ViewerControllerTests: XCTestCase {
         XCTAssertEqual(withMemory.level, .provisional)
         if case .thumbnail(_, dimmed: false) = withMemory.plan.content {} else { XCTFail("vignette non atténuée") }
 
-        // Même disque, mémoire vide : jamais de lecture disque pour le provisoire.
+        // Même dossier : la mémoire est partagée. On lâche les tampons pour vérifier
+        // que le provisoire ne lit pas le disque.
         let coldThumbnails = ThumbnailLoader(cacheDirectory: cache)
+        coldThumbnails.discardDecodedImages()
         let cold = ViewerController(loader: ViewerImageLoader(decoders: decoders()), thumbnails: coldThumbnails)
         cold.show(photo: photo(1), library: Self.library, root: folder)
         XCTAssertNil(cold.provisional, "le cache disque n'est pas lu pour le provisoire")

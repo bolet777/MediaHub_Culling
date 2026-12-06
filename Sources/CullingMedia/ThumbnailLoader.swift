@@ -27,20 +27,26 @@ public struct ThumbnailRequest: Hashable, Sendable {
 /// Vignettes d'environ 512 px, avec cache mémoire et cache disque jetable.
 /// Le cache disque est écrit dans le dossier de Culling (Caches), jamais à
 /// côté des photos. Il peut être supprimé sans perdre le catalogue.
+/// Les chargeurs du même dossier partagent les plafonds de `ThumbnailCacheBudget`.
 public final class ThumbnailLoader: @unchecked Sendable {
-    private final class Box { let image: LoadedImage; init(_ image: LoadedImage) { self.image = image } }
-
     public let cacheDirectory: URL
     public let maxPixel: Int
-    private let memory = NSCache<NSString, Box>()
-    private let limiter: ConcurrencyLimiter
+    let store: ThumbnailDiskIndex
 
-    public init(cacheDirectory: URL, maxPixel: Int = 512, concurrentDecodes: Int = 4) {
+    public init(
+        cacheDirectory: URL,
+        maxPixel: Int = 512,
+        concurrentDecodes: Int = 4,
+        budget: ThumbnailCacheBudget = .initial
+    ) {
         self.cacheDirectory = cacheDirectory
         self.maxPixel = maxPixel
-        self.limiter = ConcurrencyLimiter(limit: concurrentDecodes)
-        memory.countLimit = 800
+        self.store = ThumbnailDiskIndex.shared(
+            directory: cacheDirectory, budget: budget, concurrentDecodes: concurrentDecodes
+        )
     }
+
+    deinit { store.releaseUser() }
 
     public static func defaultCacheDirectory() throws -> URL {
         let base = try FileManager.default.url(
@@ -49,46 +55,71 @@ public final class ThumbnailLoader: @unchecked Sendable {
         return base.appendingPathComponent("MediaHubCulling/thumbnails", isDirectory: true)
     }
 
+    /// Octets des tampons décodés encore retenus par le magasin partagé.
+    /// Ce n'est pas la résidence du processus.
+    public var accountedDecodedBytes: Int { store.accountedDecodedBytes }
+
     /// Vignette déjà en mémoire, sans aucune lecture disque. Utilisable depuis l'interface.
     public func memoryImage(for request: ThumbnailRequest) -> LoadedImage? {
-        memory.object(forKey: request.cacheKey(maxPixel: maxPixel) as NSString)?.image
+        store.memoryImage(forKey: request.cacheKey(maxPixel: maxPixel))
+    }
+
+    /// Lâche les tampons décodés. Les fichiers du dossier restent.
+    func discardDecodedImages() {
+        store.discardMemory()
+    }
+
+    func finishMaintenance() async {
+        await store.finishMaintenance()
     }
 
     /// Charge une vignette : mémoire, puis cache disque, puis décodage de
     /// l'original si `allowDecoding`. Renvoie nil si l'image n'est pas
     /// décodable, ou si la demande est annulée. Ne lit jamais l'original
     /// quand `allowDecoding` est faux (photo indisponible).
+    /// Une image trop grande pour `MemoryBudget` est rendue et n'est pas retenue.
     public func load(_ request: ThumbnailRequest, allowDecoding: Bool = true) async -> LoadedImage? {
         let key = request.cacheKey(maxPixel: maxPixel)
-        if let hit = memory.object(forKey: key as NSString) { return hit.image }
+        if let hit = store.memoryImage(forKey: key) { return hit }
 
-        await limiter.acquire()
-        defer { Task { await limiter.release() } }
+        await store.acquireDecoder()
+        defer { Task { await store.releaseDecoder() } }
         if Task.isCancelled { return nil }
+        if let hit = store.memoryImage(forKey: key) { return hit }
 
-        let diskURL = cacheDirectory.appendingPathComponent(key + ".jpg")
-        if let cached = try? ImageDecoder.thumbnail(of: diskURL, maxPixel: maxPixel) {
-            memory.setObject(Box(cached), forKey: key as NSString)
-            return cached
+        store.ensureAdopted()
+        if let image = readCachedJPEG(key: key) {
+            _ = store.retain(key: key, image: image)
+            return image
         }
         guard allowDecoding, !Task.isCancelled else { return nil }
         guard let image = try? ImageDecoder.thumbnail(of: request.fileURL, maxPixel: maxPixel) else {
             return nil
         }
         if Task.isCancelled { return nil }
-        memory.setObject(Box(image), forKey: key as NSString)
-        writeToDisk(image, at: diskURL)
+        _ = store.retain(key: key, image: image)
+        if let data = Self.jpegData(from: image) {
+            store.storeJPEG(key: key, data: data)
+        }
         return image
     }
 
-    private func writeToDisk(_ image: LoadedImage, at url: URL) {
+    private func readCachedJPEG(key: String) -> LoadedImage? {
+        guard let url = store.beginDiskRead(key: key) else { return nil }
+        defer {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+            store.endDiskRead(key: key, fileBytes: size)
+        }
+        return try? ImageDecoder.thumbnail(of: url, maxPixel: maxPixel)
+    }
+
+    private static func jpegData(from image: LoadedImage) -> Data? {
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return }
+        guard let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(destination, image.cgImage, [
             kCGImageDestinationLossyCompressionQuality: 0.8,
         ] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { return }
-        try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        try? (data as Data).write(to: url, options: .atomic)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
     }
 }
