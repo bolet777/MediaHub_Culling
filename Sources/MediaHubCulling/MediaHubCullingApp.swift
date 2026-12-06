@@ -318,6 +318,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var ratingClears: [Int64: String] = [:]
     /// Notes lues dans les fichiers et sidecars. Elles ne sont pas des intentions.
     @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:]
+    /// Dernier accord de note. Un conflit y reste visible sans écraser la note locale.
+    @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]
     /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
     @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
     /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
@@ -535,6 +537,9 @@ final class AppModel: ObservableObject {
     private var ratingSubscription: CatalogSubscription?
     private var ratingClearSubscription: CatalogSubscription?
     private var fileRatingSubscription: CatalogSubscription?
+    private var ratingSyncSubscription: CatalogSubscription?
+    /// Invalide une vérification des photos affichées devenue périmée.
+    private var displayedCheckToken = 0
     private var fileWriteSubscription: CatalogSubscription?
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
@@ -634,6 +639,7 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.requestGridFocus()
+                self?.checkDisplayedFiles()
             }
         })
         observers.append(center.addObserver(
@@ -905,6 +911,7 @@ final class AppModel: ObservableObject {
     func select(libraryID: Int64, restart: Bool = false, retryUnreadable: Bool = false) {
         guard let catalog else { return }
         if libraryID == selectedLibraryID, !restart { return }
+        displayedCheckToken &+= 1
         if libraryID != selectedLibraryID {
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
@@ -944,6 +951,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        ratingSyncSubscription = nil
         fileWriteSubscription = nil
         technicalSubscription = nil
         if libraryID != selectedLibraryID { abandonTechnicalReading() }
@@ -967,6 +975,7 @@ final class AppModel: ObservableObject {
         ratings = [:]
         ratingClears = [:]
         fileRatings = [:]
+        ratingSync = [:]
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
@@ -1041,6 +1050,10 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.fileRatings = ratings
             self.noteSourcesChanged()
+        }
+        ratingSyncSubscription = catalog.observeRatingSync(inLibrary: libraryID) { [weak self] rows in
+            guard let self, self.selectedLibraryID == libraryID else { return }
+            self.ratingSync = rows
         }
         fileWriteSubscription = catalog.observeFileWrites(inLibrary: libraryID) { [weak self] writes in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -2249,6 +2262,7 @@ final class AppModel: ObservableObject {
     /// Plus aucune bibliothèque affichée : les tâches de la précédente sont annulées,
     /// et un résultat tardif ne peut plus s'appliquer.
     private func clearDisplayedLibrary() {
+        displayedCheckToken &+= 1
         closeViewer()
         closeComparison()
         relocationProposalTask?.cancel()
@@ -2273,6 +2287,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        ratingSyncSubscription = nil
         fileWriteSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
@@ -2304,6 +2319,7 @@ final class AppModel: ObservableObject {
         ratings = [:]
         ratingClears = [:]
         fileRatings = [:]
+        ratingSync = [:]
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
@@ -4029,6 +4045,57 @@ final class AppModel: ObservableObject {
         undoManager.setActionName(RatingText.undoActionName(stars: stars, count: previous.count))
     }
 
+    /// Au retour dans l'application : taille, date et note des photos affichées.
+    /// Le reste de la bibliothèque n'est pas parcouru.
+    private func checkDisplayedFiles() {
+        guard let catalog, let libraryID = selectedLibraryID, let root = selectedRoot else { return }
+        guard discovery == .idle else { return }
+        if case .running = keywordIndexing { return }
+        guard !fileWriteInFlight else { return }
+        var focused: [Int64] = []
+        if let id = selectedPhotoID { focused.append(id) }
+        if isViewerOpen, let id = viewer.photoID { focused.append(id) }
+        if isComparing {
+            if let id = comparison.photoID(of: .left) { focused.append(id) }
+            if let id = comparison.photoID(of: .right) { focused.append(id) }
+        }
+        let ids = DisplayedFilePlan.identifiers(visible: visiblePickCache, focused: focused)
+        let wanted = Set(ids)
+        let targets = photos.filter { wanted.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        displayedCheckToken &+= 1
+        let token = displayedCheckToken
+        let peers = photos
+        let scope = self.scope ?? WorkScope()
+        if self.scope == nil { self.scope = scope }
+        scope.launch(priority: .utility) {
+            let report = DisplayedMetadataRead.collect(
+                photos: targets, focused: Set(focused), root: root, peers: peers
+            )
+            let current = await MainActor.run {
+                token == self.displayedCheckToken && self.selectedLibraryID == libraryID
+            }
+            guard current else { return }
+            var discovered: [DiscoveredPhoto] = []
+            var ratings: [Int64: FileRatingRead] = [:]
+            for (id, outcome) in report {
+                if let photo = outcome.discovered { discovered.append(photo) }
+                if let rating = outcome.rating { ratings[id] = rating }
+            }
+            if !discovered.isEmpty {
+                try? catalog.upsertPhotos(discovered, inLibrary: libraryID)
+            }
+            try? catalog.recordReadRatings(ratings)
+        }
+    }
+
+    var ratingConflictText: String? {
+        guard selectionCount < 2, let id = selectedPhotoID,
+              ratingSync[id]?.relation == .conflict else { return nil }
+        let external = fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
+        return RatingSyncRules.sentence(localStars: ratings[id]?.value, file: external.token)
+    }
+
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
     func noteVisiblePhotos(_ ids: [Int64]) {
         guard ids != visiblePickCache else { return }
@@ -4327,6 +4394,7 @@ final class AppModel: ObservableObject {
         ratingSubscription = nil
         ratingClearSubscription = nil
         fileRatingSubscription = nil
+        ratingSyncSubscription = nil
         fileWriteSubscription = nil
         pickAttentionSubscription = nil
         technicalSubscription = nil

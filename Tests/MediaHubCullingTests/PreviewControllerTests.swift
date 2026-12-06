@@ -116,6 +116,32 @@ final class PreviewControllerTests: XCTestCase {
         if case .failed = controller.phase {} else { XCTFail("une photo illisible donne un échec immédiat") }
     }
 
+    func testAnOlderDecodeCannotReplaceTheReloadedImage() async throws {
+        let controller = controller(slowFirst: false)
+        let root = URL(fileURLWithPath: "/tmp/culling-nonexistent")
+        controller.show(photo: photo(4), library: Self.library, root: root)
+        await waitForImage(controller)
+        guard case let .image(first) = controller.phase else { return XCTFail("image initiale") }
+        let staleGeneration = controller.generation
+        var replaced = photo(4)
+        replaced.byteSize = 80
+        controller.show(photo: replaced, library: Self.library, root: root)
+        XCTAssertGreaterThan(controller.generation, staleGeneration)
+        let bogus = CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!.makeImage()!
+        controller.publish(4, staleGeneration, .image(LoadedImage(bogus)))
+        guard case let .image(kept) = controller.phase else { return XCTFail("l'image courante reste") }
+        XCTAssertEqual(kept.width, first.width)
+        await waitForImage(controller)
+        guard case let .image(current) = controller.phase else { return XCTFail("la nouvelle image arrive") }
+        XCTAssertEqual(current.width, 4)
+        controller.publish(4, staleGeneration, .image(LoadedImage(bogus)))
+        guard case let .image(final) = controller.phase else { return XCTFail() }
+        XCTAssertEqual(final.width, 4)
+    }
+
     func testOfflineLibraryNeverReadsTheOriginal() async {
         var library = Self.library
         library.state = .missing

@@ -85,6 +85,16 @@ public struct MetadataReader: KeywordMetadataReading {
         ["heic", "heif"].contains(ext) || (typeIdentifier.map { $0 == "public.heic" || $0 == "public.heif" } ?? false)
     }
 
+    /// Note convenue des items Exif et XMP d'un HEIC pris en charge. Nil si le conteneur n'est pas de cette famille :
+    /// la lecture ImageIO reste alors celle du fichier. Un conteneur compris dont la note ne se lit pas est illisible,
+    /// plutôt qu'une valeur choisie par ImageIO.
+    static func agreedHEICRating(at url: URL, ext: String, typeIdentifier: String?) -> ExternalRatingToken? {
+        guard isHEIFFamily(extension: ext, typeIdentifier: typeIdentifier) else { return nil }
+        guard let data = try? Data(contentsOf: url), data.count <= HEICContainer.maxBytes else { return nil }
+        do { return try HEICNoteWriter.readAgreed(data) }
+        catch { return (try? HEICContainer.parse(data)) == nil ? nil : .unreadable }
+    }
+
     public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         let ext = fileExtension.lowercased()
         // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; leurs sidecars le sont.
@@ -94,18 +104,21 @@ public struct MetadataReader: KeywordMetadataReading {
         guard ImageDecoder.isReadable(url),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { return (ImageKeywordResult(status: .unreadable, rating: .unreadable), PeopleExtraction()) }
+        let typeIdentifier = CGImageSourceGetType(source) as String?
         guard let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else {
-            return (ImageKeywordResult(status: .read, rating: .absent), PeopleExtraction())
+            let rating = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) ?? .absent
+            return (ImageKeywordResult(status: .read, rating: rating), PeopleExtraction())
         }
         let extracted = Self.extract(from: metadata, container: .image, mapIPTC: true)
+        var rating = RatingMetadata.token(in: metadata)
+        if let agreed = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) { rating = agreed }
         let result = ImageKeywordResult(
             status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC,
-            rating: RatingMetadata.token(in: metadata)
+            rating: rating
         )
         // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par le même
         // extracteur que celui des sidecars (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
         // « aucune personne » : la lecture est déclarée potentiellement incomplète.
-        let typeIdentifier = CGImageSourceGetType(source) as String?
         let reliable = !Self.isHEIFFamily(extension: ext, typeIdentifier: typeIdentifier)
         let people: PeopleExtraction
         if let packet = CGImageMetadataCreateXMPData(metadata, nil) as Data?,

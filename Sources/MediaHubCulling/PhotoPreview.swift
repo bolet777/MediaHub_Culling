@@ -62,7 +62,7 @@ private struct PreviewBody: View {
         // Défilement de repli : sur une fenêtre basse, le bloc de décision et
         // les détails restent atteignables au lieu d'être rognés.
         ScrollView(.vertical, showsIndicators: false) { content }
-            .task(id: "\(photo.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")") {
+            .task(id: "\(photo.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(photo.byteSize)-\(photo.modifiedAt.timeIntervalSince1970)") {
                 model.preview.show(photo: photo, library: library, root: model.selectedRoot)
             }
     }

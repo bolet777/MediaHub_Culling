@@ -54,12 +54,49 @@ l'image principale, y compris en le faisant grandir ou en le créant, à
 condition que tous les autres octets du fichier soient conservés (aux seuls
 décalages et tailles de conteneur près), que les données auxiliaires, la carte
 de gain et les métadonnées hors note soient inchangées, et que le résultat soit
-vérifié avant le remplacement du fichier. Les champs `Rating` et
-`RatingPercent` d'un item Exif ne sont jamais modifiés : un fichier qui en
-porte est refusé. Un champ Microsoft ou ACDSee absent n'est pas créé. Un
-fichier dont les notes se contredisent ou dont la structure n'est pas comprise
-est refusé avant toute écriture. Pour un JPEG, la règle de la version 2.3.0
-reste.
+vérifié avant le remplacement du fichier. Jusqu'à la version 2.7.0, les champs
+`Rating` et `RatingPercent` d'un item Exif ne sont pas modifiés et un fichier
+qui en porte est refusé. La version 2.8.0 précise cette phrase pour le HEIC
+seulement. Un champ Microsoft ou ACDSee absent n'est pas créé. Pour un JPEG,
+la règle de la version 2.3.0 reste.
+
+Précision HEIC, version 2.8.0, resserrée par la version 2.9.0. Elle ne change
+pas les règles JPEG 2.3.0 ni PNG et TIFF 2.6.0, qui refusent toujours une
+note Exif. L'image principale est l'item `pitm`. Une métadonnée la décrit
+lorsque son `cdsc` vise cet item, et au plus les vues du même groupe `altr`.
+L'identité d'un paquet est cet item et ces références, pas son ordre ni
+l'outil producteur. La lecture et l'écriture n'utilisent que ces métadonnées.
+Une note d'image auxiliaire ne participe pas à la concordance et n'est pas
+modifiée. Un `cdsc` qui vise aussi une image hors du groupe, ou une note sans
+`cdsc`, refuse l'écriture : le rattachement est ambigu.
+
+`xmp:Rating` est un entier en texte : −1 rejet, 0 sans note, 1 à 5 étoiles.
+`acdsee:rating` est un entier qui doit égaler `xmp:Rating` s'il est présent ;
+il n'a pas d'échelle de rejet propre. `MicrosoftPhoto:Rating` est un
+pourcentage : 0 sans note, puis 1, 25, 50, 75 et 99. Ce pourcentage ne
+représente pas un rejet : un champ Microsoft présent en même temps qu'un
+rejet XMP est une divergence. Exif `Rating` (0x4746) et `RatingPercent`
+(0x4749) sont des SHORT ou LONG non signés, de compte 1, tenus dans
+l'entrée. `Rating` vaut 0 ou 1 à 5. `RatingPercent` vaut 0, 1, 25, 50, 75 ou
+99. Ni l'un ni l'autre ne représente un rejet. Une autre valeur, y compris
+65535, est invalide. Elle n'est pas lue comme −1, et −1 n'est jamais écrit
+dans ces entiers. L'absence d'un champ n'est pas une contradiction. Un zéro
+explicite et une étoile le sont. Si les occurrences de l'image principale
+concordent, cette note est lue. Sinon, rien n'est choisi ni adopté.
+
+Une modification explicite met à jour chaque champ de note déjà présent dans
+chaque item qui décrit l'image principale, et chaque balise Exif déjà
+présente de ces items, dans chaque IFD de ces items. Elle ne crée pas de
+balise Exif, ni Microsoft, ni ACDSee. Elle peut ajouter `xmp:Rating` à chaque
+item XMP qui décrit l'image principale lorsqu'il manque. Les paquets d'une
+autre image restent intacts, même s'ils portent une note. Aucun paquet n'est
+fusionné ni supprimé, et les références ne changent pas. « Sans note » retire
+les champs XMP de note de l'image principale et écrit 0 dans ses balises Exif
+déjà présentes. `digiKam:PickLabel` n'est pas une note : cette écriture ne le
+lit ni ne le modifie. Une valeur Exif qui n'est pas un entier non signé
+modifiable sur place refuse le fichier avant toute écriture. La même
+conversion Microsoft vaut pour la lecture déjà partagée. L'écriture JPEG
+2.3.0 ne change pas.
 
 Extension PNG et TIFF, version 2.6.0. Sur le même geste explicite, l'application
 peut écrire ou retirer la note dans un PNG ou un TIFF classique dont la
@@ -117,6 +154,14 @@ ne l'efface pas. Une valeur hors `0`…`3` n'est pas une décision. Si Culling e
 le fichier ont changé vers des sens différents depuis ce dernier état, les
 deux restent visibles et aucun n'est choisi à la place de la personne.
 
+Exception limitée à la note, version 2.7.0. Une relecture peut changer la note
+de Culling seulement si le dernier état commun montre que le fichier seul est
+passé à une note lisible de 1 à 5, ou à l'absence d'une telle note. Une note
+locale en attente et une note de fichier différente restent toutes les deux
+visibles : aucune n'est choisie à la place de la personne. Une valeur illisible,
+contradictoire ou non prise en charge ne remplace pas la note locale. Cette
+relecture n'écrit pas dans le fichier.
+
 Les mots-clés, les
 personnes et les résultats d'analyse DOIVENT conserver leur provenance
 lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
@@ -130,10 +175,9 @@ tables et les caches qu'elle utilise.
 
 L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
 Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
-JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise, après un droit
-d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
-pris en charge, après une activation propre aux décisions, distincte de celle
-des notes. Un format refusé ne crée aucun fichier à côté de la photo.
+JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise,
+après un droit d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
+pris en charge, après une activation propre aux décisions, distincte de celle des notes. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd
 DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
@@ -263,4 +307,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.6.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-05
+**Version**: 2.9.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-06

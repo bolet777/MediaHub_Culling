@@ -8,7 +8,7 @@ import Foundation
 struct HEICNoteRefusal: Error, Equatable, Sendable {
     enum Code: String, Sendable, CaseIterable {
         case notHEIF, tooLarge, brands, structure, topLevel, metaChildren, locations, itemInfo, primary, itemTypes
-        case properties, depth, groups, xmpAttachment, xmpShared, xmpForm, xmpNote, exifForm, exifNote, discordant
+        case properties, depth, groups, xmpAttachment, xmpShared, xmpForm, xmpNote, exifForm, exifNote, discordant, ambiguous
         case overflow, verification
     }
 
@@ -44,8 +44,9 @@ struct HEICNoteRefusal: Error, Equatable, Sendable {
         case .xmpForm: return "Le XMP a une forme non comprise."
         case .xmpNote: return "Une note du fichier est écrite sous une forme non comprise."
         case .exifForm: return "L'Exif a une forme non comprise."
-        case .exifNote: return "L'Exif porte déjà une note. Ce cas n'est pas pris en charge."
+        case .exifNote: return "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
         case .discordant: return "Les notes du fichier se contredisent. Rien n'a été écrit."
+        case .ambiguous: return "Le rattachement de cette note à l'image principale est ambigu. Rien n'a été écrit."
         case .overflow: return "Le fichier est trop grand pour cette écriture."
         case .verification: return "La vérification prévue a échoué avant l'écriture. Rien n'a été écrit."
         }

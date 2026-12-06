@@ -184,6 +184,10 @@ public final class Catalog: @unchecked Sendable {
                     CHECK (decisions_write_enabled IS NULL OR decisions_write_enabled IN (0, 1));
                 """)
         }
+        // v17 : dernier accord d'une note. v17 se trie avant v2, donc v9 reste dernier.
+        migrator.registerMigration("v17-rating-sync") { db in
+            try Self.createRatingSyncTable(in: db)
+        }
         return migrator
     }
 

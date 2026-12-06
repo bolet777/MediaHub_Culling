@@ -34,6 +34,25 @@ extension Catalog {
             """)
     }
 
+    /// Dernier accord entre la note de Culling et celle du fichier. Pas une note.
+    static func createRatingSyncTable(in db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE cull_rating_sync (
+                asset_id INTEGER PRIMARY KEY,
+                agreed INTEGER NOT NULL CHECK (agreed IN (0, 1)),
+                agreed_code TEXT,
+                agreed_stars INTEGER,
+                agreed_clear INTEGER NOT NULL CHECK (agreed_clear IN (0, 1)),
+                pending_file_code TEXT,
+                relation TEXT NOT NULL CHECK (relation IN (
+                    'synced','needsWrite','conflict','unreadable','unsupported'
+                )),
+                observed_code TEXT,
+                updated_at REAL NOT NULL
+            );
+            """)
+    }
+
     /// Note lue, distincte de l'intention. Pas une écriture dans le fichier.
     static func createFileRatingTable(in db: Database) throws {
         try db.execute(sql: """
@@ -314,9 +333,10 @@ extension Catalog {
         let imageFailed = read.imageFailed
         var sidecarToken = read.sidecarToken
         let sidecarFailed = read.sidecarFailed
-        if let existing = try Row.fetchOne(
+        let existing = try Row.fetchOne(
             db, sql: "SELECT image_token, sidecar_token FROM src_file_rating WHERE asset_id = ?", arguments: [photoID]
-        ) {
+        )
+        if let existing {
             if imageFailed, let kept = ExternalRatingToken(code: existing["image_token"]), kept.isRemembered, !imageToken.isRemembered {
                 imageToken = kept
             }
@@ -326,6 +346,7 @@ extension Catalog {
                 sidecarToken = kept
             }
         }
+        let previousCode: String? = existing?["image_token"]
         try db.execute(sql: """
             INSERT INTO src_file_rating (asset_id, image_token, image_failed, sidecar_token, sidecar_failed, read_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -339,6 +360,130 @@ extension Catalog {
                 photoID, imageToken.code, imageFailed ? 1 : 0, sidecarToken?.code, sidecarFailed ? 1 : 0,
                 readAt.timeIntervalSince1970,
             ])
+        try reconcileRating(photoID: photoID, previousFileCode: previousCode, at: readAt, db: db)
+    }
+
+    /// Range plusieurs notes relues. Chaque photo est rapprochée de son dernier accord.
+    public func recordReadRatings(_ reads: [Int64: FileRatingRead], at date: Date = Date()) throws {
+        guard !reads.isEmpty else { return }
+        try pool.write { db in
+            for (photoID, read) in reads {
+                guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]) != nil
+                else { continue }
+                try Self.storeFileRating(read, photoID: photoID, readAt: date, db: db)
+            }
+        }
+    }
+
+    public func ratingSync(forPhoto photoID: Int64) throws -> RatingSyncState? {
+        try pool.read { db in try Self.fetchRatingSync(photoID, db: db) }
+    }
+
+    public func observeRatingSync(
+        inLibrary libraryID: Int64,
+        onChange: @escaping @MainActor ([Int64: RatingSyncState]) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchRatingSync(libraryID: libraryID, db: db) }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { rows in MainActor.assumeIsolated { onChange(rows) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    static func reconcileRating(
+        photoID: Int64, previousFileCode: String?, at date: Date, db: Database
+    ) throws {
+        guard let row = try Row.fetchOne(
+            db, sql: """
+                SELECT image_token, image_failed, sidecar_token, sidecar_failed
+                FROM src_file_rating WHERE asset_id = ?
+                """, arguments: [photoID]
+        ) else { return }
+        let image = ExternalRatingToken(code: row["image_token"]) ?? .invalid
+        let sidecarCode: String? = row["sidecar_token"]
+        let read = FileRatingRead(
+            imageToken: image,
+            imageFailed: (row["image_failed"] as Int) == 1,
+            sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
+            sidecarFailed: (row["sidecar_failed"] as Int) == 1
+        )
+        let stars = try ratingValue(photoID, db: db)?.value
+        let mark = try clearMark(photoID, db: db)
+        let clear = stars == nil && mark != nil
+        let state = try fetchRatingSync(photoID, db: db)
+        let decision = RatingSyncRules.reconcile(
+            localStars: stars, localClear: clear, external: ExternalRatingRules.external(from: read),
+            state: state, previousFileCode: state == nil ? previousFileCode : nil
+        )
+        switch decision.localUpdate {
+        case .keep:
+            break
+        case let .stars(value):
+            if let rating = PhotoRating(value) {
+                _ = try applyRating(rating, photoID: photoID, at: date, db: db)
+            }
+        case .drop:
+            try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
+            try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
+        }
+        try db.execute(sql: """
+            INSERT INTO cull_rating_sync (
+                asset_id, agreed, agreed_code, agreed_stars, agreed_clear, pending_file_code,
+                relation, observed_code, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(asset_id) DO UPDATE SET
+                agreed = excluded.agreed,
+                agreed_code = excluded.agreed_code,
+                agreed_stars = excluded.agreed_stars,
+                agreed_clear = excluded.agreed_clear,
+                pending_file_code = excluded.pending_file_code,
+                relation = excluded.relation,
+                observed_code = excluded.observed_code,
+                updated_at = excluded.updated_at
+            """, arguments: [
+                photoID, decision.agreed ? 1 : 0, decision.agreedCode, decision.agreedStars,
+                decision.agreedClear ? 1 : 0, decision.pendingFileCode, decision.relation.rawValue,
+                decision.observedCode, date.timeIntervalSince1970,
+            ])
+    }
+
+    static func fetchRatingSync(_ photoID: Int64, db: Database) throws -> RatingSyncState? {
+        guard let row = try Row.fetchOne(
+            db, sql: "SELECT * FROM cull_rating_sync WHERE asset_id = ?", arguments: [photoID]
+        ) else { return nil }
+        return ratingSync(from: row)
+    }
+
+    static func fetchRatingSync(libraryID: Int64, db: Database) throws -> [Int64: RatingSyncState] {
+        var result: [Int64: RatingSyncState] = [:]
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT s.* FROM cull_rating_sync s
+            JOIN src_asset a ON a.id = s.asset_id
+            WHERE a.root_id = ?
+            """, arguments: [libraryID])
+        for row in rows {
+            let id: Int64 = row["asset_id"]
+            result[id] = ratingSync(from: row)
+        }
+        return result
+    }
+
+    private static func ratingSync(from row: Row) -> RatingSyncState {
+        let relation = RatingRelation(rawValue: row["relation"]) ?? .unreadable
+        let stars: Int? = row["agreed_stars"]
+        return RatingSyncState(
+            agreed: (row["agreed"] as Int) == 1,
+            agreedCode: row["agreed_code"],
+            agreedStars: stars,
+            agreedClear: (row["agreed_clear"] as Int) == 1,
+            pendingFileCode: row["pending_file_code"],
+            relation: relation,
+            observedCode: row["observed_code"]
+        )
     }
 
     private static func applyClear(

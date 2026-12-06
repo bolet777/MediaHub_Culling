@@ -48,6 +48,13 @@ struct DecisionPanel: View {
                 fileNote: fileNoteValue,
                 compactRating: true
             )
+            if let conflict = model.ratingConflictText {
+                Text(conflict)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("rating-conflict")
+            }
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }

@@ -15,7 +15,7 @@ struct PhotoViewer: View {
     /// Change quand l'état de la photo ou du dossier change : le contrôleur recharge (idempotent sinon).
     private var syncKey: String {
         let photo = model.selectedPhoto
-        return "\(photo?.id ?? -1)-\(photo?.state.rawValue ?? "")-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")"
+        return "\(photo?.id ?? -1)-\(photo?.state.rawValue ?? "")-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(photo?.byteSize ?? 0)-\(photo?.modifiedAt.timeIntervalSince1970 ?? 0)"
     }
 
     var body: some View {

@@ -81,6 +81,8 @@ final class ViewerController: ObservableObject {
     private let loader: ViewerImageLoader
     private let thumbnails: ThumbnailLoader
     private var signature: String?
+    /// Rechargement du même fichier : le zoom et le point visé restent.
+    private var preserveView = false
     private var fitTask: Task<Void, Never>?
     private var fullTask: Task<Void, Never>?
     private var thumbnailTask: Task<Void, Never>?
@@ -97,22 +99,35 @@ final class ViewerController: ObservableObject {
 
     // MARK: Ouverture, changement de photo, fermeture
 
-    /// Montre `photo` (mode ajusté). Sans effet si rien n'a changé (même photo, même état, même dossier).
+    /// Montre `photo`. Sans effet si la photo, son état, le dossier, la taille et la date sont les mêmes.
+    /// Un fichier remplacé recharge l'image. Le zoom et le point visé restent ; ils sont réappliqués si la taille ou l'orientation change.
     func show(photo: Photo?, library: Bibliotheque?, root: URL?) {
         guard let photo, let library else {
             close()
             return
         }
         let state = PreviewController.effectiveState(of: photo, in: library)
-        let key = "\(photo.id)|\(state.rawValue)|\(library.state.rawValue)|\(root?.path ?? "")"
+        let key = "\(photo.id)|\(state.rawValue)|\(library.state.rawValue)|\(root?.path ?? "")|\(photo.byteSize)|\(photo.modifiedAt.timeIntervalSince1970)"
         guard key != signature else { return }
-        resetWork()
+        let reload = photoID == photo.id && state == .present && signature != nil
+        if reload {
+            fitTask?.cancel()
+            fullTask?.cancel()
+            thumbnailTask?.cancel()
+            fitTask = nil
+            fullTask = nil
+            thumbnailTask = nil
+            notice = nil
+        } else {
+            resetWork()
+            aim = ViewerPoint(x: 0.5, y: 0.5)
+            recenterToken &+= 1
+            isActualRequested = false
+            notice = nil
+        }
+        preserveView = reload
         signature = key
         photoID = photo.id
-        aim = ViewerPoint(x: 0.5, y: 0.5)
-        recenterToken &+= 1
-        isActualRequested = false
-        notice = nil
         let id = photo.id
 
         switch state {
@@ -124,10 +139,13 @@ final class ViewerController: ObservableObject {
                 return
             }
             let file = root.appendingPathComponent(photo.relativePath)
-            // Vignette déjà **en mémoire** seulement : jamais de lecture disque pour le provisoire.
-            provisional = thumbnails.memoryImage(for: thumbnailRequest(photo, library, file))
-            fitStatus = .loading
+            if !reload {
+                // Vignette déjà **en mémoire** seulement : jamais de lecture disque pour le provisoire.
+                provisional = thumbnails.memoryImage(for: thumbnailRequest(photo, library, file))
+                fitStatus = .loading
+            }
             startFit(file: file, id: id)
+            if reload, isActualRequested { requestFull() }
         case .unavailable:
             fitStatus = .failed(.unavailable(denied: library.state == .inaccessible))
             let request = thumbnailRequest(
@@ -154,6 +172,7 @@ final class ViewerController: ObservableObject {
         resetWork()
         signature = nil
         photoID = nil
+        preserveView = false
         isActualRequested = false
         notice = nil
         Task { [loader] in await loader.cancelAll() }
@@ -226,8 +245,12 @@ final class ViewerController: ObservableObject {
     /// tests puissent présenter un résultat périmé directement.
     func publishFit(_ result: ViewerFitImage, id: Int64, token: Int) {
         guard !Task.isCancelled, photoID == id, fitToken == token else { return }
+        let previous = fit?.header
         fit = result
         fitStatus = .ready
+        if preserveView, !isActualRequested || full == nil {
+            adaptView(from: previous, to: result.header)
+        }
         record(.init(photoID: id, lane: .fit))
         // Image décodée sans réduction : elle sert de source au 100 % ; une pleine résolution en cours devient inutile.
         if isActualRequested, result.isUnreduced, fullStatus == .loading {
@@ -311,10 +334,23 @@ final class ViewerController: ObservableObject {
             loader.release(result.reservation)
             return
         }
+        let previous = full?.header
         dropFull()
         full = result
         fullStatus = .ready
+        if preserveView, isActualRequested {
+            adaptView(from: previous, to: result.header)
+        }
         record(.init(photoID: id, lane: .full))
+    }
+
+    /// Le point visé reste. La vue le réapplique seulement si la taille ou l'orientation change.
+    private func adaptView(from previous: ImageHeader?, to next: ImageHeader) {
+        guard let previous else { return }
+        if previous.orientedWidth != next.orientedWidth || previous.orientedHeight != next.orientedHeight
+            || previous.orientation != next.orientation {
+            recenterToken &+= 1
+        }
     }
 
     private func finishFull(_ status: FullStatus, id: Int64, token: Int) {
@@ -396,7 +432,8 @@ final class ViewerController: ObservableObject {
     /// Ce que la vue dessine maintenant. Le 100 % n'est dessiné **que** pour une image décodée sans réduction.
     var plan: ViewerPlan {
         let content: ViewerPlan.Content
-        if isActualRequested, let image = actualImage, fullStatus == .ready || fullStatus == .notRequested {
+        if isActualRequested, let image = actualImage,
+           fullStatus == .ready || fullStatus == .notRequested || (fullStatus == .loading && full != nil) {
             content = .actual(image.cgImage)
         } else if let fit {
             content = .fit(fit.image.cgImage, originalWidth: fit.orientedWidth, originalHeight: fit.orientedHeight)

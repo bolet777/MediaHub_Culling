@@ -262,11 +262,12 @@ public enum ExternalRatingRules {
         if exact { return agrees(number: number, acdsee: microsoft, exact: true) }
         guard let microsoft else { return true }
         guard let value = Int(microsoft.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
-        // `MicrosoftPhoto:Rating` est un pourcentage. ExifTool le nomme RatingPercent :
+        // `MicrosoftPhoto:Rating` est un pourcentage. ExifTool 13.36 le nomme RatingPercent :
         // 1, 25, 50, 75, 99 pour 1 à 5 étoiles. Ce n'est pas `xmp:RatingPercent`.
+        // Le rejet XMP (−1) n'a pas de pourcentage. Un champ présent ne le représente pas.
         let expected: Int
         switch number {
-        case -1: expected = -1
+        case -1: return false
         case 0: expected = 0
         case 1: expected = 1
         case 2: expected = 25
@@ -278,6 +279,8 @@ public enum ExternalRatingRules {
         return value == expected
     }
 
+    /// `acdsee:rating` est un entier sans échelle de rejet propre : il doit égaler `xmp:Rating`.
+    /// −1 n'est admis que comme la même valeur que ce champ, pas comme un code ACDSee distinct.
     private static func agrees(number: Int, acdsee: String?, exact: Bool) -> Bool {
         guard exact else { return agrees(number: number, microsoft: acdsee) }
         guard let acdsee else { return true }

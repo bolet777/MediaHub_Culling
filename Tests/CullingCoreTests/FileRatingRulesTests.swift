@@ -102,7 +102,9 @@ final class FileRatingRulesTests: XCTestCase {
         XCTAssertEqual(ExternalRatingRules.token(xmp: "3", microsoft: "50", acdsee: "4"), .contradictory)
         XCTAssertEqual(ExternalRatingRules.token(xmp: nil, microsoft: "50", acdsee: nil), .contradictory)
         XCTAssertEqual(ExternalRatingRules.token(xmp: nil, microsoft: "0", acdsee: nil), .absent)
-        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: "-1", acdsee: "-1"), .rejected)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: nil, acdsee: nil), .rejected)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: "-1", acdsee: "-1"), .contradictory)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: nil, acdsee: "-1"), .rejected)
         XCTAssertEqual(ExternalRatingRules.token(xmp: "9", microsoft: nil, acdsee: nil), .invalid)
         XCTAssertEqual(ExternalRatingRules.token(xmp: "0", microsoft: "0", acdsee: "0"), .zero)
     }

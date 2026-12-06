@@ -2,11 +2,40 @@ import CryptoKit
 import CullingCore
 import Foundation
 
-/// Lecture seule de l'item Exif : porte-t-il `Rating` (0x4746) ou `RatingPercent` (0x4749) ?
-/// Dans cette tranche, un Exif porteur d'une note bloque le fichier, comme pour un JPEG. Rien n'y est écrit.
-enum HEICExifProbe {
-    static func carriesNote(_ item: ArraySlice<UInt8>) throws -> Bool {
-        let b = Array(item)
+/// Notes Exif d'un item HEIC : `Rating` (0x4746) et `RatingPercent` (0x4749).
+/// Seule une valeur entière déjà présente, de type SHORT ou LONG non signé, tenue dans les quatre octets de l'entrée, est lue ou réécrite.
+/// Aucune balise n'est créée. « Sans note » écrit 0. Un négatif n'est jamais stocké par débordement. Les autres octets de l'item restent en place.
+enum HEICExifNote {
+    struct Slot {
+        var tag: Int
+        var range: Range<Int>
+        var big: Bool
+    }
+
+    /// Entiers non signés, tels que les écrit ExifTool (`int16u`). Pas de rejet.
+    /// `Rating` : 0 sans note, 1 à 5 étoiles. `RatingPercent` : 0, puis 1, 25, 50, 75, 99.
+    /// 65535 et toute autre valeur sont invalides, pas −1.
+    static func token(tag: Int, value: Int) -> ExternalRatingToken {
+        if tag == 0x4749 {
+            switch value {
+            case 0: return .zero
+            case 1: return .stars(1)
+            case 25: return .stars(2)
+            case 50: return .stars(3)
+            case 75: return .stars(4)
+            case 99: return .stars(5)
+            default: return .invalid
+            }
+        }
+        switch value {
+        case 0: return .zero
+        case 1 ... 5: return .stars(value)
+        default: return .invalid
+        }
+    }
+
+    static func slots(_ item: [UInt8]) throws -> [Slot] {
+        let b = item
         func refuse(_ detail: String) -> HEICNoteRefusal { HEICNoteRefusal(.exifForm, detail) }
         guard b.count >= 18, Array(b[0..<4]) == [0, 0, 0, 6], Array(b[4..<10]) == Array("Exif".utf8) + [0, 0] else {
             throw refuse("en-tête de l'item Exif non compris")
@@ -28,7 +57,7 @@ enum HEICExifProbe {
         guard try u16(12) == 42 else { throw refuse("marque TIFF 42 absente") }
         var queue = [try u32(14)]
         var visited = Set<Int>()
-        var found = false
+        var found: [Slot] = []
         while !queue.isEmpty {
             let offset = queue.removeFirst()
             guard visited.insert(offset).inserted, visited.count <= 16 else { throw refuse("boucle ou trop d'IFD") }
@@ -39,7 +68,14 @@ enum HEICExifProbe {
             for index in 0..<count {
                 let entry = at + 2 + 12 * index
                 let tag = try u16(entry)
-                if tag == 0x4746 || tag == 0x4749 { found = true }
+                if tag == 0x4746 || tag == 0x4749 {
+                    let type = try u16(entry + 2)
+                    let width = type == 3 ? 2 : type == 4 ? 4 : 0
+                    guard width > 0, try u32(entry + 4) == 1 else {
+                        throw HEICNoteRefusal(.exifNote, "balise \(String(format: "%04X", tag)) ni SHORT ni LONG de compte 1")
+                    }
+                    found.append(Slot(tag: tag, range: (entry + 8)..<(entry + 8 + width), big: big))
+                }
                 if tag == 0x014A { throw refuse("SubIFDs (0x014A) : forme non comprise") }
                 if [0x8769, 0x8825, 0xA005].contains(tag) {
                     guard try u16(entry + 2) == 4, try u32(entry + 4) == 1 else { throw refuse("pointeur de sous-IFD non compris") }
@@ -50,6 +86,81 @@ enum HEICExifProbe {
             if next != 0 { queue.append(next) }
         }
         return found
+    }
+
+    static func value(_ bytes: [UInt8], _ slot: Slot) -> Int {
+        var number = 0
+        if slot.big {
+            for index in slot.range { number = (number << 8) | Int(bytes[index]) }
+        } else {
+            for index in slot.range.reversed() { number = (number << 8) | Int(bytes[index]) }
+        }
+        return number
+    }
+
+    static func tokens(_ item: [UInt8]) throws -> [ExternalRatingToken] {
+        try slots(item).map { token(tag: $0.tag, value: value(item, $0)) }
+    }
+
+    /// Même item, aux octets des valeurs de note près.
+    static func equivalent(_ left: [UInt8], _ right: [UInt8]) -> Bool {
+        guard let a = try? neutral(left), let b = try? neutral(right) else { return false }
+        return a == b
+    }
+
+    private static func neutral(_ item: [UInt8]) throws -> [UInt8] {
+        var copy = item
+        for slot in try slots(item) {
+            for index in slot.range { copy[index] = 0 }
+        }
+        return copy
+    }
+
+    /// Réécrit les balises déjà présentes. La longueur ne change pas. `ranges` sont des positions dans le fichier d'origine.
+    static func rewrite(_ data: Data, stars: Int?) throws -> (data: [UInt8], ranges: [Range<Int>], changed: Bool) {
+        let container = try HEICContainer.parse(data)
+        var bytes = container.bytes
+        var ranges: [Range<Int>] = []
+        var changed = false
+        for item in container.items where item.type == "Exif" && HEICNoteWriter.scope(of: item.id, in: container) == .primary {
+            guard let span = absoluteRange(container, item.id) else { throw HEICNoteRefusal(.exifForm, "item Exif illisible") }
+            var payload = Array(bytes[span])
+            let found = try slots(payload)
+            var itemChanged = false
+            for slot in found {
+                let number: Int
+                if let stars { number = slot.tag == 0x4746 ? stars : HEICNoteXMP.percent(stars) }
+                else { number = 0 }
+                if value(payload, slot) == number { continue }
+                try write(&payload, slot, number)
+                ranges.append((span.lowerBound + slot.range.lowerBound)..<(span.lowerBound + slot.range.upperBound))
+                itemChanged = true
+            }
+            if itemChanged {
+                bytes.replaceSubrange(span, with: payload)
+                changed = true
+            }
+        }
+        return (bytes, ranges, changed)
+    }
+
+    private static func write(_ bytes: inout [UInt8], _ slot: Slot, _ number: Int) throws {
+        guard number >= 0 else {
+            throw HEICNoteRefusal(.exifNote, "refus d'écrire \(number) dans un entier Exif non signé")
+        }
+        let stored = number
+        for (offset, index) in slot.range.enumerated() {
+            let shift = slot.big ? (slot.range.count - 1 - offset) * 8 : offset * 8
+            bytes[index] = UInt8((stored >> shift) & 0xFF)
+        }
+    }
+
+    static func absoluteRange(_ container: HEICContainer, _ id: Int) -> Range<Int>? {
+        guard let location = container.location(of: id) else { return nil }
+        if location.method == 0 { return location.range }
+        guard location.method == 1, let idat = container.idat else { return nil }
+        let start = idat.payload.lowerBound + location.offset
+        return start..<(start + location.length)
     }
 }
 
@@ -71,37 +182,85 @@ enum HEICNoteWriter {
         var target: Int?
         /// Octets insérés, en positions d'avant écriture.
         var insertions: [(at: Int, length: Int)] = []
-        /// Octets d'avant écriture qui ont le droit de changer : champs de taille, de compte, de décalage, ancienne place du XMP.
+        /// Octets d'avant écriture qui ont le droit de changer : champs de taille, de compte, de décalage, ancienne place du XMP, valeurs de note.
         var patched: [Range<Int>] = []
+        /// Anciennes places d'items XMP déplacés, en coordonnées du fichier produit. Elles doivent être à zéro.
+        var cleared: [Range<Int>] = []
         /// Octets ajoutés à la fin du fichier.
         var appended = 0
     }
 
     // MARK: Admission
 
-    /// Item XMP de l'image principale, ou nil s'il n'y en a pas. Refus si deux, ou s'il vise une image qui n'est pas
-    /// une vue alternative (`altr`) de l'image principale.
-    static func xmpTarget(_ container: HEICContainer) throws -> HEICContainer.Item? {
+    /// Items XMP qui décrivent l'image principale. Chacun peut aussi décrire une vue alternative (`altr`).
+    /// Un rattachement vers une autre image refuse. Plusieurs items restent distincts : ils ne sont ni fusionnés ni refusés.
+    static func primaryXMPs(_ container: HEICContainer) throws -> [HEICContainer.Item] {
         let xmps = container.items.filter { $0.type == "mime" && $0.contentType == "application/rdf+xml" }
         var attached: [HEICContainer.Item] = []
         for xmp in xmps {
             let targets = container.references.filter { $0.type == "cdsc" && $0.from == xmp.id }.flatMap(\.to)
             if targets.contains(container.primary) { attached.append(xmp) }
         }
-        guard attached.count <= 1 else { throw HEICNoteRefusal(.xmpAttachment, "\(attached.count) items XMP visent l'image principale") }
-        guard let xmp = attached.first else { return nil }
-        let targets = Set(container.references.filter { $0.type == "cdsc" && $0.from == xmp.id }.flatMap(\.to))
         let mates = Set(container.altr.filter { $0.contains(container.primary) }.flatMap { $0 })
-        let strangers = targets.subtracting([container.primary]).subtracting(mates)
-        guard strangers.isEmpty else { throw HEICNoteRefusal(.xmpShared, "l'item XMP vise aussi \(strangers.count) image(s) hors du groupe de l'image principale") }
-        return xmp
+        for xmp in attached {
+            let targets = Set(container.references.filter { $0.type == "cdsc" && $0.from == xmp.id }.flatMap(\.to))
+            let strangers = targets.subtracting([container.primary]).subtracting(mates)
+            guard strangers.isEmpty else {
+                throw HEICNoteRefusal(.xmpShared, "l'item XMP vise aussi \(strangers.count) image(s) hors du groupe de l'image principale")
+            }
+        }
+        return attached
     }
 
-    static func checkExif(_ container: HEICContainer) throws {
-        for item in container.items where item.type == "Exif" {
-            guard let payload = container.payload(of: item.id) else { throw HEICNoteRefusal(.exifForm, "item Exif illisible") }
-            if try HEICExifProbe.carriesNote(payload) { throw HEICNoteRefusal(.exifNote, "Rating ou RatingPercent dans l'Exif") }
+    /// Un item XMP de l'image principale, ancre du premier passage et d'une création s'il n'y en a aucun.
+    /// Ce n'est pas un choix : chaque item qui décrit l'image principale est écrit.
+    static func xmpTarget(_ container: HEICContainer) throws -> HEICContainer.Item? {
+        try primaryXMPs(container).first
+    }
+
+    /// Rattachement d'un item à l'image `pitm`, d'après `cdsc` seulement.
+    enum MetadataScope: Equatable { case primary, auxiliary, unlinked, ambiguous }
+
+    static func scope(of itemID: Int, in container: HEICContainer) -> MetadataScope {
+        let targets = container.references.filter { $0.type == "cdsc" && $0.from == itemID }.flatMap(\.to)
+        if targets.isEmpty { return .unlinked }
+        let mates = Set(container.altr.filter { $0.contains(container.primary) }.flatMap { $0 })
+        let set = Set(targets)
+        if set.contains(container.primary) {
+            let strangers = set.subtracting([container.primary]).subtracting(mates)
+            return strangers.isEmpty ? .primary : .ambiguous
         }
+        return .auxiliary
+    }
+
+    /// Une note dont on ne peut pas dire si elle décrit l'image principale refuse, avant toute écriture.
+    private static func refuseAmbiguous(_ container: HEICContainer) throws {
+        for item in container.items {
+            let metadata = item.type == "Exif" || (item.type == "mime" && item.contentType == "application/rdf+xml")
+            guard metadata else { continue }
+            switch scope(of: item.id, in: container) {
+            case .primary, .auxiliary:
+                continue
+            case .ambiguous:
+                throw HEICNoteRefusal(.ambiguous, "item \(item.id) : cdsc vers l'image principale et une image hors de son groupe")
+            case .unlinked:
+                if try carriesNote(container, item) {
+                    throw HEICNoteRefusal(.ambiguous, "item \(item.id) : note sans référence cdsc")
+                }
+            }
+        }
+    }
+
+    private static func carriesNote(_ container: HEICContainer, _ item: HEICContainer.Item) throws -> Bool {
+        guard let payload = container.payload(of: item.id) else { return false }
+        let bytes = Array(payload)
+        if item.type == "Exif" {
+            do { return try !HEICExifNote.slots(bytes).isEmpty }
+            catch let refusal as HEICNoteRefusal where refusal.code == .exifNote {
+                throw HEICNoteRefusal(.ambiguous, "note Exif sans rattachement cdsc")
+            } catch { return false }
+        }
+        return try ratingFields(bytes) != nil
     }
 
     /// Note lue dans l'XMP de l'image principale : `.absent` s'il n'y a pas d'XMP pour elle.
@@ -111,12 +270,72 @@ enum HEICNoteWriter {
         return try HEICNoteXMP.readToken(Array(container.bytes[range]))
     }
 
+    /// Note commune des métadonnées qui décrivent l'image principale. Une note d'image auxiliaire est ignorée.
+    /// L'absence et le zéro explicite disent tous deux « sans note ».
+    /// Deux niveaux différents, ou un paquet déjà contradictoire, restent `.contradictory` : rien n'est choisi.
+    static func readAgreed(_ data: Data) throws -> ExternalRatingToken {
+        let container = try HEICContainer.parse(data)
+        _ = try primaryXMPs(container)
+        try refuseAmbiguous(container)
+        var tokens: [ExternalRatingToken] = []
+        for item in container.items where item.type == "Exif" && scope(of: item.id, in: container) == .primary {
+            guard let payload = container.payload(of: item.id) else { throw HEICNoteRefusal(.exifForm, "item Exif illisible") }
+            tokens += try HEICExifNote.tokens(Array(payload))
+        }
+        for item in container.items where item.type == "mime" && item.contentType == "application/rdf+xml" && scope(of: item.id, in: container) == .primary {
+            guard let payload = container.payload(of: item.id) else { throw HEICNoteRefusal(.xmpForm, "item XMP illisible") }
+            let bytes = Array(payload)
+            let token: ExternalRatingToken
+            do { token = HEICNoteXMP.token(try HEICNoteXMP.rdfRoot(bytes).fields) }
+            catch {
+                let text = String(decoding: bytes, as: UTF8.self)
+                if text.contains(":Rating") || text.contains(":rating") || text.contains(":RatingPercent") { throw error }
+                continue
+            }
+            if token != .absent { tokens.append(token) }
+        }
+        return Self.fold(tokens)
+    }
+
+    static func fold(_ tokens: [ExternalRatingToken]) -> ExternalRatingToken {
+        if tokens.contains(where: { $0 == .invalid || $0 == .unreadable || $0 == .unsupported }) { return .invalid }
+        if tokens.contains(.contradictory) { return .contradictory }
+        var levels = Set<Int>()
+        for token in tokens {
+            switch token {
+            case .absent: break
+            case .zero: levels.insert(0)
+            case .rejected: levels.insert(-1)
+            case let .stars(value): levels.insert(value)
+            default: return .invalid
+            }
+        }
+        if levels.count > 1 { return .contradictory }
+        if levels.isEmpty { return .absent }
+        if levels == [0] { return .zero }
+        if levels == [-1] { return .rejected }
+        if let stars = levels.first, (1 ... 5).contains(stars) { return .stars(stars) }
+        return .invalid
+    }
+
     // MARK: Écriture
 
     static func apply(_ data: Data, stars: Int?) throws -> Output {
         if let stars, !(1...5).contains(stars) { throw HEICNoteRefusal(.xmpNote, "note hors de 1 à 5") }
+        let admitted = try HEICContainer.parse(data)
+        _ = try primaryXMPs(admitted)
+        try refuseAmbiguous(admitted)
+        let exif = try HEICExifNote.rewrite(data, stars: stars)
+        var output = try applyPrimaryXMP(Data(exif.data), stars: stars)
+        output.patched.append(contentsOf: exif.ranges)
+        if exif.changed, output.path == .unchanged { output.path = .inPlace }
+        try editRemainingRatings(&output, stars: stars, originalCount: data.count)
+        return output
+    }
+
+    /// Item XMP porteur de la note de l'image principale. Les autres items qui ont déjà des champs de note sont traités ensuite.
+    private static func applyPrimaryXMP(_ data: Data, stars: Int?) throws -> Output {
         let container = try HEICContainer.parse(data)
-        try checkExif(container)
         let bytes = container.bytes
         guard let xmp = try xmpTarget(container) else {
             guard let stars else { return Output(data: bytes, path: .unchanged, target: nil) }
@@ -144,8 +363,91 @@ enum HEICNoteWriter {
         return Output(
             data: out, path: .relocated, target: xmp.id,
             patched: [range, location.offsetAt..<(location.offsetAt + 4), location.lengthAt..<(location.lengthAt + 4)] + sizeField,
-            appended: edited.count
+            cleared: [range], appended: edited.count
         )
+    }
+
+    /// Met à jour chaque autre item XMP qui décrit l'image principale. N'ajoute ni Microsoft ni ACDSee. Ne fusionne pas les paquets.
+    /// Un item qui décrit une autre image n'est pas ouvert.
+    private static func editRemainingRatings(_ output: inout Output, stars: Int?, originalCount: Int) throws {
+        var done: Set<Int> = []
+        if let target = output.target { done.insert(target) }
+        for _ in 0..<8 {
+            let container = try HEICContainer.parse(Data(output.data))
+            var pending: HEICContainer.Item?
+            for item in container.items where item.type == "mime" && item.contentType == "application/rdf+xml" && !done.contains(item.id) {
+                guard scope(of: item.id, in: container) == .primary else { continue }
+                pending = item
+                break
+            }
+            guard let item = pending else { return }
+            done.insert(item.id)
+            guard let range = HEICExifNote.absoluteRange(container, item.id),
+                  let location = container.location(of: item.id), location.method == 0 else {
+                throw HEICNoteRefusal(.xmpForm, "item XMP porteur d'une note hors de mdat")
+            }
+            let payload = Array(output.data[range])
+            let edited = try HEICNoteXMP.edit(payload, rating: stars)
+            if edited == payload { continue }
+            if edited.count == payload.count {
+                output.data.replaceSubrange(range, with: edited)
+                guard let original = originalRange(range, insertions: output.insertions), original.upperBound <= originalCount else {
+                    throw HEICNoteRefusal(.verification, "zone XMP non reportée sur le fichier d'origine")
+                }
+                output.patched.append(original)
+                if output.path == .unchanged { output.path = .inPlace }
+                continue
+            }
+            precondition(edited.count > payload.count)
+            for index in range { output.data[index] = 0 }
+            let newOffset = output.data.count
+            guard newOffset + edited.count < 1 << 32 else { throw HEICNoteRefusal(.overflow, "décalage au-delà de 4 Gio") }
+            output.data.append(contentsOf: edited)
+            HEICBytes.put(&output.data, location.offsetAt..<(location.offsetAt + 4), newOffset)
+            HEICBytes.put(&output.data, location.lengthAt..<(location.lengthAt + 4), edited.count)
+            var local = [range, location.offsetAt..<(location.offsetAt + 4), location.lengthAt..<(location.lengthAt + 4)]
+            local += try patchMdatSize(&output.data, container.mdat, grow: edited.count, shift: 0)
+            for patch in local {
+                guard let original = originalRange(patch, insertions: output.insertions), original.upperBound <= originalCount else {
+                    throw HEICNoteRefusal(.verification, "déplacement XMP non reporté sur le fichier d'origine")
+                }
+                output.patched.append(original)
+            }
+            output.cleared.append(range)
+            output.appended += edited.count
+            output.path = .relocated
+        }
+        throw HEICNoteRefusal(.xmpForm, "trop d'items XMP portent une note")
+    }
+
+    /// Nil si l'item n'a aucun champ de note. Une note présente mais illisible refuse.
+    private static func ratingFields(_ payload: [UInt8]) throws -> [HEICNoteXMP.Role: HEICNoteXMP.Node]? {
+        do {
+            let fields = try HEICNoteXMP.rdfRoot(payload).fields
+            return fields.isEmpty ? nil : fields
+        } catch {
+            let text = String(decoding: payload, as: UTF8.self)
+            if text.contains(":Rating") || text.contains(":rating") || text.contains(":RatingPercent") { throw error }
+            return nil
+        }
+    }
+
+    private static func originalRange(_ range: Range<Int>, insertions: [(at: Int, length: Int)]) -> Range<Int>? {
+        guard !range.isEmpty, let start = originalIndex(range.lowerBound, insertions: insertions),
+              let last = originalIndex(range.upperBound - 1, insertions: insertions),
+              last + 1 - start == range.count else { return nil }
+        return start..<(last + 1)
+    }
+
+    private static func originalIndex(_ position: Int, insertions: [(at: Int, length: Int)]) -> Int? {
+        var shift = 0
+        for insertion in insertions.sorted(by: { $0.at < $1.at }) {
+            let mapped = insertion.at + shift
+            if position < mapped { return position - shift }
+            if position < mapped + insertion.length { return nil }
+            shift += insertion.length
+        }
+        return position - shift
     }
 
     /// Met à jour la taille de `mdat`. Taille ouverte (0) : rien à faire. `shift` : position de `mdat` déjà déplacée.
@@ -248,8 +550,9 @@ enum HEICNoteWriter {
             if place >= new.count || new[place] != old[index] { outside += 1 }
         }
         if outside > 0 { failures.append("\(outside) octet(s) modifiés hors des zones prévues") }
-        if output.path == .relocated, let first = output.patched.first {
-            if !new[first].allSatisfy({ $0 == 0 }) { failures.append("l'ancienne place du XMP n'est pas à zéro") }
+        if output.path == .relocated, output.cleared.isEmpty { failures.append("l'ancienne place du XMP n'est pas à zéro") }
+        for cleared in output.cleared where cleared.upperBound > new.count || !new[cleared].allSatisfy({ $0 == 0 }) {
+            failures.append("l'ancienne place du XMP n'est pas à zéro")
         }
         if output.path == .unchanged, new != old { failures.append("fichier modifié alors qu'aucune écriture n'était due") }
 
@@ -277,7 +580,25 @@ enum HEICNoteWriter {
                 failures.append("item \(item.id) : emplacement modifié"); continue
             }
             if item.id == output.target { continue }
-            let same = a.payload(of: item.id).map(Array.init) == b.payload(of: item.id).map(Array.init)
+            let beforePayload = a.payload(of: item.id).map(Array.init)
+            let afterPayload = b.payload(of: item.id).map(Array.init)
+            if item.type == "Exif" {
+                if scope(of: item.id, in: a) == .primary {
+                    let same = beforePayload.map { left in afterPayload.map { HEICExifNote.equivalent(left, $0) } ?? false } ?? false
+                    if !same || before.length != after.length { failures.append("item \(item.id) : octets modifiés") }
+                } else if beforePayload != afterPayload || before.length != after.length {
+                    failures.append("item \(item.id) : octets modifiés")
+                }
+                continue
+            }
+            if item.type == "mime", item.contentType == "application/rdf+xml" {
+                let same = scope(of: item.id, in: a) == .primary
+                    ? (beforePayload == afterPayload || Self.sameSemantics(beforePayload, afterPayload))
+                    : beforePayload == afterPayload
+                if !same { failures.append("item \(item.id) : octets modifiés") }
+                continue
+            }
+            let same = beforePayload == afterPayload
             if !same || before.length != after.length { failures.append("item \(item.id) : octets modifiés") }
             if before.method == 1 && before.offset != after.offset { failures.append("item \(item.id) : décalage idat modifié") }
         }
@@ -307,6 +628,25 @@ enum HEICNoteWriter {
         } catch {
             failures.append("relecture du XMP : \(error)")
         }
+        for item in b.items where item.type == "Exif" && scope(of: item.id, in: a) == .primary {
+            guard let payload = b.payload(of: item.id) else { failures.append("item Exif \(item.id) illisible"); continue }
+            do {
+                for token in try HEICExifNote.tokens(Array(payload)) {
+                    if let stars {
+                        if token != .stars(stars) { failures.append("note Exif \(token.code), attendue \(stars)") }
+                    } else if token != .zero {
+                        failures.append("note Exif \(token.code), attendue zéro")
+                    }
+                }
+            } catch {
+                failures.append("relecture Exif : \(error)")
+            }
+        }
         return failures
+    }
+
+    private static func sameSemantics(_ left: [UInt8]?, _ right: [UInt8]?) -> Bool {
+        guard let left, let right, let one = try? HEICNoteXMP.semantic(left), let two = try? HEICNoteXMP.semantic(right) else { return false }
+        return one == two
     }
 }

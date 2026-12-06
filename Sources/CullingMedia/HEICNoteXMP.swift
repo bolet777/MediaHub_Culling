@@ -278,11 +278,6 @@ enum HEICNoteXMP {
     static func edit(_ item: [UInt8], rating: Int?) throws -> [UInt8] {
         if let rating, !(1...5).contains(rating) { throw refuse(.xmpNote, "note hors de 1 à 5") }
         let parsed = try rdfRoot(item)
-        switch token(parsed.fields) {
-        case .absent, .stars: break
-        case .contradictory: throw refuse(.discordant, "xmp, Microsoft et ACDSee diffèrent")
-        default: throw refuse(.xmpNote, "état initial des champs de note")
-        }
         let blanks: Set<UInt8> = [0x20, 0x0A, 0x0D, 0x09]
         var edits: [(range: Range<Int>, text: [UInt8])] = []
         if let rating {

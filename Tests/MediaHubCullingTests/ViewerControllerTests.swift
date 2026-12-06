@@ -539,6 +539,60 @@ final class ViewerControllerTests: XCTestCase {
         XCTAssertEqual(viewer.level, .unavailable(denied: false))
     }
 
+    func testReplacingTheOpenPhotoReloadsAndKeepsTheAim() async throws {
+        let viewer = controller(zone: zone)
+        viewer.show(photo: photo(1), library: Self.library, root: root)
+        await waitUntil { viewer.fit != nil }
+        viewer.toggleActual(aim: ViewerPoint(x: 0.2, y: 0.7))
+        await waitUntil { viewer.full != nil }
+        let aim = viewer.aim
+        let token = viewer.recenterToken
+        let calls = log.decodeCalls.count
+        var replaced = photo(1)
+        replaced.byteSize = 99
+        replaced.modifiedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        viewer.show(photo: replaced, library: Self.library, root: root)
+        XCTAssertEqual(viewer.aim, aim)
+        XCTAssertTrue(viewer.isActualRequested)
+        XCTAssertEqual(viewer.recenterToken, token, "mêmes dimensions : le cadrage n'est pas recalculé")
+        if case .actual = viewer.plan.content {} else { XCTFail("l'image déjà décodée reste visible pendant le rechargement") }
+        await waitUntil { log.decodeCalls.count > calls }
+        XCTAssertEqual(viewer.photoID, 1)
+        XCTAssertEqual(viewer.aim, aim)
+    }
+
+    func testAReplacedPhotoRecentersWhenItsOrientedSizeChanges() async {
+        let viewer = controller(zone: zone)
+        viewer.show(photo: photo(1), library: Self.library, root: root)
+        await waitUntil { viewer.fit != nil }
+        viewer.toggleActual(aim: ViewerPoint(x: 0.25, y: 0.8))
+        await waitUntil { viewer.full != nil }
+        let token = viewer.recenterToken
+        var replaced = photo(1, name: "photo-8.jpg")
+        replaced.byteSize = 80
+        viewer.show(photo: replaced, library: Self.library, root: root)
+        await waitUntil { viewer.fit?.orientedWidth == 4008 && viewer.recenterToken > token }
+        XCTAssertEqual(viewer.aim, ViewerPoint(x: 0.25, y: 0.8))
+        XCTAssertEqual(viewer.photoID, 1)
+    }
+
+    func testAStaleReloadOfTheSamePhotoCannotRestoreThePreviousImage() async throws {
+        let viewer = controller(zone: zone)
+        viewer.show(photo: photo(1), library: Self.library, root: root)
+        await waitUntil { viewer.fit != nil }
+        let stale = try XCTUnwrap(viewer.fit)
+        let staleToken = viewer.fitToken
+        var replaced = photo(1)
+        replaced.byteSize = 42
+        viewer.show(photo: replaced, library: Self.library, root: root)
+        await waitUntil { viewer.fitToken > staleToken && viewer.fit != nil }
+        let current = try XCTUnwrap(viewer.fit)
+        let published = viewer.publications.count
+        viewer.publishFit(stale, id: 1, token: staleToken)
+        XCTAssertTrue(viewer.fit?.image.cgImage === current.image.cgImage)
+        XCTAssertEqual(viewer.publications.count, published)
+    }
+
     func testFailureLeavesNavigationFreeAndTheNextPhotoLoads() async {
         let viewer = controller(zone: zone)
         viewer.show(photo: photo(1, name: "unreadable.jpg"), library: Self.library, root: root)

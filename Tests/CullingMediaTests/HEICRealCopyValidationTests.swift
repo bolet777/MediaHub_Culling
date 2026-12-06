@@ -97,9 +97,12 @@ final class HEICRealCopyValidationTests: XCTestCase {
             }
             note("\(label) : \(inventory(container))")
             do {
-                try HEICNoteWriter.checkExif(container)
+                for item in container.items where item.type == "Exif" {
+                    guard let payload = container.payload(of: item.id) else { throw HEICNoteRefusal(.exifForm, "item Exif illisible") }
+                    _ = try HEICExifNote.slots(Array(payload))
+                }
                 let target = try HEICNoteWriter.xmpTarget(container)
-                note("\(label) : admise, XMP de l'image principale \(target == nil ? "absent" : "présent"), note lue \(try HEICNoteWriter.readNote(data))")
+                note("\(label) : admise, XMP de l'image principale \(target == nil ? "absent" : "présent"), note convenue \(try HEICNoteWriter.readAgreed(data))")
             } catch let refusal as HEICNoteRefusal {
                 note("\(label) : refusée — \(refusal.code) : \(refusal.detail)")
                 XCTAssertThrowsError(try HEICNoteWriter.apply(data, stars: 3))

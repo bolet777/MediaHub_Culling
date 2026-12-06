@@ -14,7 +14,7 @@ struct PhotoComparison: View {
     private var syncKey: String {
         let states = ViewerPane.allCases.map { pane -> String in
             let photo = model.photo(withID: comparison.photoID(of: pane))
-            return "\(photo?.id ?? -1)-\(photo?.state.rawValue ?? "")"
+            return "\(photo?.id ?? -1)-\(photo?.state.rawValue ?? "")-\(photo?.byteSize ?? 0)-\(photo?.modifiedAt.timeIntervalSince1970 ?? 0)"
         }
         return states.joined(separator: "|") + "-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")"
     }

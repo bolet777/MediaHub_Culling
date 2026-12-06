@@ -78,25 +78,33 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         }
     }
 
-    func testAnExifNoteBlocksTheFileBeforeAnyWrite() throws {
+    func testAnExifValueThatIsNotInlineIsRefusedBeforeAnyWrite() throws {
         let banc = try Banc()
         defer { banc.remove() }
-        for exif in [HEICGainMapFamilyTests.ExifKind.rating(3)] {
-            let data = HEICGainMapFamilyTests.build(HEICGainMapFamilyTests.Spec(exif: exif))
-            let url = try banc.poser(data)
-            let bilan = try banc.ecrire(url, etoiles: 4)
-            XCTAssertEqual(bilan.etat.failureReason, .structure)
-            XCTAssertEqual(try Data(contentsOf: url), data)
-            XCTAssertNil(bilan.sauvegarde)
-        }
+        var data = HEICGainMapFamilyTests.build(HEICGainMapFamilyTests.Spec(exif: .rating(3)))
+        let inline = Data([0x47, 0x46, 0x00, 0x03])
+        let typeAt = try XCTUnwrap(data.range(of: inline))
+        data.replaceSubrange(typeAt, with: Data([0x47, 0x46, 0x00, 0x02]))
+        let url = try banc.poser(data)
+        let bilan = try banc.ecrire(url, etoiles: 4)
+        XCTAssertEqual(bilan.etat.failureReason, .structure)
+        XCTAssertEqual(bilan.diagnostic, "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit.")
+        XCTAssertEqual(try Data(contentsOf: url), data)
+        XCTAssertNil(bilan.sauvegarde)
     }
 
-    func testTwoXMPForThePrimaryAreRefused() throws {
+    func testTwoPrimaryXMPPacketsStaySeparateAndAnUndecodableFileIsRestored() throws {
         let banc = try Banc()
         defer { banc.remove() }
         let data = HEICGainMapFamilyTests.build(HEICGainMapFamilyTests.Spec(secondMainXMP: true))
+        let output = try HEICNoteWriter.apply(data, stars: 2)
+        XCTAssertEqual(HEICNoteWriter.verify(before: data, output: output, stars: 2), [])
+        let before = try HEICContainer.parse(data)
+        let after = try HEICContainer.parse(Data(output.data))
+        XCTAssertEqual(before.items.count, after.items.count)
+        XCTAssertEqual(before.references.count, after.references.count)
         let url = try banc.poser(data)
-        XCTAssertEqual(try banc.ecrire(url, etoiles: 2).etat.failureReason, .structure)
+        XCTAssertEqual(try banc.ecrire(url, etoiles: 2).etat.failureReason, .preservation)
         XCTAssertEqual(try Data(contentsOf: url), data)
     }
 

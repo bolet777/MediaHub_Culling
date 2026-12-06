@@ -83,7 +83,24 @@ enum HEICNotePreservation {
         guard Set(left.map(\.id)) == Set(right.map(\.id)) else { return false }
         for item in left {
             guard let other = b.item(item.id), other.type == item.type, other.contentType == item.contentType,
-                  let x = a.payload(of: item.id), let y = b.payload(of: item.id), Array(x) == Array(y) else { return false }
+                  let x = a.payload(of: item.id), let y = b.payload(of: item.id) else { return false }
+            let leftBytes = Array(x), rightBytes = Array(y)
+            if item.type == "Exif" {
+                if HEICNoteWriter.scope(of: item.id, in: a) == .primary {
+                    if !HEICExifNote.equivalent(leftBytes, rightBytes) { return false }
+                } else if leftBytes != rightBytes { return false }
+                continue
+            }
+            if item.type == "mime", item.contentType == "application/rdf+xml" {
+                if HEICNoteWriter.scope(of: item.id, in: a) != .primary {
+                    if leftBytes != rightBytes { return false }
+                    continue
+                }
+                if leftBytes == rightBytes { continue }
+                guard let one = try? HEICNoteXMP.semantic(leftBytes), let two = try? HEICNoteXMP.semantic(rightBytes), one == two else { return false }
+                continue
+            }
+            if leftBytes != rightBytes { return false }
         }
         switch (targetA, targetB) {
         case (nil, nil): return true

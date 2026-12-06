@@ -23,7 +23,11 @@ final class HEICGainMapFamilyTests: XCTestCase {
         case none
     }
 
-    enum ExifKind { case none, noNote, rating(Int) }
+    enum ExifKind {
+        case none, noNote, rating(Int)
+        /// `Rating` et `RatingPercent` dans le premier IFD. `nextIFD` ajoute un second IFD qui répète `Rating`.
+        case rated(stars: Int, percent: Int, nextIFD: Int?)
+    }
     enum Extra { case none, tmap, thumbnail }
 
     struct Spec {
@@ -35,6 +39,15 @@ final class HEICGainMapFamilyTests: XCTestCase {
         var brands = ["mif1", "MiHB", "MiHE", "MiPr", "miaf", "heic", "tmap"]
         var depth = 8
         var secondMainXMP = false
+        /// Second item Exif, rattaché à la grille de gain lorsqu'elle existe. Nil : pas de second item.
+        var secondExif: ExifKind? = nil
+        /// Note XMP de l'image auxiliaire, distincte de celle de l'image principale.
+        var auxiliaryRating: Int? = nil
+        /// L'Exif porteur d'une note n'a pas de `cdsc`.
+        var detachExif = false
+        /// Le `cdsc` de l'Exif vise aussi la vignette, qui n'est pas une vue de l'image principale.
+        var exifStranger = false
+        var pickLabel: Int? = nil
         var mdatLast = true
         var altrWithPrimary = true
     }
@@ -47,7 +60,13 @@ final class HEICGainMapFamilyTests: XCTestCase {
         var entries: [(tag: Int, type: Int, count: Int, value: [UInt8])] = [
             (0x010F, 2, 8, Array("TestCam\0".utf8)), (0x0112, 3, 1, be(1, 2) + [0, 0]),
         ]
-        if case .rating(let stars) = kind { entries.append((0x4746, 3, 1, be(stars, 2) + [0, 0])) }
+        switch kind {
+        case .rating(let stars): entries.append((0x4746, 3, 1, be(stars, 2) + [0, 0]))
+        case .rated(let stars, let percent, _):
+            entries.append((0x4746, 3, 1, be(stars, 2) + [0, 0]))
+            entries.append((0x4749, 3, 1, be(percent, 2) + [0, 0]))
+        default: break
+        }
         entries.sort { $0.tag < $1.tag }
         let dataStart = 8 + 2 + 12 * entries.count + 4
         var table = be(entries.count, 2)
@@ -57,15 +76,32 @@ final class HEICGainMapFamilyTests: XCTestCase {
             if entry.value.count <= 4 { table += entry.value + [UInt8](repeating: 0, count: 4 - entry.value.count) }
             else { table += be(dataStart + data.count, 4); data += entry.value }
         }
-        table += be(0, 4)
-        return [0, 0, 0, 6] + Array("Exif".utf8) + [0, 0] + Array("MM".utf8) + be(42, 2) + be(8, 4) + table + data
+        let nextStars: Int? = {
+            if case .rated(_, _, let next) = kind { return next }
+            return nil
+        }()
+        let nextOffset = nextStars == nil ? 0 : 8 + table.count + 4 + data.count
+        table += be(nextOffset, 4)
+        var second = [UInt8]()
+        if let nextStars {
+            let value = be(nextStars, 2) + [0, 0]
+            second = be(1, 2) + be(0x4746, 2) + be(3, 2) + be(1, 4) + value + be(0, 4)
+        }
+        return [0, 0, 0, 6] + Array("Exif".utf8) + [0, 0] + Array("MM".utf8) + be(42, 2) + be(8, 4) + table + data + second
     }
 
     static let gainXMPText = """
     <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 6.0.0"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:HDRGainMap="http://ns.apple.com/HDRGainMap/1.0/" HDRGainMap:HDRGainMapVersion="65536"/></rdf:RDF></x:xmpmeta>
     """
 
-    static func mainXMPBytes(_ main: MainXMP) -> [UInt8]? {
+    static func gainPacket(_ rating: Int?) -> String {
+        guard let rating else { return gainXMPText }
+        return """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 6.0.0"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:HDRGainMap="http://ns.apple.com/HDRGainMap/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" HDRGainMap:HDRGainMapVersion="65536"><xmp:Rating>\(rating)</xmp:Rating></rdf:Description></rdf:RDF></x:xmpmeta>
+        """
+    }
+
+    static func mainXMPBytes(_ main: MainXMP, pickLabel: Int? = nil) -> [UInt8]? {
         switch main {
         case .none: return nil
         case .bare(let rating):
@@ -79,7 +115,9 @@ final class HEICGainMapFamilyTests: XCTestCase {
             if let rating {
                 fields = "<xmp:Rating>\(rating)</xmp:Rating><MicrosoftPhoto:Rating>\(HEICNoteXMP.percent(rating))</MicrosoftPhoto:Rating><acdsee:rating>\(rating)</acdsee:rating>"
             }
-            let text = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:MicrosoftPhoto=\"http://ns.microsoft.com/photo/1.0\" xmlns:acdsee=\"http://ns.acdsee.com/iptc/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\(fields)<dc:title>Photo test</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>"
+            let pickNS = pickLabel == nil ? "" : " xmlns:digiKam=\"http://www.digikam.org/ns/1.0/\""
+            let pickField = pickLabel.map { "<digiKam:PickLabel>\($0)</digiKam:PickLabel>" } ?? ""
+            let text = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:MicrosoftPhoto=\"http://ns.microsoft.com/photo/1.0\" xmlns:acdsee=\"http://ns.acdsee.com/iptc/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\(pickNS)>\(fields)\(pickField)<dc:title>Photo test</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>"
             return Array((text + String(repeating: " ", count: margin) + "\n<?xpacket end=\"w\"?>").utf8)
         }
     }
@@ -120,9 +158,17 @@ final class HEICGainMapFamilyTests: XCTestCase {
         }
         if case .none = spec.exif {} else {
             let exif = add("Exif", exifItem(spec.exif))
-            refs.append(("cdsc", exif, spec.gainMap ? [grid, tmap] : [grid]))
+            if !spec.detachExif {
+                var targets = spec.gainMap ? [grid, tmap] : [grid]
+                if spec.exifStranger { targets.append(thumb) }
+                refs.append(("cdsc", exif, targets))
+            }
         }
-        if let bytes = mainXMPBytes(spec.main) {
+        if let second = spec.secondExif {
+            let exif = add("Exif", exifItem(second))
+            refs.append(("cdsc", exif, spec.gainMap ? [gainGrid] : [grid]))
+        }
+        if let bytes = mainXMPBytes(spec.main, pickLabel: spec.pickLabel) {
             let xmp = add("mime", contentType: "application/rdf+xml", bytes)
             refs.append(("cdsc", xmp, cdscMain))
             if spec.secondMainXMP {
@@ -131,7 +177,7 @@ final class HEICGainMapFamilyTests: XCTestCase {
             }
         }
         if spec.gainMap, spec.gainXMP {
-            let xmp = add("mime", contentType: "application/rdf+xml", Array(gainXMPText.utf8))
+            let xmp = add("mime", contentType: "application/rdf+xml", Array(gainPacket(spec.auxiliaryRating).utf8))
             refs.append(("cdsc", xmp, [gainGrid]))
         }
 
@@ -298,13 +344,276 @@ final class HEICGainMapFamilyTests: XCTestCase {
         XCTAssertNoThrow(try HEICNoteXMP.rdfRoot(bytes))
     }
 
+    func testConcordantExifAndXMPReadTheSharedNoteAndAWriteUpdatesEveryOccurrence() throws {
+        var spec = Spec(main: .packet(rating: 2, margin: 80), exif: .rated(stars: 2, percent: 25, nextIFD: 2))
+        spec.secondExif = .noNote
+        spec.secondMainXMP = true
+        let original = Self.build(spec)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(original), .stars(2))
+        let output = try HEICNoteWriter.apply(original, stars: 4)
+        XCTAssertEqual(output.path, .inPlace)
+        XCTAssertEqual(HEICNoteWriter.verify(before: original, output: output, stars: 4), [])
+        let written = Data(output.data)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(written), .stars(4))
+        XCTAssertEqual(try HEICNoteWriter.readNote(written), .stars(4))
+        try assertUntouchedImages(original, written, target: output.target)
+        let after = try HEICContainer.parse(written)
+        let exifs = after.items.filter { $0.type == "Exif" }
+        XCTAssertEqual(exifs.count, 2)
+        let primaryExif = try XCTUnwrap(exifs.first)
+        let secondaryExif = try XCTUnwrap(exifs.last)
+        let primaryTokens = try HEICExifNote.tokens(Array(after.payload(of: primaryExif.id)!))
+        XCTAssertEqual(primaryTokens, [.stars(4), .stars(4), .stars(4)])
+        XCTAssertEqual(try HEICExifNote.tokens(Array(after.payload(of: secondaryExif.id)!)), [])
+        let beforeContainer = try HEICContainer.parse(original)
+        XCTAssertEqual(beforeContainer.payload(of: secondaryExif.id).map(Array.init), after.payload(of: secondaryExif.id).map(Array.init))
+        let gain = after.items.last { $0.type == "mime" }!
+        XCTAssertEqual(beforeContainer.payload(of: gain.id).map(Array.init), after.payload(of: gain.id).map(Array.init))
+        let packets = after.items.filter { $0.contentType == "application/rdf+xml" }
+        XCTAssertEqual(packets.count, 3)
+        let second = packets[1]
+        let secondText = String(decoding: after.payload(of: second.id)!, as: UTF8.self)
+        XCTAssertTrue(secondText.contains("<xmp:Rating>4</xmp:Rating>"))
+        XCTAssertTrue(secondText.contains("<MicrosoftPhoto:Rating>75</MicrosoftPhoto:Rating>"))
+        XCTAssertTrue(secondText.contains("<acdsee:rating>4</acdsee:rating>"))
+        XCTAssertTrue(secondText.contains("<dc:title>Photo test</dc:title>"))
+        XCTAssertEqual(beforeContainer.references.count, after.references.count)
+        XCTAssertEqual(beforeContainer.altr, after.altr)
+        let preserved = HEICNotePreservation.constater(avant: original, apres: written)
+        XCTAssertEqual(preserved.contenuCompresse, .identique)
+        XCTAssertEqual(preserved.metadonneesEtrangeres, .identique)
+    }
+
+    func testClearingRemovesXMPNotesAndWritesZeroInEveryExifRating() throws {
+        var spec = Spec(main: .packet(rating: 4, margin: 40), exif: .rated(stars: 4, percent: 75, nextIFD: nil))
+        spec.secondExif = .rated(stars: 4, percent: 75, nextIFD: nil)
+        let original = Self.build(spec)
+        let cleared = try HEICNoteWriter.apply(original, stars: nil)
+        XCTAssertEqual(HEICNoteWriter.verify(before: original, output: cleared, stars: nil), [])
+        let data = Data(cleared.data)
+        XCTAssertEqual(try HEICNoteWriter.readNote(data), .absent)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(data), .zero)
+        let container = try HEICContainer.parse(data)
+        let clearedExifs = container.items.filter { $0.type == "Exif" }
+        XCTAssertEqual(try HEICExifNote.tokens(Array(container.payload(of: clearedExifs[0].id)!)), [.zero, .zero])
+        XCTAssertEqual(try HEICExifNote.tokens(Array(container.payload(of: clearedExifs[1].id)!)), [.stars(4), .stars(4)], "l'Exif de l'image auxiliaire reste à 4")
+        let text = String(decoding: container.payload(of: container.items.first { $0.contentType == "application/rdf+xml" }!.id)!, as: UTF8.self)
+        XCTAssertFalse(text.contains(":Rating"))
+        XCTAssertFalse(text.contains(":rating"))
+        XCTAssertTrue(text.contains("<dc:title>Photo test</dc:title>"))
+        let again = try HEICNoteWriter.apply(data, stars: 1)
+        XCTAssertEqual(HEICNoteWriter.verify(before: data, output: again, stars: 1), [])
+        let restored = Data(again.data)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(restored), .stars(1))
+        let back = try HEICContainer.parse(restored)
+        let xmp = String(decoding: back.payload(of: back.items.first { $0.contentType == "application/rdf+xml" }!.id)!, as: UTF8.self)
+        XCTAssertTrue(xmp.contains("<xmp:Rating>1</xmp:Rating>"))
+        XCTAssertFalse(xmp.contains("MicrosoftPhoto:Rating"))
+        XCTAssertFalse(xmp.contains("acdsee:rating"))
+        let backExifs = back.items.filter { $0.type == "Exif" }
+        XCTAssertEqual(try HEICExifNote.tokens(Array(back.payload(of: backExifs[0].id)!)), [.stars(1), .stars(1)])
+        XCTAssertEqual(try HEICExifNote.tokens(Array(back.payload(of: backExifs[1].id)!)), [.stars(4), .stars(4)])
+    }
+
+    func testAnAuxiliaryNoteStaysOutOfThePrimaryRating() throws {
+        var spec = Spec(main: .packet(rating: 2, margin: 80), exif: .rated(stars: 2, percent: 25, nextIFD: nil))
+        spec.secondExif = .rated(stars: 5, percent: 99, nextIFD: nil)
+        spec.auxiliaryRating = 5
+        spec.pickLabel = 2
+        let original = Self.build(spec)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(original), .stars(2))
+        let before = try HEICContainer.parse(original)
+        let auxiliaryExif = before.items.filter { $0.type == "Exif" }[1]
+        let auxiliaryXMP = before.items.last { $0.contentType == "application/rdf+xml" }!
+        XCTAssertEqual(HEICNoteWriter.scope(of: auxiliaryExif.id, in: before), .auxiliary)
+        XCTAssertEqual(HEICNoteWriter.scope(of: auxiliaryXMP.id, in: before), .auxiliary)
+        let auxiliaryExifBytes = before.payload(of: auxiliaryExif.id).map(Array.init)
+        let auxiliaryXMPBytes = before.payload(of: auxiliaryXMP.id).map(Array.init)
+        let imageBytes = before.items.filter { ["hvc1", "grid", "tmap"].contains($0.type) }.map { ($0.id, before.payload(of: $0.id).map(Array.init)) }
+
+        let written = try HEICNoteWriter.apply(original, stars: 4)
+        XCTAssertEqual(HEICNoteWriter.verify(before: original, output: written, stars: 4), [])
+        try assertAuxiliaryIntact(Data(written.data), exif: auxiliaryExif.id, exifBytes: auxiliaryExifBytes, xmp: auxiliaryXMP.id, xmpBytes: auxiliaryXMPBytes, images: imageBytes, references: before.references)
+        let afterWrite = try HEICContainer.parse(Data(written.data))
+        let primaryText = String(decoding: afterWrite.payload(of: afterWrite.items.first { $0.contentType == "application/rdf+xml" }!.id)!, as: UTF8.self)
+        XCTAssertTrue(primaryText.contains("<xmp:Rating>4</xmp:Rating>"))
+        XCTAssertTrue(primaryText.contains("<digiKam:PickLabel>2</digiKam:PickLabel>"))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(Data(written.data)), .stars(4))
+
+        let cleared = try HEICNoteWriter.apply(Data(written.data), stars: nil)
+        XCTAssertEqual(HEICNoteWriter.verify(before: Data(written.data), output: cleared, stars: nil), [])
+        try assertAuxiliaryIntact(Data(cleared.data), exif: auxiliaryExif.id, exifBytes: auxiliaryExifBytes, xmp: auxiliaryXMP.id, xmpBytes: auxiliaryXMPBytes, images: imageBytes, references: before.references)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(Data(cleared.data)), .zero)
+        let clearedText = String(decoding: try HEICContainer.parse(Data(cleared.data)).payload(of: afterWrite.items.first { $0.contentType == "application/rdf+xml" }!.id)!, as: UTF8.self)
+        XCTAssertTrue(clearedText.contains("<digiKam:PickLabel>2</digiKam:PickLabel>"))
+        XCTAssertFalse(clearedText.contains("<xmp:Rating>"))
+
+        XCTAssertThrowsError(try HEICNoteWriter.apply(original, stars: 9))
+        var detached = spec
+        detached.detachExif = true
+        XCTAssertEqual(refusalCode(Self.build(detached)), .ambiguous)
+        var shared = Spec(main: .packet(rating: 2, margin: 40), exif: .rated(stars: 2, percent: 25, nextIFD: nil))
+        shared.exifStranger = true
+        XCTAssertEqual(refusalCode(Self.build(shared)), .ambiguous)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("culling-aux-\(UUID().uuidString)", isDirectory: true)
+        let photoDir = root.appendingPathComponent("photo", isDirectory: true)
+        let backup = root.appendingPathComponent("bak", isDirectory: true)
+        try FileManager.default.createDirectory(at: photoDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true)
+        let url = photoDir.appendingPathComponent("aux.heic")
+        try original.write(to: url)
+        let empreinte = try XCTUnwrap(RatingFileWrite.observer(url))
+        let bilan = RatingFileWrite.ecrire(au: url, valeur: ValeurEcrite(etoiles: 4)!, sauvegardeDans: backup, empreinte: empreinte, relecture: { _ in .stars(4) })
+        XCTAssertEqual(bilan.etat.kind, .failed)
+        XCTAssertEqual(try Data(contentsOf: url), original)
+        let names = try FileManager.default.contentsOfDirectory(atPath: photoDir.path)
+        XCTAssertFalse(names.contains { $0.hasSuffix(".xmp") })
+        try FileManager.default.removeItem(at: root)
+    }
+
+    func testUnsignedExifAndRejectionDoNotShareOneRepresentation() throws {
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4746, value: 0), .zero)
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4746, value: 5), .stars(5))
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4746, value: 65535), .invalid)
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4746, value: -1), .invalid)
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4749, value: 99), .stars(5))
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4749, value: -1), .invalid)
+        XCTAssertEqual(HEICExifNote.token(tag: 0x4749, value: 100), .invalid)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: nil, acdsee: nil), .rejected)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: "-1", acdsee: nil), .contradictory)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: nil, acdsee: "-1"), .rejected)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "-1", microsoft: "0", acdsee: "0"), .contradictory)
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "0", microsoft: "0", acdsee: "0"), .zero)
+        XCTAssertNil(ValeurEcrite(etoiles: -1))
+
+        var overflow = Self.build(Spec(main: .bare(rating: nil), exif: .rated(stars: 1, percent: 1, nextIFD: nil)))
+        let marker = Data([0x47, 0x46, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01])
+        let at = try XCTUnwrap(overflow.range(of: marker))
+        overflow.replaceSubrange(at, with: Data([0x47, 0x46, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xFF]))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(overflow), .invalid)
+        let replaced = try HEICNoteWriter.apply(overflow, stars: 4)
+        XCTAssertEqual(HEICNoteWriter.verify(before: overflow, output: replaced, stars: 4), [])
+        let produced = Data(replaced.data)
+        XCTAssertNil(produced.range(of: Data([0x47, 0x46, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xFF])))
+        XCTAssertNotNil(produced.range(of: Data([0x47, 0x46, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x04])))
+        let bareRejection = Self.build(Spec(main: .bare(rating: -1), exif: .none))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(bareRejection), .rejected)
+        let mixed = Self.build(Spec(main: .bare(rating: -1), exif: .rated(stars: 0, percent: 0, nextIFD: nil)))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(mixed), .contradictory)
+    }
+
+    private func refusalCode(_ data: Data, stars: Int? = 4) -> HEICNoteRefusal.Code? {
+        do { _ = try HEICNoteWriter.apply(data, stars: stars); return nil }
+        catch let error as HEICNoteRefusal { return error.code }
+        catch { return nil }
+    }
+
+    private func assertAuxiliaryIntact(
+        _ data: Data, exif: Int, exifBytes: [UInt8]?, xmp: Int, xmpBytes: [UInt8]?,
+        images: [(Int, [UInt8]?)], references: [HEICContainer.Reference]
+    ) throws {
+        let container = try HEICContainer.parse(data)
+        XCTAssertEqual(container.payload(of: exif).map(Array.init), exifBytes)
+        XCTAssertEqual(container.payload(of: xmp).map(Array.init), xmpBytes)
+        for (id, payload) in images {
+            XCTAssertEqual(container.payload(of: id).map(Array.init), payload, "image \(id)")
+        }
+        XCTAssertEqual(container.references.map { "\($0.type):\($0.from)>\($0.to)" }, references.map { "\($0.type):\($0.from)>\($0.to)" })
+    }
+
+    func testPercentConversionsAndAZeroDoNotSilentlyPickAStar() throws {
+        for (percent, stars) in [(1, 1), (25, 2), (50, 3), (75, 4), (99, 5)] {
+            let data = Self.build(Spec(main: .packet(rating: stars, margin: 20), exif: .rated(stars: stars, percent: percent, nextIFD: nil)))
+            XCTAssertEqual(try HEICNoteWriter.readAgreed(data), .stars(stars), "pourcentage \(percent)")
+        }
+        let absent = Self.build(Spec(exif: .noNote))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(absent), .absent)
+        let zero = Self.build(Spec(exif: .rated(stars: 0, percent: 0, nextIFD: nil)))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(zero), .zero)
+        var mixed = Self.build(Spec(main: .packet(rating: 2, margin: 20), exif: .rated(stars: 2, percent: 50, nextIFD: nil)))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(mixed), .contradictory)
+        mixed = Self.build(Spec(main: .bare(rating: nil), exif: .rating(4)))
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(mixed), .stars(4), "une seule occurrence est la note commune")
+    }
+
+    private func assertUntouchedImages(_ before: Data, _ after: Data, target: Int?) throws {
+        let left = try HEICContainer.parse(before)
+        let right = try HEICContainer.parse(after)
+        for item in left.items where item.type == "hvc1" || item.type == "grid" || item.type == "tmap" {
+            XCTAssertEqual(left.payload(of: item.id).map(Array.init), right.payload(of: item.id).map(Array.init), "item \(item.id)")
+        }
+        XCTAssertNotNil(target)
+    }
+
+    /// Opt-in : `CULLING_HEIC_EXIF=1`. Copie déjà isolée, jamais la photothèque.
+    func testAnIsolatedCopyRoundTripUpdatesEveryRatingField() throws {
+        guard ProcessInfo.processInfo.environment["CULLING_HEIC_EXIF"] == "1" else {
+            throw XCTSkip("CULLING_HEIC_EXIF=1 pour la copie isolée")
+        }
+        let source = URL(fileURLWithPath: "/tmp/culling-heic-exif/source.HEIC")
+        guard FileManager.default.fileExists(atPath: source.path) else { throw XCTSkip("copie absente") }
+        let originalLibrary = URL(fileURLWithPath: "/Volumes/Photos/Photos/Librairie/2025/04/IMG_20250410_0019.HEIC")
+        let sourceBytes = try Data(contentsOf: source)
+        if FileManager.default.fileExists(atPath: originalLibrary.path) {
+            XCTAssertEqual(SHA256.hash(data: sourceBytes), SHA256.hash(data: try Data(contentsOf: originalLibrary)))
+        }
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(sourceBytes), .stars(2))
+        let preview = try HEICNoteWriter.apply(sourceBytes, stars: 4)
+        XCTAssertEqual(HEICNoteWriter.verify(before: sourceBytes, output: preview, stars: 4), [])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("culling-heic-exif-\(UUID().uuidString)", isDirectory: true)
+        let photoDir = root.appendingPathComponent("photo", isDirectory: true)
+        let folder = root.appendingPathComponent("bak", isDirectory: true)
+        try FileManager.default.createDirectory(at: photoDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let work = photoDir.appendingPathComponent("IMG.HEIC")
+        try sourceBytes.write(to: work)
+        let before = try Data(contentsOf: work)
+        let bilan = RatingFileWrite.ecrire(
+            au: work, valeur: try XCTUnwrap(ValeurEcrite(etoiles: 4)), sauvegardeDans: folder,
+            empreinte: try XCTUnwrap(RatingFileWrite.observer(work)),
+            relecture: { MetadataReader().readImage(at: $0, fileExtension: "heic").rating ?? .unreadable }
+        )
+        XCTAssertEqual(bilan.etat.kind, .verified, "\(String(describing: bilan.etat.failureReason)) \(bilan.diagnostic ?? "")")
+        XCTAssertEqual(bilan.constats.pixels, .identique)
+        XCTAssertEqual(bilan.constats.contenuCompresse, .identique)
+        XCTAssertEqual(bilan.constats.imagesAuxiliaires, .identique)
+        XCTAssertEqual(bilan.constats.metadonneesEtrangeres, .identique)
+        XCTAssertEqual(bilan.constats.note, .identique)
+        let written = try Data(contentsOf: work)
+        XCTAssertNotEqual(written, before)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(written), .stars(4))
+        XCTAssertEqual(MetadataReader().readImage(at: work, fileExtension: "heic").rating, .stars(4))
+        let container = try HEICContainer.parse(written)
+        let beforeContainer = try HEICContainer.parse(before)
+        XCTAssertEqual(container.items.count, beforeContainer.items.count)
+        XCTAssertEqual(container.references.count, beforeContainer.references.count)
+        let quiet = container.items.filter { $0.type == "mime" }.last!
+        XCTAssertEqual(container.payload(of: quiet.id).map(Array.init), beforeContainer.payload(of: quiet.id).map(Array.init))
+        XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: source)), SHA256.hash(data: sourceBytes))
+        if let kept = ProcessInfo.processInfo.environment["CULLING_HEIC_KEEP"], !kept.isEmpty {
+            let dest = URL(fileURLWithPath: kept)
+            try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try written.write(to: dest)
+        }
+        let sidecars = try FileManager.default.contentsOfDirectory(at: photoDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension.lowercased() == "xmp" }
+        XCTAssertTrue(sidecars.isEmpty)
+    }
+
     func testRefusals() throws {
         func refusal(_ data: Data, stars: Int? = 3) -> HEICNoteRefusal.Code? {
             do { _ = try HEICNoteWriter.apply(data, stars: stars); return nil } catch let error as HEICNoteRefusal { return error.code } catch { return .verification }
         }
-        XCTAssertEqual(refusal(Self.build(Spec(exif: .rating(3)))), .exifNote)
-        XCTAssertEqual(refusal(Self.build(Spec(main: .packet(rating: 3, margin: 100), exif: .rating(3)))), .exifNote, "même concordant, cette tranche refuse")
-        XCTAssertEqual(refusal(Self.build(Spec(secondMainXMP: true))), .xmpAttachment)
+        var unsafe = Self.build(Spec(exif: .rating(3)))
+        let inline = Data([0x47, 0x46, 0x00, 0x03])
+        let typeAt = try XCTUnwrap(unsafe.range(of: inline))
+        unsafe.replaceSubrange(typeAt, with: Data([0x47, 0x46, 0x00, 0x02]))
+        XCTAssertEqual(refusal(unsafe), .exifNote, "une valeur Exif qui n'est pas un entier en place est refusée")
+        XCTAssertNil(refusal(Self.build(Spec(exif: .rating(3)))))
+        XCTAssertNil(refusal(Self.build(Spec(main: .packet(rating: 3, margin: 100), exif: .rating(3)))))
+        XCTAssertNil(refusal(Self.build(Spec(secondMainXMP: true))), "deux items XMP distincts ne sont pas fusionnés ni refusés")
         XCTAssertEqual(refusal(Self.build(Spec(extra: .thumbnail))), .xmpShared)
         XCTAssertEqual(refusal(Self.build(Spec(altrWithPrimary: false))), .xmpShared)
         XCTAssertEqual(refusal(Self.build(Spec(brands: ["mif1", "heix"]))), .brands)
@@ -315,7 +624,10 @@ final class HEICGainMapFamilyTests: XCTestCase {
         let text = Data("<MicrosoftPhoto:Rating>50<".utf8)
         let range = discordant.range(of: text)!
         discordant.replaceSubrange(range, with: Data("<MicrosoftPhoto:Rating>99<".utf8))
-        XCTAssertEqual(refusal(discordant), .discordant)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(discordant), .contradictory)
+        XCTAssertNil(refusal(discordant), "une écriture explicite aligne les champs, elle n'en choisit pas un")
+        let aligned = try HEICNoteWriter.apply(discordant, stars: 4)
+        XCTAssertEqual(try HEICNoteWriter.readAgreed(Data(aligned.data)), .stars(4))
         // mdat qui n'est pas le dernier cadre : un octet de plus après lui.
         XCTAssertEqual(refusal(Self.build(Spec()) + Data([0])), .structure)
         XCTAssertEqual(refusal(Self.build(Spec(main: .bare(rating: nil))), stars: 9), .xmpNote)
