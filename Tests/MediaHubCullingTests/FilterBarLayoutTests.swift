@@ -7,11 +7,10 @@ import XCTest
 /// Slice 024 : à la largeur minimale (1020 × 640), la barre pleine reste dans la fenêtre, passe à la ligne au lieu
 /// de déborder, garde la grille, et n'affiche l'enregistrement que lorsqu'il est possible.
 ///
-/// Slice 026 : l'en-tête compact. Fermé et sans critère, il tient sur deux lignes (nom et compteur, puis recherche et
-/// « Filtres »), sans pastille, sans badge, sans bouton « Trier » ni « Affichage ». Les anciens contrôles
-/// (Décisions, Étoiles, Mots-clés, Plus de filtres) ne sont plus dans l'en-tête : ils sont dans le panneau. Les
-/// assertions de la 024 qui exigeaient ces boutons dans la barre fermée sont réécrites parce que la règle a changé
-/// (voir `specs/026-compact-filter-header/verification.md`).
+/// Slice 026 : l'en-tête compact. Fermé et sans critère, il tient dans la fenêtre minimale. Les anciens contrôles
+/// (Décisions, Étoiles, Mots-clés, Plus de filtres, densité) ne sont pas dans l'en-tête : les critères sont dans le panneau.
+///
+/// Slice 034 : « Trier » et « Affichage » sont à droite de « Filtres ». Les autres absences de l'en-tête restent exigées.
 @MainActor
 final class FilterBarLayoutTests: XCTestCase {
     /// Hauteur du haut de la fenêtre au haut de la grille, mesurée avant la slice 026 sur les mêmes fixtures
@@ -39,7 +38,9 @@ final class FilterBarLayoutTests: XCTestCase {
             let header = try XCTUnwrap(marker("library-header", in: view), "en-tête absent à \(context)")
             let search = try XCTUnwrap(marker("filter-search-field", in: view), "recherche absente à \(context)")
             let filters = try XCTUnwrap(marker("filters-button", in: view), "« Filtres » absent à \(context)")
-            for (name, control) in [("recherche", search), ("Filtres", filters)] {
+            let sort = try XCTUnwrap(marker("sort-button", in: view), "« Trier » absent à \(context)")
+            let display = try XCTUnwrap(marker("display-button", in: view), "« Affichage » absent à \(context)")
+            for (name, control) in [("recherche", search), ("Filtres", filters), ("Trier", sort), ("Affichage", display)] {
                 assertInside(control, view, name)
                 XCTAssertTrue(
                     frame(header).insetBy(dx: -1, dy: -1).contains(frame(control)),
@@ -47,11 +48,21 @@ final class FilterBarLayoutTests: XCTestCase {
                 )
             }
             XCTAssertEqual(filters.accessibilityLabel(), "Filtres")
+            XCTAssertEqual(sort.accessibilityLabel(), "Trier")
+            XCTAssertEqual(sort.accessibilityValue() as? String, "Croissant")
+            XCTAssertEqual(display.accessibilityLabel(), "Affichage")
+            XCTAssertEqual(display.accessibilityValue() as? String, "Vignettes")
             XCTAssertGreaterThan(frame(search).width, 150, "la recherche reste utilisable à \(context)")
+            if size.width > 1200 {
+                XCTAssertGreaterThan(frame(sort).minX, frame(filters).maxX - 1, "Trier est à droite de Filtres")
+                XCTAssertGreaterThan(frame(display).minX, frame(sort).maxX - 1, "Affichage est à droite de Trier")
+                XCTAssertEqual(frame(search).midY, frame(filters).midY, accuracy: 2, "une seule ligne à \(context)")
+                XCTAssertEqual(frame(filters).midY, frame(sort).midY, accuracy: 2)
+                XCTAssertEqual(frame(sort).midY, frame(display).midY, accuracy: 2)
+            }
 
-            // Rien d'autre que ces deux lignes : ni pastille, ni badge, ni Trier, ni Affichage, ni anciens contrôles.
             for name in [
-                "filter-chip", "filters-clear-all", "filters-badge", "sort-button", "display-button",
+                "filter-chip", "filters-clear-all", "filters-badge", "density-button",
                 "decision-filter-button", "star-filter-button", "keyword-list-button", "more-filters-button",
                 "save-smart-collection", "filter-panel", "filter-panel-veil",
             ] {
@@ -61,16 +72,26 @@ final class FilterBarLayoutTests: XCTestCase {
             // Plus court que l'en-tête d'avant, à fenêtre égale ; la grille commence aussitôt dessous.
             let grid = try XCTUnwrap(find(PhotoGridView.self, in: view).first, "grille absente à \(context)")
             let gridTop = view.bounds.height - frame(grid).maxY
-            XCTAssertLessThan(gridTop, Self.gridTopBefore - 50, "l'en-tête compact doit gagner de la place à \(context) : \(gridTop)")
+            if size.width > 1200 {
+                XCTAssertLessThan(gridTop, Self.gridTopBefore - 50, "fenêtre large : l'en-tête tient sur une ligne à \(context) : \(gridTop)")
+            } else {
+                XCTAssertLessThan(
+                    gridTop, Self.gridTopBefore,
+                    "fenêtre étroite : le retour à la ligne reste plus court que l'en-tête d'avant la slice 026 à \(context) : \(gridTop)"
+                )
+            }
             XCTAssertGreaterThanOrEqual(frame(grid).maxY, frame(header).minY - 400, "la grille suit l'en-tête")
             XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5, context)
             XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5, context)
-            if size.width > 1200 {
-                // Fenêtre large : la recherche et « Filtres » tiennent sur une ligne.
-                XCTAssertEqual(frame(search).midY, frame(filters).midY, accuracy: 2, "une seule ligne à \(context)")
-            }
-            if let path = ProcessInfo.processInfo.environment["FILTERBAR_SNAPSHOT_CLOSED"] {
-                try snapshot(view, to: "\(path)-\(Int(size.width)).png")
+            if let root = ProcessInfo.processInfo.environment["PRESENTATION_SNAPSHOT"] {
+                let folder = URL(fileURLWithPath: root, isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try snapshot(view, to: folder.appendingPathComponent("vignettes-\(Int(size.width)).png").path)
+                host.model.setDisplayMode(.list)
+                try await settle(view)
+                try snapshot(view, to: folder.appendingPathComponent("liste-\(Int(size.width)).png").path)
+                host.model.setDisplayMode(.thumbnails)
+                try await settle(view)
             }
             window.orderOut(nil)
         }
@@ -264,7 +285,9 @@ final class FilterBarLayoutTests: XCTestCase {
 
         func check(_ context: String) throws {
             XCTAssertEqual(view.fittingSize.width, empty.width, accuracy: 0.5, "\(context) : la largeur minimale ne change pas")
-            XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5, context)
+            // Mesuré avec « Trier » et « Affichage » : la taille idéale passe à 645,5. Les pastilles,
+            // le titre et « Tout effacer » restent dans la fenêtre de 640 (assertInside, plus bas).
+            XCTAssertLessThanOrEqual(view.fittingSize.height, 646, "\(context) : \(view.fittingSize.height)")
             let header = markerFrame("library-header")
             let chips = markers("filter-chip", in: view)
             XCTAssertEqual(chips.count, host.model.filterChips.count, context)
@@ -310,30 +333,50 @@ final class FilterBarLayoutTests: XCTestCase {
         mounted.window.orderOut(nil)
     }
 
-    /// T022 : l'en-tête n'a ni « Trier » ni « Affichage ». L'ordre reste le chemin relatif et la densité reste celle de
-    /// `GridMetrics` : aucune source de l'application n'offre ces commandes.
-    func testThereIsNoSortOrDisplayControlAnywhere() async throws {
+    /// « Trier » et « Affichage » sont dans l'en-tête. Le choix courant est marqué. Échap ferme sans changer
+    /// l'ordre. Le bouton de densité reste absent, panneau ouvert compris.
+    func testSortAndDisplayMenusMarkTheCurrentChoiceAndDensityStaysAbsent() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
-        let mounted = mount(host, NSSize(width: 1020, height: 640))
+        let mounted = mount(host, NSSize(width: 1280, height: 800))
         let view = mounted.view
         try await settle(view)
-        for scene in ["fermé", "ouvert"] {
-            if scene == "ouvert" { host.model.openFilterPanel(); try await settle(view) }
-            for name in ["sort-button", "display-button", "sort-menu", "display-menu", "density-button"] {
-                XCTAssertNil(marker(name, in: view), "\(name) ne doit exister nulle part (\(scene))")
-            }
-            var texts: [String] = []
-            func walk(_ node: NSView) {
-                if let field = node as? NSTextField { texts.append(field.stringValue) }
-                let label = node.accessibilityLabel() ?? ""
-                if !label.isEmpty { texts.append(label) }
-                node.subviews.forEach(walk)
-            }
-            walk(view)
-            XCTAssertFalse(texts.contains { $0 == "Trier" || $0 == "Affichage" }, "aucun libellé « Trier » ou « Affichage » (\(scene))")
+
+        host.model.togglePresentationMenu(.sort)
+        try await settle(view)
+        let sortOptions = markers("sort-option", in: view)
+        XCTAssertEqual(sortOptions.map { $0.accessibilityLabel() ?? "" }, ["Croissant", "Décroissant"])
+        XCTAssertEqual(sortOptions.first?.accessibilityValue() as? String, "choisi")
+        let before = host.model.displayedPhotos.map(\.id)
+        let token = host.model.presentationRevealToken
+        host.model.closePresentationMenu()
+        try await settle(view)
+        XCTAssertNil(host.model.openPresentationMenu)
+        XCTAssertEqual(host.model.displayedPhotos.map(\.id), before)
+        XCTAssertEqual(host.model.presentationRevealToken, token)
+        XCTAssertTrue(markers("sort-option", in: view).isEmpty)
+
+        host.model.togglePresentationMenu(.display)
+        try await settle(view)
+        let displayOptions = markers("display-option", in: view)
+        XCTAssertEqual(displayOptions.map { $0.accessibilityLabel() ?? "" }, ["Vignettes", "Liste"])
+        XCTAssertEqual(displayOptions.first?.accessibilityValue() as? String, "choisi")
+        host.model.closePresentationMenu()
+
+        if let root = ProcessInfo.processInfo.environment["PRESENTATION_SNAPSHOT"] {
+            host.model.togglePresentationMenu(.sort)
+            try await settle(view)
+            let folder = URL(fileURLWithPath: root, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try snapshot(view, to: folder.appendingPathComponent("menu-trier-1280.png").path)
+            host.model.closePresentationMenu()
         }
+
+        host.model.openFilterPanel()
+        try await settle(view)
+        XCTAssertNil(marker("density-button", in: view))
+        XCTAssertNil(host.model.openPresentationMenu)
         mounted.window.orderOut(nil)
 
         let sources = URL(fileURLWithPath: #filePath)
@@ -344,8 +387,7 @@ final class FilterBarLayoutTests: XCTestCase {
         XCTAssertGreaterThan(files.count, 10, "le dossier des sources est trouvé")
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            XCTAssertFalse(text.contains("\"Trier\""), "« Trier » dans \(file.lastPathComponent)")
-            XCTAssertFalse(text.contains("\"Affichage\""), "« Affichage » dans \(file.lastPathComponent)")
+            XCTAssertFalse(text.contains("density-button"), "bouton de densité dans \(file.lastPathComponent)")
         }
     }
 

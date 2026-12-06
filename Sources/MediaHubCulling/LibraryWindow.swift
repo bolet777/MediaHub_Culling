@@ -329,7 +329,7 @@ private struct LibraryContent: View {
             // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
             // Le filtre, la liste et la sélection restent dans le modèle.
             if !model.isViewerOpen, !model.isComparing {
-                header
+                header.zIndex(model.openPresentationMenu == nil ? 0 : 1)
             }
             if library.state != .online { banner }
             RelocationBanner(model: model)
@@ -351,8 +351,8 @@ private struct LibraryContent: View {
     }
 
     /// Slice 026 : l'en-tête compact. Ligne 1 : nom (tronqué) et compteur. Une ligne d'état seulement si un message
-    /// a quelque chose à dire. Ligne 2 : recherche et « Filtres ». Puis les pastilles, s'il y en a. Ni « Trier » ni
-    /// « Affichage » : l'ordre et la densité de la grille ne changent pas.
+    /// a quelque chose à dire. Ligne 2 : recherche, « Filtres », « Trier » et « Affichage ».
+    /// Le sens croissant et les vignettes restent le comportement d'origine.
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -625,6 +625,8 @@ struct PhotoArea: View {
                 decisions: model.decisions,
                 noteKeys: model.displayedRatingKeys,
                 selection: model.selection,
+                displayMode: model.displayMode,
+                revealToken: model.presentationRevealToken,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },
                 onRate: { model.rate($0) },

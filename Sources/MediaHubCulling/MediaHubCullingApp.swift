@@ -494,6 +494,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var advanceAfterDecision: Bool
     /// Calcul automatique de la photo principale. Actif tant que la personne ne l'a pas coupé.
     @Published private(set) var automaticTechnicalReading: Bool
+    /// Sens du résultat affiché. Préférence d'application, pas une donnée de photo.
+    @Published private(set) var sortDirection: LibrarySortDirection
+    /// Vignettes ou liste. La même préférence pour toutes les bibliothèques.
+    @Published private(set) var displayMode: LibraryDisplayMode
+    /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
+    @Published private(set) var presentationRevealToken = 0
+    /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
+    @Published private(set) var openPresentationMenu: LibraryPresentationMenu?
 
     /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
     static let advancePreferenceKey = "advanceAfterDecision"
@@ -608,6 +616,12 @@ final class AppModel: ObservableObject {
             stored: preferences.object(forKey: TechnicalAutomaticRules.preferenceKey),
             boolValue: preferences.bool(forKey: TechnicalAutomaticRules.preferenceKey)
         )
+        let presentation = LibraryPresentationPreference.read(
+            sortStored: preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey),
+            modeStored: preferences.object(forKey: LibraryPresentationPreference.displayDefaultsKey)
+        )
+        sortDirection = presentation.sortDirection
+        displayMode = presentation.displayMode
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -1394,7 +1408,9 @@ final class AppModel: ObservableObject {
             scoped = photos.filter { matches(criteria, $0, keywordIDs: keywordIDs) }
         }
         // Slice 024 : les filtres de la barre s'appliquent **dans** la vue, par ET.
-        displayedPhotos = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
+        let filtered = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
+        // Le croissant est l'ordre déjà tenu par `photos`. Le décroissant en est l'inverse exact.
+        displayedPhotos = sortDirection == .descending ? Array(filtered.reversed()) : filtered
         let ids = displayedPhotos.map(\.id)
         let next = pendingViewChange
             ? SelectionRules.afterViewChange(selection, displayed: ids)
@@ -2025,6 +2041,7 @@ final class AppModel: ObservableObject {
     /// Ouvre le panneau : le brouillon est une copie des critères appliqués. Sans effet sans bibliothèque, pendant une
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
+        openPresentationMenu = nil
         guard selectedLibraryID != nil, !isViewerOpen, !isComparing, !filterPanel.isPresent else { return }
         filterPanel.open(from: filters)
         if isFilterSearchFocused { isFilterSearchFocused = false }
@@ -2037,11 +2054,56 @@ final class AppModel: ObservableObject {
     }
 
     /// Fermer, Échap, second clic sur « Filtres », clic sur le voile : rien n'est écrit, le focus revient à « Filtres ».
-    func abandonFilterDraft() {
+    /// `returnFocusToFiltersButton` reste faux quand un autre volet de l'en-tête s'ouvre à la place.
+    func abandonFilterDraft(returnFocusToFiltersButton: Bool = true) {
         guard filterPanel.isOpen else { return }
         filterPanel.abandon()
         releaseKeywordList()
-        filtersButtonFocusToken &+= 1
+        if returnFocusToFiltersButton { filtersButtonFocusToken &+= 1 }
+    }
+
+    /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
+    func togglePresentationMenu(_ menu: LibraryPresentationMenu) {
+        if openPresentationMenu == menu {
+            closePresentationMenu()
+            return
+        }
+        if filterPanel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
+        openPresentationMenu = menu
+    }
+
+    /// Échap ou clic à l'extérieur : le menu se ferme, le choix ne change pas, le clavier revient à la grille.
+    func closePresentationMenu() {
+        guard openPresentationMenu != nil else { return }
+        openPresentationMenu = nil
+        requestGridFocus()
+    }
+
+    /// Choisit le sens. Le choix déjà actif ferme le menu sans réordonner ni déplacer l'écran.
+    func setSortDirection(_ direction: LibrarySortDirection) {
+        openPresentationMenu = nil
+        guard direction != sortDirection else {
+            requestGridFocus()
+            return
+        }
+        sortDirection = direction
+        preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
+        recomputeDisplayedPhotos()
+        presentationRevealToken &+= 1
+        requestGridFocus()
+    }
+
+    /// Choisit vignettes ou liste. Le mode déjà actif ne révèle pas une autre photo.
+    func setDisplayMode(_ mode: LibraryDisplayMode) {
+        openPresentationMenu = nil
+        guard mode != displayMode else {
+            requestGridFocus()
+            return
+        }
+        displayMode = mode
+        preferences.set(mode.rawValue, forKey: LibraryPresentationPreference.displayDefaultsKey)
+        presentationRevealToken &+= 1
+        requestGridFocus()
     }
 
     /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.

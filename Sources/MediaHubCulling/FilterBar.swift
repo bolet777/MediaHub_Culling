@@ -9,6 +9,7 @@ import SwiftUI
 // (Décision, Étoiles, Mots-clés, Autres filtres) sont dans le panneau « Filtrer les photos », qui travaille sur un
 // brouillon et ne change rien tant qu'on n'appuie pas sur « Appliquer »
 // (`specs/026-compact-filter-header/contracts/en-tete.md`). Les pastilles et la recherche restent immédiates.
+// Slice 034 : « Trier » et « Affichage » suivent « Filtres ». Le sens et le mode sont une préférence d'interface.
 
 /// Textes de la barre. Purs, donc testables sans fenêtre.
 enum FilterBarText {
@@ -139,6 +140,12 @@ struct FlowLayout: Layout {
         var row = 0
         for subview in subviews {
             var size = subview.sizeThatFits(.unspecified)
+            if subview[FlowGrows.self] {
+                // Largeur minimale du champ : un long texte ne pousse pas les boutons à la ligne.
+                let lineHeight = size.height
+                size.width = 170
+                size.height = lineHeight
+            }
             if maxWidth > 0, size.width > maxWidth {
                 size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
                 size.width = min(size.width, maxWidth)
@@ -206,7 +213,7 @@ struct FilterPanelAnchorKey: PreferenceKey {
 
 // MARK: - Deuxième ligne de l'en-tête
 
-/// Recherche (extensible) et bouton « Filtres » : sur une ligne quand la place y suffit, sinon l'un sous l'autre.
+/// Recherche (extensible), « Filtres », « Trier » et « Affichage ». Sur une ligne quand la place y suffit.
 struct FilterSearchRow: View {
     @ObservedObject var model: AppModel
 
@@ -214,7 +221,100 @@ struct FilterSearchRow: View {
         FlowLayout(spacing: 8, rowSpacing: 8) {
             FilterSearchField(model: model).flowGrows()
             FiltersButton(model: model)
+            HeaderMenuButton(
+                model: model, title: "Trier", systemImage: "arrow.up.arrow.down",
+                marker: "sort-button", menu: .sort, optionMarker: "sort-option",
+                value: model.sortDirection == .ascending ? "Croissant" : "Décroissant",
+                choices: [
+                    PresentationChoice(title: "Croissant", selected: model.sortDirection == .ascending) {
+                        model.setSortDirection(.ascending)
+                    },
+                    PresentationChoice(title: "Décroissant", selected: model.sortDirection == .descending) {
+                        model.setSortDirection(.descending)
+                    },
+                ]
+            )
+            HeaderMenuButton(
+                model: model, title: "Affichage",
+                systemImage: model.displayMode == .list ? "list.bullet" : "square.grid.2x2",
+                marker: "display-button", menu: .display, optionMarker: "display-option",
+                value: model.displayMode == .list ? "Liste" : "Vignettes",
+                choices: [
+                    PresentationChoice(title: "Vignettes", selected: model.displayMode == .thumbnails) {
+                        model.setDisplayMode(.thumbnails)
+                    },
+                    PresentationChoice(title: "Liste", selected: model.displayMode == .list) {
+                        model.setDisplayMode(.list)
+                    },
+                ]
+            )
         }
+        .zIndex(model.openPresentationMenu == nil ? 0 : 2)
+    }
+}
+
+struct PresentationChoice: Identifiable {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    var id: String { title }
+}
+
+/// Bouton d'en-tête aux mêmes métriques que « Filtres ». Le menu ouvert prend le cuivre et la pêche.
+struct HeaderMenuButton: View {
+    @ObservedObject var model: AppModel
+    let title: String
+    let systemImage: String
+    let marker: String
+    let menu: LibraryPresentationMenu
+    let optionMarker: String
+    let value: String
+    let choices: [PresentationChoice]
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let open = model.openPresentationMenu == menu
+        Button { model.togglePresentationMenu(menu) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: 14, height: 12)
+                .accessibilityHidden(true)
+                Text(title).lineLimit(1)
+            }
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(open ? Theme.peach : Theme.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(open ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(open ? Theme.copper : Theme.separator, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .focusable()
+        .focused($focused)
+        .overlay(alignment: .topLeading) {
+            if open {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(choices) { choice in
+                        FilterOptionRow(title: choice.title, selected: choice.selected, action: choice.action)
+                            .background(LayoutMarker(
+                                name: optionMarker, label: choice.title, value: choice.selected ? "choisi" : ""
+                            ))
+                    }
+                }
+                .padding(4)
+                .frame(width: 168, alignment: .leading)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.separator, lineWidth: 1))
+                .offset(y: 34)
+                .onExitCommand { model.closePresentationMenu() }
+            }
+        }
+        .background(LayoutMarker(name: marker, label: title, value: value))
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+        .help(title == "Trier" ? "Ordre du résultat affiché" : "Vignettes ou liste")
     }
 }
 

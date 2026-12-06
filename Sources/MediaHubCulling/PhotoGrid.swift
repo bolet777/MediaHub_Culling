@@ -23,6 +23,10 @@ struct PhotoGrid: NSViewRepresentable {
     var noteKeys: [Int64: Int] = [:]
     /// Sélection complète (ordre d'ajout, principale = dernier). La liaison ne porte que la principale.
     var selection: SelectionState = .empty
+    /// Vignettes ou liste. La liste reste cette collection, en une colonne.
+    var displayMode: LibraryDisplayMode = .thumbnails
+    /// Change quand le sens ou le mode change, pour ramener la photo principale à l'écran.
+    var revealToken: Int = 0
     @Binding var selectedID: Int64?
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
@@ -71,7 +75,7 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
-            decisions: decisions, noteKeys: noteKeys
+            decisions: decisions, noteKeys: noteKeys, displayMode: displayMode, revealToken: revealToken
         )
     }
 }
@@ -513,6 +517,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private(set) var decisions: [Int64: PhotoDecision] = [:]
     /// Clés de note déjà calculées. Absente : « Sans note », comme la clé 0.
     private(set) var noteKeys: [Int64: Int] = [:]
+    private var displayMode: LibraryDisplayMode = .thumbnails
+    private var lastRevealToken = 0
 
     /// Une grille n'impose aucune taille à SwiftUI : elle remplit la place donnée.
     override var intrinsicContentSize: NSSize {
@@ -533,6 +539,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.allowsEmptySelection = true
         collectionView.backgroundColors = [.clear]
         collectionView.register(PhotoItem.self, forItemWithIdentifier: PhotoItem.identifier)
+        collectionView.register(PhotoListItem.self, forItemWithIdentifier: PhotoListItem.identifier)
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.onMove = { [weak self] in self?.moveSelection($0) }
@@ -598,13 +605,17 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         thumbnails newThumbnails: ThumbnailLoader, selectedID: Int64?,
         selection: SelectionState? = nil, focusToken: Int,
         decisions newDecisions: [Int64: PhotoDecision] = [:],
-        noteKeys newNoteKeys: [Int64: Int] = [:]
+        noteKeys newNoteKeys: [Int64: Int] = [:],
+        displayMode newMode: LibraryDisplayMode = .thumbnails,
+        revealToken: Int = 0
     ) {
         isApplying = true
         defer { isApplying = false }
         thumbnails = newThumbnails
         let rootChanged = rootURL != newRoot
         rootURL = newRoot
+        let modeChanged = displayMode != newMode
+        displayMode = newMode
         // Avant tout rechargement : une cellule configurée ici lit déjà les
         // décisions et la bande à jour.
         let previousDecisions = decisions
@@ -612,7 +623,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         decisions = newDecisions
         noteKeys = newNoteKeys
 
-        if libraryID != newLibraryID {
+        if libraryID != newLibraryID || modeChanged {
             libraryID = newLibraryID
             photos = newPhotos
             collectionView.reloadData()
@@ -625,6 +636,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             refreshNoteBands(from: previousNotes)
         }
         reflect(selection ?? SelectionState.single(selectedID), reveal: true)
+        if lastRevealToken != revealToken {
+            lastRevealToken = revealToken
+            revealCurrentPrimary()
+        }
 
         if lastFocusToken != focusToken {
             lastFocusToken = focusToken
@@ -659,7 +674,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         changedIDs = changedIDs.filter { previous[$0] != decisions[$0] }
         for id in changedIDs {
             guard let index = photos.firstIndex(where: { $0.id == id }),
-                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
+                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? GridPhotoCell
             else { continue }
             item.updateDecision(decisions[id])
         }
@@ -672,7 +687,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let ids = Set(noteKeys.keys).union(previous.keys)
         for id in ids where (previous[id] ?? 0) != (noteKeys[id] ?? 0) {
             guard let index = photos.firstIndex(where: { $0.id == id }),
-                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem
+                  let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? GridPhotoCell
             else { continue }
             item.updateNote(noteKeys[id] ?? 0)
         }
@@ -799,7 +814,20 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         collectionView.scrollToVisible(frame.insetBy(dx: 0, dy: -GridMetrics.spacing))
     }
 
-    private var columns: Int { GridMetrics.columns(forWidth: collectionView.bounds.width) }
+    private func revealCurrentPrimary() {
+        guard let id = primaryID, let index = photos.firstIndex(where: { $0.id == id }) else { return }
+        let path = IndexPath(item: index, section: 0)
+        if isLaidOut {
+            collectionView.layoutSubtreeIfNeeded()
+            scrollIntoView(path)
+        } else {
+            pendingReveal = path
+        }
+    }
+
+    private var columns: Int {
+        displayMode == .list ? 1 : GridMetrics.columns(forWidth: collectionView.bounds.width)
+    }
 
     func moveSelection(_ move: GridMove) {
         let current = primaryID.flatMap { id in photos.firstIndex { $0.id == id } }
@@ -826,7 +854,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private func refreshSelectionChrome() {
         let grouped = appliedState.count >= 2
         for (index, photo) in photos.enumerated() {
-            guard let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? PhotoItem else { continue }
+            guard let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? GridPhotoCell else { continue }
             item.setSelectionRole(selectionRole(for: photo.id), grouped: grouped)
         }
     }
@@ -895,8 +923,9 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     func collectionView(
         _ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath
     ) -> NSCollectionViewItem {
-        let item = collectionView.makeItem(withIdentifier: PhotoItem.identifier, for: indexPath)
-        guard let cell = item as? PhotoItem, indexPath.item < photos.count, let libraryID else { return item }
+        let identifier = displayMode == .list ? PhotoListItem.identifier : PhotoItem.identifier
+        let item = collectionView.makeItem(withIdentifier: identifier, for: indexPath)
+        guard let cell = item as? GridPhotoCell, indexPath.item < photos.count, let libraryID else { return item }
         let photo = photos[indexPath.item]
         cell.configure(
             photo: photo, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
@@ -906,14 +935,14 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         cell.onStarClick = { [weak self] rank in
             self?.applyStarClick(photoID: photo.id, rank: rank)
         }
-        return cell
+        return item
     }
 
     func collectionView(
         _ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        if let cell = item as? PhotoItem {
+        if let cell = item as? GridPhotoCell {
             cell.startLoading()
             if indexPath.item < photos.count {
                 cell.setSelectionRole(selectionRole(for: photos[indexPath.item].id), grouped: appliedState.count >= 2)
@@ -925,14 +954,18 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         _ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        (item as? PhotoItem)?.cancelLoading()
+        (item as? GridPhotoCell)?.cancelLoading()
     }
 
     func collectionView(
         _ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout,
         sizeForItemAt indexPath: IndexPath
     ) -> NSSize {
-        GridMetrics.itemSize(forWidth: collectionView.bounds.width)
+        if displayMode == .list {
+            let width = max(120, collectionView.bounds.width - GridMetrics.inset * 2)
+            return NSSize(width: width, height: PhotoListItem.rowHeight)
+        }
+        return GridMetrics.itemSize(forWidth: collectionView.bounds.width)
     }
 
     func collectionView(
@@ -955,7 +988,22 @@ final class GridFlowLayout: NSCollectionViewFlowLayout {
 
 // MARK: - Cellule
 
-final class PhotoItem: NSCollectionViewItem {
+/// Vignette et ligne de liste : même demande de miniature, même sélection, même annulation hors écran.
+protocol GridPhotoCell: NSCollectionViewItem {
+    var onStarClick: ((Int) -> Void)? { get set }
+    var thumbnailRequest: ThumbnailRequest? { get }
+    func configure(
+        photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
+        decision: PhotoDecision?, noteKey: Int, role: SelectionRole, grouped: Bool
+    )
+    func setSelectionRole(_ role: SelectionRole, grouped: Bool)
+    func updateDecision(_ decision: PhotoDecision?)
+    func updateNote(_ key: Int)
+    func startLoading()
+    func cancelLoading()
+}
+
+final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
     static let identifier = NSUserInterfaceItemIdentifier("PhotoItem")
 
     private let tile = TileView()
@@ -993,6 +1041,7 @@ final class PhotoItem: NSCollectionViewItem {
         set { band.onStar = newValue }
     }
     var fileNameText: String { caption.stringValue }
+    var thumbnailRequest: ThumbnailRequest? { request }
     /// Cadre de l'image dans la cellule. Le nom puis la bande sont en dessous, sans intersection.
     var imageFrame: NSRect { tile.frame }
     var fileNameFrame: NSRect { caption.frame }
@@ -1482,5 +1531,186 @@ final class TileView: NSView {
     private func symbol(_ name: String) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 24, weight: .light))
+    }
+}
+
+/// Ligne compacte : miniature petite, nom tronqué en fin, étoiles et décision. Une seule ligne de texte.
+final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
+    static let identifier = NSUserInterfaceItemIdentifier("PhotoListItem")
+    static let rowHeight: CGFloat = 44
+    /// Demandes réellement lancées, y compris celles qui ne décodent pas. Les tests bornent ce compte.
+    static var startedLoads = 0
+    /// Annulations d'une demande encore en cours, quand la ligne quitte l'écran.
+    static var cancelledLoads = 0
+
+    private let tile = TileView()
+    private let caption = FileNameLabel()
+    private let band = NoteBandView()
+    private let mark = DecisionMarkView()
+    private var photo: Photo?
+    private var canDecode = false
+    private var request: ThumbnailRequest?
+    private var thumbnails: ThumbnailLoader?
+    private var loadTask: Task<Void, Never>?
+    private var shownDecision: PhotoDecision?
+    private var shownNoteKey = 0
+
+    var thumbnailRequest: ThumbnailRequest? { request }
+    var fileNameText: String { caption.stringValue }
+    var fileNameLineBreakMode: NSLineBreakMode { caption.lineBreakMode }
+    var noteBand: NoteBand { band.shown }
+    var decisionIndicator: DecisionIndicator? { mark.indicator }
+    var onStarClick: ((Int) -> Void)? {
+        get { band.onStar }
+        set { band.onStar = newValue }
+    }
+
+    override func loadView() {
+        caption.lineBreakMode = .byTruncatingTail
+        if let cell = caption.cell as? NSTextFieldCell {
+            cell.lineBreakMode = .byTruncatingTail
+        }
+        view = ListRowView(tile: tile, caption: caption, band: band, mark: mark)
+    }
+
+    func configure(
+        photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
+        decision: PhotoDecision?, noteKey: Int, role: SelectionRole = .none, grouped: Bool = false
+    ) {
+        cancelLoading()
+        self.photo = photo
+        self.thumbnails = thumbnails
+        canDecode = rootURL != nil && photo.state == .present
+        let file = (rootURL ?? URL(fileURLWithPath: "/")).appendingPathComponent(photo.relativePath)
+        request = ThumbnailRequest(
+            libraryId: libraryID, relativePath: photo.relativePath, byteSize: photo.byteSize,
+            modifiedAt: photo.modifiedAt, fileURL: file
+        )
+        tile.configure(state: photo.state, toolTip: photo.relativePath)
+        caption.stringValue = photo.fileName
+        view.toolTip = photo.relativePath
+        view.alphaValue = photo.state == .unavailable ? 0.55 : 1
+        shownDecision = decision
+        shownNoteKey = noteKey
+        mark.setDecision(decision)
+        band.show(NoteBand(key: noteKey))
+        setSelectionRole(role, grouped: grouped)
+        announce()
+        if let request, let cached = thumbnails?.memoryImage(for: request) {
+            tile.setImage(cached.cgImage)
+        } else {
+            tile.setImage(nil)
+        }
+    }
+
+    func setSelectionRole(_ role: SelectionRole, grouped: Bool) {
+        tile.applyChrome(
+            selected: isSelected, role: role, grouped: grouped, fileName: photo?.fileName ?? ""
+        )
+        tile.setAccessibilityElement(false)
+    }
+
+    func updateDecision(_ decision: PhotoDecision?) {
+        shownDecision = decision
+        mark.setDecision(decision)
+        announce()
+    }
+
+    func updateNote(_ key: Int) {
+        shownNoteKey = key
+        band.show(NoteBand(key: key))
+        announce()
+    }
+
+    func startLoading() {
+        guard loadTask == nil, let photo, let request, let thumbnails, !tile.hasImage else { return }
+        switch photo.state {
+        case .unreadable:
+            return
+        case .present, .unavailable:
+            PhotoListItem.startedLoads += 1
+            let allowDecoding = canDecode
+            let photoID = photo.id
+            loadTask = Task { [weak self] in
+                let image = await thumbnails.load(request, allowDecoding: allowDecoding)
+                guard !Task.isCancelled, let self, self.photo?.id == photoID else { return }
+                if let image { self.tile.setImage(image.cgImage) }
+                self.loadTask = nil
+            }
+        }
+    }
+
+    func cancelLoading() {
+        if loadTask != nil { PhotoListItem.cancelledLoads += 1 }
+        loadTask?.cancel()
+        loadTask = nil
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        cancelLoading()
+        photo = nil
+        request = nil
+        tile.setImage(nil)
+        caption.stringValue = ""
+        onStarClick = nil
+        band.show(.stars(0))
+        mark.setDecision(nil)
+        view.alphaValue = 1
+        view.toolTip = nil
+        view.setAccessibilityLabel(nil)
+    }
+
+    private func announce() {
+        guard let photo else { return }
+        let note = NoteBand(key: shownNoteKey).accessibilityLabel
+        let decisionText = shownDecision.map { "Décision : \(DecisionPanel.stateText($0))" } ?? "Sans décision"
+        view.setAccessibilityElement(true)
+        view.setAccessibilityLabel("\(photo.fileName), \(note), \(decisionText)")
+        caption.setAccessibilityElement(false)
+        band.setAccessibilityElement(false)
+        mark.setAccessibilityElement(false)
+    }
+}
+
+/// Une ligne : la miniature cède la place au nom, qui cède la sienne aux étoiles et à la décision.
+final class ListRowView: NSView {
+    let tile: TileView
+    let caption: FileNameLabel
+    let band: NoteBandView
+    let mark: DecisionMarkView
+
+    init(tile: TileView, caption: FileNameLabel, band: NoteBandView, mark: DecisionMarkView) {
+        self.tile = tile
+        self.caption = caption
+        self.band = band
+        self.mark = mark
+        super.init(frame: .zero)
+        addSubview(tile)
+        addSubview(caption)
+        addSubview(band)
+        addSubview(mark)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func layout() {
+        super.layout()
+        let pad: CGFloat = 8
+        let gap: CGFloat = 8
+        let thumb: CGFloat = 32
+        let bandWidth: CGFloat = 72
+        let markSide = DecisionMarkView.side
+        let midY = bounds.midY
+        tile.frame = NSRect(x: pad, y: midY - thumb / 2, width: thumb, height: thumb)
+        let markX = bounds.width - pad - markSide
+        mark.frame = NSRect(x: markX, y: midY - markSide / 2, width: markSide, height: markSide)
+        let bandX = markX - gap - bandWidth
+        band.frame = NSRect(x: bandX, y: midY - GridMetrics.noteBandHeight / 2, width: bandWidth, height: GridMetrics.noteBandHeight)
+        let captionX = pad + thumb + gap
+        caption.frame = NSRect(
+            x: captionX, y: midY - GridMetrics.fileNameHeight / 2,
+            width: max(0, bandX - gap - captionX), height: GridMetrics.fileNameHeight
+        )
     }
 }
