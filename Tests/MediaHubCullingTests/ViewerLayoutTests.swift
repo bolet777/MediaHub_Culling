@@ -49,8 +49,42 @@ final class ViewerLayoutTests: XCTestCase {
         canvas.windowIsMainAndActive = { _ in true }
         window.contentView = canvas
         canvas.setFrameSize(NSSize(width: width, height: height))
-        canvas.apply(plan: ViewerPlan(content: content, recenterToken: token, aim: aim), focusToken: 0)
+        let zone = ViewerZone(width: Double(width), height: Double(height), scale: scale)
+        var displayZoom = 1.0
+        switch content {
+        case let .fit(_, originalWidth, originalHeight):
+            displayZoom = ViewerGeometry.fitZoom(
+                imageWidth: originalWidth, imageHeight: originalHeight, zone: zone
+            )
+        default:
+            break
+        }
+        canvas.apply(
+            plan: ViewerPlan(content: content, recenterToken: token, aim: aim, displayZoom: displayZoom),
+            focusToken: 0
+        )
         canvas.layoutSubtreeIfNeeded()
+    }
+
+    /// `scrollPhase` / `momentumPhase` : indices CG (`scrollWheelEventScrollPhase` / `MomentumPhase`), voir test anti-inertie.
+    private func scrollWheelPixels(
+        wheel1: Int32, modifiers: NSEvent.ModifierFlags = [], scrollPhase: Int64 = 0, momentumPhase: Int64 = 0
+    ) -> NSEvent {
+        let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: wheel1, wheel2: 0, wheel3: 0)!
+        if scrollPhase != 0 {
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: scrollPhase)
+        }
+        if momentumPhase != 0 {
+            cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentumPhase)
+        }
+        cg.flags = CGEventFlags(rawValue: UInt64(modifiers.rawValue))
+        return NSEvent(cgEvent: cg)!
+    }
+
+    private enum CGScrollPhaseField {
+        static let scrollBegan: Int64 = 1
+        static let momentumChanged: Int64 = 2
+        static let momentumEnded: Int64 = 3
     }
 
     private func key(_ code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
@@ -118,6 +152,76 @@ final class ViewerLayoutTests: XCTestCase {
         for _ in 0..<40 { key(124, modifiers: .shift) }
         XCTAssertEqual(canvas.origin.x, 400 - 1500, accuracy: 0.5, "borné à droite")
         XCTAssertEqual(ViewerGeometry.keyboardStep, 64)
+    }
+
+    func testMomentumAfterCommandScrollDoesNotPanOrZoomUntilANewGesture() {
+        var committed: [Double] = []
+        mount(400, 300, scale: 2, content: .fit(image(1000, 700), originalWidth: 4001, originalHeight: 3000))
+        canvas.onCommitDisplayZoom = { committed.append($0) }
+        let zoom0 = canvas.plan.displayZoom
+        canvas.scrollWheel(with: scrollWheelPixels(wheel1: -30, modifiers: .command))
+        XCTAssertGreaterThan(committed.last ?? zoom0, zoom0, "⌘ + défilement zoome")
+        if !canvas.canPan {
+            let mid = (canvas.plan.displayZoom + 1) / 2
+            canvas.apply(
+                plan: ViewerPlan(
+                    content: .fit(image(1000, 700), originalWidth: 4001, originalHeight: 3000), recenterToken: 1,
+                    aim: ViewerPoint(x: 0.5, y: 0.5), displayZoom: mid
+                ),
+                focusToken: 0
+            )
+        }
+        XCTAssertTrue(canvas.canPan, "le pan volontaire doit être testable après zoom")
+        let afterZoomOrigin = canvas.origin
+        let commitsAfterZoom = committed.count
+        canvas.scrollWheel(with: scrollWheelPixels(
+            wheel1: -40, momentumPhase: CGScrollPhaseField.momentumChanged
+        ))
+        XCTAssertEqual(committed.count, commitsAfterZoom, "inertie : pas de zoom supplémentaire")
+        XCTAssertEqual(canvas.origin.x, afterZoomOrigin.x, accuracy: 1e-9, "inertie : pas de pan horizontal")
+        XCTAssertEqual(canvas.origin.y, afterZoomOrigin.y, accuracy: 1e-9, "inertie : pas de pan vertical")
+        canvas.scrollWheel(with: scrollWheelPixels(
+            wheel1: -10, momentumPhase: CGScrollPhaseField.momentumEnded
+        ))
+        XCTAssertEqual(committed.count, commitsAfterZoom)
+        XCTAssertEqual(canvas.origin, afterZoomOrigin)
+        let beforeVoluntaryPan = canvas.origin
+        canvas.scrollWheel(with: scrollWheelPixels(
+            wheel1: -18, scrollPhase: CGScrollPhaseField.scrollBegan
+        ))
+        XCTAssertEqual(committed.count, commitsAfterZoom, "nouveau geste sans ⌘ : toujours pas de zoom")
+        XCTAssertNotEqual(canvas.origin, beforeVoluntaryPan, "nouveau défilement volontaire : le pan reprend")
+    }
+
+    func testCommandScrollZoomsAndPlainScrollPansAtActual() {
+        var committed: [Double] = []
+        mount(400, 300, scale: 2, content: .fit(image(1000, 700), originalWidth: 4001, originalHeight: 3000))
+        canvas.onCommitDisplayZoom = { committed.append($0) }
+        let startZoom = canvas.plan.displayZoom
+        canvas.scrollWheel(with: scrollWheelPixels(wheel1: -30, modifiers: .command))
+        XCTAssertFalse(committed.isEmpty)
+        XCTAssertGreaterThan(committed.last ?? 0, startZoom)
+        committed.removeAll()
+        mount(400, 300, scale: 2, content: .actual(image(3000, 2000)))
+        canvas.onCommitDisplayZoom = { committed.append($0) }
+        let beforePan = canvas.origin
+        canvas.scrollWheel(with: scrollWheelPixels(wheel1: -20, modifiers: []))
+        XCTAssertTrue(committed.isEmpty, "sans ⌘ : pas de zoom")
+        XCTAssertNotEqual(canvas.origin, beforePan, "sans ⌘ : déplacement")
+    }
+
+    func testFittedIntermediateZoomCanPanWhenLargerThanTheZone() {
+        mount(400, 300, scale: 2, content: .fit(image(1000, 700), originalWidth: 4001, originalHeight: 3000))
+        var zoom = canvas.plan.displayZoom
+        canvas.apply(
+            plan: ViewerPlan(
+                content: .fit(image(1000, 700), originalWidth: 4001, originalHeight: 3000), recenterToken: 1,
+                aim: ViewerPoint(x: 0.5, y: 0.5), displayZoom: zoom * 1.5
+            ),
+            focusToken: 0
+        )
+        XCTAssertTrue(canvas.canPan)
+        XCTAssertGreaterThan(canvas.contentSize?.width ?? 0, 400)
     }
 
     func testShiftArrowsDoNothingWhenTheImageIsFitted() {
@@ -293,7 +397,15 @@ final class ViewerLayoutTests: XCTestCase {
 
         // Ajusté : la même image, vue réduite dans une zone plus petite, toujours debout.
         canvas.setFrameSize(NSSize(width: 250, height: 150))
-        canvas.apply(plan: ViewerPlan(content: .fit(upright, originalWidth: 600, originalHeight: 400), recenterToken: 2, aim: ViewerPoint(x: 0.5, y: 0.5)), focusToken: 0)
+        let fittedZone = ViewerZone(width: 250, height: 150, scale: scale)
+        let fittedZoom = ViewerGeometry.fitZoom(imageWidth: 600, imageHeight: 400, zone: fittedZone)
+        canvas.apply(
+            plan: ViewerPlan(
+                content: .fit(upright, originalWidth: 600, originalHeight: 400), recenterToken: 2,
+                aim: ViewerPoint(x: 0.5, y: 0.5), displayZoom: fittedZoom
+            ),
+            focusToken: 0
+        )
         rep = try XCTUnwrap(canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds))
         canvas.cacheDisplay(in: canvas.bounds, to: rep)
         origin = canvas.effectiveOrigin

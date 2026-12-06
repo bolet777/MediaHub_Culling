@@ -14,7 +14,7 @@ final class ViewerTextTests: XCTestCase {
 
     func testEachLevelHasItsOwnIndication() {
         let levels: [ViewerLevel] = [
-            .loading, .provisional, .fitted(percent: 38), .loadingFull, .actual,
+            .loading, .provisional, .fitted(percent: 38), .scaled(percent: 55), .loadingFull, .actual,
             .actualRefused(pixels: 108_000_000, limit: 100_000_000), .actualFailed, .unreadable,
             .unavailable(denied: false), .gone,
         ]
@@ -23,11 +23,12 @@ final class ViewerTextTests: XCTestCase {
         XCTAssertEqual(ViewerText.indication(for: .provisional), "Vignette provisoire")
         XCTAssertEqual(ViewerText.indication(for: .loadingFull), "Chargement de la pleine résolution…")
         XCTAssertEqual(ViewerText.indication(for: .actual), "100 %")
+        XCTAssertEqual(ViewerText.indication(for: .scaled(percent: 55)), "55 %")
     }
 
     func testOnlyTheActualLevelEverSaysOneHundredPercent() {
         // « Ajusté : 99 % » n'est pas « 100 % » : la mention de 100 % n'existe que pour `actual`.
-        for level in [ViewerLevel.provisional, .loading, .loadingFull, .fitted(percent: 99), .unreadable, .gone] {
+        for level in [ViewerLevel.provisional, .loading, .loadingFull, .fitted(percent: 99), .scaled(percent: 85), .unreadable, .gone] {
             XCTAssertFalse(ViewerText.indication(for: level).hasPrefix("100"), "\(level)")
         }
         XCTAssertTrue(ViewerText.indication(for: .actual).hasPrefix("100 %"))

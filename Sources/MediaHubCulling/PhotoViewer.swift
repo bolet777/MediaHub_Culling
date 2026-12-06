@@ -33,6 +33,7 @@ struct PhotoViewer: View {
                     onDecision: { model.decide($0) },
                     onRate: { model.rate($0) },
                     onZoneChange: { viewer.updateZone($0) },
+                    onCommitDisplayZoom: { viewer.commitDisplayZoom($0) },
                     onCompare: { model.markOrCompare() }
                 )
                 ViewerPlaceholder(level: viewer.level)
@@ -184,7 +185,7 @@ struct ViewerBar: View {
     /// d'échec se disent déjà au centre de la vue).
     private var helpLine: String? {
         switch level {
-        case .fitted, .actual: return ViewerText.help(for: level, imageFitsZone: viewer.imageFitsZone)
+        case .fitted, .scaled, .actual: return ViewerText.help(for: level, imageFitsZone: viewer.imageFitsZone)
         default: return nil
         }
     }
@@ -214,6 +215,7 @@ struct ViewerBar: View {
         case .loading, .loadingFull: return "clock"
         case .provisional: return "photo"
         case .fitted: return "arrow.down.right.and.arrow.up.left"
+        case .scaled: return "arrow.up.left.and.arrow.down.right"
         case .actual: return "magnifyingglass"
         case .actualRefused, .actualRefusedBudget, .actualFailed, .unreadable, .gone: return "exclamationmark.triangle"
         case .unavailable: return "externaldrive.badge.xmark"

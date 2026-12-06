@@ -19,6 +19,8 @@ final class ViewerCanvasView: NSView {
     var onDecision: ((DecisionAction) -> Void)?
     var onRate: ((PhotoRating?) -> Void)?
     var onZoneChange: ((ViewerZone) -> Void)?
+    /// Vue agrandie seule (slice 033) : enregistre le zoom après calcul de l'origine dans la vue.
+    var onCommitDisplayZoom: ((Double) -> Void)?
     /// Slice 010. `C` (marquer ou comparer) ; Tab et Maj + Tab (autre volet) ; clic sur un volet inactif (activer).
     var onCompare: (() -> Void)?
     var onSwitchPane: (() -> Void)?
@@ -52,6 +54,8 @@ final class ViewerCanvasView: NSView {
     private var lastFocusToken: Int?
     private var lastZone: ViewerZone?
     private var dragStart: (point: NSPoint, origin: ViewerPoint)?
+    /// Après un ⌘ + défilement, avale l'inertie du trackpad pour éviter un pan résiduel.
+    private var suppressScrollPanUntilMomentumEnds = false
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { isActivePane }
@@ -70,10 +74,23 @@ final class ViewerCanvasView: NSView {
 
     var zone: ViewerZone { ViewerZone(width: Double(bounds.width), height: Double(bounds.height), scale: scale) }
 
-    /// La vue dessine l'image à zoom 1 (100 %).
+    /// La vue dessine l'image à zoom 1 exact (pixels physiques), sans interpolation.
     var isDrawingActual: Bool {
-        if case .actual = plan.content { return true }
+        if case .actual = plan.content, plan.displayZoom >= 1 - 1e-9 { return true }
         return false
+    }
+
+    private func orientedDimensions() -> (width: Int, height: Int)? {
+        switch plan.content {
+        case let .fit(_, width, height): return (width, height)
+        case let .actual(image): return (image.width, image.height)
+        default: return nil
+        }
+    }
+
+  private func fitZoomForPlan() -> Double? {
+        guard let (width, height) = orientedDimensions() else { return nil }
+        return ViewerGeometry.fitZoom(imageWidth: width, imageHeight: height, zone: zone)
     }
 
     /// Taille, en **points**, de ce que la vue dessine. À 100 % : pixels ÷ échelle (6 000 px à `b` = 2 : 3 000 pt).
@@ -83,10 +100,13 @@ final class ViewerCanvasView: NSView {
         case .none:
             return nil
         case let .actual(image):
-            return ViewerGeometry.displaySizeInPoints(imageWidth: image.width, imageHeight: image.height, zoom: 1, scale: zone.scale)
+            return ViewerGeometry.displaySizeInPoints(
+                imageWidth: image.width, imageHeight: image.height, zoom: plan.displayZoom, scale: zone.scale
+            )
         case let .fit(_, width, height):
-            let zoom = ViewerGeometry.fitZoom(imageWidth: width, imageHeight: height, zone: zone)
-            return ViewerGeometry.displaySizeInPoints(imageWidth: width, imageHeight: height, zoom: zoom, scale: zone.scale)
+            return ViewerGeometry.displaySizeInPoints(
+                imageWidth: width, imageHeight: height, zoom: plan.displayZoom, scale: zone.scale
+            )
         case let .thumbnail(image, _):
             let ratio = min(zone.width / Double(image.width), zone.height / Double(image.height))
             guard ratio.isFinite, ratio > 0 else { return nil }
@@ -94,19 +114,29 @@ final class ViewerCanvasView: NSView {
         }
     }
 
-    /// Origine **effective** : centrée quand l'image tient, bornée sinon (en 100 %, la position déplacée).
+    /// Origine pilotée par l'utilisateur (zoom intermédiaire ou image plus grande que la zone).
+    private var tracksInteractiveOrigin: Bool {
+        guard let (width, height) = orientedDimensions() else { return false }
+        if case .actual = plan.content { return true }
+        guard let minZoom = fitZoomForPlan() else { return false }
+        return plan.displayZoom > minZoom + 1e-9
+            || ViewerGeometry.canPan(imageWidth: width, imageHeight: height, zoom: plan.displayZoom, zone: zone)
+    }
+
+    /// Origine **effective** : centrée quand l'image tient, bornée sinon.
     var effectiveOrigin: ViewerPoint {
         guard let size = contentSize else { return ViewerPoint(x: 0, y: 0) }
-        let wanted = isDrawingActual ? origin : ViewerPoint(x: 0, y: 0)
+        let wanted = tracksInteractiveOrigin ? origin : ViewerPoint(x: 0, y: 0)
         return ViewerGeometry.clampedOrigin(
             wanted, imageSize: size, zoneWidth: Double(bounds.width), zoneHeight: Double(bounds.height), scale: scale
         )
     }
 
-    /// L'image à 100 % dépasse la zone sur au moins un axe : on peut la déplacer.
+    /// L'image affichée dépasse la zone : on peut la déplacer.
     var canPan: Bool {
-        guard isDrawingActual, let size = contentSize else { return false }
-        return size.width > Double(bounds.width) || size.height > Double(bounds.height)
+        guard let (width, height) = orientedDimensions(), let size = contentSize else { return false }
+        return ViewerGeometry.canPan(imageWidth: width, imageHeight: height, zoom: plan.displayZoom, zone: zone)
+            && (size.width > Double(bounds.width) + 1e-9 || size.height > Double(bounds.height) + 1e-9)
     }
 
     // MARK: Mise à jour
@@ -128,7 +158,7 @@ final class ViewerCanvasView: NSView {
 
     /// Place l'image à 100 % sur le point visé, dès qu'une image à 100 % existe ; sinon la borne.
     private func settleOrigin() {
-        guard isDrawingActual, let size = contentSize else { return }
+        guard tracksInteractiveOrigin, let size = contentSize else { return }
         if needsRecenter {
             needsRecenter = false
             origin = ViewerGeometry.origin(
@@ -182,10 +212,10 @@ final class ViewerCanvasView: NSView {
     private func reportZone() {
         let newZone = zone
         guard newZone != lastZone else { return }
-        if let old = lastZone, case let .actual(image) = plan.content, let size = contentSize {
+        if let old = lastZone, tracksInteractiveOrigin, let (width, height) = orientedDimensions(), let size = contentSize {
             // Le point de l'image au centre de l'ancienne zone reste au centre de la nouvelle.
             let oldSize = ViewerGeometry.displaySizeInPoints(
-                imageWidth: image.width, imageHeight: image.height, zoom: 1, scale: old.scale
+                imageWidth: width, imageHeight: height, zoom: plan.displayZoom, scale: old.scale
             )
             let aim = ViewerGeometry.aimAtCenter(origin: origin, imageSize: oldSize, zoneWidth: old.width, zoneHeight: old.height)
             origin = ViewerGeometry.origin(
@@ -238,9 +268,82 @@ final class ViewerCanvasView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard isActivePane, canPan else { return }
+        guard isActivePane else { return }
+        if event.modifierFlags.contains(.command) {
+            if onCommitDisplayZoom != nil {
+                suppressScrollPanUntilMomentumEnds = true
+                performScrollZoom(with: event)
+            }
+            return
+        }
+        if suppressScrollPanUntilMomentumEnds {
+            if event.momentumPhase == .ended {
+                suppressScrollPanUntilMomentumEnds = false
+                return
+            }
+            if event.momentumPhase != [] || event.phase == .changed {
+                return
+            }
+            if event.phase == .began {
+                suppressScrollPanUntilMomentumEnds = false
+            } else {
+                return
+            }
+        }
+        guard canPan else { return }
         let factor = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
         pan(by: Double(event.scrollingDeltaX) * factor, Double(event.scrollingDeltaY) * factor)
+    }
+
+    override func magnify(with event: NSEvent) {
+        guard isActivePane, onCommitDisplayZoom != nil else { return }
+        performMagnification(event.magnification, at: convert(event.locationInWindow, from: nil))
+    }
+
+    private func performMagnification(_ magnification: Double, at point: NSPoint) {
+        guard let (width, height) = orientedDimensions(), let limits = zoomLimits(width: width, height: height) else { return }
+        let anchor = ViewerPoint(x: Double(point.x), y: Double(point.y))
+        let previousZoom = plan.displayZoom
+        let newZoom = ViewerGeometry.zoomAfterMagnification(
+            current: previousZoom, magnification: magnification, limits: limits
+        )
+        applyZoom(to: newZoom, previousZoom: previousZoom, anchorInZone: anchor, imageWidth: width, imageHeight: height)
+    }
+
+    private func performScrollZoom(with event: NSEvent) {
+        guard onCommitDisplayZoom != nil, let (width, height) = orientedDimensions(),
+              let limits = zoomLimits(width: width, height: height) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let anchor = ViewerPoint(x: Double(point.x), y: Double(point.y))
+        let previousZoom = plan.displayZoom
+        let factor = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
+        let deltaY = Double(event.scrollingDeltaY) * factor
+        guard abs(deltaY) > 1e-9 else { return }
+        let newZoom = ViewerGeometry.zoomAfterScrollDelta(current: previousZoom, deltaY: deltaY, limits: limits)
+        applyZoom(to: newZoom, previousZoom: previousZoom, anchorInZone: anchor, imageWidth: width, imageHeight: height)
+    }
+
+    private func zoomLimits(width: Int, height: Int) -> ViewerZoomLimits? {
+        guard width > 0, height > 0 else { return nil }
+        return ViewerGeometry.zoomLimits(imageWidth: width, imageHeight: height, zone: zone)
+    }
+
+    private func applyZoom(
+        to newZoom: Double, previousZoom: Double, anchorInZone: ViewerPoint, imageWidth: Int, imageHeight: Int
+    ) {
+        guard abs(newZoom - previousZoom) > 1e-12 else { return }
+        let previousOrigin = effectiveOrigin
+        origin = ViewerGeometry.originPreservingAnchor(
+            anchorInZone: anchorInZone,
+            previousOrigin: previousOrigin,
+            previousZoom: previousZoom,
+            newZoom: newZoom,
+            imageWidth: imageWidth,
+            imageHeight: imageHeight,
+            zone: zone
+        )
+        onCommitDisplayZoom?(newZoom)
+        needsDisplay = true
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -306,7 +409,7 @@ final class ViewerCanvasView: NSView {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if let move = GridMove(keyCode: event.keyCode), flags.isDisjoint(with: DecisionShortcut.blockingModifiers) {
             if flags.contains(.shift) {
-                // Maj + flèche : déplace l'image à 100 % de 64 points ; sans effet sinon.
+                // Maj + flèche : déplace l'image zoomée de 64 points ; sans effet si elle tient dans la zone.
                 let step = ViewerGeometry.keyboardStep
                 switch move {
                 case .left: pan(by: step, 0)
@@ -382,6 +485,8 @@ struct ViewerCanvas: NSViewRepresentable {
     let onDecision: (DecisionAction) -> Void
     var onRate: (PhotoRating?) -> Void = { _ in }
     let onZoneChange: (ViewerZone) -> Void
+    /// Slice 033 : vue agrandie seule ; la comparaison ne le passe pas.
+    var onCommitDisplayZoom: ((Double) -> Void)?
     /// Slice 010 : tous facultatifs ; la vue agrandie seule n'en passe aucun (sauf `onCompare`).
     var isActive = true
     var onCompare: (() -> Void)?
@@ -401,6 +506,7 @@ struct ViewerCanvas: NSViewRepresentable {
         nsView.onDecision = onDecision
         nsView.onRate = onRate
         nsView.onZoneChange = onZoneChange
+        nsView.onCommitDisplayZoom = onCommitDisplayZoom
         nsView.onCompare = onCompare
         nsView.onSwitchPane = onSwitchPane
         nsView.onActivate = onActivate

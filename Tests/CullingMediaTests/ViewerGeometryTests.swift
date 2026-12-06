@@ -176,6 +176,59 @@ final class ViewerGeometryTests: XCTestCase {
         }
     }
 
+    // MARK: - Zoom continu (slice 033)
+
+    func testZoomLimitsNeverInvertAndFixSmallImages() {
+        let large = ViewerGeometry.zoomLimits(imageWidth: 6000, imageHeight: 4000, zone: zone(1000, 700, 2))
+        XCTAssertLessThan(large.min, large.max)
+        XCTAssertLessThan(large.min, 1)
+        let small = ViewerGeometry.zoomLimits(imageWidth: 100, imageHeight: 80, zone: zone(1000, 700, 2))
+        XCTAssertTrue(small.isFixed)
+        XCTAssertEqual(small.min, 1)
+        XCTAssertEqual(ViewerGeometry.clampedZoom(0.2, limits: small), 1)
+        XCTAssertEqual(ViewerGeometry.clampedZoom(2, limits: small), 1)
+    }
+
+    func testMagnificationAndScrollStayWithinLimits() {
+        let limits = ViewerGeometry.zoomLimits(imageWidth: 4000, imageHeight: 3000, zone: zone(400, 300, 2))
+        var z = limits.min
+        for _ in 0..<50 {
+            z = ViewerGeometry.zoomAfterMagnification(current: z, magnification: 0.05, limits: limits)
+        }
+        XCTAssertEqual(z, 1, accuracy: 1e-9)
+        z = 1
+        for _ in 0..<50 {
+            z = ViewerGeometry.zoomAfterMagnification(current: z, magnification: -0.05, limits: limits)
+        }
+        XCTAssertEqual(z, limits.min, accuracy: 1e-9)
+        z = limits.min
+        z = ViewerGeometry.zoomAfterScrollDelta(current: z, deltaY: -40, limits: limits)
+        XCTAssertGreaterThan(z, limits.min)
+        z = ViewerGeometry.zoomAfterScrollDelta(current: z, deltaY: 400, limits: limits)
+        XCTAssertEqual(z, limits.min, accuracy: 1e-9)
+    }
+
+    func testOriginPreservingAnchorKeepsAimUnderTheAnchor() {
+        let zone = zone(400, 300, 2)
+        let limits = ViewerGeometry.zoomLimits(imageWidth: 3000, imageHeight: 2000, zone: zone)
+        let start = limits.min * 1.2
+        let oldSize = ViewerGeometry.displaySizeInPoints(imageWidth: 3000, imageHeight: 2000, zoom: start, scale: 2)
+        let oldOrigin = ViewerGeometry.origin(
+            forAim: ViewerPoint(x: 0.25, y: 0.75), imageSize: oldSize, zoneWidth: 400, zoneHeight: 300, scale: 2
+        )
+        let anchor = ViewerPoint(x: 200, y: 150)
+        let aimBefore = ViewerGeometry.aim(atZonePoint: anchor, origin: oldOrigin, imageSize: oldSize)
+        let newZoom = start * 1.1
+        let newOrigin = ViewerGeometry.originPreservingAnchor(
+            anchorInZone: anchor, previousOrigin: oldOrigin, previousZoom: start, newZoom: newZoom,
+            imageWidth: 3000, imageHeight: 2000, zone: zone
+        )
+        let newSize = ViewerGeometry.displaySizeInPoints(imageWidth: 3000, imageHeight: 2000, zoom: newZoom, scale: 2)
+        let aimAfter = ViewerGeometry.aim(atZonePoint: anchor, origin: newOrigin, imageSize: newSize)
+        XCTAssertEqual(aimAfter.x, aimBefore.x, accuracy: 1e-9)
+        XCTAssertEqual(aimAfter.y, aimBefore.y, accuracy: 1e-9)
+    }
+
     private func assertNoGap(_ origin: Double, image: Double, zone: Double, b: Double, file: StaticString = #filePath, line: UInt = #line) {
         if image <= zone {
             XCTAssertEqual(origin + image / 2, zone / 2, accuracy: 0.5 / b + 1e-9, "centrée", file: file, line: line)

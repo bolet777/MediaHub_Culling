@@ -9,6 +9,8 @@ enum ViewerLevel: Equatable {
     case provisional
     /// Image ajustée à la zone, réduite : `percent` est le zoom réel (jamais 100).
     case fitted(percent: Int)
+    /// Zoom continu entre ajusté et 100 % (slice 033).
+    case scaled(percent: Int)
     /// 100 % demandé, pleine résolution en cours de lecture ; l'image ajustée reste, non agrandie.
     case loadingFull
     /// 100 % : image décodée sans réduction, dessinée à zoom 1, un pixel d'image par pixel physique.
@@ -98,6 +100,7 @@ enum ViewerText {
         case .loading: return loadingFit
         case .provisional: return provisional
         case let .fitted(percent): return fitted(percent: percent)
+        case let .scaled(percent): return "\(percent) %"
         case .loadingFull: return loadingFull
         case .actual: return "100 %"
         case let .actualRefused(pixels, limit): return refusedTooLarge(pixels: pixels, limit: limit)
@@ -112,7 +115,7 @@ enum ViewerText {
     /// Aide qui accompagne l'indication (info-bulle, ligne secondaire).
     static func help(for level: ViewerLevel, imageFitsZone: Bool = false) -> String? {
         switch level {
-        case .fitted: return fittedHelp
+        case .fitted, .scaled: return fittedHelp
         case .actual: return imageFitsZone ? actual + " " + actualSmallerThanZone : actual
         case .provisional, .loadingFull: return nil
         case .unreadable: return unreadableDetail

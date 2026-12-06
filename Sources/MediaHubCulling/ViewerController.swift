@@ -19,6 +19,8 @@ struct ViewerPlan {
     /// Change à chaque nouvelle demande de 100 % ou de nouvelle photo : la vue recentre alors l'image.
     var recenterToken: Int
     var aim: ViewerPoint
+    /// Facteur de zoom affiché entre le niveau ajusté et 100 % (slice 033).
+    var displayZoom: Double = 1
 }
 
 /// État de la vue agrandie : quelle image est montrée, à quel niveau, et pourquoi (slice 009, `data-model.md`).
@@ -69,6 +71,8 @@ final class ViewerController: ObservableObject {
     @Published private(set) var aim = ViewerPoint(x: 0.5, y: 0.5)
     /// Incrémenté à chaque entrée en mode 100 % et à chaque nouvelle photo : la vue recentre l'image.
     @Published private(set) var recenterToken = 0
+    /// Zoom affiché (ajusté…100 %). Réinitialisé au changement de photo.
+    @Published private(set) var displayZoom: Double = 1
     /// Message passager de Z (« déjà à 100 % », « pas de pleine résolution »), effacé au prochain geste.
     @Published private(set) var notice: String?
 
@@ -123,6 +127,7 @@ final class ViewerController: ObservableObject {
             aim = ViewerPoint(x: 0.5, y: 0.5)
             recenterToken &+= 1
             isActualRequested = false
+            displayZoom = 1
             notice = nil
         }
         preserveView = reload
@@ -174,6 +179,7 @@ final class ViewerController: ObservableObject {
         photoID = nil
         preserveView = false
         isActualRequested = false
+        displayZoom = 1
         notice = nil
         Task { [loader] in await loader.cancelAll() }
     }
@@ -205,6 +211,12 @@ final class ViewerController: ObservableObject {
     func updateZone(_ newZone: ViewerZone) {
         guard newZone != zone, newZone.width > 0, newZone.height > 0 else { return }
         zone = newZone
+        if let fit {
+            let limits = ViewerGeometry.zoomLimits(
+                imageWidth: fit.orientedWidth, imageHeight: fit.orientedHeight, zone: newZone
+            )
+            displayZoom = ViewerGeometry.clampedZoom(displayZoom, limits: limits)
+        }
         guard photoID != nil, let file = fitFile, let id = photoID else { return }
         if let fit {
             if fit.isUnreduced { return }
@@ -248,6 +260,18 @@ final class ViewerController: ObservableObject {
         let previous = fit?.header
         fit = result
         fitStatus = .ready
+        if !preserveView {
+            displayZoom = ViewerGeometry.fitZoom(
+                imageWidth: result.orientedWidth, imageHeight: result.orientedHeight, zone: zone
+            )
+        } else if isActualRequested {
+            displayZoom = max(
+                displayZoom,
+                ViewerGeometry.fitZoom(
+                    imageWidth: result.orientedWidth, imageHeight: result.orientedHeight, zone: zone
+                )
+            )
+        }
         if preserveView, !isActualRequested || full == nil {
             adaptView(from: previous, to: result.header)
         }
@@ -277,13 +301,15 @@ final class ViewerController: ObservableObject {
 
     // MARK: 100 %
 
-    /// Bascule ajusté ↔ 100 %. `aim` : point de l'image à placer au centre (double-clic) ; centre par défaut.
+    /// Bascule ajusté ↔ 100 %. Depuis un zoom intermédiaire, Z passe à 100 % ; depuis 100 %, Z revient à l'ajusté.
+    /// `aim` : point de l'image à placer au centre (double-clic) ; centre par défaut.
     func toggleActual(aim newAim: ViewerPoint? = nil) {
         notice = nil
         guard photoID != nil else { return }
         if isActualRequested {
             cancelFull()
             isActualRequested = false
+            displayZoom = fitZoom ?? 1
             return
         }
         if let message = ViewerText.zoomNotice(for: level) {
@@ -291,17 +317,58 @@ final class ViewerController: ObservableObject {
             return
         }
         if let fit, fit.isUnreduced,
-           ViewerGeometry.fitZoom(imageWidth: fit.orientedWidth, imageHeight: fit.orientedHeight, zone: zone) == 1 {
+           ViewerGeometry.fitZoom(imageWidth: fit.orientedWidth, imageHeight: fit.orientedHeight, zone: zone) == 1,
+           displayZoom >= 1 - 1e-9 {
             notice = ViewerText.alreadyActual
             return
         }
         aim = newAim ?? ViewerPoint(x: 0.5, y: 0.5)
         recenterToken &+= 1
+        displayZoom = 1
         isActualRequested = true
         if let fit, fit.isUnreduced {
             fullStatus = .notRequested // l'image ajustée est déjà entière : 100 % immédiat
         } else {
             requestFull()
+        }
+    }
+
+    /// Pincement ou ⌘ + défilement : la vue calcule l'origine ; le contrôleur enregistre le zoom et la pleine résolution.
+    func commitDisplayZoom(_ newZoom: Double) {
+        notice = nil
+        guard let fit, continuousZoomAllowed else { return }
+        let limits = ViewerGeometry.zoomLimits(
+            imageWidth: fit.orientedWidth, imageHeight: fit.orientedHeight, zone: zone
+        )
+        let zoom = ViewerGeometry.clampedZoom(newZoom, limits: limits)
+        guard abs(zoom - displayZoom) > 1e-12 || (zoom >= 1 - 1e-9 && !isActualRequested) else { return }
+        displayZoom = zoom
+        if zoom >= 1 - 1e-9 {
+            if !isActualRequested {
+                isActualRequested = true
+                if fit.isUnreduced {
+                    fullStatus = .notRequested
+                } else {
+                    requestFull()
+                }
+            }
+        } else if isActualRequested {
+            isActualRequested = false
+            cancelFull()
+        }
+    }
+
+    /// Le zoom continu par geste est autorisé (vue agrandie seule, pas les états d'échec).
+    var continuousZoomAllowed: Bool {
+        guard fit != nil else { return false }
+        switch fitStatus {
+        case .ready: break
+        default: return false
+        }
+        switch level {
+        case .unreadable, .unavailable, .gone, .provisional, .loading, .loadingFull: return false
+        case .actualRefused, .actualRefusedBudget, .actualFailed: return false
+        default: return true
         }
     }
 
@@ -423,8 +490,13 @@ final class ViewerController: ObservableObject {
             case .notRequested: return actualImage != nil ? .actual : .loadingFull
             }
         }
-        if let fit, let zoom = fitZoom {
-            return zoom == 1 && fit.isUnreduced ? .actual : .fitted(percent: ViewerGeometry.percent(zoom: zoom))
+        if let fit, let minZoom = fitZoom {
+            let percent = ViewerGeometry.percent(zoom: displayZoom)
+            if minZoom >= 1 - 1e-12 && fit.isUnreduced && displayZoom >= 1 - 1e-9 { return .actual }
+            if abs(displayZoom - minZoom) < 1e-9 {
+                return minZoom == 1 && fit.isUnreduced ? .actual : .fitted(percent: percent)
+            }
+            return .scaled(percent: percent)
         }
         return provisional != nil ? .provisional : .loading
     }
@@ -444,6 +516,6 @@ final class ViewerController: ObservableObject {
         } else {
             content = .none
         }
-        return ViewerPlan(content: content, recenterToken: recenterToken, aim: aim)
+        return ViewerPlan(content: content, recenterToken: recenterToken, aim: aim, displayZoom: displayZoom)
     }
 }

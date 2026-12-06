@@ -36,9 +36,25 @@ public struct ViewerSize: Equatable, Sendable {
     public init(width: Double, height: Double) { self.width = width; self.height = height }
 }
 
+public struct ViewerZoomLimits: Equatable, Sendable {
+  public var min: Double
+  public var max: Double
+
+  public init(min: Double, max: Double) {
+    self.min = min
+    self.max = max
+  }
+
+  /// Une image plus petite que la zone : un seul niveau (souvent 1), jamais d'intervalle inversé.
+  public var isFixed: Bool { min >= max - 1e-12 }
+}
+
 public enum ViewerGeometry {
     /// Pas d'un déplacement Maj + flèche, en points (FR-011).
     public static let keyboardStep: Double = 64
+
+    /// Facteur multiplicatif par cran de molette/défilement avec ⌘ (slice 033).
+    public static let scrollZoomFactorPerDelta: Double = 0.01
 
     /// Plafond du grand côté de l'image ajustée, en pixels (FR-007).
     public static let fitDecodeCeiling = 4096
@@ -127,5 +143,62 @@ public enum ViewerGeometry {
         let zoom = fitZoom(imageWidth: imageWidth, imageHeight: imageHeight, zone: zone)
         let wanted = Int((Double(longSide) * zoom).rounded(.up))
         return max(1, min(longSide, ceiling, wanted))
+    }
+
+    // MARK: - Zoom continu (slice 033)
+
+    public static func zoomLimits(imageWidth: Int, imageHeight: Int, zone: ViewerZone) -> ViewerZoomLimits {
+        let minZoom = fitZoom(imageWidth: imageWidth, imageHeight: imageHeight, zone: zone)
+        return ViewerZoomLimits(min: minZoom, max: 1)
+    }
+
+    public static func clampedZoom(_ zoom: Double, limits: ViewerZoomLimits) -> Double {
+        if limits.isFixed { return limits.min }
+        return min(limits.max, max(limits.min, zoom))
+    }
+
+    /// Pincement trackpad : `magnification` est le delta AppKit du geste en cours.
+    public static func zoomAfterMagnification(current: Double, magnification: Double, limits: ViewerZoomLimits) -> Double {
+        guard !limits.isFixed else { return limits.min }
+        let proposed = current * (1 + magnification)
+        return clampedZoom(proposed, limits: limits)
+    }
+
+    /// ⌘ + défilement : `deltaY` > 0 fait normalement reculer le contenu ; ici on zoome **dans** l'autre sens.
+    public static func zoomAfterScrollDelta(current: Double, deltaY: Double, limits: ViewerZoomLimits) -> Double {
+        guard !limits.isFixed else { return limits.min }
+        let factor = exp(-scrollZoomFactorPerDelta * deltaY)
+        return clampedZoom(current * factor, limits: limits)
+    }
+
+    public static func canPan(imageWidth: Int, imageHeight: Int, zoom: Double, zone: ViewerZone) -> Bool {
+        let size = displaySizeInPoints(imageWidth: imageWidth, imageHeight: imageHeight, zoom: zoom, scale: zone.scale)
+        return size.width > zone.width + 1e-9 || size.height > zone.height + 1e-9
+    }
+
+    /// Garde le point image sous `anchorInZone` quand le zoom passe de `previousZoom` à `newZoom`.
+    public static func originPreservingAnchor(
+        anchorInZone: ViewerPoint,
+        previousOrigin: ViewerPoint,
+        previousZoom: Double,
+        newZoom: Double,
+        imageWidth: Int,
+        imageHeight: Int,
+        zone: ViewerZone
+    ) -> ViewerPoint {
+        let oldSize = displaySizeInPoints(
+            imageWidth: imageWidth, imageHeight: imageHeight, zoom: previousZoom, scale: zone.scale
+        )
+        let newSize = displaySizeInPoints(
+            imageWidth: imageWidth, imageHeight: imageHeight, zoom: newZoom, scale: zone.scale
+        )
+        let aimPoint = aim(atZonePoint: anchorInZone, origin: previousOrigin, imageSize: oldSize)
+        let wanted = ViewerPoint(
+            x: anchorInZone.x - aimPoint.x * newSize.width,
+            y: anchorInZone.y - aimPoint.y * newSize.height
+        )
+        return clampedOrigin(
+            wanted, imageSize: newSize, zoneWidth: zone.width, zoneHeight: zone.height, scale: zone.scale
+        )
     }
 }

@@ -321,6 +321,33 @@ final class ViewerControllerTests: XCTestCase {
         XCTAssertNil(first, "plus aucune référence à la pleine résolution")
     }
 
+    func testContinuousZoomIntermediateLevelAndZToggle() async throws {
+        let viewer = controller(zone: zone)
+        viewer.show(photo: photo(1), library: Self.library, root: root)
+        await waitUntil { viewer.fit != nil }
+        let fitZ = try XCTUnwrap(viewer.fitZoom)
+        viewer.commitDisplayZoom(fitZ * 1.15)
+        guard case let .scaled(percent) = viewer.level else { return XCTFail("\(viewer.level)") }
+        XCTAssertGreaterThan(percent, ViewerGeometry.percent(zoom: fitZ))
+        viewer.toggleActual()
+        await waitUntil { viewer.full != nil }
+        XCTAssertEqual(viewer.level, .actual)
+        viewer.toggleActual()
+        XCTAssertFalse(viewer.isActualRequested)
+        XCTAssertEqual(viewer.displayZoom, fitZ, accuracy: 1e-9)
+        guard case .fitted = viewer.level else { return XCTFail("retour ajusté") }
+    }
+
+    func testContinuousZoomAtFullRequestsFullResolution() async {
+        let viewer = controller(zone: zone)
+        viewer.show(photo: photo(1), library: Self.library, root: root)
+        await waitUntil { viewer.fit != nil }
+        viewer.commitDisplayZoom(1)
+        XCTAssertTrue(viewer.isActualRequested)
+        await waitUntil { viewer.full != nil }
+        XCTAssertEqual(viewer.level, .actual)
+    }
+
     func testChangingPhotoGoesBackToFittedAndForgetsThePosition() async {
         let viewer = controller(zone: zone)
         viewer.show(photo: photo(1), library: Self.library, root: root)
