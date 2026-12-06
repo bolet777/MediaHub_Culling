@@ -14,6 +14,8 @@ enum DecisionCommandID {
     static let fileWrite = "decision-file-write"
     static let fileRestore = "decision-file-restore"
     static let fileGrant = "decision-file-grant"
+    static let noteDifference = "note-difference"
+    static let resolve = "decision-rating-resolve"
     static let advance = "decision-advance"
 
     static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
@@ -56,6 +58,130 @@ enum DecisionRatingCopy {
         case nil: return "Sans note"
         default: return "\(stars!) étoiles sur 5"
         }
+    }
+
+    static let sectionTitle = "Note"
+    static let differTitle = "Notes différentes"
+    static let cullingSide = "Culling"
+    static let fileSide = "Fichier"
+    static let resolve = "Résoudre"
+    static let resolveKeep = "Écrire la note de Culling dans le fichier"
+    static let resolveTake = "Reprendre la note du fichier"
+    static let resolveHelp = "Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
+    static let storedInCulling = "Notes enregistrées dans Culling"
+    static let writtenInFile = "Note écrite dans le fichier"
+    static let untouched = "Aucune des deux n'a été écrasée."
+
+    /// « Sans note » quand il n'y a pas de note. Zéro n'est pas une note enregistrée.
+    static func fraction(_ stars: Int?) -> String {
+        guard let stars else { return state(nil) }
+        return "\(stars) / 5"
+    }
+}
+
+/// Marque courte d'un côté de la carte « Notes différentes ».
+enum NoteMark: Equatable {
+    case stars(Int)
+    case words(String)
+
+    var spoken: String {
+        switch self {
+        case let .stars(count): return DecisionRatingCopy.state(count)
+        case let .words(text): return text
+        }
+    }
+}
+
+struct NoteDifferenceContent: Equatable {
+    var culling: NoteMark
+    var file: NoteMark
+
+    var spoken: String {
+        "\(DecisionRatingCopy.differTitle). \(DecisionRatingCopy.cullingSide), \(culling.spoken). \(DecisionRatingCopy.fileSide), \(file.spoken). \(DecisionRatingCopy.untouched)"
+    }
+}
+
+enum NoteStorageLine: Equatable {
+    case lock(String)
+    case explanation(String)
+
+    var text: String {
+        switch self {
+        case let .lock(value), let .explanation(value): return value
+        }
+    }
+}
+
+/// Présentation de la zone Note. Elle ne décide pas quelle note garder.
+enum NotePanelPresentation {
+    static func difference(
+        displayed: DisplayedNote, external: ExternalNote, conflict: Bool
+    ) -> NoteDifferenceContent? {
+        let culling: NoteMark
+        let diverges: Bool
+        switch displayed {
+        case let .stars(value, provenance, differs, _):
+            guard provenance == .culling else { return nil }
+            diverges = differs || conflict
+            culling = .stars(value)
+        case let .unrated(provenance, differs, _):
+            guard provenance == .culling else { return nil }
+            diverges = differs || conflict
+            culling = .words(DecisionRatingCopy.state(nil))
+        default:
+            return nil
+        }
+        guard diverges else { return nil }
+        return NoteDifferenceContent(culling: culling, file: fileMark(external))
+    }
+
+    static func fileMark(_ external: ExternalNote) -> NoteMark {
+        if let review = external.review {
+            return .words(NoteFilterText.reviewTitle(review))
+        }
+        if case let .stars(value) = external.token, (1 ... 5).contains(value) {
+            return .stars(value)
+        }
+        return .words(DecisionRatingCopy.state(nil))
+    }
+
+    static func storage(caption: String, kind: FileWriteKind?) -> NoteStorageLine {
+        switch kind {
+        case nil, .local:
+            return caption == FileWriteCopy.local
+                ? .lock(DecisionRatingCopy.storedInCulling)
+                : .explanation(caption)
+        case .pending:
+            return caption == FileWriteCopy.pending
+                ? .lock(FileWriteCopy.pending)
+                : .explanation(caption)
+        case .verified:
+            return calmWritten(caption)
+                ? .lock(DecisionRatingCopy.writtenInFile)
+                : .explanation(caption)
+        case .failed:
+            return .explanation(caption)
+        }
+    }
+
+    /// Le bouton d'écriture reste hors de la carte. « Résoudre » s'en charge quand les notes diffèrent.
+    static func showsManualWrite(
+        canWrite: Bool, kind: FileWriteKind?, failure: FileWriteFailure?, hasDifference: Bool
+    ) -> Bool {
+        guard canWrite, !hasDifference else { return false }
+        switch kind {
+        case .pending: return true
+        case .failed: return FileWriteCopy.retries(failure)
+        default: return false
+        }
+    }
+
+    private static func calmWritten(_ caption: String) -> Bool {
+        if caption == "Sans note écrit dans le fichier." { return true }
+        let one = caption.hasSuffix(" écrite dans le fichier.")
+        let many = caption.hasSuffix(" écrites dans le fichier.")
+        guard one || many else { return false }
+        return !caption.contains(". ")
     }
 }
 
@@ -351,18 +477,18 @@ struct DecisionCommandBar: View {
     var releaseEnabled = false
     var release: () -> Void = {}
     var showsFileWrite = false
-    var fileWriteCaption = ""
-    var fileWriteEnabled = false
     var fileWrite: () -> Void = {}
-    var fileRestoreEnabled = false
     var fileRestore: () -> Void = {}
-    var fileGrantVisible = false
     var fileGrantTitle = FileWriteCopy.grantButton
     var fileGrant: () -> Void = {}
-    /// Note du fichier, déjà formatée. `nil` : la ligne n'est pas affichée.
-    var fileNote: String? = nil
-    /// Une photo : pas de légende ni de « Sans note » sous les étoiles.
+    /// Une photo : titre « Note », fraction, carte si les notes diffèrent.
     var compactRating = false
+    var noteDifference: NoteDifferenceContent? = nil
+    var resolveWriteEnabled = false
+    var storage: NoteStorageLine = .lock(DecisionRatingCopy.storedInCulling)
+    var showWriteButton = false
+    var showRestoreButton = false
+    var showGrantButton = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -386,13 +512,15 @@ struct DecisionCommandBar: View {
                 rating: rating, mixed: ratingMixed, caption: ratingCaption,
                 enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
                 releaseEnabled: releaseEnabled, release: release,
-                fileNote: fileNote, compact: compactRating
+                compact: compactRating, difference: noteDifference,
+                resolveWriteEnabled: resolveWriteEnabled, resolveWrite: fileWrite,
+                storage: storage, showsStorage: showsFileWrite
             )
-            if showsFileWrite {
+            if showsFileWrite, showWriteButton || showRestoreButton || showGrantButton {
                 FileWriteRow(
-                    caption: fileWriteCaption, writeEnabled: fileWriteEnabled, write: fileWrite,
-                    restoreEnabled: fileRestoreEnabled, restore: fileRestore,
-                    grantVisible: fileGrantVisible, grantTitle: fileGrantTitle, grant: fileGrant
+                    showWrite: showWriteButton, write: fileWrite,
+                    showRestore: showRestoreButton, restore: fileRestore,
+                    showGrant: showGrantButton, grantTitle: fileGrantTitle, grant: fileGrant
                 )
             }
         }
@@ -405,6 +533,7 @@ struct DecisionCommandBar: View {
 
 /// Cinq étoiles et « Sans note ». Les boutons ne prennent pas le focus.
 /// Le groupe lui-même n'est pas un bouton : ce sont les étoiles et l'effacement.
+/// Une photo : titre « Note », fraction, carte seulement si les notes diffèrent.
 private struct DecisionRatingRow: View {
     var rating: PhotoRating?
     var mixed: Bool
@@ -414,8 +543,12 @@ private struct DecisionRatingRow: View {
     var rate: (PhotoRating?) -> Void
     var releaseEnabled: Bool
     var release: () -> Void
-    var fileNote: String?
     var compact: Bool
+    var difference: NoteDifferenceContent?
+    var resolveWriteEnabled: Bool
+    var resolveWrite: () -> Void
+    var storage: NoteStorageLine
+    var showsStorage: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicType
 
@@ -433,40 +566,24 @@ private struct DecisionRatingRow: View {
     }
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
-                ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
-                    starButton(rank)
-                }
-            }
+        Group {
             if compact {
-                if let fileNote {
-                    fileNoteLine(fileNote)
-                }
+                compactBody
             } else {
-                Text(caption)
-                    .font(.system(size: captionSize, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
-                    .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
-                clearButton
-                if releaseEnabled {
-                    releaseButton(DecisionRatingCopy.releaseLabel)
-                }
+                groupedBody
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .padding(.vertical, 8)
-        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.vertical, compact ? 0 : 8)
+        .padding(.horizontal, compact ? 0 : 8)
         .background(LayoutMarker(
             name: DecisionCommandID.rating, label: spoken, value: announced, enabled: enabled
         ))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Theme.separator, lineWidth: 1)
+            if !compact {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Theme.separator, lineWidth: 1)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(spoken)
@@ -476,6 +593,54 @@ private struct DecisionRatingRow: View {
         .opacity(enabled ? 1 : 0.45)
     }
 
+    private var compactBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(DecisionRatingCopy.sectionTitle)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
+                        starButton(rank)
+                    }
+                }
+                Text(DecisionRatingCopy.fraction(shown?.value))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
+            }
+            if let difference {
+                differenceCard(difference)
+            }
+            if showsStorage {
+                storageLine
+            }
+        }
+    }
+
+    private var groupedBody: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
+                    starButton(rank)
+                }
+            }
+            Text(caption)
+                .font(.system(size: captionSize, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
+            clearButton
+            if releaseEnabled {
+                releaseButton(DecisionRatingCopy.releaseLabel)
+            }
+        }
+    }
+
     private func starButton(_ rank: Int) -> some View {
         let filled = !mixed && (shown?.value ?? 0) >= rank
         let selected = !mixed && shown?.value == rank
@@ -483,11 +648,11 @@ private struct DecisionRatingRow: View {
             if let stars = PhotoRating(rank) { rate(stars) }
         } label: {
             Image(systemName: filled ? "star.fill" : "star")
-                .font(.system(size: starSize, weight: selected ? .bold : .regular))
-                .foregroundStyle(filled ? Theme.copper : Theme.textTertiary)
+                .font(.system(size: starSize, weight: selected && !compact ? .bold : .regular))
+                .foregroundStyle(filled ? (compact ? Theme.peach : Theme.copper) : Theme.textTertiary)
                 .frame(width: starSize + 6, height: starSize + 8)
                 .overlay(alignment: .bottom) {
-                    if selected {
+                    if selected && !compact {
                         Capsule().fill(Theme.textPrimary).frame(height: 2)
                     }
                 }
@@ -508,16 +673,114 @@ private struct DecisionRatingRow: View {
         .help(DecisionRatingCopy.starLabel(rank))
     }
 
-    private func fileNoteLine(_ note: String) -> some View {
-        HStack(spacing: 8) {
-            Text("Note du fichier : \(note)")
-                .font(.system(size: captionSize))
+    private func differenceCard(_ difference: NoteDifferenceContent) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(DecisionRatingCopy.differTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.peach)
+            HStack(spacing: 8) {
+                sideLabel(DecisionRatingCopy.cullingSide)
+                markView(difference.culling)
+                Rectangle()
+                    .fill(Theme.separator)
+                    .frame(width: 1, height: 14)
+                    .accessibilityHidden(true)
+                sideLabel(DecisionRatingCopy.fileSide)
+                markView(difference.file)
+                Spacer(minLength: 8)
+                resolveMenu
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.copper.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Theme.copper.opacity(0.7), lineWidth: 1)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(difference.spoken)
+        .accessibilityIdentifier(DecisionCommandID.noteDifference)
+        .help(DecisionRatingCopy.resolveHelp)
+    }
+
+    private func sideLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.textSecondary)
+            .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private func markView(_ mark: NoteMark) -> some View {
+        switch mark {
+        case let .stars(count):
+            HStack(spacing: 2) {
+                ForEach(1 ... count, id: \.self) { _ in
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.peach)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(DecisionRatingCopy.state(count))
+        case let .words(text):
+            Text(text)
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if releaseEnabled {
-                releaseButton("Reprendre")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var resolveMenu: some View {
+        Menu {
+            Button(DecisionRatingCopy.resolveKeep, action: resolveWrite)
+                .disabled(!resolveWriteEnabled)
+                .accessibilityIdentifier(DecisionCommandID.fileWrite)
+            Button(DecisionRatingCopy.resolveTake, action: release)
+                .disabled(!releaseEnabled)
+                .accessibilityIdentifier(DecisionCommandID.releaseRating)
+                .accessibilityLabel(DecisionRatingCopy.releaseLabel)
+        } label: {
+            Text("\(DecisionRatingCopy.resolve) →")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .focusable(false)
+        .accessibilityIdentifier(DecisionCommandID.resolve)
+        .accessibilityLabel(DecisionRatingCopy.resolve)
+        .help(DecisionRatingCopy.resolveHelp)
+    }
+
+    @ViewBuilder
+    private var storageLine: some View {
+        switch storage {
+        case let .lock(text):
+            HStack(spacing: 6) {
+                Image(systemName: "lock")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityHidden(true)
+                Text(text)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(text)
+            .accessibilityIdentifier(DecisionCommandID.fileWriteState)
+        case let .explanation(text):
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(DecisionCommandID.fileWriteState)
         }
     }
 
@@ -568,47 +831,42 @@ private struct DecisionRatingRow: View {
     }
 }
 
+/// Boutons d'écriture, seulement quand il y a quelque chose à faire.
 private struct FileWriteRow: View {
-    var caption: String
-    var writeEnabled: Bool
+    var showWrite: Bool
     var write: () -> Void
-    var restoreEnabled: Bool
+    var showRestore: Bool
     var restore: () -> Void
-    var grantVisible: Bool
+    var showGrant: Bool
     var grantTitle: String
     var grant: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(caption)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(DecisionCommandID.fileWriteState)
-            HStack(spacing: 8) {
-                if grantVisible {
-                    Button(grantTitle, action: grant)
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.textPrimary)
-                        .focusable(false)
-                        .help(FileWriteCopy.grantHelp)
-                        .accessibilityIdentifier(DecisionCommandID.fileGrant)
-                }
+        HStack(spacing: 8) {
+            if showGrant {
+                Button(grantTitle, action: grant)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .focusable(false)
+                    .help(FileWriteCopy.grantHelp)
+                    .accessibilityIdentifier(DecisionCommandID.fileGrant)
+            }
+            if showWrite {
                 Button(FileWriteCopy.writeButton, action: write)
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(writeEnabled ? Theme.textPrimary : Theme.textTertiary)
+                    .foregroundStyle(Theme.textPrimary)
                     .focusable(false)
-                    .disabled(!writeEnabled)
                     .help(FileWriteCopy.writeHelp)
                     .accessibilityIdentifier(DecisionCommandID.fileWrite)
+            }
+            if showRestore {
                 Button(FileWriteCopy.restoreButton, action: restore)
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(restoreEnabled ? Theme.textPrimary : Theme.textTertiary)
+                    .foregroundStyle(Theme.textPrimary)
                     .focusable(false)
-                    .disabled(!restoreEnabled)
                     .help(FileWriteCopy.restoreHelp)
                     .accessibilityIdentifier(DecisionCommandID.fileRestore)
             }

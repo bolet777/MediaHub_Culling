@@ -146,6 +146,90 @@ final class DecisionChoiceStyleTests: XCTestCase {
     }
 }
 
+final class NotePanelPresentationTests: XCTestCase {
+    func testFractionNamesAnAbsenceAndCountsANote() {
+        XCTAssertEqual(DecisionRatingCopy.fraction(nil), "Sans note")
+        XCTAssertEqual(DecisionRatingCopy.fraction(2), "2 / 5")
+        XCTAssertEqual(DecisionRatingCopy.storedInCulling, "Notes enregistrées dans Culling")
+    }
+
+    func testTheCardAppearsOnlyWhenCullingDiffersFromTheFile() {
+        let file = ExternalNote(token: .stars(1), failed: false, source: .file, identity: "stars:1")
+        let apart = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: true, review: nil),
+            external: file, conflict: false
+        )
+        XCTAssertEqual(apart, NoteDifferenceContent(culling: .stars(2), file: .stars(1)))
+        XCTAssertTrue(apart?.spoken.contains("Aucune des deux n'a été écrasée.") == true)
+
+        let same = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: false, review: nil),
+            external: ExternalNote(token: .stars(2), failed: false, source: .file, identity: "stars:2"),
+            conflict: false
+        )
+        XCTAssertNil(same)
+
+        let fromFile = NotePanelPresentation.difference(
+            displayed: .stars(1, provenance: .file, differs: false, review: nil),
+            external: file, conflict: false
+        )
+        XCTAssertNil(fromFile)
+    }
+
+    func testAnUnreadableFileIsWordsAndAClearIsSansNote() {
+        let rejected = ExternalNote(token: .rejected, failed: false, source: .file, identity: "rejected")
+        let card = NotePanelPresentation.difference(
+            displayed: .unrated(provenance: .culling, differs: true, review: .rejected),
+            external: rejected, conflict: false
+        )
+        XCTAssertEqual(card?.culling, .words("Sans note"))
+        XCTAssertEqual(card?.file, .words("Rejet dans le fichier"))
+    }
+
+    func testStorageUsesTheLockForACalmNoteAndTheFullSentenceOtherwise() {
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: FileWriteCopy.local, kind: nil),
+            .lock(DecisionRatingCopy.storedInCulling)
+        )
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: FileWriteCopy.local, kind: .local),
+            .lock(DecisionRatingCopy.storedInCulling)
+        )
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: "4 étoiles écrites dans le fichier.", kind: .verified),
+            .lock(DecisionRatingCopy.writtenInFile)
+        )
+        let diverged = "4 étoiles écrites dans le fichier. La note de Culling est différente."
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: diverged, kind: .verified),
+            .explanation(diverged)
+        )
+        let blocked = FileWriteCopy.blocked(fileName: "a.jpg", reason: .locked, detail: nil)
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: blocked, kind: .failed),
+            .explanation(blocked)
+        )
+    }
+
+    func testTheWriteButtonStaysOutOfTheDifferenceCard() {
+        XCTAssertFalse(NotePanelPresentation.showsManualWrite(
+            canWrite: true, kind: .pending, failure: nil, hasDifference: true
+        ))
+        XCTAssertTrue(NotePanelPresentation.showsManualWrite(
+            canWrite: true, kind: .pending, failure: nil, hasDifference: false
+        ))
+        XCTAssertFalse(NotePanelPresentation.showsManualWrite(
+            canWrite: true, kind: .verified, failure: nil, hasDifference: false
+        ))
+        XCTAssertFalse(NotePanelPresentation.showsManualWrite(
+            canWrite: true, kind: .failed, failure: .externalChange, hasDifference: false
+        ))
+        XCTAssertTrue(NotePanelPresentation.showsManualWrite(
+            canWrite: true, kind: .failed, failure: .locked, hasDifference: false
+        ))
+    }
+}
+
 /// Fenêtre minimale 1 020 × 640. La colonne d'aperçu fait 340 pt.
 /// Le rendu graphique et VoiceOver ne sont pas écoutés : on vérifie la géométrie,
 /// les libellés et le fait qu'aucune note n'est écrite.

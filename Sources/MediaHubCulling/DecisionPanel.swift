@@ -6,7 +6,7 @@ import SwiftUI
 /// Bloc « Votre décision » de la zone d'aperçu (`contracts/decisions-photo.md`) :
 /// l'état courant en toutes lettres, trois grands boutons, puis « Sans décision ».
 /// « Rejeter » est une décision, pas une suppression : le symbole est une croix.
-/// La rangée d'étoiles note la photo. Un JPEG ou un HEIC pris en charge, dans un dossier déjà autorisé, est aussi écrit. Elle ne fait pas avancer.
+/// La zone « Note » note la photo. Un JPEG ou un HEIC pris en charge, dans un dossier déjà autorisé, est aussi écrit. Elle ne fait pas avancer.
 struct DecisionPanel: View {
     @ObservedObject var model: AppModel
 
@@ -37,18 +37,27 @@ struct DecisionPanel: View {
                 releaseEnabled: model.canReleaseSelectedNote,
                 release: { model.releaseNote() },
                 showsFileWrite: hasSelection && model.selectionCount < 2,
-                fileWriteCaption: model.selectedFileWriteCaption,
-                fileWriteEnabled: model.canWriteSelectedFile,
                 fileWrite: { model.writeSelectedFileRating() },
-                fileRestoreEnabled: model.canRestoreSelectedFile,
                 fileRestore: { model.restoreSelectedFileRating() },
-                fileGrantVisible: model.needsWriteGrant || model.showsNotesActivation,
                 fileGrantTitle: model.needsWriteGrant ? FileWriteCopy.grantButton : FileWriteCopy.activateButton,
                 fileGrant: { model.needsWriteGrant ? model.grantWriteAccess() : model.activateNotesWriting() },
-                fileNote: fileNoteValue,
-                compactRating: true
+                compactRating: true,
+                noteDifference: noteDifference,
+                resolveWriteEnabled: model.canWriteSelectedFile,
+                storage: NotePanelPresentation.storage(
+                    caption: model.selectedFileWriteCaption,
+                    kind: selectedWriteRecord?.kind
+                ),
+                showWriteButton: NotePanelPresentation.showsManualWrite(
+                    canWrite: model.canWriteSelectedFile,
+                    kind: selectedWriteRecord?.kind,
+                    failure: selectedWriteRecord?.failureReason,
+                    hasDifference: noteDifference != nil
+                ),
+                showRestoreButton: model.canRestoreSelectedFile,
+                showGrantButton: model.needsWriteGrant || model.showsNotesActivation
             )
-            if let conflict = model.ratingConflictText {
+            if noteDifference == nil, let conflict = model.ratingConflictText {
                 Text(conflict)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
@@ -65,23 +74,19 @@ struct DecisionPanel: View {
         .accessibilityIdentifier(DecisionCommandID.panel)
     }
 
-    /// Valeur lue dans le fichier, seulement quand la note de Culling en diffère.
-    private var fileNoteValue: String? {
-        guard let id = model.selectedPhotoID else { return nil }
-        switch model.displayedNote(for: id) {
-        case .stars(_, .culling, true, _), .unrated(.culling, true, _):
-            break
-        default:
-            return nil
-        }
+    /// Carte « Notes différentes », seulement quand la note de Culling n'est pas celle du fichier.
+    private var noteDifference: NoteDifferenceContent? {
+        guard let id = model.selectedPhotoID, model.selectionCount < 2 else { return nil }
         let external = model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
-        if let review = external.review {
-            return NoteFilterText.reviewTitle(review)
-        }
-        if case let .stars(value) = external.token {
-            return DecisionRatingCopy.state(value)
-        }
-        return DecisionRatingCopy.state(nil)
+        return NotePanelPresentation.difference(
+            displayed: model.displayedNote(for: id),
+            external: external,
+            conflict: model.ratingConflictText != nil
+        )
+    }
+
+    private var selectedWriteRecord: FileWriteRecord? {
+        model.selectedPhotoID.flatMap { model.fileWrites[$0] }
     }
 
     private var stateLine: some View {
