@@ -242,7 +242,7 @@ final class RatingWriteProbeTests: XCTestCase {
         try assertVerifie(ecrit, avant: zero, url: urlZero)
         XCTAssertEqual(tokenExifTool(urlZero), .stars(2))
 
-        let rejet = try jpegNote("<xmp:Rating>-1</xmp:Rating><MicrosoftPhoto:Rating>-1</MicrosoftPhoto:Rating>")
+        let rejet = try jpegNote("<xmp:Rating>-1</xmp:Rating>")
         let urlRejet = try KeywordFixtures.write(rejet, to: "rejet.jpg", in: banc.photos)
         let efface = try banc.ecrire(urlRejet, nil, relecture: tokenExifTool)
         try assertVerifie(efface, avant: rejet, url: urlRejet)
@@ -250,6 +250,13 @@ final class RatingWriteProbeTests: XCTestCase {
         XCTAssertNil(apres.range(of: Data("-1".utf8)))
         XCTAssertNil(apres.range(of: Data("<xmp:Rating>".utf8)))
         XCTAssertEqual(tokenExifTool(urlRejet), .absent)
+
+        // Constitution 2.9.0 : un champ Microsoft présent avec un rejet XMP est une divergence.
+        // Ce n'est pas digiKam:PickLabel. Le fichier ne doit pas être réécrit.
+        let divergent = try jpegNote("<xmp:Rating>-1</xmp:Rating><MicrosoftPhoto:Rating>-1</MicrosoftPhoto:Rating>")
+        let urlDivergent = try KeywordFixtures.write(divergent, to: "divergent.jpg", in: banc.photos)
+        let refuse = try banc.ecrire(urlDivergent, nil, relecture: tokenExifTool)
+        try assertInchange(refuse, raison: .structure, avant: divergent, url: urlDivergent)
     }
 
     func testPNGIsWrittenAndAPlainHEICStaysUntouched() throws {
@@ -525,6 +532,11 @@ private final class LectureExif {
     var dernier = ""
     private let exiftool = URL(fileURLWithPath: "/opt/homebrew/bin/exiftool")
 
+    func releve(_ url: URL) -> String {
+        _ = token(url)
+        return "\(url.lastPathComponent) \(dernier)"
+    }
+
     func token(_ url: URL) -> ExternalRatingToken {
         let process = Process()
         process.executableURL = exiftool
@@ -610,7 +622,7 @@ private func assertVerifie(
     file: StaticString = #filePath, line: UInt = #line
 ) throws {
     let apres = try Data(contentsOf: url)
-    XCTAssertEqual(bilan.etat.kind, .verified, "\(bilan.etat) \(bilan.constats) \(LectureExif.partagee.dernier)", file: file, line: line)
+    XCTAssertEqual(bilan.etat.kind, .verified, "\(bilan.etat) \(bilan.constats) \(LectureExif.partagee.releve(url))", file: file, line: line)
     XCTAssertNil(bilan.etat.failureReason, file: file, line: line)
     XCTAssertEqual(bilan.preuve?.format, .jpeg, file: file, line: line)
     XCTAssertEqual(bilan.preuve?.acceptee, true, file: file, line: line)
@@ -639,7 +651,7 @@ private func assertInchange(
     _ bilan: BilanEcriture, raison: EcritureFailure, avant: Data, url: URL,
     file: StaticString = #filePath, line: UInt = #line
 ) throws {
-    XCTAssertEqual(bilan.etat.kind, .failed, "\(bilan.etat) \(LectureExif.partagee.dernier)", file: file, line: line)
+    XCTAssertEqual(bilan.etat.kind, .failed, "\(bilan.etat) \(LectureExif.partagee.releve(url))", file: file, line: line)
     XCTAssertEqual(bilan.etat.failureReason, raison, file: file, line: line)
     XCTAssertNotEqual(bilan.preuve?.acceptee, true, file: file, line: line)
     XCTAssertEqual(try Data(contentsOf: url), avant, file: file, line: line)

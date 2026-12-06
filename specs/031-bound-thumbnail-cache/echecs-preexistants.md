@@ -30,3 +30,5 @@ Neuf assertions, toutes rapportées à la ligne 248, `assertVerifie` sur l’eff
 `EtatEcriture.kind` vaut `failed`, `failureReason` vaut `structure`, les cinq constats de préservation valent `nonVerifie`, `preuve?.acceptee` vaut `false`, et `sauvegarde` est absente (`XCTUnwrap` attendait `SauvegardeEcriture`). Le message joint `LectureExif.partagee.dernier`, qui contient encore le relevé du fichier précédent, `zero.jpg` : JPEG 64×48, 1 478 octets, `XMP-xmp:Rating` 2, `XMPToolkit` « XMP Core 4.4.0-Exiv2 ». Ce relevé est celui de l’étape qui a réussi, pas une lecture de `rejet.jpg`.
 
 Les chemins temporaires et les horodatages changent d’un essai à l’autre. Le type, la taille, la note XMP et la raison `structure` restent les mêmes sur le commit et sur l’arbre courant.
+
+Ce relevé reste celui de la clôture de la 031. La correction est dans [032-note-write-repair](../032-note-write-repair/verification.md). Elle ne change pas les messages reproduits ci-dessus.

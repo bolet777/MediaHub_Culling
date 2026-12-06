@@ -211,6 +211,26 @@ public enum RatingSyncRules {
         )
     }
 
+    /// Une restauration remet des octets. Elle ne remplace pas la note locale par celle du fichier remis.
+    public static func keepingLocalNote(
+        localStars: Int?, localClear: Bool, fileCode: String, proposed: RatingSyncDecision
+    ) -> RatingSyncDecision {
+        guard proposed.localUpdate != .keep else { return proposed }
+        let stars = (1 ... 5).contains(localStars ?? 0) ? localStars : nil
+        let clear = stars == nil && localClear
+        let matches = same(stars: stars, clear: clear, fileCode: fileCode)
+        if matches {
+            return RatingSyncDecision(
+                relation: .synced, localUpdate: .keep, agreed: true, agreedCode: fileCode,
+                agreedStars: stars, agreedClear: clear, pendingFileCode: nil, observedCode: fileCode
+            )
+        }
+        return RatingSyncDecision(
+            relation: .needsWrite, localUpdate: .keep, agreed: false, agreedCode: nil,
+            agreedStars: nil, agreedClear: false, pendingFileCode: fileCode, observedCode: fileCode
+        )
+    }
+
     private static func comparable(_ code: String) -> Bool {
         if code == "absent" || code == "zero" { return true }
         guard code.hasPrefix("stars:"), let value = Int(code.dropFirst(6)) else { return false }

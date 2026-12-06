@@ -328,7 +328,9 @@ extension Catalog {
         return CatalogSubscription(cancellable)
     }
 
-    static func storeFileRating(_ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database) throws {
+    static func storeFileRating(
+        _ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database, preserveLocal: Bool = false
+    ) throws {
         var imageToken = read.imageToken
         let imageFailed = read.imageFailed
         var sidecarToken = read.sidecarToken
@@ -360,7 +362,9 @@ extension Catalog {
                 photoID, imageToken.code, imageFailed ? 1 : 0, sidecarToken?.code, sidecarFailed ? 1 : 0,
                 readAt.timeIntervalSince1970,
             ])
-        try reconcileRating(photoID: photoID, previousFileCode: previousCode, at: readAt, db: db)
+        try reconcileRating(
+            photoID: photoID, previousFileCode: previousCode, at: readAt, db: db, preserveLocal: preserveLocal
+        )
     }
 
     /// Range plusieurs notes relues. Chaque photo est rapprochée de son dernier accord.
@@ -395,7 +399,7 @@ extension Catalog {
     }
 
     static func reconcileRating(
-        photoID: Int64, previousFileCode: String?, at date: Date, db: Database
+        photoID: Int64, previousFileCode: String?, at date: Date, db: Database, preserveLocal: Bool = false
     ) throws {
         guard let row = try Row.fetchOne(
             db, sql: """
@@ -415,10 +419,16 @@ extension Catalog {
         let mark = try clearMark(photoID, db: db)
         let clear = stars == nil && mark != nil
         let state = try fetchRatingSync(photoID, db: db)
-        let decision = RatingSyncRules.reconcile(
-            localStars: stars, localClear: clear, external: ExternalRatingRules.external(from: read),
+        let external = ExternalRatingRules.external(from: read)
+        var decision = RatingSyncRules.reconcile(
+            localStars: stars, localClear: clear, external: external,
             state: state, previousFileCode: state == nil ? previousFileCode : nil
         )
+        if preserveLocal {
+            decision = RatingSyncRules.keepingLocalNote(
+                localStars: stars, localClear: clear, fileCode: external.token.code, proposed: decision
+            )
+        }
         switch decision.localUpdate {
         case .keep:
             break

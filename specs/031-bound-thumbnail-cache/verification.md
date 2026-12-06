@@ -25,3 +25,5 @@ Quarante JPEG temporaires, hors de toute fenêtre. Les chargements ont la forme 
 ## Limite de clôture
 
 La suite complète est en échec. Le défilement réel de la grille n’a pas été fait. Les images mesurées sont synthétiques.
+
+Ces dix assertions ont été corrigées ensuite, sans modifier ce bilan, dans [032-note-write-repair](../032-note-write-repair/verification.md).

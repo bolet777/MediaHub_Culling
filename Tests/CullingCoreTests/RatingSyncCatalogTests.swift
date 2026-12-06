@@ -28,6 +28,23 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.agreedStars, 5)
     }
 
+    func testARestoreKeepsTheLocalRatingWhenTheFileReturnsToAbsent() throws {
+        try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
+        try catalog.recordReadRatings([photo.id: read(.stars(4))])
+        try catalog.recordFileWrite(
+            assetID: photo.id, kind: .local, failure: nil, stars: 4, requestedClear: false,
+            backupName: "sauvegarde", writtenSHA256: String(repeating: "a", count: 64),
+            contentSHA256: String(repeating: "b", count: 64), adoption: nil, imageToken: .absent
+        )
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        let restored = try XCTUnwrap(try catalog.ratingSync(forPhoto: photo.id))
+        XCTAssertEqual(restored.relation, .needsWrite)
+        XCTAssertEqual(restored.pendingFileCode, "absent")
+        try catalog.recordReadRatings([photo.id: read(.absent)])
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .needsWrite)
+    }
+
     func testAPendingLocalRatingConflictsWhenTheFileMoves() throws {
         try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
         try catalog.recordReadRatings([photo.id: read(.stars(2))])
