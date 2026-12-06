@@ -45,8 +45,8 @@ et `acdsee:rating`, suivent cette valeur. Un champ de note absent n'est pas
 créé. Un champ discordant, un `Rating` EXIF, un `RatingPercent`, ou une autre
 famille de note bloque ce fichier. L'écriture ne modifie pas les pixels, le
 contenu compressé du scan, les mots-clés, les personnes, l'orientation, la
-couleur, ni les autres métadonnées. PNG, DNG, GIF, WebP, tout JPEG et tout
-HEIC dont la structure n'est pas prise en charge sont refusés.
+couleur, ni les autres métadonnées. Un JPEG ou un HEIC dont la structure
+n'est pas prise en charge est refusé.
 
 Extension HEIC, version 2.4.0. Pour un HEIC dont la structure est prise en
 charge, l'application peut écrire ou retirer la note dans l'item XMP de
@@ -60,6 +60,19 @@ porte est refusé. Un champ Microsoft ou ACDSee absent n'est pas créé. Un
 fichier dont les notes se contredisent ou dont la structure n'est pas comprise
 est refusé avant toute écriture. Pour un JPEG, la règle de la version 2.3.0
 reste.
+
+Extension PNG et TIFF, version 2.6.0. Sur le même geste explicite, l'application
+peut écrire ou retirer la note dans un PNG ou un TIFF classique dont la
+structure est prise en charge. La valeur écrite est `xmp:Rating` de 1 à 5, ou
+l'absence d'étoile pour « Sans note ». Les champs `MicrosoftPhoto:Rating` et
+`acdsee:rating` déjà présents et concordants suivent cette valeur. Un champ de
+note absent, autre que `xmp:Rating`, n'est pas créé. Un champ discordant, un
+`Rating` EXIF, un `RatingPercent`, ou une autre famille de note bloque ce
+fichier. L'écriture ne réencode pas l'image. Elle ne modifie pas les pixels,
+les données compressées, les profils de couleur, l'orientation, ni les autres
+métadonnées. Un BigTIFF, un DNG, un GIF, un WebP, un RAW propriétaire, ou une
+structure non comprise est refusé avant toute écriture. Aucun sidecar n'est
+créé. Un échec remet le fichier d'origine lorsque cette remise est encore sûre.
 
 Exception limitée à la décision digiKam, version 2.5.0. Elle s'ajoute aux
 phrases ci-dessus. Quand la personne a activé l'écriture des décisions pour
@@ -117,7 +130,7 @@ tables et les caches qu'elle utilise.
 
 L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
 Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
-JPEG ou le HEIC déjà présent, dans la slice qui l'autorise, après un droit
+JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise, après un droit
 d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
 pris en charge, après une activation propre aux décisions, distincte de celle
 des notes. Un format refusé ne crée aucun fichier à côté de la photo.
@@ -250,4 +263,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.5.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-05
+**Version**: 2.6.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-05

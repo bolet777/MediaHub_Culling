@@ -55,7 +55,7 @@ final class HEICWriteProbeTests: XCTestCase {
         let simple = try fabricate(name: "simple", kind: .simple, to: simpleURL)
         let refusal = appRefusal(of: simpleURL)
         report.append("T001 application : RatingFileWrite.ecrire sur simple.heic rend \(refusal). Le HEIC reste refusé.")
-        XCTAssertEqual(refusal, "failed:formatRefused")
+        XCTAssertEqual(refusal, "failed:structure")
 
         var specimens: [(String, Specimen)] = [("HEIC simple", simple)]
         specimens.append(("Au-delà de 8 bits", try fabricate(name: "profondeur", kind: .depth, to: probeRoot.appendingPathComponent("profondeur.heic"))))

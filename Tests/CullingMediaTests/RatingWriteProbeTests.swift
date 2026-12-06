@@ -187,9 +187,14 @@ final class RatingWriteProbeTests: XCTestCase {
         for (nom, avant) in cas {
             let url = try KeywordFixtures.write(avant, to: nom, in: banc.photos)
             let bilan = try banc.ecrire(url, 5, relecture: tokenExifTool)
-            try assertInchange(bilan, raison: .preservation, avant: avant, url: url)
+            if nom == "deux-scans.jpg" {
+                XCTAssertEqual(bilan.etat.kind, .verified, "\(bilan.etat) \(bilan.constats)")
+                XCTAssertEqual(tokenExifTool(url), .stars(5))
+                continue
+            }
+            try assertInchange(bilan, raison: .structure, avant: avant, url: url)
             let effacement = try banc.ecrire(url, nil, relecture: tokenExifTool)
-            try assertInchange(effacement, raison: .preservation, avant: avant, url: url)
+            try assertInchange(effacement, raison: .structure, avant: avant, url: url)
         }
     }
 
@@ -247,22 +252,23 @@ final class RatingWriteProbeTests: XCTestCase {
         XCTAssertEqual(tokenExifTool(urlRejet), .absent)
     }
 
-    func testPNGEtHEICSontRefuses() throws {
+    func testPNGIsWrittenAndAPlainHEICStaysUntouched() throws {
         let banc = try Banc()
         defer { banc.remove() }
         let png = try KeywordFixtures.plainImage(type: "public.png")
-        let urlPNG = try KeywordFixtures.write(png, to: "refus.png", in: banc.photos)
+        let urlPNG = try KeywordFixtures.write(png, to: "note.png", in: banc.photos)
         let bilanPNG = try banc.ecrire(urlPNG, 4, relecture: tokenExifTool)
-        try assertInchange(bilanPNG, raison: .formatRefused, avant: png, url: urlPNG)
+        XCTAssertEqual(bilanPNG.etat.kind, .verified, "\(bilanPNG.etat) \(bilanPNG.constats)")
         XCTAssertEqual(bilanPNG.preuve?.format, .png)
-        XCTAssertEqual(bilanPNG.preuve?.acceptee, false)
+        XCTAssertEqual(tokenExifTool(urlPNG), .stars(4))
+        XCTAssertEqual(RatingFileWrite.relectureApplication(urlPNG), .stars(4))
 
         let heic: Data
         do { heic = try KeywordFixtures.plainImage(type: "public.heic") }
         catch { throw XCTSkip("encodeur HEIC indisponible") }
         let urlHEIC = try KeywordFixtures.write(heic, to: "refus.heic", in: banc.photos)
         let bilanHEIC = try banc.ecrire(urlHEIC, 4, relecture: tokenExifTool)
-        try assertInchange(bilanHEIC, raison: .formatRefused, avant: heic, url: urlHEIC)
+        try assertInchange(bilanHEIC, raison: .structure, avant: heic, url: urlHEIC)
         XCTAssertEqual(bilanHEIC.preuve?.format, .heic)
         XCTAssertEqual(bilanHEIC.preuve?.acceptee, false)
     }

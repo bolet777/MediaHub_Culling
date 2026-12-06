@@ -331,7 +331,7 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [simpleID], anchor: simpleID))
         model.rate(PhotoRating(2))
         await wait(model) { $0.fileWrites[simpleID]?.kind == .failed && $0.fileWriteInFlight == false }
-        XCTAssertEqual(model.fileWrites[simpleID]?.failureReason, .formatRefused)
+        XCTAssertEqual(model.fileWrites[simpleID]?.failureReason, .structure)
         XCTAssertEqual(model.ratings[simpleID]?.value, 2)
         XCTAssertEqual(try Data(contentsOf: simple), simpleBytes)
     }

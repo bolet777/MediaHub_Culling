@@ -20,13 +20,14 @@ struct HEICNoteRefusal: Error, Equatable, Sendable {
         self.detail = detail
     }
 
-    /// Raison persistée de l'échec dans la file d'écriture (six raisons seulement, voir `EcritureFailure`).
-    /// Structure non comprise : format refusé. Note Exif, notes discordantes, forme de note non prise en charge,
-    /// dépassement ou autocontrôle en échec : la vérification a échoué.
+    /// Structure non comprise : refus de structure, fichier intact. Une note Exif ou discordante bloque aussi
+    /// avant l'écriture. Le dépassement et l'autocontrôle restent une vérification échouée.
     var echec: EcritureFailure {
         switch code {
-        case .exifNote, .discordant, .xmpNote, .overflow, .verification: return .preservation
-        default: return .formatRefused
+        case .notHEIF: return .formatRefused
+        case .overflow, .verification: return .preservation
+        case .exifNote, .discordant, .xmpNote: return .structure
+        default: return .structure
         }
     }
 

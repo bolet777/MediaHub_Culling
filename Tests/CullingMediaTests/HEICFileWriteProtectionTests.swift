@@ -71,7 +71,8 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         for (nom, data) in refuses {
             let url = try banc.poser(data)
             let bilan = try banc.ecrire(url, etoiles: 3)
-            XCTAssertEqual(bilan.etat.failureReason, .formatRefused, nom)
+            let attendu: EcritureFailure = nom == "pas un conteneur" ? .formatRefused : .structure
+            XCTAssertEqual(bilan.etat.failureReason, attendu, nom)
             XCTAssertEqual(try Data(contentsOf: url), data, nom)
             XCTAssertNil(bilan.sauvegarde, nom)
         }
@@ -84,7 +85,7 @@ final class HEICFileWriteProtectionTests: XCTestCase {
             let data = HEICGainMapFamilyTests.build(HEICGainMapFamilyTests.Spec(exif: exif))
             let url = try banc.poser(data)
             let bilan = try banc.ecrire(url, etoiles: 4)
-            XCTAssertEqual(bilan.etat.failureReason, .preservation)
+            XCTAssertEqual(bilan.etat.failureReason, .structure)
             XCTAssertEqual(try Data(contentsOf: url), data)
             XCTAssertNil(bilan.sauvegarde)
         }
@@ -95,7 +96,7 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         defer { banc.remove() }
         let data = HEICGainMapFamilyTests.build(HEICGainMapFamilyTests.Spec(secondMainXMP: true))
         let url = try banc.poser(data)
-        XCTAssertEqual(try banc.ecrire(url, etoiles: 2).etat.failureReason, .formatRefused)
+        XCTAssertEqual(try banc.ecrire(url, etoiles: 2).etat.failureReason, .structure)
         XCTAssertEqual(try Data(contentsOf: url), data)
     }
 
@@ -321,9 +322,11 @@ final class HEICFileWriteProtectionTests: XCTestCase {
 
     // MARK: Filtre d'extension
 
-    func testTheExtensionFilterAcceptsOnlyJPEGAndHEIC() {
-        for ext in ["jpg", "JPEG", "heic", "HEIC"] { XCTAssertTrue(RatingFileWrite.extensionEcrivable(ext), ext) }
-        for ext in ["png", "heif", "tif", "gif", "webp", "dng", ""] { XCTAssertFalse(RatingFileWrite.extensionEcrivable(ext), ext) }
+    func testTheExtensionFilterAcceptsJPEGHEICPNGandTIFF() {
+        for ext in ["jpg", "JPEG", "heic", "HEIC", "heif", "png", "tif", "tiff"] {
+            XCTAssertTrue(RatingFileWrite.extensionEcrivable(ext), ext)
+        }
+        for ext in ["gif", "webp", "dng", "cr2", "nef", ""] { XCTAssertFalse(RatingFileWrite.extensionEcrivable(ext), ext) }
     }
 
     func testAHEICNamedAsJPEGIsStillWrittenAsAHEICOrRefused() throws {

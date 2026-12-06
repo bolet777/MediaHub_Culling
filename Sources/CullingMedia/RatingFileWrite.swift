@@ -3,13 +3,12 @@ import CryptoKit
 import Foundation
 import ImageIO
 
-/// Écriture de la note dans un JPEG ou un HEIC pris en charge. PNG et tout autre format sont refusés.
-/// Rien n'est réencodé. JPEG : seul le paquet XMP change. HEIC : seul l'item XMP de l'image principale change
-/// (voir `HEICNoteWriter`), et les octets des autres items restent ceux du fichier.
+/// Écriture de la note dans un JPEG, un HEIC, un PNG ou un TIFF classique pris en charge.
+/// Rien n'est réencodé. DNG, GIF, WebP et RAW ne sont pas écrits.
 public enum RatingFileWrite {
-    /// Extensions dont l'écriture est proposée : `jpg`, `jpeg` et `heic`. Le format réel est décidé sur les octets au moment de l'écriture.
+    /// Extensions dont l'écriture est proposée. Le format réel est décidé sur les octets au moment de l'écriture.
     public static func extensionEcrivable(_ extensionNom: String) -> Bool {
-        ["jpg", "jpeg", "heic"].contains(extensionNom.lowercased())
+        ["jpg", "jpeg", "heic", "heif", "png", "tif", "tiff"].contains(extensionNom.lowercased())
     }
 
     public static func observer(_ url: URL) -> EmpreinteFichier? {
@@ -60,7 +59,7 @@ public enum RatingFileWrite {
             return bilan(etat: .echec(classe.reason), format: nil, constats: .nonVerifies, diagnostic: classe.detail)
         }
         let detecte = formatDe(extensionNom, data: data)
-        guard let format = detecte, format == .jpeg || format == .heic else {
+        guard let format = detecte, format.ecritLaNote else {
             return bilan(etat: .echec(.formatRefused), format: detecte, constats: .nonVerifies)
         }
         guard empreinteCorrespond(empreinte, url: url, data: data) else {
@@ -72,6 +71,8 @@ public enum RatingFileWrite {
         let nouveau: Data
         do {
             nouveau = try preparer(data, valeur: valeur, format: format)
+        } catch let refus as HEICNoteRefusal {
+            return bilan(etat: .echec(refus.echec), format: format, constats: .nonVerifies, diagnostic: refus.message)
         } catch let erreur as EcritureFailure {
             return bilan(etat: .echec(erreur), format: format, constats: .nonVerifies)
         } catch {
@@ -188,20 +189,25 @@ public enum RatingFileWrite {
     }
 
     private static func preparer(_ data: Data, valeur: ValeurEcrite, format: FormatEcriture) throws -> Data {
-        if format == .heic { return try preparerHEIC(data, valeur: valeur) }
+        switch format {
+        case .heic: return try preparerHEIC(data, valeur: valeur)
+        case .png: return try PNGNoteWriter.apply(data, stars: valeur.etoiles)
+        case .tiff: return try TIFFNoteWriter.apply(data, stars: valeur.etoiles)
+        case .jpeg: break
+        }
         guard data.starts(with: Data([0xFF, 0xD8])) else { throw EcritureFailure.unreadable }
         let segments = try segmentsJPEG(data)
         if segments.filter(\.estXMP).count > 1 || segments.contains(where: \.xmpEtendu) {
-            throw EcritureFailure.preservation
+            throw EcritureFailure.structure
         }
-        if segments.contains(where: { $0.exifContientUneNote }) { throw EcritureFailure.preservation }
-        if varianteJPEGNonVerifiee(segments) { throw EcritureFailure.preservation }
+        if segments.contains(where: { $0.exifContientUneNote }) { throw EcritureFailure.structure }
+        if varianteJPEGNonVerifiee(segments) { throw EcritureFailure.structure }
         guard let paquet = try paquetEditable(segments) else { throw EcritureFailure.unreadable }
-        if paquet.bloque { throw EcritureFailure.preservation }
+        if paquet.bloque { throw EcritureFailure.structure }
         let token = ExternalRatingRules.token(xmp: paquet.xmp, microsoft: paquet.microsoft, acdsee: paquet.acdsee)
         switch token {
         case .contradictory, .invalid, .unreadable, .unsupported:
-            throw EcritureFailure.preservation
+            throw EcritureFailure.structure
         case .absent, .stars, .zero, .rejected:
             break
         }
@@ -213,8 +219,7 @@ public enum RatingFileWrite {
 }
 
 /// HEIC : calcul en mémoire, puis autocontrôle octet par octet. Rien n'est écrit si l'un ou l'autre refuse.
-/// Une structure non comprise est `formatRefused`. Une note Exif, une note discordante ou un échec de vérification
-/// est `preservation`, comme pour un JPEG.
+/// Une structure non comprise, ou une note Exif qui n'est pas une valeur entière déjà en place, reste un refus de structure.
 private func preparerHEIC(_ data: Data, valeur: ValeurEcrite) throws -> Data {
     do {
         let sortie = try HEICNoteWriter.apply(data, stars: valeur.etoiles)
@@ -223,7 +228,7 @@ private func preparerHEIC(_ data: Data, valeur: ValeurEcrite) throws -> Data {
         }
         return Data(sortie.data)
     } catch let refus as HEICNoteRefusal {
-        throw refus.echec
+        throw refus
     }
 }
 
@@ -298,7 +303,9 @@ public struct EmpreinteFichier: Equatable, Sendable {
 }
 
 public enum FormatEcriture: String, Equatable, Sendable {
-    case jpeg, png, heic
+    case jpeg, png, heic, tiff
+
+    var ecritLaNote: Bool { true }
 }
 
 public struct PreuveFormat: Equatable, Sendable {
@@ -370,14 +377,23 @@ private func bilan(
 }
 
 private func formatDe(_ extensionNom: String, data: Data) -> FormatEcriture? {
-    if HEICNotePreservation.estHEIC(data) { return .heic }
-    switch extensionNom.lowercased() {
-    case "jpg", "jpeg": return .jpeg
+    let ext = extensionNom.lowercased()
+    let ferme = [
+        "dng", "gif", "webp", "cr2", "cr3", "nef", "nrw", "arw", "raf", "orf", "rw2",
+        "pef", "srw", "x3f", "3fr", "fff", "mef", "raw",
+    ]
+    if ferme.contains(ext) { return nil }
+    if HEICNotePreservation.estHEIC(data), !["png", "tif", "tiff"].contains(ext) { return .heic }
+    switch ext {
     case "png": return .png
+    case "tif", "tiff": return .tiff
     case "heic", "heif": return .heic
+    case "jpg", "jpeg": return .jpeg
     default:
+        if HEICNotePreservation.estHEIC(data) { return .heic }
         if data.starts(with: Data([0xFF, 0xD8])) { return .jpeg }
         if data.starts(with: Data([0x89, 0x50, 0x4E, 0x47])) { return .png }
+        if data.prefix(2) == Data("II".utf8) || data.prefix(2) == Data("MM".utf8) { return .tiff }
         return nil
     }
 }
@@ -551,7 +567,7 @@ private func exifContientNote(_ charge: Data) -> Bool {
     return false
 }
 
-private struct PaquetEditable {
+struct PaquetEditable {
     var texte: String?
     var xmp: String?
     var microsoft: String?
@@ -599,13 +615,13 @@ private func paquetEditable(_ segments: [SegmentJPEG]) throws -> PaquetEditable?
     )
 }
 
-private struct ChampNote {
+struct ChampNote {
     enum Role { case xmp, microsoft, acdsee, bloque }
     var role: Role
     var valeur: String
 }
 
-private func champsDeNote(_ texte: String) throws -> [ChampNote] {
+func champsDeNote(_ texte: String) throws -> [ChampNote] {
     try analyser(texte).champs
 }
 
@@ -620,7 +636,7 @@ private func role(nom: String, uri: String?) -> ChampNote.Role? {
     return .bloque
 }
 
-private func retirerChampsDeNote(_ texte: String) -> String {
+func retirerChampsDeNote(_ texte: String) -> String {
     var resultat = texte
     let motifs = [
         "<([A-Za-z0-9]+):(RatingPercent|Rating|rating)([^>]*)>([^<]*)</\\1:\\2>",
@@ -965,10 +981,9 @@ private func finDeBalise(dans texte: String, depuis debut: String.Index) -> Stri
 /// ExifTool l'enregistre ainsi (`XMP.pm`). Une barre finale est une URI incorrecte.
 let espaceMicrosoftPhoto = "http://ns.microsoft.com/photo/1.0"
 
-/// Un seul scan a été comparé. Un JPEG progressif, ou une image auxiliaire MPF, n'a pas été prouvé.
+/// Un index MPF porte des positions absolues. Allonger le paquet XMP les casserait.
+/// Un JPEG progressif n'a pas cet index : ses scans sont recopiés et comparés.
 private func varianteJPEGNonVerifiee(_ segments: [SegmentJPEG]) -> Bool {
-    let scans = segments.filter { $0.brut.count > 1 && $0.brut[1] == 0xDA }.count
-    if scans != 1 { return true }
     let mpf = Data("MPF\0".utf8)
     return segments.contains { segment in
         segment.brut.count > 4 + mpf.count && segment.brut[1] == 0xE2
@@ -1025,6 +1040,26 @@ private func constater(
     let note: ConstatPreservation.Constat
     if lu == relecture, attenduCorrespond(attendu, lu) { note = .identique }
     else { note = .modifie }
+    if PNGNoteWriter.preserved(avant, apres) != nil, avant.starts(with: Data([0x89, 0x50, 0x4E, 0x47])) {
+        let png = PNGNoteWriter.preserved(avant, apres)
+        return ConstatPreservation(
+            note: note,
+            pixels: pixelsIdentiques(avant, apres) ? .identique : .modifie,
+            contenuCompresse: png?.compress == true ? .identique : .modifie,
+            imagesAuxiliaires: png?.auxiliary == true ? .identique : .modifie,
+            metadonneesEtrangeres: png?.foreign == true ? .identique : .modifie
+        )
+    }
+    if avant.prefix(2) == Data("II".utf8) || avant.prefix(2) == Data("MM".utf8) {
+        let garde = TIFFNoteWriter.preserved(avant, apres)
+        return ConstatPreservation(
+            note: note,
+            pixels: pixelsIdentiques(avant, apres) ? .identique : .modifie,
+            contenuCompresse: garde ? .identique : .modifie,
+            imagesAuxiliaires: garde ? .identique : .modifie,
+            metadonneesEtrangeres: garde ? .identique : .modifie
+        )
+    }
     if HEICNotePreservation.estHEIC(avant) || HEICNotePreservation.estHEIC(apres) {
         let heic = HEICNotePreservation.constater(avant: avant, apres: apres)
         return ConstatPreservation(
@@ -1112,7 +1147,7 @@ private func horsNote(_ data: Data) -> Data? {
     return resultat
 }
 
-private func normaliserPaquetEtranger(_ texte: String) -> String {
+func normaliserPaquetEtranger(_ texte: String) -> String {
     if texte.isEmpty || texte == retirerChampsDeNote(paquetNote(1)) { return "" }
     let sans = retirerPorteuses(texte)
     if sans == retirerPorteuses(retirerChampsDeNote(paquetNote(1))) { return "" }
@@ -1153,7 +1188,11 @@ private func paquetNote(_ etoiles: Int) -> String {
 
 private extension MetadataReader {
     func readImageData(_ data: Data) -> ExternalRatingToken {
-        let extensionNom = HEICNotePreservation.estHEIC(data) ? "heic" : "jpg"
+        let extensionNom: String
+        if HEICNotePreservation.estHEIC(data) { extensionNom = "heic" }
+        else if data.starts(with: Data([0x89, 0x50, 0x4E, 0x47])) { extensionNom = "png" }
+        else if data.prefix(2) == Data("II".utf8) || data.prefix(2) == Data("MM".utf8) { extensionNom = "tif" }
+        else { extensionNom = "jpg" }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("culling-note-\(UUID().uuidString).\(extensionNom)")
         defer { try? FileManager.default.removeItem(at: url) }
         guard (try? data.write(to: url)) != nil else { return .unreadable }
