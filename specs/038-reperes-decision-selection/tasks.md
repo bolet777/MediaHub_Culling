@@ -12,6 +12,8 @@ description: "Tâches des repères de décision et de sélection"
 
 **Organization**: une phase par histoire. US2, US3 et US5 modifient `PhotoGrid.swift` après US1 : les enchaîner sur ce fichier. Pas de commit tant que la personne n’a pas validé la slice dans la vraie fenêtre. Pas d’installation, pas de push.
 
+**Révision du 2026-12-07** : l’opacité du voile est `0.50`, la petite croix rejetée est `#E09A88` sur `#4A342F`, et un grand X semi-transparent est centré sur la vignette rejetée. Les cases déjà cochées décrivent la première livraison (`0.80`, `#C98478` / `#5A423D`, sans grand X). Le contrat et le modèle font foi.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 ## Phase 1: Setup
@@ -35,7 +37,7 @@ description: "Tâches des repères de décision et de sélection"
 
 ## Phase 3: User Story 1 - Lire la décision sous les étoiles (Priority: P1)
 
-**Goal**: Coche, horloge et croix bronze discrètes, grille et liste, rien sur la photo.
+**Goal**: Coche, horloge et croix bronze discrètes, grille et liste, sous les étoiles. Le grand X centré est la révision du 2026-12-07, décrite par le contrat, pas par les cases de cette phase.
 
 **Independent Test**: Quatre photos, grille puis liste. Sans décision n’a pas d’icône. Les symboles restent `checkmark`, `clock`, `xmark`.
 

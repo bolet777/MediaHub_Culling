@@ -18,7 +18,7 @@
 
 ## Clarté
 
-- [ ] CHK006 « Environ 20 % » a-t-il une valeur de départ, une plage d’ajustement et un lieu où consigner l’écart ? [Clarté, Spec §FR-008, Assumptions]
+- [ ] CHK006 L’opacité 0,50, le dépassement de la plage initiale 0,75–0,85 et le lieu du contrat sont-ils écrits ? [Clarté, Spec §FR-008, Assumptions, contracts/voile.md]
 - [ ] CHK007 « Cadre cuivre autour de l’image » précise-t-il qu’il n’entoure ni le nom ni les étoiles ? [Clarté, Spec §FR-009, Spec §US3]
 - [ ] CHK008 La différence entre le repère « conserver » et la coche des autres photos sélectionnées est-elle exigée sans ambiguïté ? [Clarté, Spec §US3 scénario 5]
 - [ ] CHK009 « Petites et grandes vignettes » désigne-t-il la fenêtre étroite, la fenêtre large et la liste, plutôt qu’un nouveau réglage ? [Clarté, Assumptions]
@@ -27,14 +27,14 @@
 ## Cohérence
 
 - [ ] CHK011 La grille, la liste et la ligne d’état de l’inspecteur sont-elles tenues à la même famille de repères, tandis que les commandes restent au bronze du thème ? [Cohérence, Spec §FR-004, Spec §FR-012, Spec §FR-013]
-- [ ] CHK012 Une photo rejetée sélectionnée cumule-t-elle voile sur la photo et cadre non assombri, sans contradiction entre US2 et US3 ? [Cohérence, Spec §US2, Spec §US3]
+- [ ] CHK012 Une photo rejetée sélectionnée cumule-t-elle voile sur la photo, grand X centré et cadre cuivre entièrement visible, sans contradiction entre US1, US2 et US3 ? [Cohérence, Spec §US1, Spec §US2, Spec §US3]
 - [ ] CHK013 L’absence de décision est-elle la même règle en vignette, en liste et sur la ligne d’état (pas de pastille colorée) ? [Cohérence, Spec §FR-003, Spec §US4]
 
 ## Couverture des scénarios
 
 - [ ] CHK014 Le passage rejeté → conservé → sans décision est-il un scénario, y compris la stabilité de la photo affichée ? [Couverture, Spec §US2 scénario 7, Spec §SC-005]
 - [ ] CHK015 Les photos claires et sombres, sélectionnées et non sélectionnées, sont-elles dans les essais exigés ? [Couverture, Spec §FR-017, Spec §SC-002, Spec §SC-003]
-- [ ] CHK016 La réutilisation après défilement, filtre et changement de mode est-elle exigée pour le voile, l’icône et le cadre ensemble ? [Couverture, Spec §FR-015]
+- [ ] CHK016 La réutilisation après défilement, filtre et changement de mode est-elle exigée pour le voile, le grand X, l’icône et le cadre ensemble ? [Couverture, Spec §FR-015]
 
 ## Cas limites
 

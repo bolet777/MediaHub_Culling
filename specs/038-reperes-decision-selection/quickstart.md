@@ -9,17 +9,17 @@ Lancer avec `./Scripts/run-app.sh`. Dossier de photos temporaire ou de démonstr
 Poser conserver, à revoir, rejeter, et laisser une photo sans décision.
 
 - Coche sauge, horloge cuivre, croix terracotta, et rien pour la quatrième.
-- Icônes à droite des étoiles, pas sur la photo.
+- Petites icônes à droite des étoiles. Le grand X d’un rejet est au §2.
 - Aucun titre « Rejets atténués » ni légende de la planche.
 
 ## 2. Rejet
 
-- La photo rejetée est un peu plus sombre que sa voisine de luminosité proche. Le nom, les étoiles, l’icône et, si elle est sélectionnée, le cadre cuivre ne le sont pas.
+- La photo rejetée est à l’opacité 0,50 par rapport à sa voisine de luminosité proche. Un grand X terracotta semi-transparent est centré sur la vignette, lisible sur une photo claire et sur une photo sombre, plus grand quand la cellule grandit. La petite croix sous les étoiles reste. Le nom, les étoiles, l’icône et le cadre cuivre ne sont pas assombris. Un clic ou un glisser sur la photo fonctionne encore.
 - Une photo sombre rejetée se reconnaît encore. Elle ne ressemble pas à une photo indisponible.
 - Conserver, à revoir et sans décision ne sont pas assombris.
-- Passer la rejetée à conserver, puis à sans décision : le voile part au premier changement, l’icône suit, la même photo reste affichée.
+- Passer la rejetée à conserver, puis à sans décision : le voile et le grand X partent au premier changement, l’icône suit, la même photo reste affichée.
 
-Si 20 % paraît trop fort ou trop faible, noter la valeur proposée. Elle doit rester entre 15 % et 25 %.
+L’opacité de la partie photo est 0,50. L’ancienne plage 15 % à 25 % est close. Une autre valeur se note ici seulement si le contrat est révisé.
 
 ## 3. Sélection
 
@@ -30,12 +30,12 @@ Si 20 % paraît trop fort ou trop faible, noter la valeur proposée. Elle doit r
 
 ## 4. Liste, petit et grand
 
-- Passer en liste : mêmes icônes, voile seulement sur la petite vignette, sélection lisible comme une ligne sans teinte de décision.
-- Rétrécir puis élargir la fenêtre en grille : le disque reste rond.
+- Passer en liste : mêmes icônes, voile et grand X seulement sur la petite vignette, sélection lisible comme une ligne sans teinte de décision.
+- Rétrécir puis élargir la fenêtre en grille : le disque reste rond, et le grand X d’un rejet grandit avec la vignette sans couvrir le cadre cuivre.
 
 ## 5. Ailleurs
 
-Ouvrir l’aperçu, la vue agrandie et la comparaison d’une photo rejetée : l’image n’est pas assombrie par le voile des vignettes.
+Ouvrir l’aperçu, la vue agrandie et la comparaison d’une photo rejetée : l’image n’est pas assombrie par le voile des vignettes, et le grand X n’y est pas.
 
 Dans l’inspecteur, les trois commandes sont bronze. Le bouton actif, le survol et un bouton inactif se distinguent. La ligne d’état suit la vignette.
 

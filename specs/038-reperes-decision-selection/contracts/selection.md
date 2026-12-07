@@ -10,7 +10,7 @@ Le cadre dit la sélection. La décision est le contrat [reperes.md](reperes.md)
 | Sélectionnée, seule ou principale | 3 pt | `#C8825F` | non |
 | Sélectionnée, autre photo du groupe | 1 pt | `#C8825F` | oui, coche pêche actuelle |
 
-Le cadre entoure l’image, pas le nom ni les étoiles. Il reste à pleine opacité sur une photo rejetée. Il ne devient ni vert ni rouge.
+Le cadre entoure l’image, pas le nom ni les étoiles. Il reste à pleine opacité sur une photo rejetée, composé au-dessus du grand X. Il ne devient ni vert ni rouge.
 
 La coche de groupe n’utilise pas le disque ni le glyphe « conserver ».
 
@@ -20,7 +20,7 @@ La sélection de la ligne est ce cadre sur la petite vignette. La ligne n’est 
 
 ## Focus
 
-Le focus clavier reste le premier répondeur de la collection. Cette slice n’ajoute pas un anneau par cellule. Les flèches ne changent pas la teinte du cadre ni le voile, sauf si elles changent la sélection ou la photo affichée par les règles déjà en place.
+Le focus clavier reste le premier répondeur de la collection. Cette slice n’ajoute pas un anneau par cellule. Les flèches ne changent pas la teinte du cadre, le voile ni le grand X, sauf si elles changent la sélection ou la photo affichée par les règles déjà en place.
 
 ## Annonces
 

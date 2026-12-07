@@ -10,11 +10,13 @@ Repère dessiné à droite des étoiles. Une instance par cellule visible.
 |---|---|
 | `decision` | `keep`, `maybe`, `reject`, ou `none`. `none` est l’absence de décision, pas une valeur enregistrée. |
 | `symbol` | `checkmark` si `keep`, `clock` si `maybe`, `xmark` si `reject`, absent si `none`. Jamais `trash`. |
-| `glyph` | `#8FAE93` si `keep`, `#C8825F` si `maybe`, `#C98478` si `reject`, absent si `none`. |
-| `disc` | `#4A4E45` si `keep`, `#513C33` si `maybe`, `#5A423D` si `reject`, absent si `none`. |
+| `glyph` | `#8FAE93` si `keep`, `#C8825F` si `maybe`, `#E09A88` si `reject`, absent si `none`. |
+| `disc` | `#4A4E45` si `keep`, `#513C33` si `maybe`, `#4A342F` si `reject`, absent si `none`. |
 | `hidden` | vrai si et seulement si `decision` est `none`. |
 
 `symbol`, `glyph` et `disc` changent ensemble. Une sélection ne modifie aucun de ces champs.
+
+Le contraste du glyphe `reject` sur son disque est supérieur à celui de `keep` et à celui de `maybe`. La croix n’est ni blanche, ni le cuivre `#C8825F`. L’ancienne paire `#C98478` / `#5A423D` est remplacée pour cette raison.
 
 ## PhotoVeil
 
@@ -22,14 +24,28 @@ Assombrissement de la couche image de `TileView`.
 
 | Champ | Contrainte |
 |---|---|
-| `opacity` | `0.80` si `decision` est `reject`, la photo est présente, et une image de vignette est affichée. Sinon `1`. Intervalle d’ajustement visuel autorisé plus tard : `0.75` à `0.85`, une seule valeur pour toute l’application. |
+| `opacity` | `0.50` si `decision` est `reject`, la photo est présente, et une image de vignette est affichée. Sinon `1`. Une seule valeur pour toute l’application. La plage initiale `0.75` à `0.85` est close : `0.50` la dépasse et ce tableau la consigne. |
 | `target` | la couche image seulement. Le nom, les étoiles, `DecisionMark`, le cadre, la coche secondaire et les badges d’état restent à opacité `1`. |
 
 `opacity` ne s’applique pas à une photo indisponible ou illisible, ni tant que l’image n’est pas affichée. Il ne s’applique pas à l’aperçu détaillé, à la vue agrandie, ni à la comparaison. Il n’est pas écrit dans le `CGImage` ni dans le cache.
 
+## RejectCross
+
+Grand X centré sur `TileView`, grille et liste. Présentation seulement.
+
+| Champ | Contrainte |
+|---|---|
+| `visible` | vrai si et seulement si la décision affichée est `reject`. |
+| `stroke` | `#E09A88` à l’opacité `0.64`. Épaisseur `max(2,25 pt, 11 % du petit côté)`. |
+| `halo` | `#4A342F` à l’opacité `0.46`, épaisseur `1,75` fois `stroke`, dessiné dessous. |
+| `span` | 62 % du petit côté, borné pour laisser `3` pt au cadre de sélection. |
+| `hit` | aucune vue. Le clic, le glisser-déposer et l’annonce ne passent pas par ce X. |
+
+`visible` ne suit pas `PhotoVeil` : il apparaît même sans image chargée, et disparaît dès que la décision n’est plus `reject`. Il n’est pas écrit dans le `CGImage` ni dans le cache. L’aperçu détaillé, la vue agrandie et la comparaison ne le lisent pas. Le cadre de sélection est composé au-dessus.
+
 ## SelectionChrome
 
-Cadre de l’image. Indépendant de `DecisionMark.decision` et de `PhotoVeil.opacity`.
+Cadre de l’image. Indépendant de `DecisionMark.decision`, de `PhotoVeil.opacity` et de `RejectCross.visible`. Composé au-dessus du grand X.
 
 | Champ | Contrainte |
 |---|---|
@@ -63,10 +79,10 @@ Deux faits, jamais déduits l’un de l’autre.
 
 ## Transitions
 
-- `reject` → `keep` ou `maybe` ou `none` : `PhotoVeil.opacity` passe à `1` sans changer l’image affichée. `DecisionMark` suit la nouvelle décision.
-- `none` → `reject` : le disque apparaît et, si l’image est là, `opacity` passe à `0.80`.
-- Réutilisation de cellule : `opacity` à `1`, `DecisionMark.hidden` vrai, `borderWidth` à `0`, avant d’appliquer la photo entrante.
-- Changer la sélection ne change pas `DecisionMark` ni `PhotoVeil`.
+- `reject` → `keep` ou `maybe` ou `none` : `PhotoVeil.opacity` passe à `1` et `RejectCross.visible` passe à faux, sans changer l’image affichée. `DecisionMark` suit la nouvelle décision.
+- `none` → `reject` : le disque apparaît, `RejectCross.visible` passe à vrai, et, si l’image est là, `opacity` passe à `0.50`.
+- Réutilisation de cellule : `opacity` à `1`, `RejectCross.visible` faux, `DecisionMark.hidden` vrai, `borderWidth` à `0`, avant d’appliquer la photo entrante.
+- Changer la sélection ne change pas `DecisionMark`, `PhotoVeil` ni `RejectCross`.
 
 ## Relations
 

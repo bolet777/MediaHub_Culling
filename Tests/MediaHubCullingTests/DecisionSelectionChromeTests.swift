@@ -21,8 +21,9 @@ final class DecisionSelectionChromeTests: XCTestCase {
     func testCopperBorderWidthsAndRejectVeilWithSelection() {
         let item = PhotoItem()
         _ = item.view
+        let shown = image()
         item.configure(photo: photo(), libraryID: 1, rootURL: nil, thumbnails: nil, decision: .reject)
-        item.applyThumbnailForTesting(image())
+        item.applyThumbnailForTesting(shown)
         item.isSelected = false
         item.setSelectionRole(.none, grouped: false)
         XCTAssertEqual(item.selectionBorderWidthForTesting, 0, accuracy: 0.001)
@@ -30,11 +31,31 @@ final class DecisionSelectionChromeTests: XCTestCase {
         item.isSelected = true
         item.setSelectionRole(.primary, grouped: false)
         XCTAssertEqual(item.selectionBorderWidthForTesting, 3, accuracy: 0.001)
-        XCTAssertEqual(item.photoVeilOpacityForTesting, DecisionMarkStyle.rejectVeilOpacity, accuracy: 0.001)
+        XCTAssertEqual(item.photoVeilOpacityForTesting, 0.50, accuracy: 0.001)
+        let cell = item.view as! NoteCellView
+        XCTAssertEqual(cell.tile.layer?.opacity ?? 0, 1, accuracy: 0.001)
+        XCTAssertEqual(cell.tile.layer?.borderColor?.alpha ?? 0, 1, accuracy: 0.001)
+        XCTAssertEqual(cell.caption.alphaValue, 1, accuracy: 0.001)
+        XCTAssertEqual(cell.band.alphaValue, 1, accuracy: 0.001)
+        XCTAssertEqual(cell.mark.alphaValue, 1, accuracy: 0.001)
+        XCTAssertEqual(item.decisionIndicator?.symbol, "xmark")
+        XCTAssertTrue(cell.tile.rejectCrossVisibleForTesting)
 
+        item.updateDecision(.keep)
+        XCTAssertEqual(item.photoVeilOpacityForTesting, 1, accuracy: 0.001)
+        XCTAssertEqual(item.selectionBorderWidthForTesting, 3, accuracy: 0.001)
+        XCTAssertEqual(cell.tile.layer?.borderColor?.alpha ?? 0, 1, accuracy: 0.001)
+        XCTAssertEqual(item.decisionIndicator?.symbol, "checkmark")
+        XCTAssertFalse(cell.tile.rejectCrossVisibleForTesting)
+        XCTAssertTrue(cell.tile.imageContentsForTesting === shown)
+
+        item.updateDecision(.reject)
         item.isSelected = true
         item.setSelectionRole(.selected, grouped: true)
         XCTAssertEqual(item.selectionBorderWidthForTesting, 1, accuracy: 0.001)
+        XCTAssertEqual(item.photoVeilOpacityForTesting, 0.50, accuracy: 0.001)
+        XCTAssertTrue(cell.tile.rejectCrossVisibleForTesting)
+        XCTAssertEqual(cell.tile.layer?.opacity ?? 0, 1, accuracy: 0.001)
 
         let before = item.decisionIndicator
         item.isSelected = false

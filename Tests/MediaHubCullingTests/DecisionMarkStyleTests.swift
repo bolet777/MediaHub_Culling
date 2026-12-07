@@ -4,7 +4,7 @@ import CullingCore
 import XCTest
 
 final class DecisionMarkStyleTests: XCTestCase {
-    func testGlyphsAndDiscsDifferAndVeilIsEightyPercent() {
+    func testGlyphsDiscsRejectVeilAndCrossContrast() {
         let keep = parts(DecisionMarkStyle.nsGlyph(.keep))
         let maybe = parts(DecisionMarkStyle.nsGlyph(.maybe))
         let reject = parts(DecisionMarkStyle.nsGlyph(.reject))
@@ -18,10 +18,48 @@ final class DecisionMarkStyleTests: XCTestCase {
         XCTAssertNotEqual(DecisionMarkStyle.nsDisc(.keep), DecisionMarkStyle.nsGlyph(.keep))
         XCTAssertNotEqual(DecisionMarkStyle.nsDisc(.maybe), DecisionMarkStyle.nsGlyph(.maybe))
         XCTAssertNotEqual(DecisionMarkStyle.nsDisc(.reject), DecisionMarkStyle.nsGlyph(.reject))
+        assertSameColor(DecisionMarkStyle.nsGlyph(.reject), NSColor(hex: 0xE09A88))
+        assertSameColor(DecisionMarkStyle.nsDisc(.reject), NSColor(hex: 0x4A342F))
 
-        XCTAssertEqual(DecisionMarkStyle.rejectVeilOpacity, 0.80, accuracy: 0.0001)
-        XCTAssertGreaterThanOrEqual(DecisionMarkStyle.rejectVeilOpacity, DecisionMarkStyle.rejectVeilOpacityMin)
-        XCTAssertLessThanOrEqual(DecisionMarkStyle.rejectVeilOpacity, DecisionMarkStyle.rejectVeilOpacityMax)
+        XCTAssertEqual(DecisionMarkStyle.rejectVeilOpacity, 0.50, accuracy: 0.0001)
+        XCTAssertEqual(
+            DecisionMarkStyle.photoVeilOpacity(decision: .reject, state: .present, hasImage: true),
+            0.50,
+            accuracy: 0.0001
+        )
+        for decision in [PhotoDecision.keep, .maybe, nil] {
+            XCTAssertEqual(
+                DecisionMarkStyle.photoVeilOpacity(decision: decision, state: .present, hasImage: true),
+                1,
+                accuracy: 0.0001
+            )
+        }
+
+        let rejectContrast = contrast(DecisionMarkStyle.nsGlyph(.reject), DecisionMarkStyle.nsDisc(.reject))
+        let keepContrast = contrast(DecisionMarkStyle.nsGlyph(.keep), DecisionMarkStyle.nsDisc(.keep))
+        let maybeContrast = contrast(DecisionMarkStyle.nsGlyph(.maybe), DecisionMarkStyle.nsDisc(.maybe))
+        XCTAssertGreaterThan(rejectContrast, keepContrast)
+        XCTAssertGreaterThan(rejectContrast, maybeContrast)
+        XCTAssertGreaterThanOrEqual(rejectContrast, 4.5)
+        XCTAssertFalse(colorsEqual(parts(DecisionMarkStyle.nsDisc(.reject)), parts(Theme.nsCard)))
+
+        XCTAssertEqual(DecisionMarkStyle.rejectCrossOpacity, 0.64, accuracy: 0.0001)
+        XCTAssertGreaterThan(DecisionMarkStyle.rejectCrossOpacity, 0)
+        XCTAssertLessThan(DecisionMarkStyle.rejectCrossOpacity, 1)
+        XCTAssertGreaterThan(DecisionMarkStyle.rejectCrossHaloOpacity, 0)
+        XCTAssertLessThan(DecisionMarkStyle.rejectCrossHaloOpacity, 1)
+        assertSameColor(NSColor(hex: DecisionMarkStyle.rejectCrossColorHex), NSColor(hex: 0xE09A88))
+        let small = DecisionMarkStyle.rejectCrossMetrics(width: 32, height: 32)
+        let large = DecisionMarkStyle.rejectCrossMetrics(width: 280, height: 210)
+        XCTAssertGreaterThan(large.stroke, small.stroke * 4)
+        XCTAssertGreaterThan(large.span, small.span * 4)
+        XCTAssertLessThanOrEqual(small.span + small.haloStroke, 32 - 2 * DecisionMarkStyle.rejectCrossBorderClearance + 0.01)
+        XCTAssertLessThanOrEqual(large.span + large.haloStroke, 210 - 2 * DecisionMarkStyle.rejectCrossBorderClearance + 0.01)
+        XCTAssertGreaterThan(small.stroke, 2)
+        XCTAssertFalse(DecisionMarkStyle.showsRejectCross(decision: .keep))
+        XCTAssertFalse(DecisionMarkStyle.showsRejectCross(decision: .maybe))
+        XCTAssertFalse(DecisionMarkStyle.showsRejectCross(decision: nil))
+        XCTAssertTrue(DecisionMarkStyle.showsRejectCross(decision: .reject))
 
         let copper = parts(DecisionMarkStyle.nsSelectionBorder)
         let keepGlyph = parts(DecisionMarkStyle.nsGlyph(.keep))
@@ -50,5 +88,29 @@ final class DecisionMarkStyleTests: XCTestCase {
 
     private func colorsEqual(_ a: (CGFloat, CGFloat, CGFloat), _ b: (CGFloat, CGFloat, CGFloat)) -> Bool {
         abs(a.0 - b.0) < 0.02 && abs(a.1 - b.1) < 0.02 && abs(a.2 - b.2) < 0.02
+    }
+
+    private func assertSameColor(_ color: NSColor, _ expected: NSColor) {
+        let left = parts(color)
+        let right = parts(expected)
+        XCTAssertEqual(left.red, right.red, accuracy: 0.01)
+        XCTAssertEqual(left.green, right.green, accuracy: 0.01)
+        XCTAssertEqual(left.blue, right.blue, accuracy: 0.01)
+    }
+
+    private func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat {
+        let lighter = max(luminance(a), luminance(b))
+        let darker = min(luminance(a), luminance(b))
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    private func luminance(_ color: NSColor) -> CGFloat {
+        let converted = color.usingColorSpace(.sRGB) ?? color
+        func channel(_ value: CGFloat) -> CGFloat {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(converted.redComponent)
+            + 0.7152 * channel(converted.greenComponent)
+            + 0.0722 * channel(converted.blueComponent)
     }
 }

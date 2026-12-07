@@ -45,7 +45,7 @@ final class DecisionMarkGridTests: XCTestCase {
         XCTAssertNotNil(grid.decisionBadgeFrameInCell())
         XCTAssertFalse(
             grid.decisionBadgeFrameInCell()!.intersects(grid.imageFrame),
-            "la décision n'est pas sur la photo"
+            "la petite icône reste hors de la photo"
         )
     }
 }

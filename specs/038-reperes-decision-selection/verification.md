@@ -14,8 +14,8 @@ Date : 2026-12-07. Implémentation agent, sans commit ni installation dans `/App
 
 ## Exigences relues (implementation)
 
-- Repères sous les étoiles : disque 16 pt, bande 18 pt, glyphes teintés (sauge `#8FAE93`, cuivre `#C8825F`, terracotta `#C98478`), pas de symbole blanc.
-- Voile rejet : `imageLayer.opacity = 0.80` seulement si rejet + photo présente + image affichée ; nom, étoiles, icône, cadre à 1.
+- Repères sous les étoiles : disque 16 pt, bande 18 pt, glyphes teintés (sauge `#8FAE93`, cuivre `#C8825F`, terracotta `#E09A88` sur disque `#4A342F`), pas de symbole blanc. Première livraison : `#C98478` / `#5A423D`.
+- Voile rejet : `imageLayer.opacity = 0.50` seulement si rejet + photo présente + image affichée ; nom, étoiles, icône, cadre à 1. Première livraison : `0.80`, plage `0.75`–`0.85` close par le contrat.
 - Cadre sélection : `#C8825F`, 3 pt principale / 1 pt secondaire ; coche pêche de groupe inchangée.
 - Inspecteur : commandes en `Theme.copper` ; ligne d'état aux teintes de repère.
 - Annonces : décision et sélection comme deux faits ; `prepareForReuse` remet voile, icône et cadre.
@@ -60,7 +60,32 @@ Essai limité aux PNG générés (pas la fenêtre AppKit interactive) :
 | Cadre cuivre sélection pleine opacité | oui (contour net sur sélection) | oui (bordure miniature) |
 | Étoiles / texte / icônes non atténués | oui | oui |
 
-**Opacité voile** : valeur conservée à **0,80** ; la relecture visuelle ne justifie pas d'ajustement dans 0,75–0,85. Réserve : la fenêtre réelle et les vraies photos peuvent diverger des JPEG synthétiques des captures.
+**Opacité voile, première relecture** : valeur alors conservée à **0,80**. Cette relecture ne porte pas sur la révision ci-dessous. Les PNG de `captures/` montrent encore cette première livraison. Ils n'ont pas été régénérés.
+
+## Révision du voile et de la croix
+
+Date : 2026-12-07. Demande explicite, hors de la plage `0.75`–`0.85`.
+
+- Couche image des rejets, grille et liste : `0.50`. Conserver, à revoir et sans décision restent à `1`.
+- Nom, étoiles, icône et cadre restent à opacité `1`. Le cadre cuivre reste celui de la sélection.
+- Croix : `#E09A88` sur `#4A342F`, contraste supérieur à la coche et à l'horloge. Symbole `xmark`, 9 pt, heavy.
+- Aperçu détaillé, vue agrandie, comparaison, cache et fichiers non modifiés.
+
+Tests ciblés du 2026-12-07, après `swift build` réussi : **32 tests, 0 échec** (`DecisionMarkStyleTests` 3, `DecisionVeilTests` 5, `DecisionSelectionChromeTests` 2, `DecisionMarkGridTests` 1, `DecisionChoiceStyleTests` 4, `DecisionCommandBronzeTests` 1, `DecisionAccessibilityTests` 2, `DecisionGridTests` 11, `DecisionPresentationTests` 3). Ils couvrent l’opacité 0,50, le contraste de la croix, la réutilisation, le rejet sélectionné et le passage rejeté → conservé. Passe complète non relancée pour cette révision. La première livraison de la slice comptait **1 766 tests**. Aucun commit, aucun push, aucune installation. Quickstart et VoiceOver toujours non faits.
+
+## Révision du grand X
+
+Date : 2026-12-07. Le grand X s’ajoute au voile 0,50 et à la petite croix. Il ne les remplace pas.
+
+- Grille et liste, centré sur la vignette rejetée. Trait `#E09A88` à l’opacité `0.64`, halo `#4A342F` à `0.46`.
+- Taille : 62 % du petit côté, trait `max(2,25 pt, 11 % du petit côté)`, halo `1,75` fois plus large, arrêt avant les 3 pt du cadre.
+- Le cadre cuivre reste au-dessus, à pleine opacité. Le X n’est pas une vue : clic, glisser-déposer et étoiles inchangés.
+- Retrait immédiat si la décision n’est plus rejeter, et à `prepareForReuse`.
+- Absent de l’aperçu détaillé, de la vue agrandie et de la comparaison. Fichier, image décodée et cache inchangés.
+- Les captures de `captures/` n’ont pas été régénérées : elles montrent encore le voile d’origine, sans ce X.
+
+Tests ciblés du 2026-12-07 : **16 tests, 0 échec** (`DecisionRejectCrossTests` 5, `DecisionVeilTests` 5, `DecisionSelectionChromeTests` 2, `DecisionMarkStyleTests` 3, `DecisionMarkGridTests` 1). Ils couvrent la vignette de liste à 32 pt et une grande cellule, une photo claire et une photo sombre, le cadre cuivre, l’absence de vue supplémentaire, le clic, l’étoile, la petite icône hors de la photo, et le retrait à la réutilisation. Passe complète non relancée. Aucun commit, aucun push, aucune installation. Quickstart et VoiceOver toujours non faits.
+
 
 ## Essais réels (non automatisés)
 

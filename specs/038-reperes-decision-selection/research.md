@@ -21,17 +21,21 @@
 
 ## 2. Palette retenue
 
-**Decision** : glyphes bronze discrets, fonds obtenus en posant le glyphe à faible opacité sur la carte `#2F2826`. Espace sRGB.
+**Decision** : glyphes bronze discrets. Conserver et à revoir posent le glyphe à faible opacité sur la carte `#2F2826`. Le disque rejeter est tenu plus sombre, pour le contraste de la croix. Espace sRGB.
 
 | Décision | Glyphe | Fond du disque | Mélange |
 |---|---|---|---|
 | Conserver | `#8FAE93` | `#4A4E45` | 28 % de `#8FAE93` sur `#2F2826` |
 | À revoir | `#C8825F` (`Theme.copper`) | `#513C33` | 22 % de `#C8825F` sur `#2F2826` |
-| Rejeter | `#C98478` | `#5A423D` | 28 % de `#C98478` sur `#2F2826` |
+| Rejeter | `#E09A88` | `#4A342F` | disque tenu plus sombre que le mélange à 28 %, pour dépasser le contraste de la coche et de l’horloge |
 
 Le glyphe est dessiné dans sa teinte, plus en blanc. Le disque reste rond, 16 pt, poids du symbole inchangé (9 pt, heavy).
 
-Ces trois glyphes satisfont les inégalités du test existant : `#8FAE93` est plus vert que rouge et que bleu ; `#C8825F` a plus de rouge et de vert que de bleu ; `#C98478` a plus de rouge que de vert et que de bleu.
+Ces trois glyphes satisfont les inégalités du test existant : `#8FAE93` est plus vert que rouge et que bleu ; `#C8825F` a plus de rouge et de vert que de bleu ; `#E09A88` a plus de rouge que de vert et que de bleu.
+
+**Révision du 2026-12-07** : la première croix était `#C98478` sur `#5A423D` (contraste d’environ 3,1:1, le plus faible des trois). Elle passe à `#E09A88` sur `#4A342F` (environ 5:1). Reprendre le mélange à 28 % sur le glyphe éclairci aurait relevé le disque et annulé le gain. Conserver et à revoir gardent leur mélange. Le symbole reste 9 pt, heavy, terracotta, pas blanc.
+
+Le même jour, un grand X est ajouté au centre de la vignette rejetée : trait `#E09A88` à `0.64`, halo `#4A342F` à `0.46`, échelle du petit côté, sous le cadre cuivre. Ce n’est pas une vue et ce n’est pas écrit dans l’image.
 
 **Rationale** : la planche montre des pastilles mates, pas des feux. Le cuivre déjà ratifié (`#C8825F`) est le bronze neutre d’« à revoir ». Les deux autres sont des écarts légers, encore lisibles par la forme.
 
@@ -39,15 +43,15 @@ Ces trois glyphes satisfont les inégalités du test existant : `#8FAE93` est pl
 
 ## 3. Voile de rejet
 
-**Decision** : `imageLayer.opacity = 0.80` lorsque la photo est présente, rejetée, et qu’une image est affichée. Sinon `1`. Le nom, la bande, l’icône, le cadre, la coche de sélection secondaire et les badges d’erreur restent à opacité 1. Aucune réécriture du `CGImage`.
+**Decision** : `imageLayer.opacity = 0.50` lorsque la photo est présente, rejetée, et qu’une image est affichée. Sinon `1`. Le nom, la bande, l’icône, le cadre, la coche de sélection secondaire et les badges d’erreur restent à opacité 1. Aucune réécriture du `CGImage`.
 
-0,80 signifie une atténuation de 0,20 vers le fond de tuile `#2F2826`, déjà sombre. Ce n’est pas un voile noir de 20 % en plus, qui écraserait les photos sombres. Ce n’est pas non plus l’alpha 0,55 de toute la cellule, réservé à l’indisponible.
+0,50 est l’opacité de la couche image vers le fond de tuile `#2F2826`, déjà sombre. Ce n’est pas un voile noir supplémentaire, et ce n’est pas l’alpha 0,55 de toute la cellule, réservé à l’indisponible.
 
 Une photo indisponible ou illisible ne reçoit pas ce voile en plus. Tant que l’image n’est pas là, l’opacité de la couche image reste 1.
 
-Après essai manuel, la valeur peut bouger entre 0,75 et 0,85 (atténuation 15 % à 25 %). Hors de cet intervalle, on revient à la spécification. La valeur retenue est écrite dans `verification.md` au moment de la clôture.
+La première décision fixait 0,80, ajustable de 0,75 à 0,85. Cette plage est close le 2026-12-07 : 0,50 est demandé hors intervalle et écrit dans le contrat, pas appliqué en silence. Une autre valeur exige une nouvelle révision du contrat.
 
-**Rationale** : la demande fixe « environ 20 % », « partie photo seulement », « pas les caches », « pas l’impression d’une cellule désactivée ».
+**Rationale** : la demande d’origine fixe « environ 20 % », « partie photo seulement », « pas les caches », « pas l’impression d’une cellule désactivée ». La révision garde les trois dernières contraintes et remplace le taux par 0,50.
 
 **Alternatives considered** : assombrir toute la cellule (confond avec l’indisponible et grise le nom) ; multiplier les pixels et les mettre en cache (interdit) ; voile noir à 0,20 (trop fort sur une photo sombre).
 

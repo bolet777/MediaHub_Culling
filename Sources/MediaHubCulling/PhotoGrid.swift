@@ -1191,6 +1191,7 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
                 decision: mark.decision, state: state, hasImage: tile.hasImage
             )
         )
+        tile.setRejectCross(visible: DecisionMarkStyle.showsRejectCross(decision: mark.decision))
     }
 
     private func announce() {
@@ -1473,9 +1474,12 @@ final class NoteBandView: NSView {
 }
 
 /// Vignette arrondie, cadre cuivre à la sélection, marque pour une photo
-/// illisible ou indisponible. L'icône de décision est dans la bande, pas sur la photo.
+/// illisible ou indisponible. La petite icône de décision est dans la bande.
+/// Le grand X de rejet est une couche sur l'image : il ne reçoit aucun clic.
 final class TileView: NSView {
     private let imageLayer = CALayer()
+    private let rejectCrossHalo = CAShapeLayer()
+    private let rejectCross = CAShapeLayer()
     private let badge = NSImageView()
     private let checkBadge = NSImageView()
     private let coupleBadgeLabel = NSTextField(labelWithString: "")
@@ -1493,7 +1497,9 @@ final class TileView: NSView {
         layer?.borderColor = DecisionMarkStyle.nsSelectionBorder.cgColor
         imageLayer.contentsGravity = .resizeAspectFill
         imageLayer.masksToBounds = true
+        imageLayer.zPosition = 0
         layer?.addSublayer(imageLayer)
+        installRejectCross()
         badge.imageScaling = .scaleProportionallyUpOrDown
         badge.contentTintColor = Theme.nsPeach
         badge.translatesAutoresizingMaskIntoConstraints = false
@@ -1540,6 +1546,8 @@ final class TileView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         imageLayer.frame = bounds
+        updateRejectCrossPath()
+        raiseBadgesAboveRejectCross()
         CATransaction.commit()
     }
 
@@ -1575,13 +1583,35 @@ final class TileView: NSView {
         CATransaction.commit()
     }
 
+    /// Croix centrée, visible seulement pour un rejet. Aucune vue : les clics traversent.
+    func setRejectCross(visible: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        rejectCross.isHidden = !visible
+        rejectCrossHalo.isHidden = !visible
+        if visible { updateRejectCrossPath() }
+        CATransaction.commit()
+    }
+
     func resetPresentationChrome() {
         setPhotoVeil(opacity: 1)
+        setRejectCross(visible: false)
         coupleBadgeLabel.isHidden = true
         applyChrome(selected: false, role: .none, grouped: false, fileName: "")
     }
 
     var photoVeilOpacityForTesting: CGFloat { CGFloat(imageLayer.opacity) }
+    var rejectCrossVisibleForTesting: Bool { !rejectCross.isHidden && !rejectCrossHalo.isHidden }
+    var rejectCrossStrokeForTesting: CGFloat { rejectCross.lineWidth }
+    var rejectCrossHaloStrokeForTesting: CGFloat { rejectCrossHalo.lineWidth }
+    var rejectCrossOpacityForTesting: CGFloat { CGFloat(rejectCross.opacity) }
+    var rejectCrossHaloOpacityForTesting: CGFloat { CGFloat(rejectCrossHalo.opacity) }
+    var imageContentsForTesting: CGImage? {
+        guard let contents = imageLayer.contents else { return nil }
+        let ref = contents as CFTypeRef
+        guard CFGetTypeID(ref) == CGImage.typeID else { return nil }
+        return (ref as! CGImage)
+    }
     var selectionBorderWidthForTesting: CGFloat { layer?.borderWidth ?? 0 }
 
     func applyChrome(selected: Bool, role: SelectionRole, grouped: Bool, fileName: String) {
@@ -1600,6 +1630,44 @@ final class TileView: NSView {
             setAccessibilityLabel("\(fileName), sélectionnée")
         } else {
             setAccessibilityLabel(nil)
+        }
+    }
+
+    private func installRejectCross() {
+        let halo = NSColor(hex: DecisionMarkStyle.rejectCrossHaloHex)
+        let stroke = NSColor(hex: DecisionMarkStyle.rejectCrossColorHex)
+        for shape in [rejectCrossHalo, rejectCross] {
+            shape.fillColor = nil
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            shape.isHidden = true
+            shape.masksToBounds = false
+            layer?.addSublayer(shape)
+        }
+        rejectCrossHalo.strokeColor = halo.cgColor
+        rejectCrossHalo.opacity = Float(DecisionMarkStyle.rejectCrossHaloOpacity)
+        rejectCrossHalo.zPosition = 1
+        rejectCross.strokeColor = stroke.cgColor
+        rejectCross.opacity = Float(DecisionMarkStyle.rejectCrossOpacity)
+        rejectCross.zPosition = 2
+    }
+
+    private func updateRejectCrossPath() {
+        let metrics = DecisionMarkStyle.rejectCrossMetrics(width: bounds.width, height: bounds.height)
+        let path = DecisionMarkStyle.rejectCrossPath(in: bounds, span: metrics.span)
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        for shape in [rejectCrossHalo, rejectCross] {
+            shape.frame = bounds
+            shape.path = path
+            shape.contentsScale = scale
+        }
+        rejectCross.lineWidth = metrics.stroke
+        rejectCrossHalo.lineWidth = metrics.haloStroke
+    }
+
+    private func raiseBadgesAboveRejectCross() {
+        for view in [badge, checkBadge, coupleBadgeLabel] {
+            view.layer?.zPosition = 5
         }
     }
 
@@ -1777,6 +1845,7 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
                 decision: shownDecision, state: state, hasImage: tile.hasImage
             )
         )
+        tile.setRejectCross(visible: DecisionMarkStyle.showsRejectCross(decision: shownDecision))
     }
 
     private func announce() {

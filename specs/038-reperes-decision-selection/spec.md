@@ -12,7 +12,7 @@
 
 ### User Story 1 - Lire la décision sous les étoiles (Priority: P1)
 
-En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir et rejeter par la forme de l’icône, renforcée par une teinte bronze discrète. L’icône est sous la photo, à droite sur la ligne des étoiles. Rien n’est dessiné par-dessus la photo pour dire la décision.
+En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir et rejeter par la forme de l’icône, renforcée par une teinte bronze discrète. L’icône est sous la photo, à droite sur la ligne des étoiles. Un rejet ajoute en plus un grand X terracotta semi-transparent au centre de la vignette.
 
 **Why this priority**: C’est le repère le plus fréquent. Une pastille saturée ou posée sur l’image casse la lecture de la photo et l’harmonie bronze.
 
@@ -22,24 +22,24 @@ En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir
 
 1. **Given** une photo conservée, **When** la personne regarde la vignette, **Then** une coche bronze teintée de vert sauge est à droite des étoiles, sur un fond légèrement teinté, et aucun badge ni texte de décision ne couvre la photo.
 2. **Given** une photo à revoir, **When** la personne regarde la vignette, **Then** une horloge bronze neutre occupe le même emplacement, avec son propre fond légèrement teinté.
-3. **Given** une photo rejetée, **When** la personne regarde la vignette, **Then** une croix bronze teintée de rouge occupe le même emplacement. La forme reste une croix, jamais une corbeille.
+3. **Given** une photo rejetée, **When** la personne regarde la vignette, **Then** une croix bronze teintée de rouge occupe le même emplacement, et un grand X terracotta semi-transparent est centré sur la photo. La forme reste une croix, jamais une corbeille.
 4. **Given** une photo sans décision, **When** la personne regarde la vignette, **Then** l’emplacement de l’icône reste vide, comme aujourd’hui, sans pastille colorée supplémentaire.
-5. **Given** les mêmes quatre photos en mode liste, **When** la personne lit la ligne, **Then** les mêmes formes et les mêmes teintes apparaissent à côté des étoiles de la ligne, pas sur la petite vignette.
+5. **Given** les mêmes quatre photos en mode liste, **When** la personne lit la ligne, **Then** les mêmes formes et les mêmes teintes apparaissent à côté des étoiles de la ligne. Seule la rejetée porte en plus le grand X, adapté à la vignette de 32 pt.
 6. **Given** une fenêtre étroite puis une fenêtre large, **When** les vignettes deviennent plus petites ou plus grandes, **Then** l’icône reste un disque rond, non déformé, au même endroit relatif.
 
 ---
 
 ### User Story 2 - Voir qu’une photo est rejetée sans la perdre (Priority: P1)
 
-Une photo rejetée est un peu plus sombre dans sa partie photo seulement. Le nom, les étoiles, l’icône de décision et le cadre de sélection gardent leur luminosité. Conserver, à revoir et sans décision restent à la luminosité normale.
+Une photo rejetée est affichée à l’opacité 0,50 dans sa partie photo seulement. Le nom, les étoiles, l’icône de décision et le cadre de sélection gardent leur luminosité. Conserver, à revoir et sans décision restent à la luminosité normale.
 
 **Why this priority**: Le rejet doit se voir au balayage, y compris quand l’icône est petite, sans faire croire que la cellule est inactive ni masquer une photo déjà sombre.
 
-**Independent Test**: Deux photos également claires, l’une rejetée et l’autre conservée : seule la partie photo de la rejetée est assombrie d’environ un cinquième. Une photo sombre rejetée reste reconnaissable. L’aperçu détaillé, la vue agrandie et la comparaison de la même photo rejetée ne sont pas assombris.
+**Independent Test**: Deux photos également claires, l’une rejetée et l’autre conservée : seule la partie photo de la rejetée est à l’opacité 0,50. Une photo sombre rejetée reste reconnaissable. L’aperçu détaillé, la vue agrandie et la comparaison de la même photo rejetée ne sont pas assombris.
 
 **Acceptance Scenarios**:
 
-1. **Given** une photo rejetée dont la vignette est affichée, **When** la personne la compare à une photo non rejetée de luminosité semblable, **Then** seule la partie photo est légèrement assombrie, d’environ 20 % au départ, à confirmer à l’œil dans la vraie fenêtre.
+1. **Given** une photo rejetée dont la vignette est affichée, **When** la personne la compare à une photo non rejetée de luminosité semblable, **Then** seule la partie photo est à l’opacité 0,50.
 2. **Given** une photo rejetée, **When** la personne lit le nom, les étoiles et l’icône, **Then** ces éléments ont la même luminosité que sur une photo non rejetée.
 3. **Given** une photo conservée, à revoir ou sans décision, **When** elle est affichée, **Then** sa partie photo n’est pas assombrie par cette slice.
 4. **Given** une photo sombre rejetée, **When** elle est affichée en vignette, **Then** on reconnaît encore le sujet. L’assombrissement ne ressemble pas à une cellule désactivée.
@@ -106,13 +106,13 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 
 ### Edge Cases
 
-- Photo rejetée et sélectionnée : photo assombrie, cadre cuivre non assombri, icône non assombrie.
+- Photo rejetée et sélectionnée : photo assombrie, grand X centré, cadre cuivre entièrement visible et non assombri, icône non assombrie.
 - Photo rejetée indisponible ou illisible : le traitement actuel d’indisponibilité ou d’erreur reste. Cette slice n’ajoute pas un second assombrissement par-dessus.
-- Photo rejetée sans image encore chargée : pas de voile sur le fond vide. Le voile n’apparaît qu’avec l’image.
+- Photo rejetée sans image encore chargée : pas de voile sur le fond vide. Le voile n’apparaît qu’avec l’image. Le grand X, lui, suit la décision et peut déjà être là.
 - Sélection multiple mêlant les quatre décisions, y compris des photos hors du premier écran ramenées au défilement.
 - Photo claire et photo sombre, chacune rejetée et non rejetée.
 - Passage rejeté → conservé → sans décision sans recharger une autre image.
-- Changement de mode grille / liste, filtre qui retire les rejets, puis retour : aucune cellule ne garde le voile d’une autre photo.
+- Changement de mode grille / liste, filtre qui retire les rejets, puis retour : aucune cellule ne garde le voile ni le grand X d’une autre photo.
 - Focus clavier, survol des commandes, contraste augmenté et différenciation sans couleur : la forme (coche, horloge, croix, cadre plus ou moins marqué) reste lisible si la teinte s’affaiblit.
 - Les annotations de [`Maquette/decision.png`](../../Maquette/decision.png) ne sont pas des libellés de l’application.
 - Une capture hors écran et la planche ne prouvent pas la lisibilité dans la fenêtre réelle.
@@ -122,20 +122,20 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 ### Functional Requirements
 
 - **FR-001**: Chaque photo décidée montre une seule icône sous l’image, à droite sur la ligne des étoiles : coche pour conserver, horloge pour à revoir, croix pour rejeter.
-- **FR-002**: Les teintes sont discrètes et bronze : vert sauge pour conserver, bronze neutre pour à revoir, bronze teinté de rouge pour rejeter. Le fond de l’icône est légèrement teinté de la même famille. La forme distingue la décision même si la couleur est retirée.
-- **FR-003**: Aucun badge, aucune bordure verte ou rouge, ni aucun texte de décision ne couvre la photo. Sans décision, aucune pastille colorée n’est ajoutée.
-- **FR-004**: La grille et la liste utilisent les mêmes repères. La liste ne dessine pas une seconde famille d’icônes.
-- **FR-005**: La partie photo d’une vignette rejetée est assombrie d’environ 20 % au départ. Le nom, les étoiles, l’icône de décision et le cadre de sélection ne le sont pas. Conserver, à revoir et sans décision gardent la luminosité normale de la photo.
-- **FR-006**: L’assombrissement est une présentation. Il ne modifie pas le fichier, l’image décodée, ni le cache de vignettes. L’aperçu détaillé, la vue agrandie et la comparaison restent fidèles.
-- **FR-007**: En liste, l’assombrissement ne concerne que la petite vignette.
-- **FR-008**: Une photo sombre rejetée reste reconnaissable. L’effet ne doit pas être celui d’une cellule désactivée. La valeur initiale d’environ 20 % se juge dans la vraie fenêtre ; un ajustement visuel reste dans une plage étroite autour de cette valeur et est consigné.
-- **FR-009**: Le cadre cuivre autour de l’image indique uniquement la sélection active. Il est indépendant de la décision. Une photo rejetée sélectionnée garde ce cadre non assombri.
+- **FR-002**: Les teintes sont discrètes et bronze : vert sauge pour conserver, bronze neutre pour à revoir, bronze teinté de rouge pour rejeter. Le fond de l’icône est légèrement teinté de la même famille. La croix terracotta contraste davantage avec son disque que la coche et que l’horloge, sans devenir un symbole blanc. La forme distingue la décision même si la couleur est retirée.
+- **FR-003**: Le seul dessin de décision posé sur la photo est le grand X terracotta d’un rejet. Aucun badge, aucune bordure verte ou rouge, ni aucun texte de décision ne couvre la photo. Sans décision, aucune pastille colorée n’est ajoutée et le grand X est absent.
+- **FR-004**: La grille et la liste utilisent les mêmes repères, y compris le grand X, mis à l’échelle de la vignette. La liste ne dessine pas une seconde famille d’icônes.
+- **FR-005**: La partie photo d’une vignette rejetée est à l’opacité 0,50. Le nom, les étoiles, l’icône de décision et le cadre de sélection ne le sont pas. Conserver, à revoir et sans décision gardent la luminosité normale de la photo.
+- **FR-006**: L’assombrissement et le grand X sont une présentation. Ils ne modifient pas le fichier, l’image décodée, ni le cache de vignettes. L’aperçu détaillé, la vue agrandie et la comparaison ne reçoivent ni le voile ni le grand X.
+- **FR-007**: En liste, l’assombrissement et le grand X ne concernent que la petite vignette.
+- **FR-008**: Une photo sombre rejetée reste reconnaissable. L’effet ne doit pas être celui d’une cellule désactivée : l’indisponible atténue toute la cellule, y compris le nom. L’opacité retenue est 0,50. Elle dépasse la plage initiale 0,75–0,85 et est écrite dans le contrat du voile. Une autre valeur ne s’applique pas en silence.
+- **FR-009**: Le cadre cuivre autour de l’image indique uniquement la sélection active. Il est indépendant de la décision. Une photo rejetée sélectionnée garde ce cadre non assombri, entièrement visible au-dessus du grand X.
 - **FR-010**: La distinction actuelle entre photo sélectionnée, photo principale d’un groupe et focus clavier est conservée. Le focus clavier ne devient pas un second code couleur de décision.
 - **FR-011**: En liste, la sélection de ligne reste cohérente avec FR-009 : elle ne prend pas la couleur de la décision.
 - **FR-012**: Les commandes de décision de l’inspecteur utilisent le bronze du thème. Les états actif, survolé et inactif restent distincts par autre chose que la seule teinte de l’icône.
 - **FR-013**: La ligne d’état de la décision dans l’inspecteur reprend le symbole et la teinte discrète du repère de vignette. Les styles partagés empêchent une palette différente entre la grille, la liste et cette ligne.
 - **FR-014**: Le libellé accessible énonce séparément la décision, y compris « Sans décision », et l’état de sélection, y compris « photo principale » lorsqu’il s’applique.
-- **FR-015**: À la réutilisation d’une cellule, après défilement, filtrage ou changement de mode, l’assombrissement, l’icône et la sélection sont réinitialisés avant d’afficher la photo suivante. L’annulation des chargements de vignettes est conservée.
+- **FR-015**: À la réutilisation d’une cellule, après défilement, filtrage ou changement de mode, l’assombrissement, le grand X, l’icône et la sélection sont réinitialisés avant d’afficher la photo suivante. L’annulation des chargements de vignettes est conservée.
 - **FR-016**: Les décisions, leurs valeurs, leur synchronisation, les étoiles et leur interaction, les clics, ⌘-clic, ⇧-clic, ⌘A, la navigation, les filtres, le tri, le glisser-déposer, l’ouverture des photos, les autorisations d’écriture et les métadonnées gardent leur comportement actuel.
 - **FR-017**: Les essais prévus couvrent les quatre décisions, sélectionnées et non sélectionnées ; une sélection multiple mélangée ; des photos claires et sombres ; la grille et la liste ; des vignettes petites et grandes (fenêtre étroite et fenêtre large, et la petite vignette de liste) ; le passage rejeté → conservé → sans décision ; la réutilisation des cellules ; le focus, le survol et l’accessibilité ; l’absence d’effet dans le visualiseur et les caches.
 - **FR-018**: Les captures hors écran sont distinguées des essais dans la vraie fenêtre. La planche [`Maquette/decision.png`](../../Maquette/decision.png) n’est pas présentée comme une validation de lisibilité.
@@ -143,7 +143,8 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 ### Key Entities
 
 - **Repère de décision**: décision affichée (conserver, à revoir, rejeter, ou absence), forme (coche, horloge, croix, ou rien), teinte et fond légèrement teinté. Ce n’est pas une nouvelle valeur enregistrée.
-- **Voile de rejet**: assombrissement d’environ 20 % limité à la partie photo affichée, présent seulement pour une photo rejetée dont l’image de vignette est montrée.
+- **Voile de rejet**: opacité 0,50 limitée à la partie photo affichée, présent seulement pour une photo rejetée dont l’image de vignette est montrée.
+- **Grand X de rejet**: croix terracotta semi-transparente, centrée sur la vignette rejetée, à l’échelle de cette vignette. Ce n’est pas une donnée enregistrée, et ce n’est pas le cadre de sélection.
 - **Cadre de sélection**: contour cuivre de l’image, épaisseur déjà utilisée pour la photo principale et pour les autres photos d’un groupe. Indépendant du repère de décision.
 - **Commande de décision**: bouton de l’inspecteur, bronze du thème, états repos, survol, actif et inactif.
 - **Annonce accessible**: deux faits séparés, décision et sélection.
@@ -153,10 +154,10 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 ### Measurable Outcomes
 
 - **SC-001**: Lors d’un essai dans la vraie fenêtre, une personne identifie les quatre situations (conserver, à revoir, rejeter, sans décision), avec et sans sélection, sur au moins quatre photos, sans lire une légende et sans s’appuyer sur la planche.
-- **SC-002**: Sur deux photos de luminosité semblable, seule la partie photo de la rejetée est visiblement plus sombre, d’environ un cinquième, tandis que le nom, les étoiles, l’icône et le cadre restent au même niveau que sur la photo voisine.
+- **SC-002**: Sur deux photos de luminosité semblable, seule la partie photo de la rejetée est à l’opacité 0,50, tandis que le nom, les étoiles, l’icône et le cadre restent au même niveau que sur la photo voisine.
 - **SC-003**: Une photo sombre rejetée reste reconnaissable dans cet essai : ce n’est ni une cellule noire, ni le rendu d’une photo indisponible.
 - **SC-004**: Une sélection qui mélange les quatre décisions montre un cadre cuivre sur chaque photo sélectionnée et le repère propre de chacune.
-- **SC-005**: Le passage rejeté → conservé → sans décision met à jour l’icône et retire l’assombrissement sans changer de photo affichée et sans écrire dans le dossier.
+- **SC-005**: Le passage rejeté → conservé → sans décision met à jour l’icône, retire le grand X et retire l’assombrissement sans changer de photo affichée et sans écrire dans le dossier.
 - **SC-006**: L’aperçu détaillé, la vue agrandie et la comparaison d’une photo rejetée ne sont pas assombris par rapport à la même photo si elle était conservée.
 - **SC-007**: Pour un échantillon couvrant les quatre décisions et une sélection multiple, chaque annonce accessible contient la décision et l’état de sélection comme deux faits.
 - **SC-008**: Les tests automatisés sur données temporaires couvrent les cas de FR-017 qui ne dépendent pas de l’œil. Les captures hors écran sont étiquetées comme telles. L’essai manuel de [quickstart.md](quickstart.md) reste distinct et n’est pas déclaré fait par la seule existence de la planche ou des captures.
@@ -164,7 +165,7 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 ## Assumptions
 
 - L’emplacement actuel est le bon : image, nom, puis ligne des étoiles avec l’icône à droite. Cette slice ne déplace pas le nom ni les étoiles.
-- « Environ 20 % » signifie un assombrissement léger de la photo affichée, pas une cellule entière grisée. La valeur de départ est fixée dans le plan. Un réglage visuel après l’essai manuel reste entre 15 % et 25 % et est écrit dans le compte rendu ; au-delà, la spécification est reprise.
+- L’opacité de la partie photo rejetée est 0,50. La plage initiale de 15 % à 25 % d’atténuation (opacité 0,75 à 0,85) est close : 0,50 la dépasse, et la spécification, le contrat et le modèle sont repris. Une autre valeur exige une nouvelle révision. L’effet reste limité à la photo affichée.
 - Les vignettes « petites et grandes » sont celles que la fenêtre produit déjà (grille plus étroite ou plus large) et la petite vignette de la liste. Aucun nouveau réglage de taille n’est ajouté.
 - Le cadre de sélection devient cuivre. Les étoiles restent pêche et cuivre comme aujourd’hui. Le petit repère des autres photos d’un groupe reste distinct de la coche « conserver ».
 - Les commandes de l’inspecteur sont bronze pour les trois décisions. La ligne d’état, elle, suit les teintes discrètes des vignettes, pour que l’état lu et l’icône vue soient la même famille.
