@@ -95,6 +95,41 @@ final class PeopleLayoutTests: XCTestCase {
 
     private func frame(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
 
+    private func marker(_ name: String) -> LayoutMarker.MarkerView? {
+        find(LayoutMarker.MarkerView.self, in: host).first { $0.accessibilityIdentifier() == name }
+    }
+
+    private func click(_ target: NSView) async throws {
+        if let scroll = target.enclosingScrollView {
+            let clip = scroll.contentView
+            let before = target.convert(target.bounds, to: nil).minY
+            if before < 40 || before > 580 {
+                var origin = clip.bounds.origin
+                origin.y += 200
+                clip.scroll(to: origin)
+                scroll.reflectScrolledClipView(clip)
+                let after = target.convert(target.bounds, to: nil).minY
+                if abs(after - 200) > abs(before - 200) {
+                    origin.y -= 400
+                    clip.scroll(to: origin)
+                    scroll.reflectScrolledClipView(clip)
+                }
+            }
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        host.layoutSubtreeIfNeeded()
+        let area = frame(target)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: area.minX + 12, y: area.midY), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            window.sendEvent(event)
+        }
+        try await Task.sleep(nanoseconds: 80_000_000)
+    }
+
     private func measure() -> Geometry? {
         host.layoutSubtreeIfNeeded()
         guard let split = find(NSSplitView.self, in: host).first,
@@ -236,7 +271,17 @@ final class PeopleLayoutTests: XCTestCase {
         let full = await settle()
         assertLayoutIsStable(full, against: reference, "une photo à 41 noms très longs")
         XCTAssertGreaterThan(full.grid.height, 150)
-        XCTAssertGreaterThan(scrollContentHeights().preview, oneName + 40 * 20, "les 41 noms du bloc sont rendus, le panneau défile")
+        // Slice 035 : la liste est dans la section dépliée. Fermée, elle n'allonge plus le panneau.
+        XCTAssertLessThan(scrollContentHeights().preview, oneName + 40 * 20, "section fermée : les 41 noms ne sont pas rendus")
+        let toggle = try XCTUnwrap(marker("inspector-toggle-people"))
+        try await click(toggle)
+        let opened = await settle()
+        XCTAssertEqual(
+            marker("inspector-row-people")?.accessibilityValue() as? String, "ouvert",
+            "cadre \(NSStringFromRect(frame(toggle)))"
+        )
+        assertLayoutIsStable(opened, against: reference, "41 noms, section ouverte")
+        XCTAssertGreaterThan(scrollContentHeights().preview, oneName + 40 * 20, "les 41 noms du bloc sont rendus une fois la section ouverte, le panneau défile")
     }
 
     func testEveryPanelStateKeepsTheLayoutForEveryFixture() async throws {

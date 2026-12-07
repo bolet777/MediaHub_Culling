@@ -1,31 +1,45 @@
 import CullingCore
 import SwiftUI
 
-/// Bloc « Collections » du panneau de droite : les collections manuelles qui contiennent la
-/// photo sélectionnée, « Retirer », et le menu « Ajouter à une collection… ». Il ne change ni la
-/// sélection ni la vue ; le clavier reste à la grille (les boutons ne prennent pas le focus).
-/// Règle de disposition : noms tronqués sur une ligne, aucun `.fixedSize(horizontal: false, …)`.
+/// Bloc « Collections » : compteur, menu « + », retraits. Le menu est celui d'une seule photo.
+/// Une collection intelligente n'y entre pas. Pas de seconde ligne « Ajouter à une collection… ».
 struct CollectionMembershipPanel: View {
     @ObservedObject var model: AppModel
+    @Binding var isOpen: Bool
+
+    private var count: CompteurCollections {
+        CompteurCollections(manualMemberships: model.selectedPhotoCollections.count)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(ManualCollectionText.panelTitle)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-
-            let containing = model.selectedPhotoCollections
-            if containing.isEmpty {
-                Text(ManualCollectionText.inNoCollection)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(containing) { summary in row(summary) }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            InspectorLine(title: ManualCollectionText.panelTitle, marker: "collections", isOpen: isOpen, toggle: { isOpen.toggle() }) {
+                Text("\(count.count)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
+                    .background(LayoutMarker(
+                        name: "inspector-count-collections",
+                        label: "\(count.count)",
+                        value: "\(count.count)"
+                    ))
+            } trailing: {
+                addMenu
             }
-
-            addMenu
+            if isOpen {
+                VStack(alignment: .leading, spacing: 4) {
+                    let containing = model.selectedPhotoCollections
+                    if containing.isEmpty {
+                        Text(ManualCollectionText.inNoCollection)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
+                            .background(LayoutMarker(name: "inspector-open-collections", label: ManualCollectionText.inNoCollection))
+                    } else {
+                        ForEach(containing) { summary in row(summary) }
+                    }
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -49,11 +63,10 @@ struct CollectionMembershipPanel: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 9.5, weight: .bold))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 22, height: 20)
+                    .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusable(false)
             .help(ManualCollectionText.removeAccessibility(name))
             .accessibilityLabel(ManualCollectionText.removeAccessibility(name))
         }
@@ -81,15 +94,17 @@ struct CollectionMembershipPanel: View {
                 model.beginCreatingManualCollection(addingSelectedPhoto: true)
             }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "plus").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                Text(ManualCollectionText.addMenu).lineLimit(1)
-            }
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
-        .menuIndicator(.visible)
-        .focusable(false)
-        .accessibilityLabel(ManualCollectionText.addMenu)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Ajouter à une collection")
         .help("Ajouter la photo sélectionnée à une collection de la bibliothèque")
+        .frame(width: 28, height: 28)
+        .background(LayoutMarker(name: "inspector-add", label: "Ajouter à une collection"))
     }
 }

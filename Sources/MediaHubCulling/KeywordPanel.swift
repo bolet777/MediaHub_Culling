@@ -1,30 +1,33 @@
+import AppKit
 import CullingCore
 import SwiftUI
 
-/// Bloc « Mots-clés » de la zone d'aperçu (slice 003, lecture seule). Il montre
-/// ce que le catalogue contient pour la photo sélectionnée, jamais pour une
-/// autre : tant que la lecture n'est pas arrivée, il dit « pas encore lus ».
-/// Chaque mot-clé porte sa provenance en toutes lettres (image, sidecar, ou les deux).
+/// Bloc « Mots-clés » de l'inspecteur. Lecture seule : pas de bouton d'ajout.
+/// Une pastille filtre la grille. « +N » déplie, sans filtrer.
 struct KeywordPanel: View {
     @ObservedObject var model: AppModel
+    @Binding var isOpen: Bool
 
     private var info: PhotoKeywordInfo { model.selectedKeywordInfo }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Mots-clés")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-            content
-            ForEach(Array(info.notices.enumerated()), id: \.offset) { _, notice in
-                if notice == .iptcNotRead {
-                    limitRow(Self.noticeText(notice))
+        VStack(alignment: .leading, spacing: 0) {
+            InspectorLine(title: "Mots-clés", marker: "keywords", isOpen: isOpen, toggle: { isOpen.toggle() }) {
+                if isOpen {
+                    EmptyView()
                 } else {
-                    noticeRow(Self.noticeText(notice))
+                    closedSummary
                 }
+            } trailing: {
+                EmptyView()
             }
-            if info.anomalies > 0 {
-                noticeRow(Self.anomalyText(info.anomalies))
+            if isOpen {
+                VStack(alignment: .leading, spacing: 8) {
+                    content
+                    notices
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,13 +35,61 @@ struct KeywordPanel: View {
     }
 
     @ViewBuilder
+    private var closedSummary: some View {
+        switch InspectorHeaderRules.keywords(
+            state: info.state, incomplete: info.isPotentiallyIncomplete, count: info.keywords.count
+        ) {
+        case .pills:
+            HStack(spacing: 6) {
+                KeywordSummaryLine(keywords: info.keywords) { keyword in
+                    model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
+                } onOverflow: {
+                    isOpen = true
+                }
+                if warning.visible {
+                    warningMark
+                }
+            }
+        case .empty:
+            EmptyView()
+        case .status:
+            let text = Self.statusText(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .background(LayoutMarker(name: "inspector-status-keywords", label: text))
+        }
+    }
+
+    private var warning: MarqueAvertissement {
+        MarqueAvertissement.make(
+            showingSummary: true, notices: info.notices.count, anomalies: info.anomalies
+        )
+    }
+
+    private var warningMark: some View {
+        let text = info.notices.first.map(Self.noticeText)
+            ?? (info.anomalies > 0 ? Self.anomalyText(info.anomalies) : "")
+        return Image(systemName: info.isPotentiallyIncomplete || info.anomalies > 0 ? "exclamationmark.triangle" : "info.circle")
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.copper)
+            .frame(width: 16, height: 28)
+            .accessibilityLabel(text)
+            .background(LayoutMarker(name: "inspector-warning-keywords", label: text))
+    }
+
+    @ViewBuilder
     private var content: some View {
         switch info.state {
         case .pending, .noKeyword, .unread:
-            Text(Self.statusText(info, indexing: model.keywordIndexing, discovering: model.discovery))
+            let text = Self.statusText(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            Text(text)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .background(LayoutMarker(name: "inspector-open-keywords", label: text))
         case .withKeywords:
             ChipFlow(spacing: 6) {
                 ForEach(info.keywords) { keyword in
@@ -48,7 +99,20 @@ struct KeywordPanel: View {
         }
     }
 
-    /// Pastille cliquable. Le filtre et le libellé accessible restent ceux de la ligne.
+    @ViewBuilder
+    private var notices: some View {
+        ForEach(Array(info.notices.enumerated()), id: \.offset) { _, notice in
+            if notice == .iptcNotRead {
+                limitRow(Self.noticeText(notice))
+            } else {
+                noticeRow(Self.noticeText(notice))
+            }
+        }
+        if info.anomalies > 0 {
+            noticeRow(Self.anomalyText(info.anomalies))
+        }
+    }
+
     private func keywordChip(_ keyword: PhotoKeyword) -> some View {
         Button {
             model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
@@ -64,7 +128,6 @@ struct KeywordPanel: View {
                 .overlay(Capsule().stroke(Theme.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .focusable(false)
         .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
@@ -85,9 +148,6 @@ struct KeywordPanel: View {
         }
     }
 
-    /// Avertissement de lecture potentiellement incomplète : à part, sous les
-    /// mots-clés, avec son propre symbole. Il ne se mêle pas à la provenance
-    /// (image, sidecar), qui reste sur chaque ligne de mot-clé.
     private func limitRow(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.triangle")
@@ -104,17 +164,12 @@ struct KeywordPanel: View {
         .accessibilityLabel("Avertissement. \(text)")
     }
 
-    // MARK: - Textes
-
-    /// « Aucun mot-clé » (lue, rien trouvé) ne se confond jamais avec « non lus »
-    /// (lecture impossible) ni avec « pas encore lus » (lecture à venir).
     static func statusText(
         _ info: PhotoKeywordInfo, indexing: KeywordIndexingStatus, discovering: DiscoveryStatus = .idle
     ) -> String {
         switch info.state {
         case .withKeywords: return ""
         case .noKeyword:
-            // Quand l'IPTC n'est pas lu, « Aucun mot-clé » serait une affirmation sans réserve.
             return info.isPotentiallyIncomplete ? "Aucun mot-clé lu" : "Aucun mot-clé"
         case .unread: return "Mots-clés non lus"
         case .pending:
@@ -141,13 +196,93 @@ struct KeywordPanel: View {
         }
     }
 
-    /// Texte exact validé le 2026-12-01.
     static let iptcWarning = "Lecture potentiellement incomplète : les mots-clés IPTC de cette image ne sont pas lus."
 
     static func anomalyText(_ count: Int) -> String {
         count == 1
             ? "Une valeur vide ou mal formée a été ignorée."
             : "\(count) valeurs vides ou mal formées ont été ignorées."
+    }
+}
+
+/// Pastilles fermées : une ligne, puis « +N » pour le reste. Le débordement ne filtre pas.
+private struct KeywordSummaryLine: View {
+    let keywords: [PhotoKeyword]
+    var onSelect: (PhotoKeyword) -> Void
+    var onOverflow: () -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let slot = max(geo.size.width, 1)
+            let widths = keywords.map { Self.chipWidth($0.displayText, maxWidth: slot) }
+            let fit = Self.fitted(widths: widths, slot: slot)
+            let pillMax = fit.hiddenCount > 0
+                ? max(slot - Self.overflowWidth(fit.hiddenCount) - 6, 28)
+                : slot
+            HStack(spacing: 6) {
+                ForEach(Array(keywords.prefix(fit.visibleCount))) { keyword in
+                    chip(keyword, maxWidth: pillMax)
+                }
+                if fit.hiddenCount > 0 {
+                    InspectorTextHit(
+                        title: "+\(fit.hiddenCount)",
+                        accessibilityLabel: "\(fit.hiddenCount) mots-clés de plus",
+                        accessibilityHint: "Déplie la section",
+                        marker: "inspector-overflow",
+                        action: onOverflow
+                    )
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+        }
+        .frame(height: 28)
+    }
+
+    private func chip(_ keyword: PhotoKeyword, maxWidth: CGFloat) -> some View {
+        Button {
+            onSelect(keyword)
+        } label: {
+            Text(keyword.displayText)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .frame(maxWidth: maxWidth, alignment: .leading)
+                .background(Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(Theme.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
+        .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityHint("Filtre la grille sur ce mot-clé")
+        .background(LayoutMarker(name: "inspector-keyword-pill", label: keyword.displayText))
+    }
+
+    /// « +N » dépend du nombre caché, donc de la largeur du contrôle. Deux passages suffisent.
+    private static func fitted(widths: [CGFloat], slot: CGFloat) -> ResumeMotsCles {
+        var overflow = overflowWidth(max(widths.count - 1, 1))
+        var fit = ResumeMotsCles.fit(widths: widths, slot: slot, spacing: 6, overflowWidth: { _ in overflow })
+        for _ in 0..<3 {
+            let refined = overflowWidth(max(fit.hiddenCount, 1))
+            if abs(refined - overflow) < 0.5 { break }
+            overflow = refined
+            fit = ResumeMotsCles.fit(widths: widths, slot: slot, spacing: 6, overflowWidth: { _ in overflow })
+        }
+        return fit
+    }
+
+    private static func chipWidth(_ text: String, maxWidth: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let measured = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 18
+        return min(maxWidth, measured)
+    }
+
+    private static func overflowWidth(_ hidden: Int) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let measured = ceil(("+\(hidden)" as NSString).size(withAttributes: [.font: font]).width) + 16
+        return max(28, measured)
     }
 }
 

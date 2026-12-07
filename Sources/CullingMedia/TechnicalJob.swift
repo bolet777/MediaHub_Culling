@@ -248,7 +248,7 @@ public enum TechnicalRunner {
 
 /// Textes affichés. Aucun n'est une décision, une note sur 10, ni un verdict.
 public enum TechnicalCopy {
-    public static let title = "Indicateurs techniques"
+    public static let title = "Détails techniques"
     public static let readAction = "Lire les indicateurs"
     public static let runningAction = "Lecture en cours…"
     public static let rereadAction = "Recalculer les indicateurs"

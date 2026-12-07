@@ -9,11 +9,13 @@ import SwiftUI
 struct PhotoPreview: View {
     @ObservedObject var model: AppModel
     let library: Bibliotheque
+    /// Au-dessus de l'identité de la photo : changer de photo ne referme pas les sections.
+    @State private var fold = EtatDepliage()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let photo = model.selectedPhoto {
-                PreviewBody(model: model, library: library, photo: photo)
+                PreviewBody(model: model, library: library, photo: photo, fold: $fold)
                     .id(photo.id)
             } else {
                 MessageView(
@@ -24,6 +26,7 @@ struct PhotoPreview: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, 20)
+                    .background(LayoutMarker(name: "inspector-empty-technical", label: TechnicalCopy.title))
                 TechnicalReadingControls(model: model)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
@@ -41,11 +44,13 @@ private struct PreviewBody: View {
     let photo: Photo
 
     @ObservedObject private var controller: PreviewController
+    @Binding var fold: EtatDepliage
 
-    init(model: AppModel, library: Bibliotheque, photo: Photo) {
+    init(model: AppModel, library: Bibliotheque, photo: Photo, fold: Binding<EtatDepliage>) {
         self.model = model
         self.library = library
         self.photo = photo
+        self._fold = fold
         controller = model.preview
     }
 
@@ -117,12 +122,17 @@ private struct PreviewBody: View {
                 DecisionPanel(model: model)
             }
 
-            TechnicalReadingPanel(model: model, photo: photo)
-            KeywordPanel(model: model)
-            if model.selectionCount < 2 {
-                CollectionMembershipPanel(model: model)
+            VStack(alignment: .leading, spacing: 0) {
+                TechnicalReadingPanel(
+                    model: model, photo: photo,
+                    sectionOpen: $fold.technicalOpen, detailsOpen: $fold.calculationDetailsOpen
+                )
+                KeywordPanel(model: model, isOpen: $fold.keywordsOpen)
+                if model.selectionCount < 2 {
+                    CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen)
+                }
+                PersonPanel(model: model, isOpen: $fold.peopleOpen)
             }
-            PersonPanel(model: model)
             PreviewOptions(model: model, showsAdvance: true)
         }
         .padding(.horizontal, 20)
@@ -213,13 +223,19 @@ private struct PreviewOptions: View {
 struct TechnicalReadingPanel: View {
     @ObservedObject var model: AppModel
     let photo: Photo
-    @State private var sectionOpen = false
-    @State private var detailsOpen = false
+    @Binding var sectionOpen: Bool
+    @Binding var detailsOpen: Bool
 
     var body: some View {
         let presentation = model.technicalPresentation(for: photo)
-        DisclosureGroup(isExpanded: $sectionOpen) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            InspectorLine(title: TechnicalCopy.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
+                EmptyView()
+            } trailing: {
+                EmptyView()
+            }
+            if sectionOpen {
+                VStack(alignment: .leading, spacing: 8) {
                 if presentation.notice != TechnicalCopy.waiting {
                     TechnicalReadingStatus(presentation: presentation)
                 }
@@ -257,17 +273,12 @@ struct TechnicalReadingPanel: View {
                     .accessibilityIdentifier("technical-reading-details")
                 }
                 TechnicalReadingControls(model: model)
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 8)
             }
-            .padding(.top, 4)
-        } label: {
-            Text(TechnicalCopy.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
         }
-        .tint(Theme.textSecondary)
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("technical-reading")
     }
@@ -351,7 +362,6 @@ private struct TechnicalReadingProgress: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.copper)
-                .focusable(false)
             }
         }
     }
@@ -400,8 +410,8 @@ struct TechnicalReadingControls: View {
             .buttonStyle(QuietButtonStyle())
             .disabled(!action.isEnabled)
             .opacity(action.isEnabled ? 1 : 0.45)
-            .focusable(false)
             .accessibilityIdentifier("technical-reading-action")
+            .background(LayoutMarker(name: "technical-reading-action", label: action.title))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
