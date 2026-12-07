@@ -8,7 +8,7 @@
 
 ## Summary
 
-Remplacer les disques saturés à symbole blanc par des repères bronze discrets (coche, horloge, croix) sous les étoiles, afficher la photo des vignettes rejetées à l’opacité 0,50, centrer un grand X terracotta semi-transparent sur ces vignettes, et réserver le cadre cuivre à la sélection. La grille et la liste partagent un seul style. Les commandes de l’inspecteur passent au bronze du thème ; la ligne d’état reprend les teintes des vignettes. Aucune décision, aucun fichier, aucun cache n’est modifié.
+Remplacer les disques saturés à symbole blanc par des repères bronze discrets (coche, horloge, croix) sous les étoiles, afficher la photo des vignettes rejetées à l’opacité 0,50, centrer un grand X bronze incrusté sur ces vignettes, et réserver le cadre cuivre à la sélection. La grille et la liste partagent un seul style. Les commandes de l’inspecteur passent au bronze du thème ; la ligne d’état reprend les teintes des vignettes. Aucune décision, aucun fichier, aucun cache n’est modifié.
 
 La référence de cette slice est la variante du bas de `Maquette/decision.png`. Ses titres et sa légende ne sont pas des libellés.
 
@@ -18,7 +18,7 @@ La référence de cette slice est la variante du bas de `Maquette/decision.png`.
 
 **Primary Dependencies** : AppKit pour les cellules (`PhotoItem`, `PhotoListItem`, `TileView`, `DecisionMarkView` dans `Sources/MediaHubCulling/PhotoGrid.swift`) ; SwiftUI pour `DecisionChoiceCard` et la ligne d’état (`DecisionCommandBar.swift`, `DecisionPanel.swift`). Aucune dépendance nouvelle.
 
-**Storage** : aucun. `PhotoDecision` et le catalogue ne changent pas. Le voile est une opacité de couche, et le grand X est un tracé de couche. Ni l’un ni l’autre n’écrit une image.
+**Storage** : aucun. `PhotoDecision` et le catalogue ne changent pas. Le voile est une opacité de couche, et le grand X est une silhouette dessinée à la taille de la vignette. Ni l’un ni l’autre n’écrit une image.
 
 **Testing** : XCTest, données synthétiques et fenêtre hors écran. Tests ciblés pendant le travail ; une passe `swift test` et un `swift build` à la fin. Pas de mutation : la slice n’écrit ni décision, ni original, ni transaction. Captures seulement avec `CULLING_DECISION_MARK_SNAPSHOT=<dossier>`.
 
@@ -28,7 +28,7 @@ La référence de cette slice est la variante du bas de `Maquette/decision.png`.
 
 **Project Type** : application de bureau native.
 
-**Performance Goals** : changer une décision ne recharge pas la vignette ni ne décode. Le voile est une propriété de `CALayer` sur la couche image déjà affichée. Le grand X est un tracé recalculé avec la taille de la vignette, sans rechargement. La virtualisation et `cancelLoading()` restent ceux de la slice 012 et de la slice 034.
+**Performance Goals** : changer une décision ne recharge pas la vignette ni ne décode. Le voile est une propriété de `CALayer` sur la couche image déjà affichée. Le grand X est redessiné avec la taille de la vignette, sans filtre sur la photo et sans rechargement. La virtualisation et `cancelLoading()` restent ceux de la slice 012 et de la slice 034.
 
 **Constraints** : `Scripts/run-app.sh` et `Scripts/install-app.sh` inchangés. Pas d’installation dans `/Applications`. Pas de bibliothèque personnelle. Les cadres de `NoteCellView` et `ListRowView` (bande 18 pt, disque 16 pt, vignette de liste 32 pt) ne bougent pas.
 

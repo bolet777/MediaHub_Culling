@@ -20,7 +20,7 @@ Ne sont pas assombris : le nom, les étoiles, l’icône de décision, le cadre 
 
 En liste, seule la vignette d’environ 32 pt est concernée.
 
-Le grand X terracotta de [reperes.md](reperes.md) est une autre couche, au-dessus de l’image. L’opacité `0.50` ne l’assombrit pas. Le cadre cuivre reste au-dessus de ce X.
+Le grand X bronze incrusté de [reperes.md](reperes.md) est une autre couche, au-dessus de l’image. L’opacité `0.50` ne l’assombrit pas. Le cadre cuivre reste au-dessus de ce X.
 
 ## Après coup
 

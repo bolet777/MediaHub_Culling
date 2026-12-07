@@ -86,6 +86,20 @@ Date : 2026-12-07. Le grand X s’ajoute au voile 0,50 et à la petite croix. Il
 
 Tests ciblés du 2026-12-07 : **16 tests, 0 échec** (`DecisionRejectCrossTests` 5, `DecisionVeilTests` 5, `DecisionSelectionChromeTests` 2, `DecisionMarkStyleTests` 3, `DecisionMarkGridTests` 1). Ils couvrent la vignette de liste à 32 pt et une grande cellule, une photo claire et une photo sombre, le cadre cuivre, l’absence de vue supplémentaire, le clic, l’étoile, la petite icône hors de la photo, et le retrait à la réutilisation. Passe complète non relancée. Aucun commit, aucun push, aucune installation. Quickstart et VoiceOver toujours non faits.
 
+## Révision bronze incrusté
+
+Date : 2026-12-07. Le double trait terracotta (`0.64` et halo `0.46`) est remplacé par la variante 3 de `Maquette/bronzeincruste.png`.
+
+- Une silhouette, opacité `0.50`, bronze `#5C4034`. `0.13` ne se lisait pas sur une photo claire déjà voilée. Le croisement n’est pas plus opaque que les bras.
+- Bord intérieur vers `#2A1C16`, liseré vers `#E4D0C0`, sans relever cette opacité. Épaisseur `max(4 pt, 26 % du petit côté)`, diagonales du rectangle, coins arrondis de 10 pt.
+- Le voile `0.50` reste sur la couche image seulement. Le calque du X reste à l’opacité 1.
+- Cadre cuivre inchangé, au-dessus. Petite icône, nom et étoiles inchangés.
+- Pas de filtre sur la photo. Fichier, image décodée et cache inchangés.
+- Compromis : ce n’est pas une gravure des pixels. Le relief de la maquette est un changement de teinte sur le bord du X. Le coin du dessin est un arrondi circulaire ; le masque continu de la vignette fait la découpe visible.
+
+Captures hors écran, pas un essai dans la fenêtre : [captures/hors-ecran-bronze/](captures/hors-ecran-bronze/). Les PNG plus anciens de `captures/` montrent encore le X d’avant. Quickstart et VoiceOver toujours non faits.
+
+Tests ciblés du 2026-12-07, après `swift build` réussi : **17 tests, 0 échec** (`DecisionRejectCrossTests` 6, dont les captures hors écran, `DecisionVeilTests` 5, `DecisionSelectionChromeTests` 2, `DecisionMarkStyleTests` 3, `DecisionMarkGridTests` 1). Ils couvrent la liste à 32 pt, une grande cellule, le portrait et le paysage, une photo claire et une photo sombre, le cadre cuivre, le clic, l’étoile, la petite icône hors de la photo, et le retrait à la réutilisation. Passe complète non relancée. Aucun commit, aucun push, aucune installation.
 
 ## Essais réels (non automatisés)
 

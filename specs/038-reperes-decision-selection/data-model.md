@@ -36,9 +36,9 @@ Grand X centré sur `TileView`, grille et liste. Présentation seulement.
 | Champ | Contrainte |
 |---|---|
 | `visible` | vrai si et seulement si la décision affichée est `reject`. |
-| `stroke` | `#E09A88` à l’opacité `0.64`. Épaisseur `max(2,25 pt, 11 % du petit côté)`. |
-| `halo` | `#4A342F` à l’opacité `0.46`, épaisseur `1,75` fois `stroke`, dessiné dessous. |
-| `span` | 62 % du petit côté, borné pour laisser `3` pt au cadre de sélection. |
+| `body` | `#5C4034` à l’opacité `0.50`, la même au milieu d’un bras et au croisement. `0.13` disparaissait sur une photo claire déjà voilée. |
+| `rim` | le bord intérieur va vers `#2A1C16`, le liseré vers `#E4D0C0`, sans changer cette opacité. |
+| `stroke` | `max(4 pt, 26 % du petit côté)`. Diagonales du rectangle réel, bouts arrondis, découpe au rayon 10 pt. |
 | `hit` | aucune vue. Le clic, le glisser-déposer et l’annonce ne passent pas par ce X. |
 
 `visible` ne suit pas `PhotoVeil` : il apparaît même sans image chargée, et disparaît dès que la décision n’est plus `reject`. Il n’est pas écrit dans le `CGImage` ni dans le cache. L’aperçu détaillé, la vue agrandie et la comparaison ne le lisent pas. Le cadre de sélection est composé au-dessus.

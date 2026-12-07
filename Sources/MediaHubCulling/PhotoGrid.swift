@@ -1478,8 +1478,8 @@ final class NoteBandView: NSView {
 /// Le grand X de rejet est une couche sur l'image : il ne reçoit aucun clic.
 final class TileView: NSView {
     private let imageLayer = CALayer()
-    private let rejectCrossHalo = CAShapeLayer()
-    private let rejectCross = CAShapeLayer()
+    private let rejectInlay = CALayer()
+    private var inlayKey = ""
     private let badge = NSImageView()
     private let checkBadge = NSImageView()
     private let coupleBadgeLabel = NSTextField(labelWithString: "")
@@ -1499,7 +1499,7 @@ final class TileView: NSView {
         imageLayer.masksToBounds = true
         imageLayer.zPosition = 0
         layer?.addSublayer(imageLayer)
-        installRejectCross()
+        installRejectInlay()
         badge.imageScaling = .scaleProportionallyUpOrDown
         badge.contentTintColor = Theme.nsPeach
         badge.translatesAutoresizingMaskIntoConstraints = false
@@ -1546,7 +1546,7 @@ final class TileView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         imageLayer.frame = bounds
-        updateRejectCrossPath()
+        if !rejectInlay.isHidden { updateRejectInlay() }
         raiseBadgesAboveRejectCross()
         CATransaction.commit()
     }
@@ -1587,9 +1587,8 @@ final class TileView: NSView {
     func setRejectCross(visible: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        rejectCross.isHidden = !visible
-        rejectCrossHalo.isHidden = !visible
-        if visible { updateRejectCrossPath() }
+        if visible { updateRejectInlay() }
+        rejectInlay.isHidden = !visible
         CATransaction.commit()
     }
 
@@ -1601,11 +1600,18 @@ final class TileView: NSView {
     }
 
     var photoVeilOpacityForTesting: CGFloat { CGFloat(imageLayer.opacity) }
-    var rejectCrossVisibleForTesting: Bool { !rejectCross.isHidden && !rejectCrossHalo.isHidden }
-    var rejectCrossStrokeForTesting: CGFloat { rejectCross.lineWidth }
-    var rejectCrossHaloStrokeForTesting: CGFloat { rejectCrossHalo.lineWidth }
-    var rejectCrossOpacityForTesting: CGFloat { CGFloat(rejectCross.opacity) }
-    var rejectCrossHaloOpacityForTesting: CGFloat { CGFloat(rejectCrossHalo.opacity) }
+    var rejectCrossVisibleForTesting: Bool { !rejectInlay.isHidden }
+    var rejectCrossStrokeForTesting: CGFloat {
+        RejectCrossInlay.metrics(width: bounds.width, height: bounds.height).stroke
+    }
+    /// L'opacité du calque reste 1 : le voile de la photo ne s'applique pas une seconde fois.
+    var rejectCrossLayerOpacityForTesting: CGFloat { CGFloat(rejectInlay.opacity) }
+    var rejectInlayForTesting: CGImage? {
+        guard let contents = rejectInlay.contents else { return nil }
+        let ref = contents as CFTypeRef
+        guard CFGetTypeID(ref) == CGImage.typeID else { return nil }
+        return (ref as! CGImage)
+    }
     var imageContentsForTesting: CGImage? {
         guard let contents = imageLayer.contents else { return nil }
         let ref = contents as CFTypeRef
@@ -1633,36 +1639,26 @@ final class TileView: NSView {
         }
     }
 
-    private func installRejectCross() {
-        let halo = NSColor(hex: DecisionMarkStyle.rejectCrossHaloHex)
-        let stroke = NSColor(hex: DecisionMarkStyle.rejectCrossColorHex)
-        for shape in [rejectCrossHalo, rejectCross] {
-            shape.fillColor = nil
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            shape.isHidden = true
-            shape.masksToBounds = false
-            layer?.addSublayer(shape)
-        }
-        rejectCrossHalo.strokeColor = halo.cgColor
-        rejectCrossHalo.opacity = Float(DecisionMarkStyle.rejectCrossHaloOpacity)
-        rejectCrossHalo.zPosition = 1
-        rejectCross.strokeColor = stroke.cgColor
-        rejectCross.opacity = Float(DecisionMarkStyle.rejectCrossOpacity)
-        rejectCross.zPosition = 2
+    private func installRejectInlay() {
+        rejectInlay.contentsGravity = .resize
+        rejectInlay.isHidden = true
+        rejectInlay.opacity = 1
+        rejectInlay.zPosition = 1
+        layer?.addSublayer(rejectInlay)
     }
 
-    private func updateRejectCrossPath() {
-        let metrics = DecisionMarkStyle.rejectCrossMetrics(width: bounds.width, height: bounds.height)
-        let path = DecisionMarkStyle.rejectCrossPath(in: bounds, span: metrics.span)
+    /// Recalcule le filigrane seulement quand la taille change. Pas de filtre sur la photo.
+    private func updateRejectInlay() {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        for shape in [rejectCrossHalo, rejectCross] {
-            shape.frame = bounds
-            shape.path = path
-            shape.contentsScale = scale
-        }
-        rejectCross.lineWidth = metrics.stroke
-        rejectCrossHalo.lineWidth = metrics.haloStroke
+        let radius = layer?.cornerRadius ?? 10
+        let key = "\(bounds.width)x\(bounds.height)@\(scale)r\(radius)"
+        rejectInlay.frame = bounds
+        rejectInlay.contentsScale = scale
+        guard key != inlayKey else { return }
+        rejectInlay.contents = RejectCrossInlay.image(
+            width: bounds.width, height: bounds.height, scale: scale, cornerRadius: radius
+        )
+        inlayKey = key
     }
 
     private func raiseBadgesAboveRejectCross() {

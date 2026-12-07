@@ -12,7 +12,7 @@
 
 ### User Story 1 - Lire la décision sous les étoiles (Priority: P1)
 
-En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir et rejeter par la forme de l’icône, renforcée par une teinte bronze discrète. L’icône est sous la photo, à droite sur la ligne des étoiles. Un rejet ajoute en plus un grand X terracotta semi-transparent au centre de la vignette.
+En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir et rejeter par la forme de l’icône, renforcée par une teinte bronze discrète. L’icône est sous la photo, à droite sur la ligne des étoiles. Un rejet ajoute en plus un grand X bronze incrusté, très transparent, au centre de la vignette.
 
 **Why this priority**: C’est le repère le plus fréquent. Une pastille saturée ou posée sur l’image casse la lecture de la photo et l’harmonie bronze.
 
@@ -22,7 +22,7 @@ En parcourant la grille ou la liste, la personne reconnaît conserver, à revoir
 
 1. **Given** une photo conservée, **When** la personne regarde la vignette, **Then** une coche bronze teintée de vert sauge est à droite des étoiles, sur un fond légèrement teinté, et aucun badge ni texte de décision ne couvre la photo.
 2. **Given** une photo à revoir, **When** la personne regarde la vignette, **Then** une horloge bronze neutre occupe le même emplacement, avec son propre fond légèrement teinté.
-3. **Given** une photo rejetée, **When** la personne regarde la vignette, **Then** une croix bronze teintée de rouge occupe le même emplacement, et un grand X terracotta semi-transparent est centré sur la photo. La forme reste une croix, jamais une corbeille.
+3. **Given** une photo rejetée, **When** la personne regarde la vignette, **Then** une croix bronze teintée de rouge occupe le même emplacement, et un grand X bronze incrusté, très transparent, est centré sur la photo. Le croisement n’est pas plus opaque que les bras. La forme reste une croix, jamais une corbeille.
 4. **Given** une photo sans décision, **When** la personne regarde la vignette, **Then** l’emplacement de l’icône reste vide, comme aujourd’hui, sans pastille colorée supplémentaire.
 5. **Given** les mêmes quatre photos en mode liste, **When** la personne lit la ligne, **Then** les mêmes formes et les mêmes teintes apparaissent à côté des étoiles de la ligne. Seule la rejetée porte en plus le grand X, adapté à la vignette de 32 pt.
 6. **Given** une fenêtre étroite puis une fenêtre large, **When** les vignettes deviennent plus petites ou plus grandes, **Then** l’icône reste un disque rond, non déformé, au même endroit relatif.
@@ -123,7 +123,7 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 
 - **FR-001**: Chaque photo décidée montre une seule icône sous l’image, à droite sur la ligne des étoiles : coche pour conserver, horloge pour à revoir, croix pour rejeter.
 - **FR-002**: Les teintes sont discrètes et bronze : vert sauge pour conserver, bronze neutre pour à revoir, bronze teinté de rouge pour rejeter. Le fond de l’icône est légèrement teinté de la même famille. La croix terracotta contraste davantage avec son disque que la coche et que l’horloge, sans devenir un symbole blanc. La forme distingue la décision même si la couleur est retirée.
-- **FR-003**: Le seul dessin de décision posé sur la photo est le grand X terracotta d’un rejet. Aucun badge, aucune bordure verte ou rouge, ni aucun texte de décision ne couvre la photo. Sans décision, aucune pastille colorée n’est ajoutée et le grand X est absent.
+- **FR-003**: Le seul dessin de décision posé sur la photo est le grand X bronze incrusté d’un rejet. Aucun badge, aucune bordure verte ou rouge, ni aucun texte de décision ne couvre la photo. Sans décision, aucune pastille colorée n’est ajoutée et le grand X est absent.
 - **FR-004**: La grille et la liste utilisent les mêmes repères, y compris le grand X, mis à l’échelle de la vignette. La liste ne dessine pas une seconde famille d’icônes.
 - **FR-005**: La partie photo d’une vignette rejetée est à l’opacité 0,50. Le nom, les étoiles, l’icône de décision et le cadre de sélection ne le sont pas. Conserver, à revoir et sans décision gardent la luminosité normale de la photo.
 - **FR-006**: L’assombrissement et le grand X sont une présentation. Ils ne modifient pas le fichier, l’image décodée, ni le cache de vignettes. L’aperçu détaillé, la vue agrandie et la comparaison ne reçoivent ni le voile ni le grand X.
@@ -144,7 +144,7 @@ Un lecteur d’écran annonce la décision et la sélection comme deux faits. Ap
 
 - **Repère de décision**: décision affichée (conserver, à revoir, rejeter, ou absence), forme (coche, horloge, croix, ou rien), teinte et fond légèrement teinté. Ce n’est pas une nouvelle valeur enregistrée.
 - **Voile de rejet**: opacité 0,50 limitée à la partie photo affichée, présent seulement pour une photo rejetée dont l’image de vignette est montrée.
-- **Grand X de rejet**: croix terracotta semi-transparente, centrée sur la vignette rejetée, à l’échelle de cette vignette. Ce n’est pas une donnée enregistrée, et ce n’est pas le cadre de sélection.
+- **Grand X de rejet**: croix bronze incrustée, très transparente, une seule silhouette, centrée sur la vignette rejetée et à l’échelle de son rectangle. Ce n’est pas une donnée enregistrée, et ce n’est pas le cadre de sélection.
 - **Cadre de sélection**: contour cuivre de l’image, épaisseur déjà utilisée pour la photo principale et pour les autres photos d’un groupe. Indépendant du repère de décision.
 - **Commande de décision**: bouton de l’inspecteur, bronze du thème, états repos, survol, actif et inactif.
 - **Annonce accessible**: deux faits séparés, décision et sélection.

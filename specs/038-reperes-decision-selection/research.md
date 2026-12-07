@@ -35,7 +35,7 @@ Ces trois glyphes satisfont les inégalités du test existant : `#8FAE93` est pl
 
 **Révision du 2026-12-07** : la première croix était `#C98478` sur `#5A423D` (contraste d’environ 3,1:1, le plus faible des trois). Elle passe à `#E09A88` sur `#4A342F` (environ 5:1). Reprendre le mélange à 28 % sur le glyphe éclairci aurait relevé le disque et annulé le gain. Conserver et à revoir gardent leur mélange. Le symbole reste 9 pt, heavy, terracotta, pas blanc.
 
-Le même jour, un grand X est ajouté au centre de la vignette rejetée : trait `#E09A88` à `0.64`, halo `#4A342F` à `0.46`, échelle du petit côté, sous le cadre cuivre. Ce n’est pas une vue et ce n’est pas écrit dans l’image.
+Le même jour, un grand X est ajouté au centre de la vignette rejetée : d’abord un trait `#E09A88` à `0.64` avec un halo, puis, toujours le 2026-12-07, la variante « Bronze incrusté » de `Maquette/bronzeincruste.png`. Le double trait assombrissait le croisement et avait l’air posé. La silhouette unique est un bronze `#5C4034` à `0.50` (`0.13` disparaissait sur une photo claire voilée), avec un bord intérieur plus sombre et un liseré plus clair, sans deuxième opacité. Ce n’est pas une vue, pas un filtre sur la photo, et ce n’est pas écrit dans l’image.
 
 **Rationale** : la planche montre des pastilles mates, pas des feux. Le cuivre déjà ratifié (`#C8825F`) est le bronze neutre d’« à revoir ». Les deux autres sont des écarts légers, encore lisibles par la forme.
 

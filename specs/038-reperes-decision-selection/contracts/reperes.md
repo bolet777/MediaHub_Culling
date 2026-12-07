@@ -23,14 +23,19 @@ La grille et la liste lisent la même table. Une fenêtre plus étroite ou plus 
 
 ## Grand X sur la vignette rejetée
 
-Grille et liste, centré sur la vignette, dès que la décision affichée est rejeter. Il ne dépend pas du chargement de l’image : le voile, lui, attend encore une photo présente et affichée.
+Variante « Bronze incrusté » de [`Maquette/bronzeincruste.png`](../../../Maquette/bronzeincruste.png). Grille et liste, dès que la décision affichée est rejeter. Il ne dépend pas du chargement de l’image : le voile, lui, attend encore une photo présente et affichée.
 
-| Trait | Couleur | Opacité | Épaisseur |
-|---|---|---|---|
-| Terracotta | `#E09A88` | `0.64` | `max(2,25 pt, 11 % du petit côté)` |
-| Halo, dessous | `#4A342F` | `0.46` | `1,75` fois le trait terracotta |
+Une seule silhouette. Les deux diagonales sont réunies avant la couleur : le croisement a la même opacité que le milieu d’un bras.
 
-Le carré des axes vaut 62 % du petit côté, sans dépasser la place qui laisse les 3 pt du cadre de sélection libres. Le X grandit avec la vignette : la liste à 32 pt et une grande cellule de grille utilisent la même règle. Les deux traits sont semi-transparents, pour rester lisibles sur une photo claire et sur une photo sombre, et pour laisser voir l’image.
+| Partie | Couleur | Opacité |
+|---|---|---|
+| Corps | `#5C4034` | `0.50` |
+| Bord intérieur | vers `#2A1C16` | la même `0.50` |
+| Liseré | vers `#E4D0C0` | la même `0.50` |
+
+L’épaisseur est `max(4 pt, 26 % du petit côté)`. Les bras suivent les diagonales du rectangle réel, avec des bouts arrondis, presque jusqu’aux coins. Le rectangle arrondi de la vignette, rayon 10 pt, découpe ce qui dépasse. Le premier essai à `0.13` (dans la plage de départ 10 à 15 %) disparaissait sur une photo claire déjà voilée à `0.50`. Le corps est donc à `0.50`, bronze plus sombre, toujours une seule opacité. Le voile ne s’applique pas à ce X.
+
+Ce n’est pas une gravure calculée sur la photo. C’est le dessin du X, refait quand la vignette change de taille, posé au-dessus de l’image. La liste à 32 pt et une grande cellule utilisent la même règle.
 
 Ce n’est pas une vue. Il ne reçoit ni clic, ni glisser-déposer, ni annonce supplémentaire. La petite croix sous les étoiles reste. Le cadre cuivre est composé au-dessus du X, à pleine opacité. Les badges d’erreur, la coche de groupe et le badge de couple restent au-dessus du X.
 

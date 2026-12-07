@@ -14,7 +14,7 @@ Poser conserver, à revoir, rejeter, et laisser une photo sans décision.
 
 ## 2. Rejet
 
-- La photo rejetée est à l’opacité 0,50 par rapport à sa voisine de luminosité proche. Un grand X terracotta semi-transparent est centré sur la vignette, lisible sur une photo claire et sur une photo sombre, plus grand quand la cellule grandit. La petite croix sous les étoiles reste. Le nom, les étoiles, l’icône et le cadre cuivre ne sont pas assombris. Un clic ou un glisser sur la photo fonctionne encore.
+- La photo rejetée est à l’opacité 0,50 par rapport à sa voisine de luminosité proche. Un grand X bronze incrusté, très transparent, est centré sur la vignette : diagonales épaisses, bouts arrondis, photo encore lisible, plus grand quand la cellule grandit. La petite croix sous les étoiles reste. Le nom, les étoiles, l’icône et le cadre cuivre ne sont pas assombris. Un clic ou un glisser sur la photo fonctionne encore.
 - Une photo sombre rejetée se reconnaît encore. Elle ne ressemble pas à une photo indisponible.
 - Conserver, à revoir et sans décision ne sont pas assombris.
 - Passer la rejetée à conserver, puis à sans décision : le voile et le grand X partent au premier changement, l’icône suit, la même photo reste affichée.

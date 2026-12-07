@@ -12,7 +12,7 @@ description: "Tâches des repères de décision et de sélection"
 
 **Organization**: une phase par histoire. US2, US3 et US5 modifient `PhotoGrid.swift` après US1 : les enchaîner sur ce fichier. Pas de commit tant que la personne n’a pas validé la slice dans la vraie fenêtre. Pas d’installation, pas de push.
 
-**Révision du 2026-12-07** : l’opacité du voile est `0.50`, la petite croix rejetée est `#E09A88` sur `#4A342F`, et un grand X semi-transparent est centré sur la vignette rejetée. Les cases déjà cochées décrivent la première livraison (`0.80`, `#C98478` / `#5A423D`, sans grand X). Le contrat et le modèle font foi.
+**Révision du 2026-12-07** : l’opacité du voile est `0.50`, la petite croix rejetée est `#E09A88` sur `#4A342F`, puis un grand X bronze incrusté (`#5C4034` à `0.50`, une seule silhouette) remplace le double trait terracotta. Les cases déjà cochées décrivent la première livraison (`0.80`, `#C98478` / `#5A423D`, sans grand X). Le contrat et le modèle font foi.
 
 ## Format: `[ID] [P?] [Story] Description`
 
