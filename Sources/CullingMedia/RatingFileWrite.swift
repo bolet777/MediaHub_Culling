@@ -1002,6 +1002,24 @@ private func pourcentageMicrosoft(_ etoiles: Int) -> Int {
     }
 }
 
+/// Remplace le paquet XMP standard d'un JPEG sans regarder la note. Les mots-clés s'en servent.
+enum JPEGStandardPacket {
+    static func replace(_ data: Data, edit: (String?) throws -> String) throws -> Data {
+        guard data.starts(with: Data([0xFF, 0xD8])) else { throw EcritureFailure.unreadable }
+        let segments = try segmentsJPEG(data)
+        if segments.filter(\.estXMP).count > 1 || segments.contains(where: \.xmpEtendu) {
+            throw EcritureFailure.structure
+        }
+        if varianteJPEGNonVerifiee(segments) { throw EcritureFailure.structure }
+        let actuel = segments.first(where: \.estXMP)?.paquet
+        let modifie = try edit(actuel)
+        if modifie == (actuel ?? "") { return data }
+        let charge = Data("http://ns.adobe.com/xap/1.0/\0".utf8).count + Data(modifie.utf8).count + 2
+        if !modifie.isEmpty, charge > Int(UInt16.max) { throw EcritureFailure.preservation }
+        return reconstruire(segments, paquet: modifie)
+    }
+}
+
 private func reconstruire(_ segments: [SegmentJPEG], paquet: String) -> Data {
     var resultat = Data()
     let dejaPresent = segments.contains(where: \.estXMP)

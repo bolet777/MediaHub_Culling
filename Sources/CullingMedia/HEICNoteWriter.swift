@@ -320,6 +320,49 @@ enum HEICNoteWriter {
 
     // MARK: Écriture
 
+    /// Ajoute des mots-clés dans les XMP de l'image principale. Les items auxiliaires ne sont pas ouverts.
+    static func applyKeywords(_ data: Data, additions: [KeywordXMP.Addition]) throws -> Data {
+        let container = try HEICContainer.parse(data)
+        let targets = try primaryXMPs(container)
+        try refuseAmbiguous(container)
+        guard !targets.isEmpty else {
+            throw HEICNoteRefusal(.xmpForm, "pas de XMP d'image principale")
+        }
+        var bytes = container.bytes
+        for xmp in targets {
+            let current = try HEICContainer.parse(Data(bytes))
+            guard scope(of: xmp.id, in: current) == .primary else { continue }
+            guard let range = current.mdatRange(of: xmp.id), let location = current.location(of: xmp.id) else {
+                throw HEICNoteRefusal(.xmpForm, "l'item XMP n'est pas dans mdat")
+            }
+            let item = Array(bytes[range])
+            guard let text = String(bytes: item, encoding: .utf8) else {
+                throw HEICNoteRefusal(.xmpForm, "XMP illisible")
+            }
+            let editedText: String
+            do {
+                editedText = try KeywordXMP.edit(text, additions: additions)
+            } catch {
+                throw HEICNoteRefusal(.xmpForm, "champs de mots-clés non compris")
+            }
+            let edited = Array(editedText.utf8)
+            if edited == item { continue }
+            if edited.count == item.count {
+                bytes.replaceSubrange(range, with: edited)
+                continue
+            }
+            guard edited.count > item.count else { throw HEICNoteRefusal(.xmpForm, "paquet plus court") }
+            for index in range { bytes[index] = 0 }
+            let newOffset = bytes.count
+            guard newOffset + edited.count < 1 << 32 else { throw HEICNoteRefusal(.overflow, "décalage au-delà de 4 Gio") }
+            bytes.append(contentsOf: edited)
+            HEICBytes.put(&bytes, location.offsetAt..<(location.offsetAt + 4), newOffset)
+            HEICBytes.put(&bytes, location.lengthAt..<(location.lengthAt + 4), edited.count)
+            _ = try patchMdatSize(&bytes, current.mdat, grow: edited.count, shift: 0)
+        }
+        return Data(bytes)
+    }
+
     static func apply(_ data: Data, stars: Int?) throws -> Output {
         if let stars, !(1...5).contains(stars) { throw HEICNoteRefusal(.xmpNote, "note hors de 1 à 5") }
         let admitted = try HEICContainer.parse(data)

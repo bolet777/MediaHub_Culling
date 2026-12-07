@@ -199,7 +199,8 @@ extension Catalog {
                 return CollectionSummary(collection: collection, photoCount: nil)
             }
             let count = try Int.fetchOne(
-                db, sql: "SELECT COUNT(*) FROM (\(photoIDsSQL))", arguments: [libraryId, pathKey]
+                db, sql: "SELECT COUNT(*) FROM (\(photoIDsSQL))",
+                arguments: photoIDArguments(libraryId: libraryId, pathKey: pathKey)
             ) ?? 0
             return CollectionSummary(collection: collection, photoCount: count)
         }

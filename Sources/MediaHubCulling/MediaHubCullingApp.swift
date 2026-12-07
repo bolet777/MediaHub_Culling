@@ -147,6 +147,20 @@ enum NotesWriteAlert {
 }
 
 /// Modale des décisions. Distincte de celle des notes : le même signet ne couvre pas les deux accords.
+enum KeywordsWriteAlert {
+    static func confirm(libraryName: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Enregistrer les mots-clés dans les photos ?"
+        alert.informativeText = "Les mots-clés ajoutés dans Culling seront aussi écrits dans les fichiers compatibles de « \(libraryName) », y compris ceux déjà en attente. Aucun fichier n'est créé à côté des photos."
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Activer l'écriture")
+        alert.addButton(withTitle: "Pas maintenant")
+        alert.buttons[0].keyEquivalent = "\r"
+        alert.buttons[1].keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
 enum DecisionsWriteAlert {
     static func prepared(libraryName: String) -> NSAlert {
         let alert = NSAlert()
@@ -538,6 +552,7 @@ final class AppModel: ObservableObject {
     private let chooseWriteFolder: @MainActor () -> URL?
     private let chooseNotesActivation: @MainActor (String) -> Bool
     private let chooseDecisionsActivation: @MainActor (String) -> Bool
+    private let chooseKeywordsActivation: @MainActor (String) -> Bool
     let catalog: Catalog?
     private let access: LibraryAccess?
     private let preferences: UserDefaults
@@ -605,12 +620,14 @@ final class AppModel: ObservableObject {
         chooseWriteFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseWriteFolder() },
         chooseNotesActivation: @escaping @MainActor (String) -> Bool = { NotesWriteAlert.confirm(libraryName: $0) },
         chooseDecisionsActivation: @escaping @MainActor (String) -> Bool = { DecisionsWriteAlert.confirm(libraryName: $0) },
+        chooseKeywordsActivation: @escaping @MainActor (String) -> Bool = { KeywordsWriteAlert.confirm(libraryName: $0) },
         fileWriteBackups: URL? = nil
     ) {
         self.chooseFolder = chooseFolder
         self.chooseWriteFolder = chooseWriteFolder
         self.chooseNotesActivation = chooseNotesActivation
         self.chooseDecisionsActivation = chooseDecisionsActivation
+        self.chooseKeywordsActivation = chooseKeywordsActivation
         self.fileWriteBackups = fileWriteBackups
         makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
         self.preferences = preferences
@@ -905,6 +922,243 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedPhotoID == id else { return }
             self.keywordInfo = info
             self.keywordInfoPhotoID = id
+        }
+    }
+
+    @Published var keywordPickerOpen = false
+    @Published var keywordPickerQuery = ""
+    @Published var keywordNotice: String?
+    private var keywordTargetIDs: [Int64] = []
+    private var keywordTargetLibrary: Int64?
+    private var keywordWritesInFlight: Set<String> = []
+
+    func toggleKeywordPicker() {
+        if keywordPickerOpen {
+            closeKeywordPicker()
+            return
+        }
+        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard !ids.isEmpty, let library = selectedLibraryID else { return }
+        keywordTargetIDs = ids
+        keywordTargetLibrary = library
+        keywordPickerQuery = ""
+        keywordNotice = nil
+        keywordPickerOpen = true
+    }
+
+    func closeKeywordPicker() {
+        keywordPickerOpen = false
+        keywordPickerQuery = ""
+        keywordTargetIDs = []
+        keywordTargetLibrary = nil
+    }
+
+    func keywordPickerChoices() -> [LibraryKeyword] {
+        guard let catalog, let library = keywordTargetLibrary else { return [] }
+        let all = (try? catalog.keywords(inLibrary: library)) ?? []
+        return KeywordListSearch.filter(all, by: keywordPickerQuery)
+    }
+
+    func keywordTargetCoverages() -> [String: KeywordCoverage] {
+        Dictionary(uniqueKeysWithValues: sectionPresences().map { ($0.pathKey, $0.coverage) })
+    }
+
+    func sectionKeywords() -> [PhotoKeyword] {
+        let ids = keywordPickerOpen ? keywordTargetIDs : SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard let catalog, !ids.isEmpty else { return selectedKeywordInfo.keywords }
+        if ids.count < 2 { return selectedKeywordInfo.keywords }
+        var byKey: [String: PhotoKeyword] = [:]
+        for id in ids {
+            for keyword in ((try? catalog.keywordInfo(forPhoto: id)) ?? .pending).keywords {
+                if var existing = byKey[keyword.pathKey] {
+                    existing.writeRelation = SuiviRelation.plusGrave(existing.writeRelation, keyword.writeRelation)
+                    if keyword.addedInCulling { existing.addedInCulling = true }
+                    byKey[keyword.pathKey] = existing
+                } else {
+                    byKey[keyword.pathKey] = keyword
+                }
+            }
+        }
+        return byKey.values.sorted { $0.pathKey < $1.pathKey }
+    }
+
+    func sectionPresences() -> [PresenceMotCle] {
+        let ids = keywordPickerOpen ? keywordTargetIDs : SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        guard let catalog, !ids.isEmpty else { return [] }
+        let infos = ids.map { (try? catalog.keywordInfo(forPhoto: $0)) ?? .pending }
+        let pending = infos.contains { $0.state == .pending || $0.state == .unread }
+        return KeywordSelectionRules.presences(
+            keywordsByPhoto: infos.map(\.keywords), pendingBlocksCommon: pending && ids.count > 1
+        )
+    }
+
+    func addKnownKeyword(pathKey: String, displayPath: String, components: [String], askWrite: Bool = true) {
+        guard let catalog, let library = keywordTargetLibrary else { return }
+        let ids = keywordTargetIDs
+        do {
+            let outcome = try catalog.associateKeyword(
+                pathKey: pathKey, displayPath: displayPath, photoIDs: ids, libraryID: library
+            )
+            keywordNotice = outcome.missing.isEmpty ? nil : "Une photo de la cible n'est plus là. Les autres ont reçu le mot-clé."
+            if askWrite { considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey) }
+        } catch {
+            keywordNotice = "L'association n'a pas été enregistrée."
+        }
+    }
+
+    func createKeyword(from raw: String, askWrite: Bool = true) {
+        guard let catalog, let library = keywordTargetLibrary else { return }
+        do {
+            let outcome = try catalog.createAndAssociateKeyword(rawName: raw, photoIDs: keywordTargetIDs, libraryID: library)
+            let components = outcome.displayPath.components(separatedBy: KeywordNormalization.componentSeparator)
+            keywordNotice = outcome.missing.isEmpty ? nil : "Une photo de la cible n'est plus là. Les autres ont reçu le mot-clé."
+            if askWrite {
+                considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey)
+            }
+        } catch KeywordAssociationError.emptyName {
+            keywordNotice = nil
+        } catch {
+            keywordNotice = "L'association n'a pas été enregistrée."
+        }
+    }
+
+    private func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
+        guard let catalog, let library = libraries.first(where: { $0.id == libraryID }) else { return }
+        switch library.keywordsWriteEnabled {
+        case .some(false):
+            return
+        case .some(true):
+            Task { await self.scheduleKeywordFileWrite(library: library, photoIDs: photoIDs, components: components, pathKey: pathKey) }
+        case nil:
+            var current = libraries.first(where: { $0.id == libraryID }) ?? library
+            if current.writeBookmark == nil || writeGrantInvalid.contains(current.id) {
+                if writeGrantDeclined.contains(current.id) {
+                    keywordNotice = "L'ajout est enregistré dans Culling. L'écriture dans les photos n'est pas autorisée."
+                    return
+                }
+                guard claimWriteBookmark(for: current) else {
+                    keywordNotice = "L'ajout est enregistré dans Culling. L'écriture dans les photos n'est pas autorisée."
+                    return
+                }
+                guard let refreshed = libraries.first(where: { $0.id == libraryID }) else { return }
+                current = refreshed
+            }
+            if chooseKeywordsActivation(current.name) {
+                try? catalog.setKeywordsWriteEnabled(true, forLibrary: libraryID)
+                if let updated = try? catalog.library(id: libraryID) {
+                    libraries = libraries.map { $0.id == libraryID ? updated : $0 }
+                }
+                Task { await self.resumePendingKeywordWrites(libraryID: libraryID) }
+            } else {
+                try? catalog.setKeywordsWriteEnabled(false, forLibrary: libraryID)
+                if let updated = try? catalog.library(id: libraryID) {
+                    libraries = libraries.map { $0.id == libraryID ? updated : $0 }
+                }
+                keywordNotice = "L'ajout reste dans Culling. L'écriture dans les photos n'est pas activée."
+            }
+        }
+    }
+
+    private func scheduleKeywordFileWrite(library: Bibliotheque, photoIDs: [Int64], components: [String], pathKey: String) async {
+        guard let catalog else { return }
+        let addition = KeywordXMP.Addition(components: components)
+        let backup = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-keyword-write-\(UUID().uuidString)", isDirectory: true)
+        var verified = 0
+        var pending = 0
+        var failed = 0
+        for id in photoIDs {
+            let token = "\(id)\u{001F}\(pathKey)"
+            guard keywordWritesInFlight.insert(token).inserted else { continue }
+            defer { keywordWritesInFlight.remove(token) }
+            guard libraries.first(where: { $0.id == library.id })?.keywordsWriteEnabled == true else {
+                pending += 1
+                continue
+            }
+            guard let photo = photos.first(where: { $0.id == id }), photo.state == .present else {
+                try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .failed, failureReason: "accès")
+                failed += 1
+                continue
+            }
+            let root = sessions[library.id]?.url ?? URL(fileURLWithPath: library.lastPath)
+            let url = root.appendingPathComponent(photo.relativePath)
+            let agreed = (try? catalog.keywordFileAgreement(forPhoto: id)) ?? (pathKeys: [], writtenKeys: [])
+            let locals = (try? catalog.keywordAssociations(forPhoto: id)) ?? []
+            let inputs = locals.map {
+                KeywordSyncInput(pathKey: $0.pathKey, relation: SuiviRelation(rawValue: $0.relation) ?? .local)
+            }
+            let current = Set((try? catalog.assignedFileKeywordKeys(forPhoto: id)) ?? [])
+            let plan = KeywordWriteReconcile.plan(
+                locals: inputs, current: current,
+                agreed: Set(agreed.pathKeys), written: Set(agreed.writtenKeys)
+            )
+            if plan.conflicts.contains(pathKey) {
+                try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .conflict, failureReason: nil)
+                failed += 1
+                continue
+            }
+            if plan.leftRemoved.contains(pathKey) {
+                try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .local, failureReason: nil)
+                pending += 1
+                continue
+            }
+            if !plan.write.contains(pathKey) {
+                if plan.alreadyPresent.contains(pathKey) {
+                    try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .verified, failureReason: nil)
+                    verified += 1
+                }
+                continue
+            }
+            let before = (try? catalog.rawKeywordValues(forPhoto: id)) ?? []
+            let outcome = await Task.detached {
+                await FileActivitySerializer.shared.run {
+                    KeywordFileWrite.ecrire(
+                        au: url, additions: [addition], dejaPresents: before, dossier: backup
+                    )
+                }
+            }.value
+            if outcome.verified {
+                try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .verified, failureReason: nil)
+                let keys = Array(current.union([pathKey]))
+                let written = agreed.writtenKeys + [pathKey]
+                try? catalog.setKeywordFileAgreement(photoID: id, pathKeys: keys, writtenKeys: Array(Set(written)))
+                verified += 1
+            } else if outcome.unchanged {
+                try? catalog.setKeywordRelation(
+                    pathKey: pathKey, photoID: id, relation: .failed, failureReason: outcome.reason ?? "format refusé"
+                )
+                failed += 1
+            } else {
+                try? catalog.setKeywordRelation(
+                    pathKey: pathKey, photoID: id, relation: .failed, failureReason: outcome.reason ?? "vérification"
+                )
+                failed += 1
+            }
+        }
+        if verified + pending + failed > 0 {
+            keywordNotice = "\(verified) écrits, \(pending) en attente, \(failed) en échec."
+        }
+    }
+
+    /// Reprend les associations encore locales de cette bibliothèque. L'activation ne se limite pas au dernier ajout.
+    private func resumePendingKeywordWrites(libraryID: Int64) async {
+        guard let catalog, let library = libraries.first(where: { $0.id == libraryID }),
+              library.keywordsWriteEnabled == true else { return }
+        let waiting = (try? catalog.keywordsAwaitingFileWrite(inLibrary: libraryID)) ?? []
+        var groups: [String: (components: [String], ids: [Int64])] = [:]
+        for row in waiting {
+            let components = row.displayPath
+                .components(separatedBy: KeywordNormalization.componentSeparator)
+                .filter { !KeywordNormalization.clean($0).isEmpty }
+            if groups[row.pathKey] == nil {
+                groups[row.pathKey] = (components.isEmpty ? [row.displayPath] : components, [])
+            }
+            groups[row.pathKey]?.ids.append(row.photoID)
+        }
+        for (pathKey, group) in groups.sorted(by: { $0.key < $1.key }) {
+            await scheduleKeywordFileWrite(
+                library: library, photoIDs: group.ids, components: group.components, pathKey: pathKey
+            )
         }
     }
 

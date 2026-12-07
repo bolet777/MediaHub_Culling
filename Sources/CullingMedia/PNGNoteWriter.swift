@@ -31,6 +31,42 @@ enum PNGNoteWriter {
         return encode(rebuilt)
     }
 
+    /// Remplace ou ajoute le texte XMP sans regarder la note. Les blocs d'image restent.
+    static func installKeywordPacket(_ packet: String, in data: Data) throws -> Data {
+        guard data.starts(with: signature) else { throw EcritureFailure.unreadable }
+        let chunks = try parse(data)
+        let carriers = chunks.enumerated().filter { isXMPCarrier($0.element) }
+        if carriers.count > 1 || carriers.contains(where: \.element.compressedXMP) {
+            throw EcritureFailure.structure
+        }
+        var rebuilt = chunks
+        if let index = carriers.first?.offset {
+            rebuilt[index].payload = xmpPayload(packet, kind: rebuilt[index].type)
+        } else {
+            guard let at = rebuilt.firstIndex(where: { $0.type == "IDAT" || $0.type == "IEND" }) else {
+                throw EcritureFailure.unreadable
+            }
+            rebuilt.insert(
+                Chunk(type: "iTXt", payload: xmpPayload(packet, kind: "iTXt"), compressedXMP: false, xmpText: packet),
+                at: at
+            )
+        }
+        return encode(rebuilt)
+    }
+
+    static func editKeywords(_ data: Data, additions: [KeywordXMP.Addition]) throws -> Data {
+        guard data.starts(with: signature) else { throw EcritureFailure.unreadable }
+        let chunks = try parse(data)
+        let carriers = chunks.enumerated().filter { isXMPCarrier($0.element) }
+        if carriers.count > 1 || carriers.contains(where: \.element.compressedXMP) {
+            throw EcritureFailure.structure
+        }
+        let existing = carriers.first?.element.xmpText
+        let packet = try KeywordXMP.edit(existing, additions: additions)
+        if packet == existing { return data }
+        return try installKeywordPacket(packet, in: data)
+    }
+
     /// IDAT identiques, images auxiliaires identiques, métadonnées hors note identiques.
     static func preserved(_ before: Data, _ after: Data) -> (compress: Bool, auxiliary: Bool, foreign: Bool)? {
         guard let left = try? parse(before), let right = try? parse(after) else { return nil }

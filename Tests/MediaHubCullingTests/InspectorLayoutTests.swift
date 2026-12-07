@@ -132,8 +132,8 @@ final class InspectorLayoutTests: XCTestCase {
         try await click(marker("inspector-toggle-collections", in: view), in: scene.window)
         try await settle(view)
         XCTAssertFalse(announced(in: view).contains("Ajouter à une collection…"))
+        XCTAssertEqual(marker("inspector-keyword-add", in: view)?.accessibilityLabel(), "Ajouter un mot-clé")
         let blob = announced(in: view).joined(separator: "\n")
-        XCTAssertFalse(blob.contains("Ajouter un mot-clé"))
         XCTAssertFalse(blob.contains("Associer une personne"))
     }
 

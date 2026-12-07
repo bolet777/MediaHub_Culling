@@ -122,15 +122,24 @@ public struct PhotoKeyword: Sendable, Equatable, Identifiable {
     public var pathKey: String
     public var components: [String]
     public var sources: KeywordSources
+    /// Association choisie dans Culling. Une pastille reste unique.
+    public var addedInCulling: Bool
+    /// État d'écriture de cette association. Absent pour un mot-clé seulement lu.
+    public var writeRelation: SuiviRelation?
 
     public var id: String { pathKey }
     /// « Lieux › Architecture ».
     public var displayText: String { components.joined(separator: " › ") }
 
-    public init(pathKey: String, components: [String], sources: KeywordSources) {
+    public init(
+        pathKey: String, components: [String], sources: KeywordSources,
+        addedInCulling: Bool = false, writeRelation: SuiviRelation? = nil
+    ) {
         self.pathKey = pathKey
         self.components = components
         self.sources = sources
+        self.addedInCulling = addedInCulling
+        self.writeRelation = writeRelation
     }
 }
 

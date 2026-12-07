@@ -38,6 +38,24 @@ enum TIFFNoteWriter {
         return try file.installing(stored)
     }
 
+    /// Remplace le texte XMP sans regarder la note. BigTIFF est refusé.
+    static func installKeywordPacket(_ packet: String, in data: Data) throws -> Data {
+        let file = try TIFFFile(data)
+        if file.big { throw EcritureFailure.structure }
+        if packet == (try file.xmpText()) { return data }
+        let stored = Data(packet.utf8) + Data([0])
+        return try file.installing(stored)
+    }
+
+    static func editKeywords(_ data: Data, additions: [KeywordXMP.Addition]) throws -> Data {
+        let file = try TIFFFile(data)
+        if file.big { throw EcritureFailure.structure }
+        let existing = try file.xmpText()
+        let packet = try KeywordXMP.edit(existing, additions: additions)
+        if packet == existing { return data }
+        return try installKeywordPacket(packet, in: data)
+    }
+
     /// Toutes les balises autres que l'XMP, et les octets qu'elles désignent, sont les mêmes.
     static func preserved(_ before: Data, _ after: Data) -> Bool {
         guard let left = try? TIFFFile(before), let right = try? TIFFFile(after), !left.big, !right.big else { return false }

@@ -8,7 +8,15 @@ struct KeywordPanel: View {
     @ObservedObject var model: AppModel
     @Binding var isOpen: Bool
 
-    private var info: PhotoKeywordInfo { model.selectedKeywordInfo }
+    private var info: PhotoKeywordInfo {
+        if model.selectionCount < 2 { return model.selectedKeywordInfo }
+        return PhotoKeywordInfo(
+            state: model.sectionKeywords().isEmpty ? model.selectedKeywordInfo.state : .withKeywords,
+            keywords: model.sectionKeywords(),
+            notices: model.selectedKeywordInfo.notices,
+            anomalies: model.selectedKeywordInfo.anomalies
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,7 +27,7 @@ struct KeywordPanel: View {
                     closedSummary
                 }
             } trailing: {
-                EmptyView()
+                addButton
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 8) {
@@ -29,9 +37,32 @@ struct KeywordPanel: View {
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             }
+            if model.keywordPickerOpen {
+                KeywordAssociationPicker(model: model)
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var addButton: some View {
+        if model.selectionCount > 0 {
+            Button(action: model.toggleKeywordPicker) {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ajouter un mot-clé")
+            .help("Ajouter un mot-clé aux photos sélectionnées")
+            .frame(width: 28, height: 28)
+            .background(LayoutMarker(name: "inspector-keyword-add", label: "Ajouter un mot-clé"))
+        }
     }
 
     @ViewBuilder
@@ -41,7 +72,10 @@ struct KeywordPanel: View {
         ) {
         case .pills:
             HStack(spacing: 6) {
-                KeywordSummaryLine(keywords: info.keywords) { keyword in
+                KeywordSummaryLine(
+                    keywords: info.keywords,
+                    partialKeys: Set(model.sectionPresences().filter { $0.coverage == .partial }.map(\.pathKey))
+                ) { keyword in
                     model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
                 } onOverflow: {
                     isOpen = true
@@ -124,15 +158,19 @@ struct KeywordPanel: View {
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Theme.card, in: Capsule())
-                .overlay(Capsule().stroke(Theme.separator, lineWidth: 1))
+                .background(partial(keyword) ? Color.clear : Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(partial(keyword) ? Theme.copper : Theme.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityLabel(partial(keyword) ? "\(KeywordFilterText.panelRowLabel(keyword)), ne couvre pas toute la sélection" : KeywordFilterText.panelRowLabel(keyword))
         .accessibilityHint("Filtre la grille sur ce mot-clé")
         .accessibilityAddTraits(.isButton)
+    }
+
+    private func partial(_ keyword: PhotoKeyword) -> Bool {
+        model.sectionPresences().first { $0.pathKey == keyword.pathKey }?.coverage == .partial
     }
 
     private func noticeRow(_ text: String) -> some View {
@@ -208,6 +246,7 @@ struct KeywordPanel: View {
 /// Pastilles fermées : une ligne, puis « +N » pour le reste. Le débordement ne filtre pas.
 private struct KeywordSummaryLine: View {
     let keywords: [PhotoKeyword]
+    var partialKeys: Set<String> = []
     var onSelect: (PhotoKeyword) -> Void
     var onOverflow: () -> Void
 
@@ -250,12 +289,12 @@ private struct KeywordSummaryLine: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .frame(maxWidth: maxWidth, alignment: .leading)
-                .background(Theme.card, in: Capsule())
-                .overlay(Capsule().stroke(Theme.separator, lineWidth: 1))
+                .background(partialKeys.contains(keyword.pathKey) ? Color.clear : Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(partialKeys.contains(keyword.pathKey) ? Theme.copper : Theme.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
-        .accessibilityLabel(KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityLabel(partialKeys.contains(keyword.pathKey) ? "\(KeywordFilterText.panelRowLabel(keyword)), ne couvre pas toute la sélection" : KeywordFilterText.panelRowLabel(keyword))
         .accessibilityHint("Filtre la grille sur ce mot-clé")
         .background(LayoutMarker(name: "inspector-keyword-pill", label: keyword.displayText))
     }

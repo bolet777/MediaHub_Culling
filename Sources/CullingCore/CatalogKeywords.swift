@@ -260,9 +260,9 @@ extension Catalog {
     }
 
     static func fetchKeywordInfo(photoID: Int64, db: Database) throws -> PhotoKeywordInfo {
-        guard let meta = try Row.fetchOne(
+        let meta = try Row.fetchOne(
             db, sql: "SELECT image_status, anomalies, iptc_unread FROM src_meta WHERE asset_id = ?", arguments: [photoID]
-        ) else { return .pending }
+        )
         let sidecars = try Row.fetchAll(
             db, sql: "SELECT * FROM src_sidecar WHERE asset_id = ? ORDER BY rel_path", arguments: [photoID]
         ).compactMap { row -> SidecarRecord? in
@@ -273,7 +273,7 @@ extension Catalog {
                 size: row["size"], mtime: row["mtime"], state: state
             )
         }
-        let keywords = try Row.fetchAll(db, sql: """
+        let fileKeywords = try Row.fetchAll(db, sql: """
             SELECT path_key, display_path, in_image, in_sidecar FROM src_tag
             WHERE asset_id = ? AND assigned = 1
             """, arguments: [photoID]).map { row -> PhotoKeyword in
@@ -286,6 +286,33 @@ extension Catalog {
                 components: path.components(separatedBy: KeywordNormalization.componentSeparator),
                 sources: sources
             )
+        }
+        let local = try Row.fetchAll(db, sql: """
+            SELECT path_key, display_path, relation FROM cull_keyword WHERE asset_id = ?
+            """, arguments: [photoID])
+        var byKey = Dictionary(uniqueKeysWithValues: fileKeywords.map { ($0.pathKey, $0) })
+        for row in local {
+            let key: String = row["path_key"]
+            let path: String = row["display_path"]
+            let relation = SuiviRelation(rawValue: row["relation"])
+            if var existing = byKey[key] {
+                existing.addedInCulling = true
+                existing.writeRelation = relation
+                byKey[key] = existing
+            } else {
+                byKey[key] = PhotoKeyword(
+                    pathKey: key,
+                    components: path.components(separatedBy: KeywordNormalization.componentSeparator),
+                    sources: [],
+                    addedInCulling: true,
+                    writeRelation: relation
+                )
+            }
+        }
+        let keywords = byKey.values.sorted { $0.pathKey < $1.pathKey }
+        guard let meta else {
+            if keywords.isEmpty { return .pending }
+            return PhotoKeywordInfo(state: .pending, keywords: keywords, notices: [], anomalies: 0)
         }
         return PhotoKeywordInfo.resolve(
             imageStatus: ImageMetadataStatus(rawValue: meta["image_status"]) ?? .unreadable,
@@ -323,11 +350,17 @@ extension Catalog {
         var counts: [String: Int] = [:]
         var variants: [String: [[String]: Int]] = [:]
         for row in try Row.fetchAll(db, sql: """
-            SELECT t.path_key AS key, t.display_path AS display, COUNT(*) AS n
-            FROM src_tag t JOIN src_asset a ON a.id = t.asset_id
-            WHERE a.root_id = ?
-            GROUP BY t.path_key, t.display_path
-            """, arguments: [libraryId]) {
+            SELECT key, display, COUNT(*) AS n FROM (
+                SELECT t.path_key AS key, t.display_path AS display, t.asset_id AS asset
+                FROM src_tag t JOIN src_asset a ON a.id = t.asset_id
+                WHERE a.root_id = ?
+                UNION
+                SELECT k.path_key, k.display_path, k.asset_id
+                FROM cull_keyword k JOIN src_asset a ON a.id = k.asset_id
+                WHERE a.root_id = ?
+            )
+            GROUP BY key, display
+            """, arguments: [libraryId, libraryId]) {
             let key: String = row["key"]
             let display: String = row["display"]
             let n: Int = row["n"]
@@ -368,13 +401,26 @@ extension Catalog {
     /// La requête du filtre. Une collection intelligente (slice 004) en tire son
     /// contenu **et** son nombre (`COUNT` de celle-ci) : une seule source de vérité.
     static let photoIDsSQL = """
-        SELECT a.id FROM src_tag t JOIN src_asset a ON a.id = t.asset_id
-        WHERE a.root_id = ? AND t.path_key = ?
+        SELECT a.id FROM src_asset a
+        WHERE a.root_id = ?
+        AND (
+            EXISTS (SELECT 1 FROM src_tag t WHERE t.asset_id = a.id AND t.path_key = ?)
+            OR EXISTS (
+                SELECT 1 FROM cull_keyword k
+                WHERE k.asset_id = a.id
+                AND (k.path_key = ? OR substr(k.path_key, 1, length(?)) = ?)
+            )
+        )
         ORDER BY a.rel_path COLLATE NOCASE, a.rel_path
         """
 
+    static func photoIDArguments(libraryId: Int64, pathKey: String) -> StatementArguments {
+        let prefix = pathKey + KeywordNormalization.componentSeparator
+        return [libraryId, pathKey, pathKey, prefix, prefix]
+    }
+
     static func fetchPhotoIDs(libraryId: Int64, pathKey: String, db: Database) throws -> [Int64] {
-        try Int64.fetchAll(db, sql: photoIDsSQL, arguments: [libraryId, pathKey])
+        try Int64.fetchAll(db, sql: photoIDsSQL, arguments: photoIDArguments(libraryId: libraryId, pathKey: pathKey))
     }
 
     /// Photos qui portent ce chemin ou l'un de ses descendants, publiées seulement

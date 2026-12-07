@@ -28,6 +28,8 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
     public var notesWriteEnabled: Bool?
     /// Choix d'écrire les décisions. Distinct du choix des notes et du signet.
     public var decisionsWriteEnabled: Bool?
+    /// Choix d'écrire les mots-clés. Distinct des notes, des décisions et du signet.
+    public var keywordsWriteEnabled: Bool?
     public var volumeUUID: String?
     /// Dernier chemin résolu, forme NFC. Identité de la bibliothèque.
     public var lastPath: String
@@ -43,6 +45,7 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         writeBookmark: Data? = nil,
         notesWriteEnabled: Bool? = nil,
         decisionsWriteEnabled: Bool? = nil,
+        keywordsWriteEnabled: Bool? = nil,
         volumeUUID: String?,
         lastPath: String,
         state: LibraryState,
@@ -55,6 +58,7 @@ public struct Bibliotheque: Sendable, Equatable, Identifiable {
         self.writeBookmark = writeBookmark
         self.notesWriteEnabled = notesWriteEnabled
         self.decisionsWriteEnabled = decisionsWriteEnabled
+        self.keywordsWriteEnabled = keywordsWriteEnabled
         self.volumeUUID = volumeUUID
         self.lastPath = lastPath
         self.state = state

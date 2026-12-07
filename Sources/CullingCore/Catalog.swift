@@ -188,6 +188,34 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v17-rating-sync") { db in
             try Self.createRatingSyncTable(in: db)
         }
+        // v18 : associations de mots-clés et accord d'écriture. v18 se trie avant v2,
+        // donc v9 reste le dernier identifiant.
+        migrator.registerMigration("v18-cull-keyword") { db in
+            try db.execute(sql: """
+                ALTER TABLE src_root ADD COLUMN keywords_write_enabled INTEGER
+                    CHECK (keywords_write_enabled IS NULL OR keywords_write_enabled IN (0, 1));
+                CREATE TABLE cull_keyword (
+                    asset_id INTEGER NOT NULL REFERENCES src_asset(id) ON DELETE CASCADE,
+                    path_key TEXT NOT NULL CHECK (length(path_key) > 0),
+                    display_path TEXT NOT NULL CHECK (length(display_path) > 0),
+                    added_at REAL NOT NULL,
+                    relation TEXT NOT NULL DEFAULT 'local' CHECK (
+                        relation IN ('local', 'pending', 'verified', 'failed', 'conflict')
+                    ),
+                    failure_reason TEXT,
+                    PRIMARY KEY (asset_id, path_key),
+                    CHECK (
+                        (relation = 'failed' AND failure_reason IS NOT NULL)
+                        OR (relation != 'failed' AND failure_reason IS NULL)
+                    )
+                );
+                CREATE TABLE cull_keyword_file (
+                    asset_id INTEGER PRIMARY KEY REFERENCES src_asset(id) ON DELETE CASCADE,
+                    path_keys TEXT NOT NULL,
+                    written_keys TEXT NOT NULL
+                );
+                """)
+        }
         return migrator
     }
 
@@ -601,6 +629,10 @@ public final class Catalog: @unchecked Sendable {
             }(),
             decisionsWriteEnabled: {
                 let flag: Int64? = row["decisions_write_enabled"]
+                return flag.map { $0 != 0 }
+            }(),
+            keywordsWriteEnabled: {
+                let flag: Int64? = row["keywords_write_enabled"]
                 return flag.map { $0 != 0 }
             }(),
             volumeUUID: row["volume_uuid"],

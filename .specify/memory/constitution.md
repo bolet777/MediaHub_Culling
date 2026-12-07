@@ -1,3 +1,13 @@
+<!--
+Sync Impact Report
+Version: 2.9.0 → 2.10.0 (MINOR : exception ajoutée, sens des exceptions de note et de décision inchangé)
+Principes modifiés : III (exception mots-clés), IV (relecture et conflit), V (signet après activation propre)
+Sections ajoutées : aucune
+Sections retirées : aucune
+Contrainte technique : le signet d'écriture cite trois catégories, notes, décisions et mots-clés, mémorisées à part.
+À retirer avant un commit de cette constitution.
+-->
+
 # Constitution de MediaHubCulling
 
 ## Core Principles
@@ -126,6 +136,27 @@ sidecar. L'écriture ne modifie pas les pixels, le scan compressé, les
 est relue après remplacement ; un écart restaure la copie et n'est pas
 présenté comme une décision écrite dans le fichier.
 
+Exception limitée aux mots-clés, version 2.10.0, slice 036. Elle s'ajoute
+aux phrases ci-dessus. Les exceptions de note et de décision ne changent pas :
+elles ne modifient toujours pas les mots-clés, et activer l'une n'active pas
+les autres. Quand la personne a activé l'écriture des mots-clés pour cette
+bibliothèque, par un choix mémorisé à part de celui des notes et de celui des
+décisions, et qu'un signet d'écriture utilisable existe, l'application peut
+modifier un fichier dont la structure est prise en charge par cette slice, et
+seulement pour y ajouter les champs de mots-clés que cette slice définit.
+L'écriture ajoute. Elle ne retire pas en silence un mot-clé déjà présent.
+Aucun sidecar n'est créé ni modifié. L'écriture ne modifie pas les pixels, le
+contenu compressé, les profils, l'orientation, les étoiles, les décisions, les
+personnes, les métadonnées des images auxiliaires, ni les autres métadonnées
+hors de ces champs. Avant le remplacement, un changement externe est détecté :
+un mot-clé apparu ailleurs est conservé ; un mot-clé retiré ailleurs depuis le
+dernier état commun n'est pas réintroduit en silence. Le succès n'est annoncé
+qu'après une relecture qui confirme les ajouts demandés et la conservation des
+mots-clés préexistants non retirés ailleurs. Un écart remet l'original lorsque
+cette remise est encore sûre. Un refus, un échec ou un conflit laisse
+l'association enregistrée dans Culling. Cette association et l'état du fichier
+restent deux faits.
+
 Aucun sidecar n'est créé ni réécrit. Le catalogue digiKam n'est pas ouvert. Un échec, un accès
 refusé ou une relecture différente n'est pas présenté comme une note écrite
 dans le fichier. La note enregistrée dans Culling et l'état d'écriture du
@@ -162,6 +193,12 @@ visibles : aucune n'est choisie à la place de la personne. Une valeur illisible
 contradictoire ou non prise en charge ne remplace pas la note locale. Cette
 relecture n'écrit pas dans le fichier.
 
+Exception limitée aux mots-clés, version 2.10.0. Une relecture de fichier ne
+remplace pas une association de mot-clé enregistrée dans Culling. Un refus, un
+échec d'écriture ou un conflit la conserve. Un mot-clé vérifié dans le fichier
+puis retiré ailleurs n'est pas réécrit en silence : les deux états restent
+visibles et aucun n'est choisi à la place de la personne.
+
 Les mots-clés, les
 personnes et les résultats d'analyse DOIVENT conserver leur provenance
 lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
@@ -177,7 +214,7 @@ L'accès à MediaHub et aux autres sources externes DOIT être en lecture seule.
 Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
 JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise,
 après un droit d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
-pris en charge, après une activation propre aux décisions, distincte de celle des notes. Un format refusé ne crée aucun fichier à côté de la photo.
+pris en charge, après une activation propre aux décisions, distincte de celle des notes. Le même signet couvre les champs de mots-clés de la slice 036, après une activation propre aux mots-clés, distincte de celle des notes et de celle des décisions. Activer les notes ou les décisions n'autorise pas l'écriture des mots-clés. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd
 DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
@@ -236,7 +273,7 @@ pas :
 - macOS, Swift, ImageIO et SQLite forment le socle (`docs/03-plan.md`, section 10).
 - La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
 - Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
-- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. Au même choix, le droit `com.apple.security.files.user-selected.read-write` permet un second signet, créé sans l'option de lecture seule et conservé à part. Ce signet est une capacité : il n'est utilisé qu'après l'activation explicite de la catégorie concernée, notes ou décisions. Ces deux choix sont mémorisés à part du signet et l'un de l'autre. Une bibliothèque qui n'a que le signet de lecture, ou dont le signet d'écriture ne se résout plus après le renouvellement prévu par macOS, redemande le dossier une fois (`docs/02-architecture.md`, section 4).
+- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. Au même choix, le droit `com.apple.security.files.user-selected.read-write` permet un second signet, créé sans l'option de lecture seule et conservé à part. Ce signet est une capacité : il n'est utilisé qu'après l'activation explicite de la catégorie concernée, notes, décisions ou mots-clés. Ces trois choix sont mémorisés à part du signet et les uns des autres. Une bibliothèque qui n'a que le signet de lecture, ou dont le signet d'écriture ne se résout plus après le renouvellement prévu par macOS, redemande le dossier une fois (`docs/02-architecture.md`, section 4).
 - La référence visuelle validée est `Maquette/maquette2.png` : style Mac sombre, accents cuivre et pêche, interface épurée. Elle fixe l'apparence ; elle n'ajoute aucune fonction. Le périmètre fonctionnel reste celui des slices, et les ajustements structurels restent ceux de `docs/02-architecture.md`, section 5, établis d'abord d'après `Maquette/maquette1.png`, la première maquette, qui n'est plus la référence visuelle.
 
 Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
@@ -307,4 +344,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.9.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-06
+**Version**: 2.10.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-07

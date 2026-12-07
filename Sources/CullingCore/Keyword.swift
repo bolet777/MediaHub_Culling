@@ -77,7 +77,7 @@ public enum KeywordNormalization {
     /// Contrôles retirés (la tabulation et les retours à la ligne deviennent des
     /// espaces), espaces extérieurs retirés, espaces internes réduits à un,
     /// forme NFC. Ne touche ni à la casse ni aux accents.
-    static func clean(_ value: String) -> String {
+    public static func clean(_ value: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in value.unicodeScalars {
             if scalar.properties.generalCategory == .control {

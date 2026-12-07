@@ -40,7 +40,11 @@ enum KeywordFilterText {
 
     /// Libellé d'une ligne du bloc de la photo sélectionnée.
     static func panelRowLabel(_ keyword: PhotoKeyword) -> String {
-        "Mot-clé : \(keyword.displayText), provenance \(keyword.sources.text)"
+        var text = "Mot-clé : \(keyword.displayText)"
+        if !keyword.sources.isEmpty { text += ", provenance \(keyword.sources.text)" }
+        if keyword.addedInCulling { text += ", ajouté dans Culling" }
+        if let relation = keyword.writeRelation { text += ", \(relation.phrase)" }
+        return text
     }
 
     /// Ligne d'état de la liste pendant la lecture ; `nil` hors lecture.
