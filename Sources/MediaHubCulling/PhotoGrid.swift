@@ -1314,14 +1314,6 @@ final class DecisionMarkView: NSImageView {
     }
 }
 
-/// Clic sur une étoile de vignette. Recliquer 1 alors que la cible est déjà à 1 éteint la note.
-enum ThumbnailStarClick {
-    static func value(clicked rank: Int, current: Int?) -> PhotoRating? {
-        if rank == 1, current == 1 { return nil }
-        return PhotoRating(rank)
-    }
-}
-
 /// Cinq étoiles, ou le texte « À vérifier », alignés sur le bord gauche de la photo.
 /// Un clic sur une étoile note. Le reste de la bande laisse passer le clic : la cellule sélectionne.
 final class NoteBandView: NSView {

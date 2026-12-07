@@ -57,15 +57,11 @@ struct DecisionPanel: View {
                     hasDifference: noteDifference != nil
                 ),
                 showRestoreButton: model.canRestoreSelectedFile,
-                showGrantButton: model.needsWriteGrant || model.showsNotesActivation
+                showGrantButton: model.needsWriteGrant || model.showsNotesActivation,
+                noteStatus: model.noteCompactPresentation.status,
+                noteMenuActions: model.noteCompactPresentation.actions,
+                onNoteMenuAction: { model.performNoteMenuAction($0) }
             )
-            if noteDifference == nil, let conflict = model.ratingConflictText {
-                Text(conflict)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("rating-conflict")
-            }
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }

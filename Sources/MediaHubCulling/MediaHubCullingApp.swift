@@ -739,6 +739,75 @@ final class AppModel: ObservableObject {
         return ratings[id] != nil || ratingClears[id] != nil
     }
 
+    var selectedPhotoWritingNow: Bool {
+        guard let id = selectedPhotoID else { return false }
+        return directQueue.active == id
+    }
+
+    var selectedPhotoWriteQueued: Bool {
+        guard let id = selectedPhotoID else { return false }
+        if case .write = directQueue.pending[id] { return true }
+        return false
+    }
+
+    var noteCompactInput: NoteCompactInput {
+        guard selectionCount < 2 else {
+            return NoteCompactInput(
+                hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
+                difference: nil, conflictText: nil, record: nil, detailCaption: "", readAgrees: true,
+                externalSource: .file, extensionEcrivable: false, needsGrant: false, showsActivation: false,
+                notesWriteEnabled: false, writingNow: false, queuedWrite: false, failure: nil,
+                canWrite: false, canRestore: false, showManualWrite: false, showRestore: false, showGrant: false,
+                resolveWriteEnabled: false, releaseEnabled: false, differenceSource: .file
+            )
+        }
+        guard let id = selectedPhotoID else {
+            return NoteCompactInput(
+                hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
+                difference: nil, conflictText: nil, record: nil, detailCaption: "", readAgrees: true,
+                externalSource: .file, extensionEcrivable: false, needsGrant: false, showsActivation: false,
+                notesWriteEnabled: false, writingNow: false, queuedWrite: false, failure: nil,
+                canWrite: false, canRestore: false, showManualWrite: false, showRestore: false, showGrant: false,
+                resolveWriteEnabled: false, releaseEnabled: false, differenceSource: .file
+            )
+        }
+        let photo = selectedPhoto
+        let ext = photo?.fileExtension.lowercased() ?? ""
+        let ecrivable = RatingFileWrite.extensionEcrivable(ext)
+        let external = fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
+        let difference = NotePanelPresentation.difference(
+            displayed: displayedNote(for: id), external: external,
+            conflict: ratingConflictText != nil, read: fileRatings[id]
+        )
+        let record = fileWrites[id]
+        let readAgrees = NotePanelPresentation.readAgrees(record: record, external: external)
+        let hasDiff = difference != nil
+        return NoteCompactInput(
+            hasSelection: true, displayed: displayedNote(for: id), difference: difference,
+            conflictText: ratingConflictText, record: record, detailCaption: selectedFileWriteCaption,
+            readAgrees: readAgrees, externalSource: external.source, extensionEcrivable: ecrivable,
+            needsGrant: needsWriteGrant, showsActivation: showsNotesActivation,
+            notesWriteEnabled: selectedLibrary?.notesWriteEnabled == true,
+            writingNow: selectedPhotoWritingNow, queuedWrite: selectedPhotoWriteQueued,
+            failure: record?.failureReason,
+            canWrite: canWriteSelectedFile,
+            canRestore: canRestoreSelectedFile,
+            showManualWrite: NotePanelPresentation.showsManualWrite(
+                canWrite: canWriteSelectedFile, kind: record?.kind, failure: record?.failureReason,
+                hasDifference: hasDiff
+            ),
+            showRestore: canRestoreSelectedFile,
+            showGrant: needsWriteGrant,
+            resolveWriteEnabled: canWriteSelectedFile && selectedWriteWouldReplaceFile(),
+            releaseEnabled: canReleaseSelectedNote,
+            differenceSource: difference?.source ?? external.source
+        )
+    }
+
+    var noteCompactPresentation: (status: NoteCompactStatusLine?, actions: [NoteMenuAction]) {
+        NoteCompactPresentation.make(noteCompactInput)
+    }
+
     var selectedFileWriteCaption: String {
         guard let id = selectedPhotoID, selectionCount < 2 else { return "" }
         let stars = ratings[id]?.value
@@ -3113,6 +3182,23 @@ final class AppModel: ObservableObject {
             }
         } catch {
             decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
+        }
+    }
+
+    func performNoteMenuAction(_ action: NoteMenuActionID) {
+        switch action {
+        case .writeFile, .retryWrite, .resolveWrite:
+            writeSelectedFileRating()
+        case .cancelWrite:
+            restoreSelectedFileRating()
+        case .grantFolder:
+            grantWriteAccess()
+        case .activateWrite:
+            activateNotesWriting()
+        case .deactivateWrite:
+            performNotesWriteMenu()
+        case .releaseFileNote, .resolveTake:
+            releaseNote()
         }
     }
 

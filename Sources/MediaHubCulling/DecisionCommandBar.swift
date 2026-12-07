@@ -16,6 +16,9 @@ enum DecisionCommandID {
     static let fileGrant = "decision-file-grant"
     static let noteDifference = "note-difference"
     static let resolve = "decision-rating-resolve"
+    static let noteOptionsMenu = "note-options-menu"
+    static let noteInfo = "note-info-button"
+    static let noteStatus = "note-compact-status"
     static let advance = "decision-advance"
 
     static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
@@ -533,6 +536,9 @@ struct DecisionCommandBar: View {
     var showWriteButton = false
     var showRestoreButton = false
     var showGrantButton = false
+    var noteStatus: NoteCompactStatusLine? = nil
+    var noteMenuActions: [NoteMenuAction] = []
+    var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -558,9 +564,10 @@ struct DecisionCommandBar: View {
                 releaseEnabled: releaseEnabled, release: release,
                 compact: compactRating, difference: noteDifference,
                 resolveWriteEnabled: resolveWriteEnabled, resolveWrite: fileWrite,
-                storage: storage, showsStorage: showsFileWrite
+                storage: storage, showsStorage: showsFileWrite && !compactRating,
+                noteStatus: noteStatus, noteMenuActions: noteMenuActions, onNoteMenuAction: onNoteMenuAction
             )
-            if showsFileWrite, showWriteButton || showRestoreButton || showGrantButton {
+            if showsFileWrite, !compactRating, showWriteButton || showRestoreButton || showGrantButton {
                 FileWriteRow(
                     showWrite: showWriteButton, write: fileWrite,
                     showRestore: showRestoreButton, restore: fileRestore,
@@ -593,10 +600,15 @@ private struct DecisionRatingRow: View {
     var resolveWrite: () -> Void
     var storage: NoteStorageLine
     var showsStorage: Bool
+    var noteStatus: NoteCompactStatusLine? = nil
+    var noteMenuActions: [NoteMenuAction] = []
+    var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @State private var noteDetailOpen = false
 
     private var shown: PhotoRating? { mixed ? nil : rating }
+    private var shownStarCount: Int? { mixed ? nil : rating?.value }
     private var absenceIsTheChoice: Bool { enabled && !mixed && clearHighlighted }
     private var spoken: String { mixed ? caption : DecisionRatingCopy.state(shown?.value) }
     private var announced: String { mixed ? caption : DecisionRatingCopy.announced(shown?.value) }
@@ -638,29 +650,101 @@ private struct DecisionRatingRow: View {
     }
 
     private var compactBody: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(DecisionRatingCopy.sectionTitle)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(DecisionRatingCopy.sectionTitle)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 2) {
                     ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
                         starButton(rank)
                     }
                 }
-                Text(DecisionRatingCopy.fraction(shown?.value))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                noteOptionsMenu
             }
-            if let difference {
-                differenceCard(difference)
-            }
-            if showsStorage {
-                storageLine
+            if let noteStatus {
+                compactStatusRow(noteStatus)
             }
         }
+    }
+
+    private var noteOptionsMenu: some View {
+        Menu {
+            ForEach(noteMenuActions) { action in
+                Button {
+                    onNoteMenuAction(action.id)
+                } label: {
+                    if let symbol = action.systemImage {
+                        Label(action.title, systemImage: symbol)
+                    } else {
+                        Text(action.title)
+                    }
+                }
+                .disabled(!action.enabled)
+                .accessibilityIdentifier(action.identifier)
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .frame(width: 32, height: 32)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .background(LayoutMarker(name: DecisionCommandID.noteOptionsMenu, label: NoteCompactPresentation.optionsMenuLabel))
+        .accessibilityLabel(NoteCompactPresentation.optionsMenuLabel)
+        .accessibilityIdentifier(DecisionCommandID.noteOptionsMenu)
+        .help(NoteCompactPresentation.optionsMenuLabel)
+    }
+
+    private func compactStatusRow(_ status: NoteCompactStatusLine) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: status.iconName)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(status.shortLabel)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if status.showsInfoButton {
+                Button {
+                    noteDetailOpen = true
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textTertiary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $noteDetailOpen, arrowEdge: .bottom) {
+                    ScrollView {
+                        Text(status.detailText)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.textPrimary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: 280, alignment: .leading)
+                            .padding(12)
+                    }
+                    .accessibilityLabel(status.detailText)
+                }
+                .accessibilityLabel(NoteCompactPresentation.infoButtonLabel)
+                .accessibilityIdentifier(DecisionCommandID.noteInfo)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(status.shortLabel)
+        .background(LayoutMarker(name: DecisionCommandID.noteStatus, label: status.shortLabel))
+        .accessibilityIdentifier(DecisionCommandID.noteStatus)
     }
 
     private var groupedBody: some View {
@@ -689,7 +773,8 @@ private struct DecisionRatingRow: View {
         let filled = !mixed && (shown?.value ?? 0) >= rank
         let selected = !mixed && shown?.value == rank
         return Button {
-            if let stars = PhotoRating(rank) { rate(stars) }
+            let next = ThumbnailStarClick.value(clicked: rank, current: shownStarCount)
+            rate(next)
         } label: {
             Image(systemName: filled ? "star.fill" : "star")
                 .font(.system(size: starSize, weight: selected && !compact ? .bold : .regular))
@@ -711,7 +796,7 @@ private struct DecisionRatingRow: View {
             enabled: enabled
         ))
         .accessibilityIdentifier(DecisionCommandID.star(rank))
-        .accessibilityLabel(DecisionRatingCopy.starLabel(rank))
+        .accessibilityLabel(NoteCompactPresentation.starAccessibilityLabel(rank: rank, current: shownStarCount))
         .accessibilityValue(selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(DecisionRatingCopy.starLabel(rank))
