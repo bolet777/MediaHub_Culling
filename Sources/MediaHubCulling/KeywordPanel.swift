@@ -9,7 +9,7 @@ struct KeywordPanel: View {
     @Binding var isOpen: Bool
 
     private var info: PhotoKeywordInfo {
-        if model.selectionCount < 2 { return model.selectedKeywordInfo }
+        if model.actionTargetPhotoIDs().count < 2 { return model.selectedKeywordInfo }
         return PhotoKeywordInfo(
             state: model.sectionKeywords().isEmpty ? model.selectedKeywordInfo.state : .withKeywords,
             keywords: model.sectionKeywords(),

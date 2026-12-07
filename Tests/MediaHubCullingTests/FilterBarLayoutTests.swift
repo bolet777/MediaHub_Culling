@@ -209,6 +209,8 @@ final class FilterBarLayoutTests: XCTestCase {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
+        // Depuis la tranche 035, la colonne d'aperçu n'existe que lorsqu'une photo est sélectionnée.
+        try host.select(["2024/03/a.jpg"])
         for size in [NSSize(width: 1020, height: 640), NSSize(width: 1280, height: 800)] {
             let mounted = mount(host, size)
             let view = mounted.view

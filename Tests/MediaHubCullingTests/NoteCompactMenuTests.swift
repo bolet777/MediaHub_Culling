@@ -27,7 +27,8 @@ final class NoteCompactMenuTests: XCTestCase {
       catalogDirectory: support.appendingPathComponent("catalog"),
       cacheDirectory: support.appendingPathComponent("cache"),
       folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
-      chooseFolder: { nil }
+      chooseFolder: { nil },
+      chooseWriteFolder: { nil }
     )
     defer { model.shutDown() }
     await model.start()?.value

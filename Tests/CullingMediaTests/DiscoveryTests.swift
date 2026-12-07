@@ -76,7 +76,8 @@ final class DiscoveryTests: XCTestCase {
 
     func testRejectsRawSidecarsHiddenFilesAndOtherExtensions() async throws {
         try library.addImage("keep.jpg")
-        for name in ["a.cr2", "a.cr3", "a.nef", "a.arw", "a.dng", "a.raf", "a.orf", "a.rw2",
+        try library.addFile("x/a.dng")
+        for name in ["a.cr2", "a.cr3", "a.nef", "a.arw", "a.raf", "a.orf", "a.rw2",
                      "keep.jpg.xmp", "a.xmp", "notes.txt", "movie.mov", "a.jpg.bak", ".DS_Store"] {
             try library.addFile("x/\(name)")
         }
@@ -87,8 +88,10 @@ final class DiscoveryTests: XCTestCase {
         let bibliotheque = try addLibrary()
         let outcome = await discover(bibliotheque)
 
-        XCTAssertEqual(outcome, .completed(found: 1, removed: 0))
-        XCTAssertEqual(try store.catalog.photos(inLibrary: bibliotheque.id).map(\.relativePath), ["keep.jpg"])
+        XCTAssertEqual(outcome, .completed(found: 2, removed: 0))
+        let photos = try store.catalog.photos(inLibrary: bibliotheque.id)
+        XCTAssertEqual(photos.map(\.relativePath), ["keep.jpg", "x/a.dng"])
+        XCTAssertEqual(photos.first { $0.relativePath == "x/a.dng" }?.state, .unreadable)
     }
 
     func testUnreadableFileIsFlaggedAndDiscoveryContinues() async throws {

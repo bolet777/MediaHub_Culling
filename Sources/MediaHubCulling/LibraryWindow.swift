@@ -98,7 +98,7 @@ struct LibraryWindow: View {
                 Button(LibraryText.withdraw, role: .destructive) { model.confirmLibraryWithdrawal() }
                 Button(LibraryText.cancel, role: .cancel) { model.cancelLibraryWithdrawal() }
             } message: {
-                Text(LibraryText.withdrawalMessage)
+                Text(LibraryText.withdrawalMessage + model.concernedFilesClause)
             }
         )
     }
@@ -119,6 +119,9 @@ enum LibraryText {
     /// Fichiers intacts, données de Culling conservées. Ne promet pas qu'un chemin
     /// suffirait à retrouver la bibliothèque : le volume peut contredire le chemin.
     static let withdrawalMessage = "Les fichiers du disque ne seront ni supprimés ni déplacés. La bibliothèque disparaît de la liste. Ses décisions et ses collections restent dans le catalogue."
+
+    /// Dossier vide : le DNG est accepté, les autres RAW ne le sont pas.
+    static let emptyFolderDetail = "Ce dossier ne contient aucune photo JPEG, HEIC, PNG, TIFF, GIF, WebP ou DNG. Les autres fichiers RAW ne sont pas pris en charge."
 
     static let volumeRefusal = "Ce dossier n'a pas été ajouté. Une bibliothèque retirée a déjà ce chemin, mais le volume n'est pas le même : elle reste masquée. Rien n'a été modifié."
 
@@ -423,9 +426,7 @@ private struct LibraryContent: View {
             .foregroundStyle(Theme.textSecondary)
         } else {
             // Filtres actifs : « 42 photos sur 3 336 ».
-            Text(model.filters.isEmpty
-                 ? Format.photoCount(model.photos.count)
-                 : FilterBarText.count(shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
+            Text(model.headerCountText)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
@@ -526,7 +527,7 @@ private struct LibraryContent: View {
                 } else {
                     MessageView(
                         symbol: "photo.on.rectangle", title: "Aucune photo prise en charge",
-                        detail: "Ce dossier ne contient aucune photo JPEG, HEIC, PNG, TIFF, GIF ou WebP. Les fichiers RAW ne sont pas pris en charge dans cette version."
+                        detail: LibraryText.emptyFolderDetail
                     )
                 }
             } else {
@@ -657,6 +658,7 @@ struct PhotoArea: View {
                 onPhotoDragBegan: { model.beginPhotoDrag($0) },
                 onPhotoDragFinished: { model.finishPhotoDrag() },
                 undoManager: model.undoManager,
+                coupleIdentities: model.coupleIdentities,
                 onVisiblePhotos: { model.noteVisiblePhotos($0) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

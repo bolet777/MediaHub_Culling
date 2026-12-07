@@ -104,9 +104,7 @@ struct GroupResultBanner: View {
 struct GroupActionPanel: View {
     @ObservedObject var model: AppModel
 
-    private var targetIDs: [Int64] {
-        SelectionRules.target(model.selection, displayed: model.displayedPhotos.map(\.id))
-    }
+    private var targetIDs: [Int64] { model.actionTargetPhotoIDs() }
 
     private var summary: GroupDecisionSummary {
         GroupDecisionSummary.make(ids: targetIDs, decisions: model.decisions)
@@ -118,7 +116,9 @@ struct GroupActionPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(GroupActionText.panelTitle(count: model.selectionCount))
+            Text(targetIDs.count == model.selectionCount
+                 ? GroupActionText.panelTitle(count: model.selectionCount)
+                 : "\(targetIDs.count) fichiers · \(model.selectionCount) \(model.selectionCount > 1 ? "prises de vue" : "prise de vue")")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityIdentifier("group-panel-title")

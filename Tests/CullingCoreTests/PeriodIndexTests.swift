@@ -229,7 +229,7 @@ final class PeriodIndexTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
-        XCTAssertEqual(identifiers.count, 18, "v1 à v9, v10 à v18 ; la période n'ajoute rien : \(identifiers)")
+        XCTAssertEqual(identifiers.count, 19, "v1 à v9, v10 à v19 ; la période n'ajoute rien : \(identifiers)")
         XCTAssertEqual(identifiers.last, "v9-src-root-hidden", "l'ordre lexicographique garde v9 en dernier")
         XCTAssertTrue(identifiers.contains("v10-cull-rating"))
         XCTAssertTrue(identifiers.contains("v11-file-rating"))
@@ -240,11 +240,13 @@ final class PeriodIndexTests: XCTestCase {
         XCTAssertTrue(identifiers.contains("v16-decisions-write-choice"))
         XCTAssertTrue(identifiers.contains("v17-rating-sync"))
         XCTAssertTrue(identifiers.contains("v18-cull-keyword"))
-        XCTAssertEqual(identifiers[14], "v6-src-person", "v15 à v18 se trient avant v2, donc v6 est à l'index 14")
+        XCTAssertTrue(identifiers.contains("v19-dng-couple"))
+        XCTAssertEqual(identifiers[14], "v5-cull-member", "v19 se trie avant v2")
+        XCTAssertEqual(identifiers[15], "v6-src-person", "v15 à v19 se trient avant v2, donc v6 est à l'index 15")
         XCTAssertEqual(identifiers.first?.hasPrefix("v1"), true)
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
                        "aucune table de période : elle est dérivée du chemin, jamais stockée")
     }
 }

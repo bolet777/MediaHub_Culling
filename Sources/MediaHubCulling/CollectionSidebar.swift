@@ -283,8 +283,8 @@ struct CollectionDialogs: ViewModifier {
                 Button(CollectionText.delete, role: .destructive) { model.confirmCollectionDeletion() }
                 Button(CollectionText.cancelButton, role: .cancel) { model.cancelCollectionDeletion() }
             } message: {
-                Text(model.isDeletionPendingForManualCollection
-                     ? ManualCollectionText.deletionMessage : CollectionText.deletionMessage)
+                Text((model.isDeletionPendingForManualCollection
+                     ? ManualCollectionText.deletionMessage : CollectionText.deletionMessage) + model.concernedFilesClause)
             }
             // Deux confirmations sur la même vue : la seconde est attachée à un support distinct,
             // sinon SwiftUI n'en présenterait qu'une.
@@ -300,7 +300,7 @@ struct CollectionDialogs: ViewModifier {
                     Button(ManualCollectionText.forget, role: .destructive) { model.confirmForgetMissingMembers() }
                     Button(CollectionText.cancelButton, role: .cancel) { model.cancelForgetMissingMembers() }
                 } message: {
-                    Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0))
+                    Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0) + model.concernedFilesClause)
                 }
             )
             // Slice 026 : « Quels critères souhaitez-vous enregistrer ? ». Un support de plus : jamais en même temps que la

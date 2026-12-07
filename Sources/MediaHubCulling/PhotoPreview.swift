@@ -59,21 +59,26 @@ private struct PreviewBody: View {
         return model.libraries.first { $0.id == id } ?? anchoredLibrary
     }
 
+    /// Fichier consulté. L'identité de l'entrée reste `photo`.
+    private var shown: Photo {
+        model.consultedFile(forEntry: photo.id) ?? photo
+    }
+
     private var effectiveState: PhotoState {
-        PreviewController.effectiveState(of: photo, in: library)
+        PreviewController.effectiveState(of: shown, in: library)
     }
 
     /// Seule l'image de la photo affichée compte, jamais celle d'une sélection précédente.
     private var phase: PreviewController.Phase {
-        controller.photoID == photo.id ? controller.phase : .loading
+        controller.photoID == shown.id ? controller.phase : .loading
     }
 
     var body: some View {
         // Défilement de repli : sur une fenêtre basse, le bloc de décision et
         // les détails restent atteignables au lieu d'être rognés.
         ScrollView(.vertical, showsIndicators: false) { content }
-            .task(id: "\(photo.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(photo.byteSize)-\(photo.modifiedAt.timeIntervalSince1970)") {
-                model.preview.show(photo: photo, library: library, root: model.selectedRoot)
+            .task(id: "\(shown.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(shown.byteSize)-\(shown.modifiedAt.timeIntervalSince1970)") {
+                model.preview.show(photo: shown, library: library, root: model.selectedRoot)
             }
     }
 
@@ -86,7 +91,7 @@ private struct PreviewBody: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(photo.fileName)
+                Text(shown.fileName)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
@@ -97,6 +102,9 @@ private struct PreviewBody: View {
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let context = model.pairContext(for: photo.id) {
+                    CoupleCaptureSection(model: model, photo: photo, pair: context.pair, entry: context.entry)
+                }
                 if model.selectionCount >= 2 {
                     Text(GroupActionText.primaryTitle(fileName: photo.fileName))
                         .font(.system(size: 11.5))
@@ -121,7 +129,7 @@ private struct PreviewBody: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
             }
 
-            if model.selectionCount >= 2 {
+            if model.actionTargetPhotoIDs().count >= 2 {
                 GroupActionPanel(model: model)
             } else {
                 DecisionPanel(model: model)
@@ -133,7 +141,7 @@ private struct PreviewBody: View {
                     sectionOpen: $fold.technicalOpen, detailsOpen: $fold.calculationDetailsOpen
                 )
                 KeywordPanel(model: model, isOpen: $fold.keywordsOpen)
-                if model.selectionCount < 2 {
+                if model.actionTargetPhotoIDs().count < 2 {
                     CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen)
                 }
                 PersonPanel(model: model, isOpen: $fold.peopleOpen)
@@ -153,10 +161,10 @@ private struct PreviewBody: View {
 
     /// Une seule ligne à la place du bloc Format / Taille / Modifiée.
     private var fileSummary: String {
-        let date = photo.modifiedAt.formatted(
+        let date = shown.modifiedAt.formatted(
             .dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))
         )
-        return "\(photo.fileExtension.uppercased()) · \(Format.bytes(photo.byteSize)) · \(date)"
+        return "\(shown.fileExtension.uppercased()) · \(Format.bytes(shown.byteSize)) · \(date)"
     }
 
     @ViewBuilder
@@ -429,5 +437,87 @@ struct TechnicalReadingControls: View {
             .background(LayoutMarker(name: "technical-reading-action", label: action.title))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Bandeau d'un couple : les deux fichiers, le fichier consulté, et les commandes.
+private struct CoupleCaptureSection: View {
+    @ObservedObject var model: AppModel
+    let photo: Photo
+    let pair: StoredCapturePair
+    let entry: BrowseEntry?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let missing {
+                Text(missing)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .accessibilityIdentifier("couple-missing")
+            }
+            Text(memberLine)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("couple-members")
+            Text(consultedLabel)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityIdentifier("couple-consulted")
+            if entry?.kind == .couple {
+                HStack(spacing: 8) {
+                    Button(CapturePairText.viewJPEG) { model.consultJPEG() }
+                        .accessibilityLabel(CapturePairText.viewJPEG)
+                    Button(CapturePairText.viewDNG) { model.consultDNG() }
+                        .accessibilityLabel(CapturePairText.viewDNG)
+                    Button(CapturePairText.separate) { model.showSeparately() }
+                        .accessibilityLabel(CapturePairText.separate)
+                }
+                .buttonStyle(QuietButtonStyle())
+            } else if pair.separated, pair.bothLinked {
+                Button(CapturePairText.regroup) { model.regroup() }
+                    .buttonStyle(QuietButtonStyle())
+                    .accessibilityLabel(CapturePairText.regroup)
+            }
+            if let report = model.memberWriteReport, entry?.kind == .couple {
+                Text(report)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("couple-write-report")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("couple-capture")
+    }
+
+    private var consultedLabel: String {
+        guard entry?.kind == .couple else {
+            return photo.fileExtension.lowercased() == "dng" ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
+        }
+        let file = model.consultedFile(forEntry: photo.id)
+        return file?.fileExtension.lowercased() == "dng" ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
+    }
+
+    private var missing: String? {
+        if pair.jpegAssetID == nil { return CapturePairText.missingJPEG }
+        if pair.dngAssetID == nil { return CapturePairText.missingDNG }
+        return nil
+    }
+
+    private var memberLine: String {
+        "\(named(pair.jpegAssetID, fallback: "JPEG")) · \(named(pair.dngAssetID, fallback: "DNG"))"
+    }
+
+    private func named(_ id: Int64?, fallback: String) -> String {
+        guard let id, let file = model.photos.first(where: { $0.id == id }) else { return fallback }
+        return "\(file.fileName) · \(file.fileExtension.uppercased()) · \(availability(file.state))"
+    }
+
+    private func availability(_ state: PhotoState) -> String {
+        switch state {
+        case .present: return "présent"
+        case .unreadable: return "illisible"
+        case .unavailable: return "indisponible"
+        }
     }
 }

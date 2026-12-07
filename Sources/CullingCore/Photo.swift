@@ -74,9 +74,10 @@ public struct DiscoveredPhoto: Sendable, Equatable {
 
 public enum SupportedFormats {
     /// Extensions acceptées, en minuscules (`research.md`, section 4).
-    /// Les RAW, les sidecars et les fichiers cachés n'en font pas partie.
+    /// Le DNG est accepté. Les autres RAW, les sidecars et les fichiers cachés
+    /// n'en font pas partie. Accepter l'extension n'ouvre pas l'écriture du DNG.
     public static let extensions: Set<String> = [
-        "jpg", "jpeg", "heic", "heif", "png", "tif", "tiff", "gif", "webp",
+        "jpg", "jpeg", "heic", "heif", "png", "tif", "tiff", "gif", "webp", "dng",
     ]
 
     public static func isSupported(extension ext: String) -> Bool {

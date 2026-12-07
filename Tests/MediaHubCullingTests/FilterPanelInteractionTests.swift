@@ -98,6 +98,9 @@ final class FilterPanelInteractionTests: XCTestCase {
         XCTAssertTrue(host.model.filters.isEmpty, "rien n'est appliqué")
 
         // Le voile de la barre latérale et celui de l'aperçu abandonnent aussi.
+        // La colonne d'aperçu n'est présente que si une photo est sélectionnée.
+        try host.select(["2024/03/a.jpg"])
+        try await settle(view)
         for name in ["filter-panel-veil-sidebar", "filter-panel-veil-preview"] {
             host.model.openFilterPanel()
             host.model.toggleDraftDecision(.keep)

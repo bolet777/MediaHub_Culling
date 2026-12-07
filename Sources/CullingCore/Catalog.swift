@@ -190,6 +190,12 @@ public final class Catalog: @unchecked Sendable {
         }
         // v18 : associations de mots-clés et accord d'écriture. v18 se trie avant v2,
         // donc v9 reste le dernier identifiant.
+        // v19 : `dng` dans `src_asset` et la relation de couple. v19 se trie avant v2,
+        // donc v9 reste le dernier identifiant. Les clés sont différées : SQLite
+        // les revérifie avant d'enregistrer la recréation de `src_asset`.
+        migrator.registerMigration("v19-dng-couple", foreignKeyChecks: .deferred) { db in
+            try Self.migrateCapturePairs(db)
+        }
         migrator.registerMigration("v18-cull-keyword") { db in
             try db.execute(sql: """
                 ALTER TABLE src_root ADD COLUMN keywords_write_enabled INTEGER

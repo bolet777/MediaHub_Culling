@@ -33,6 +33,24 @@ enum FilterBarText {
         "\(Format.photoCount(shown)) sur \(number(total))"
     }
 
+    /// Sans couple : le compteur déjà livré. Avec au moins un couple : prises de vue et fichiers.
+    static func headerCount(
+        entries: Int, filesInResult: Int, libraryFiles: Int, couplePresent: Bool, filtersEmpty: Bool
+    ) -> String {
+        guard couplePresent else {
+            return filtersEmpty ? Format.photoCount(libraryFiles) : count(shown: entries, total: libraryFiles)
+        }
+        let body = captureCount(entries: entries, files: filesInResult)
+        guard libraryFiles != filesInResult else { return body }
+        return "\(body) sur \(number(libraryFiles))"
+    }
+
+    static func captureCount(entries: Int, files: Int) -> String {
+        let prises = entries > 1 ? "prises de vue" : "prise de vue"
+        let fichiers = files > 1 ? "fichiers" : "fichier"
+        return "\(number(entries)) \(prises) · \(number(files)) \(fichiers)"
+    }
+
     /// Texte d'une chip : le critère, sans fioriture.
     static func chipTitle(_ chip: AppModel.FilterChip, filters: FilterCriteria) -> String {
         switch chip {
@@ -123,8 +141,9 @@ extension View {
 }
 
 /// Rangée qui passe à la ligne quand la largeur manque : à 1 020 pt de fenêtre, la colonne centrale n'a
-/// guère plus de 430 pt et les contrôles ne tiennent pas toujours sur une seule rangée. Sans proposition de largeur,
-/// chaque élément prend sa rangée : la taille minimale de la fenêtre ne dépend jamais du nombre de contrôles.
+/// guère plus de 430 pt et les contrôles ne tiennent pas toujours sur une seule rangée.
+/// Sans proposition de largeur, la taille minimale reste celle du plus grand élément : elle ne grandit
+/// ni en largeur ni en hauteur avec le nombre de contrôles. À la largeur réelle, les éléments passent à la ligne.
 /// Un élément marqué `flowGrows()` prend le reste de sa rangée.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
@@ -181,7 +200,22 @@ struct FlowLayout: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(subviews, maxWidth: proposal.width ?? 0).size
+        if let width = proposal.width, width > 0, width.isFinite {
+            return arrange(subviews, maxWidth: width).size
+        }
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if subview[FlowGrows.self] {
+                let lineHeight = size.height
+                size.width = 170
+                size.height = lineHeight
+            }
+            width = max(width, size.width)
+            height = max(height, size.height)
+        }
+        return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

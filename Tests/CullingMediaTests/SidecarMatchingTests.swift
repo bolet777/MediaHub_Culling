@@ -85,4 +85,34 @@ final class SidecarMatchingTests: XCTestCase {
         XCTAssertEqual(roles(result, a1), ["p/a.xmp:basename:retained"], "un homonyme d'un autre dossier ne rend pas le rattachement ambigu")
         XCTAssertNil(result[a2.id])
     }
+
+    func testBasenameSidecarStaysOnTheJPEGOfADNGCoupleAndIsNotASourceOfTheDNG() {
+        let jpeg = photo("p/nom.jpg")
+        let dng = photo("p/nom.dng")
+        let result = SidecarMatcher.attach(photos: [jpeg, dng], sidecars: [sidecar("p/nom.xmp")])
+        XCTAssertEqual(roles(result, jpeg), ["p/nom.xmp:basename:retained"])
+        XCTAssertNil(result[dng.id], "nom.xmp n'est pas une source du DNG")
+    }
+
+    func testThreePhotosOfTheSameNameStayAmbiguous() {
+        let jpeg = photo("p/nom.jpg")
+        let dng = photo("p/nom.dng")
+        let png = photo("p/nom.png")
+        let result = SidecarMatcher.attach(photos: [jpeg, dng, png], sidecars: [sidecar("p/nom.xmp")])
+        XCTAssertEqual(roles(result, jpeg), ["p/nom.xmp:basename:ambiguous"])
+        XCTAssertEqual(roles(result, dng), ["p/nom.xmp:basename:ambiguous"])
+        XCTAssertEqual(roles(result, png), ["p/nom.xmp:basename:ambiguous"])
+    }
+
+    func testFullNameSidecarIsUnchangedWhenACoupleSharesTheBasename() {
+        let jpeg = photo("p/nom.jpg")
+        let dng = photo("p/nom.dng")
+        let result = SidecarMatcher.attach(
+            photos: [jpeg, dng],
+            sidecars: [sidecar("p/nom.jpg.xmp"), sidecar("p/nom.dng.xmp"), sidecar("p/nom.xmp")]
+        )
+        XCTAssertTrue(roles(result, jpeg).contains("p/nom.jpg.xmp:full:retained"))
+        XCTAssertTrue(roles(result, dng).contains("p/nom.dng.xmp:full:retained"))
+        XCTAssertFalse(roles(result, dng).contains { $0.hasPrefix("p/nom.xmp:") })
+    }
 }

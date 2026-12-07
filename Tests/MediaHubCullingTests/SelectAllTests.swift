@@ -268,7 +268,9 @@ final class SelectAllTests: XCTestCase {
 
     private func focusSearchField(in view: NSView, window: NSWindow) async throws {
         view.layoutSubtreeIfNeeded()
-        if let field = find(NSTextField.self, in: view).first(where: { $0.stringValue.contains("a.jpg") }) {
+        if let field = find(NSTextField.self, in: view).first(where: {
+            $0.isEditable && $0.stringValue.contains("a.jpg")
+        }) {
             XCTAssertTrue(window.makeFirstResponder(field))
         } else if let marker = markers("filter-search-field", in: view).first {
             let area = marker.convert(marker.bounds, to: nil)

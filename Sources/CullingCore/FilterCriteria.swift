@@ -39,6 +39,7 @@ public enum FileFormat: String, CaseIterable, Sendable, Hashable {
     case tiff
     case gif
     case webp
+    case dng
 
     public init?(extension ext: String) {
         switch ext.lowercased() {
@@ -48,6 +49,7 @@ public enum FileFormat: String, CaseIterable, Sendable, Hashable {
         case "tif", "tiff": self = .tiff
         case "gif": self = .gif
         case "webp": self = .webp
+        case "dng": self = .dng
         default: return nil
         }
     }
@@ -60,6 +62,7 @@ public enum FileFormat: String, CaseIterable, Sendable, Hashable {
         case .tiff: return "TIFF"
         case .gif: return "GIF"
         case .webp: return "WebP"
+        case .dng: return "DNG"
         }
     }
 }

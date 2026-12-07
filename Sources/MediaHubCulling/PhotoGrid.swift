@@ -45,6 +45,8 @@ struct PhotoGrid: NSViewRepresentable {
     var onPhotoDragBegan: (PhotoDrag.Payload) -> Void = { _ in }
     var onPhotoDragFinished: () -> Void = {}
     var undoManager: UndoManager? = nil
+    /// Entrées groupées : le badge « DNG + JPG » suit l'identité JPEG, pas une vignette du DNG.
+    var coupleIdentities: Set<Int64> = []
     /// Photos actuellement à l'écran, pour lire d'abord leur décision de fichier.
     var onVisiblePhotos: ([Int64]) -> Void = { _ in }
 
@@ -75,7 +77,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
-            decisions: decisions, noteKeys: noteKeys, displayMode: displayMode, revealToken: revealToken
+            decisions: decisions, noteKeys: noteKeys, displayMode: displayMode, revealToken: revealToken,
+            coupleIdentities: coupleIdentities
         )
     }
 }
@@ -517,6 +520,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private(set) var decisions: [Int64: PhotoDecision] = [:]
     /// Clés de note déjà calculées. Absente : « Sans note », comme la clé 0.
     private(set) var noteKeys: [Int64: Int] = [:]
+    private(set) var coupleIdentities: Set<Int64> = []
     private var displayMode: LibraryDisplayMode = .thumbnails
     private var lastRevealToken = 0
 
@@ -607,7 +611,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         decisions newDecisions: [Int64: PhotoDecision] = [:],
         noteKeys newNoteKeys: [Int64: Int] = [:],
         displayMode newMode: LibraryDisplayMode = .thumbnails,
-        revealToken: Int = 0
+        revealToken: Int = 0,
+        coupleIdentities newCouples: Set<Int64> = []
     ) {
         isApplying = true
         defer { isApplying = false }
@@ -622,6 +627,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let previousNotes = noteKeys
         decisions = newDecisions
         noteKeys = newNoteKeys
+        coupleIdentities = newCouples
 
         if libraryID != newLibraryID || modeChanged {
             libraryID = newLibraryID
@@ -932,6 +938,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             decision: decisions[photo.id], noteKey: noteKeys[photo.id] ?? 0,
             role: selectionRole(for: photo.id), grouped: appliedState.count >= 2
         )
+        cell.setCoupleBadge(coupleIdentities.contains(photo.id))
         cell.onStarClick = { [weak self] rank in
             self?.applyStarClick(photoID: photo.id, rank: rank)
         }
@@ -999,6 +1006,7 @@ protocol GridPhotoCell: NSCollectionViewItem {
     func setSelectionRole(_ role: SelectionRole, grouped: Bool)
     func updateDecision(_ decision: PhotoDecision?)
     func updateNote(_ key: Int)
+    func setCoupleBadge(_ visible: Bool)
     func startLoading()
     func cancelLoading()
 }
@@ -1017,6 +1025,7 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
     private var loadTask: Task<Void, Never>?
     private var role: SelectionRole = .none
     private var grouped = false
+    private var coupleBadge = false
 
     override func loadView() {
         view = NoteCellView(tile: tile, caption: caption, band: band, mark: mark)
@@ -1101,6 +1110,12 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         announce()
     }
 
+    func setCoupleBadge(_ visible: Bool) {
+        coupleBadge = visible
+        tile.setCoupleBadge(visible: visible)
+        announce()
+    }
+
     private func applyChrome() {
         tile.applyChrome(
             selected: isSelected, role: role, grouped: grouped, fileName: photo?.fileName ?? ""
@@ -1181,12 +1196,13 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
     private func announce() {
         guard let photo else { return }
         let note = band.shown.accessibilityLabel
-        let parts = [
-            photo.fileName,
+        var parts = [photo.fileName]
+        if coupleBadge { parts.append(CapturePairText.badge) }
+        parts.append(contentsOf: [
             note,
             DecisionMarkStyle.decisionText(mark.decision),
             DecisionMarkStyle.selectionText(isSelected: isSelected, role: role, grouped: grouped),
-        ]
+        ])
         view.setAccessibilityElement(true)
         view.setAccessibilityLabel(parts.joined(separator: ", "))
         caption.setAccessibilityElement(false)
@@ -1462,6 +1478,7 @@ final class TileView: NSView {
     private let imageLayer = CALayer()
     private let badge = NSImageView()
     private let checkBadge = NSImageView()
+    private let coupleBadgeLabel = NSTextField(labelWithString: "")
     private var state: PhotoState = .present
     private var selected = false
     var hasImage: Bool { imageLayer.contents != nil }
@@ -1496,12 +1513,24 @@ final class TileView: NSView {
         checkBadge.translatesAutoresizingMaskIntoConstraints = false
         checkBadge.isHidden = true
         addSubview(checkBadge)
+        coupleBadgeLabel.stringValue = CapturePairText.badge
+        coupleBadgeLabel.font = .systemFont(ofSize: 9, weight: .semibold)
+        coupleBadgeLabel.textColor = Theme.nsPeach
+        coupleBadgeLabel.isHidden = true
+        coupleBadgeLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(coupleBadgeLabel)
         NSLayoutConstraint.activate([
             checkBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             checkBadge.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
             checkBadge.widthAnchor.constraint(equalToConstant: 16),
             checkBadge.heightAnchor.constraint(equalToConstant: 16),
+            coupleBadgeLabel.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            coupleBadgeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
         ])
+    }
+
+    func setCoupleBadge(visible: Bool) {
+        coupleBadgeLabel.isHidden = !visible
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
@@ -1548,6 +1577,7 @@ final class TileView: NSView {
 
     func resetPresentationChrome() {
         setPhotoVeil(opacity: 1)
+        coupleBadgeLabel.isHidden = true
         applyChrome(selected: false, role: .none, grouped: false, fileName: "")
     }
 
@@ -1614,6 +1644,7 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
     private var shownNoteKey = 0
     private var selectionRole: SelectionRole = .none
     private var selectionGrouped = false
+    private var coupleBadge = false
 
     var thumbnailRequest: ThumbnailRequest? { request }
     var fileNameText: String { caption.stringValue }
@@ -1682,6 +1713,12 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
         announce()
     }
 
+    func setCoupleBadge(_ visible: Bool) {
+        coupleBadge = visible
+        tile.setCoupleBadge(visible: visible)
+        announce()
+    }
+
     func updateNote(_ key: Int) {
         shownNoteKey = key
         band.show(NoteBand(key: key))
@@ -1745,14 +1782,15 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
     private func announce() {
         guard let photo else { return }
         let note = NoteBand(key: shownNoteKey).accessibilityLabel
-        let parts = [
-            photo.fileName,
+        var parts = [photo.fileName]
+        if coupleBadge { parts.append(CapturePairText.badge) }
+        parts.append(contentsOf: [
             note,
             DecisionMarkStyle.decisionText(shownDecision),
             DecisionMarkStyle.selectionText(
                 isSelected: isSelected, role: selectionRole, grouped: selectionGrouped
             ),
-        ]
+        ])
         view.setAccessibilityElement(true)
         view.setAccessibilityLabel(parts.joined(separator: ", "))
         caption.setAccessibilityElement(false)

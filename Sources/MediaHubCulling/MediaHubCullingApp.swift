@@ -262,6 +262,18 @@ final class AppModel: ObservableObject {
     /// Les photos de la grille : `photos` sans filtre, sinon celles qui portent le
     /// mot-clé (ou un descendant), dans l'ordre de la grille.
     @Published private(set) var displayedPhotos: [Photo] = []
+    /// Entrées publiées, dans l'ordre de la grille. L'identité d'un couple est celle du JPEG.
+    @Published private(set) var browseEntries: [BrowseEntry] = []
+    /// Fichier consulté pour une entrée, pour cette session seulement. Absent : le JPEG.
+    @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
+    /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
+    @Published private(set) var memberWriteReport: String?
+    /// Ajouté aux confirmations existantes quand elles visent les deux fichiers d'un couple.
+    @Published private(set) var concernedFilesClause: String = ""
+    private var capturePairs: [StoredCapturePair] = []
+    private var resultFileCount = 0
+    private var coupleWriteJPEG: Int64?
+    private var coupleWriteDNG: Int64?
     @Published private(set) var photosLoaded = false
     /// Filtre actif de la bibliothèque affichée (`nil` : bibliothèque entière).
     @Published private(set) var keywordFilter: KeywordFilter?
@@ -751,7 +763,7 @@ final class AppModel: ObservableObject {
     }
 
     var noteCompactInput: NoteCompactInput {
-        guard selectionCount < 2 else {
+        guard actionTargetPhotoIDs().count < 2 else {
             return NoteCompactInput(
                 hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
                 difference: nil, conflictText: nil, record: nil, detailCaption: "", readAgrees: true,
@@ -1006,7 +1018,7 @@ final class AppModel: ObservableObject {
             closeKeywordPicker()
             return
         }
-        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = actionTargetPhotoIDs()
         guard !ids.isEmpty, let library = selectedLibraryID else { return }
         keywordTargetIDs = ids
         keywordTargetLibrary = library
@@ -1033,7 +1045,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionKeywords() -> [PhotoKeyword] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return selectedKeywordInfo.keywords }
         if ids.count < 2 { return selectedKeywordInfo.keywords }
         var byKey: [String: PhotoKeyword] = [:]
@@ -1052,7 +1064,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionPresences() -> [PresenceMotCle] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return [] }
         let infos = ids.map { (try? catalog.keywordInfo(forPhoto: $0)) ?? .pending }
         let pending = infos.contains { $0.state == .pending || $0.state == .unread }
@@ -1362,6 +1374,7 @@ final class AppModel: ObservableObject {
         photos = []
         periodIndex = .empty
         displayedPhotos = []
+        clearBrowseSession()
         photosLoaded = false
         decisions = [:]
         ratings = [:]
@@ -1454,6 +1467,7 @@ final class AppModel: ObservableObject {
         fileWriteSubscription = catalog.observeFileWrites(inLibrary: libraryID) { [weak self] writes in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.fileWrites = writes
+            self.publishMemberWriteReport()
         }
         technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -1771,6 +1785,7 @@ final class AppModel: ObservableObject {
 
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
+    /// Un couple n'est une entrée que si ses deux membres sont dans ce résultat.
     private func recomputeDisplayedPhotos() {
         let scoped: [Photo]
         switch currentScope {
@@ -1791,15 +1806,224 @@ final class AppModel: ObservableObject {
         }
         // Slice 024 : les filtres de la barre s'appliquent **dans** la vue, par ET.
         let filtered = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
-        // Le croissant est l'ordre déjà tenu par `photos`. Le décroissant en est l'inverse exact.
-        displayedPhotos = sortDirection == .descending ? Array(filtered.reversed()) : filtered
+        resultFileCount = filtered.count
+        reloadCapturePairs()
+        let ordered = sortDirection == .descending ? Array(filtered.reversed()) : filtered
+        let previousEntries = browseEntries
+        let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: capturePairs)
+        browseEntries = entries
+        let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        displayedPhotos = entries.compactMap { byID[$0.identity] }
         let ids = displayedPhotos.map(\.id)
-        let next = pendingViewChange
-            ? SelectionRules.afterViewChange(selection, displayed: ids)
-            : SelectionRules.afterRefresh(selection, displayed: ids)
+        let next = publishedSelection(previous: previousEntries, entries: entries, displayed: ids)
         pendingViewChange = false
         applySelection(next)
         syncComparisonAfterGridChange()
+    }
+
+    private func publishedSelection(
+        previous: [BrowseEntry], entries: [BrowseEntry], displayed: [Int64]
+    ) -> SelectionState {
+        if pendingViewChange {
+            let primary = selection.primary
+            let narrowed = SelectionSnapshot(order: primary.map { [$0] } ?? [], anchor: selection.anchor)
+            let mapped = SelectionTransition.remap(narrowed, from: previous, to: entries)
+            return SelectionRules.afterViewChange(
+                SelectionState(order: mapped.order, anchor: mapped.anchor), displayed: displayed
+            )
+        }
+        let mapped = SelectionTransition.remap(
+            SelectionSnapshot(order: selection.order, anchor: selection.anchor),
+            from: previous, to: entries
+        )
+        return SelectionState(order: mapped.order, anchor: mapped.anchor)
+    }
+
+    private func reloadCapturePairs() {
+        guard let catalog, let libraryID = selectedLibraryID else {
+            capturePairs = []
+            return
+        }
+        capturePairs = (try? catalog.capturePairs(inLibrary: libraryID)) ?? []
+    }
+
+    private func clearBrowseSession() {
+        browseEntries = []
+        consultedByEntry = [:]
+        capturePairs = []
+        resultFileCount = 0
+        memberWriteReport = nil
+        coupleWriteJPEG = nil
+        coupleWriteDNG = nil
+        concernedFilesClause = ""
+    }
+
+    /// Fichiers visés par le geste, figés par l'appelant qui copie le tableau.
+    /// Une entrée groupée apporte ses deux membres. Un fichier hors résultat n'y est pas.
+    func actionTargetPhotoIDs() -> [Int64] {
+        BrowsePublication.expand(
+            SelectionRules.target(selection, displayed: displayedPhotos.map(\.id)),
+            entries: browseEntries
+        )
+    }
+
+    var coupleIdentities: Set<Int64> {
+        Set(browseEntries.filter { $0.kind == .couple }.map(\.identity))
+    }
+
+    var headerCountText: String {
+        FilterBarText.headerCount(
+            entries: displayedPhotos.count,
+            filesInResult: resultFileCount,
+            libraryFiles: photos.count,
+            couplePresent: browseEntries.contains { $0.kind == .couple },
+            filtersEmpty: filters.isEmpty
+        )
+    }
+
+    func consultedFile(forEntry identity: Int64) -> Photo? {
+        guard let entry = browseEntries.first(where: { $0.identity == identity }) else {
+            return photos.first { $0.id == identity }
+        }
+        let fileID = BrowseConsultation.fileID(entry: entry, choice: consultedByEntry)
+        return photos.first { $0.id == fileID }
+    }
+
+    private func entryIdentity(forFile id: Int64) -> Int64 {
+        browseEntries.first { $0.identity == id || $0.memberIDs.contains(id) }?.identity ?? id
+    }
+
+    func pairContext(for identity: Int64) -> (pair: StoredCapturePair, entry: BrowseEntry?)? {
+        let entry = browseEntries.first { $0.identity == identity }
+        let pair = capturePairs.first { pair in
+            if let jpeg = pair.jpegAssetID, jpeg == identity || entry?.memberIDs.contains(jpeg) == true { return true }
+            if let dng = pair.dngAssetID, dng == identity || entry?.memberIDs.contains(dng) == true { return true }
+            return false
+        }
+        guard let pair else { return nil }
+        return (pair, entry)
+    }
+
+    func consultJPEG() { consult(dng: false) }
+    func consultDNG() { consult(dng: true) }
+
+    private func consult(dng: Bool) {
+        guard let entry = browseEntries.first(where: { $0.identity == selectedPhotoID }),
+              entry.kind == .couple, entry.memberIDs.count == 2 else { return }
+        let fileID = dng ? entry.memberIDs[1] : entry.memberIDs[0]
+        var next = consultedByEntry
+        next[entry.identity] = fileID
+        consultedByEntry = next
+        if let photo = photos.first(where: { $0.id == fileID }) {
+            preview.show(photo: photo, library: selectedLibrary, root: selectedRoot)
+        }
+        if isViewerOpen { syncViewer() }
+        if isComparing, let photo = photos.first(where: { $0.id == fileID }) {
+            replaceComparisonMember(of: entry, with: photo)
+        }
+    }
+
+    func showSeparately() {
+        guard let pair = pairForSelection(), let catalog else { return }
+        _ = try? catalog.setCapturePairSeparated(
+            true, libraryID: pair.libraryID, folderKey: pair.folderKey, stemKey: pair.stemKey
+        )
+        recomputeDisplayedPhotos()
+        refreshOpenSurfaces()
+    }
+
+    func regroup() {
+        guard let pair = pairForSelection(), pair.bothLinked, let catalog else { return }
+        _ = try? catalog.setCapturePairSeparated(
+            false, libraryID: pair.libraryID, folderKey: pair.folderKey, stemKey: pair.stemKey
+        )
+        recomputeDisplayedPhotos()
+        refreshOpenSurfaces()
+    }
+
+    private func pairForSelection() -> StoredCapturePair? {
+        guard let id = selectedPhotoID else { return nil }
+        return capturePairs.first { pair in
+            pair.jpegAssetID == id || pair.dngAssetID == id
+                || browseEntries.first { $0.identity == id }?.memberIDs.contains { member in
+                    member == pair.jpegAssetID || member == pair.dngAssetID
+                } == true
+        }
+    }
+
+    private func refreshOpenSurfaces() {
+        if isViewerOpen { syncViewer() }
+        if isComparing { syncComparisonConsultation() }
+    }
+
+    private func replaceComparisonMember(of entry: BrowseEntry, with photo: Photo) {
+        let active = comparison.active
+        for pane in ViewerPane.allCases {
+            guard let current = comparison.photoID(of: pane), entry.memberIDs.contains(current) else { continue }
+            guard comparison.activate(pane) else { continue }
+            comparison.replaceActive(with: photo, library: selectedLibrary, root: selectedRoot)
+        }
+        _ = comparison.activate(active)
+    }
+
+    private func syncComparisonConsultation() {
+        guard isComparing else { return }
+        let active = comparison.active
+        for pane in ViewerPane.allCases {
+            guard let fileID = comparison.photoID(of: pane) else { continue }
+            let identity = entryIdentity(forFile: fileID)
+            guard let photo = consultedFile(forEntry: identity), photo.id != fileID else { continue }
+            guard comparison.activate(pane) else { continue }
+            comparison.replaceActive(with: photo, library: selectedLibrary, root: selectedRoot)
+        }
+        _ = comparison.activate(active)
+    }
+
+    private func armCoupleWriteReport(_ ids: [Int64]) {
+        let couple = browseEntries.first { entry in
+            entry.kind == .couple && entry.memberIDs.allSatisfy { ids.contains($0) }
+        }
+        guard let couple, couple.memberIDs.count == 2 else {
+            coupleWriteJPEG = nil
+            coupleWriteDNG = nil
+            memberWriteReport = nil
+            return
+        }
+        coupleWriteJPEG = couple.memberIDs[0]
+        coupleWriteDNG = couple.memberIDs[1]
+        publishMemberWriteReport()
+    }
+
+    private func coupleFileNames(in ids: [Int64]) -> [String] {
+        let set = Set(ids)
+        var names: [String] = []
+        for pair in capturePairs where pair.bothLinked {
+            guard let jpeg = pair.jpegAssetID, let dng = pair.dngAssetID,
+                  set.contains(jpeg), set.contains(dng) else { continue }
+            if let name = photos.first(where: { $0.id == jpeg })?.fileName { names.append(name) }
+            if let name = photos.first(where: { $0.id == dng })?.fileName { names.append(name) }
+        }
+        return names
+    }
+
+    func refreshConcernedFilesClause(photoIDs: [Int64]) {
+        concernedFilesClause = CapturePairText.filesConcerned(coupleFileNames(in: photoIDs))
+    }
+
+    private func publishMemberWriteReport() {
+        guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
+        let jpegState: CoupleMemberFileState
+        if fileWrites[jpeg]?.kind == .verified {
+            jpegState = .written
+        } else if let record = fileWrites[jpeg], record.kind == .failed {
+            jpegState = .refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
+        } else {
+            jpegState = .localOnly
+        }
+        let report = CoupleWriteReport.outcome(
+            jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
+        )
+        memberWriteReport = report.text
     }
 
     private func matches(_ criteria: FilterCriteria, _ photo: Photo, keywordIDs: Set<Int64>) -> Bool {
@@ -2625,12 +2849,21 @@ final class AppModel: ObservableObject {
     /// Demande le retrait : une confirmation s'affiche, la liste ne change pas avant.
     func requestLibraryWithdrawal(id: Int64) {
         guard fatalError == nil, let library = libraries.first(where: { $0.id == id }) else { return }
+        let pairs = (try? catalog?.capturePairs(inLibrary: id)) ?? []
+        let linked = pairs.flatMap { pair -> [Int64] in
+            guard pair.bothLinked else { return [] }
+            return [pair.jpegAssetID, pair.dngAssetID].compactMap { $0 }
+        }
+        concernedFilesClause = CapturePairText.filesConcerned(linked.compactMap { photoID in
+            photos.first { $0.id == photoID }?.fileName
+        })
         pendingLibraryWithdrawal = library
     }
 
     func cancelLibraryWithdrawal() {
         guard pendingLibraryWithdrawal != nil else { return }
         pendingLibraryWithdrawal = nil
+        concernedFilesClause = ""
         requestGridFocus()
     }
 
@@ -2758,6 +2991,7 @@ final class AppModel: ObservableObject {
         photos = []
         periodIndex = .empty
         displayedPhotos = []
+        clearBrowseSession()
         photosLoaded = false
         decisions = [:]
         ratings = [:]
@@ -2775,12 +3009,15 @@ final class AppModel: ObservableObject {
     /// Demande la suppression : une confirmation s'affiche, rien n'est supprimé avant.
     func requestCollectionDeletion(id: Int64) {
         guard let collection = knownCollection(id: id) else { return }
+        let memberIDs = (try? catalog?.photoIDs(inCollection: id)) ?? []
+        refreshConcernedFilesClause(photoIDs: memberIDs)
         pendingCollectionDeletion = collection
     }
 
     func cancelCollectionDeletion() {
         guard pendingCollectionDeletion != nil else { return }
         pendingCollectionDeletion = nil
+        concernedFilesClause = ""
         requestGridFocus()
     }
 
@@ -2897,6 +3134,10 @@ final class AppModel: ObservableObject {
     /// Ajoute la photo sélectionnée **au moment de l'appel** à la collection : une photo, aucun doublon,
     /// ni fichier ni décision touchés. La sélection et la vue ne changent pas ; le clavier reste à la grille.
     func addSelectedPhoto(toCollection collectionID: Int64) {
+        if actionTargetPhotoIDs().count >= 2 {
+            addSelection(toCollection: collectionID)
+            return
+        }
         guard let catalog, let photoID = selectedPhotoID else { return }
         defer { requestGridFocus() }
         do {
@@ -2917,13 +3158,17 @@ final class AppModel: ObservableObject {
     /// après décision ne s'applique pas. Depuis une autre vue, la sélection ne change pas.
     func removeSelectedPhoto(fromCollection collectionID: Int64) {
         guard let catalog, let photoID = selectedPhotoID else { return }
+        let ids = actionTargetPhotoIDs()
+        let targets = ids.count >= 2 ? ids : [photoID]
         defer { requestGridFocus() }
         let inActiveView = memberPhotoIDs != nil && activeCollectionID == collectionID
         // La voisine se calcule AVANT l'écriture, sur la grille telle que la personne la voit.
         let neighbor = inActiveView ? neighborID(of: photoID) : nil
-        let result: MemberRemoveResult
+        var removed = false
         do {
-            result = try catalog.removePhoto(photoID, fromCollection: collectionID)
+            for id in targets {
+                if try catalog.removePhoto(id, fromCollection: collectionID) == .removed { removed = true }
+            }
         } catch let error as CollectionError {
             refreshCollectionsNow()
             keywordError = "La photo n'a pas pu être retirée de la collection : \(CollectionText.message(for: error)) Rien n'a été modifié."
@@ -2932,7 +3177,11 @@ final class AppModel: ObservableObject {
             keywordError = "La photo n'a pas pu être retirée de la collection : \(error.localizedDescription) Rien n'a été modifié."
             return
         }
-        if inActiveView, result == .removed { selectedPhotoID = neighbor }
+        if inActiveView, removed { selectedPhotoID = neighbor }
+        if targets.count >= 2, removed {
+            let names = targets.compactMap { id in photos.first { $0.id == id }?.fileName }
+            notice = CapturePairText.removedFromCollection(names)
+        }
         refreshCollectionsNow()
         refreshMembershipNow()
         if inActiveView { refreshMemberScopeNow() }
@@ -2958,12 +3207,17 @@ final class AppModel: ObservableObject {
     /// appartenances sont ce qu'un rattachement doit restituer. Aucune confirmation ne s'ouvre alors.
     func requestForgetMissingMembers() {
         guard let manual = activeManualCollection, manual.forgettableCount > 0 else { return }
+        let paths = ((try? catalog?.missingMembers(inCollection: manual.id)) ?? [])
+            .filter { !$0.awaitsRelocation }
+            .map(\.relativePath)
+        concernedFilesClause = CapturePairText.filesConcerned(CapturePairing.coupleBasenames(paths))
         pendingMissingForgetID = manual.id
     }
 
     func cancelForgetMissingMembers() {
         guard pendingMissingForgetID != nil else { return }
         pendingMissingForgetID = nil
+        concernedFilesClause = ""
         requestGridFocus()
     }
 
@@ -3108,7 +3362,7 @@ final class AppModel: ObservableObject {
     /// réussie : la photo porte bien la décision demandée, on avance.
     func decide(_ action: DecisionAction) {
         // Une comparaison ou une vue agrandie n'agit jamais sur une ancienne sélection multiple.
-        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             decideGroup(action)
             return
         }
@@ -3147,7 +3401,7 @@ final class AppModel: ObservableObject {
     /// Aucune avance. La sélection ne change pas. Une note d'une seule photo
     /// n'enregistre pas d'annulation ; elle retire celle d'un groupe encore proposée.
     func rate(_ stars: PhotoRating?) {
-        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             rateGroup(stars)
             return
         }
@@ -3753,7 +4007,7 @@ final class AppModel: ObservableObject {
 
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
     func releaseNote() {
-        if !isComparing, !isViewerOpen, selectionCount >= 2 {
+        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             releaseGroup()
             return
         }
@@ -3821,8 +4075,9 @@ final class AppModel: ObservableObject {
 
     private func releaseGroup() {
         guard let catalog else { return }
-        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
+        armCoupleWriteReport(ids)
         beforeGroupWrite?()
         defer { requestGridFocus() }
         do {
@@ -3849,8 +4104,9 @@ final class AppModel: ObservableObject {
     /// Note la cible copiée au déclenchement. Aucune avance.
     func rateGroup(_ stars: PhotoRating?) {
         guard let catalog else { return }
-        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
+        armCoupleWriteReport(ids)
         beforeGroupWrite?()
         defer { requestGridFocus() }
         do {
@@ -3945,7 +4201,8 @@ final class AppModel: ObservableObject {
     /// Aligne le contrôleur de la vue agrandie sur la sélection (idempotent : sans changement, rien ne se passe).
     func syncViewer() {
         guard isViewerOpen else { return }
-        viewer.show(photo: selectedPhoto, library: selectedLibrary, root: selectedRoot)
+        let shown = selectedPhotoID.flatMap { consultedFile(forEntry: $0) } ?? selectedPhoto
+        viewer.show(photo: shown, library: selectedLibrary, root: selectedRoot)
     }
 
     // MARK: - Comparaison de deux photos (slice 010)
@@ -3978,8 +4235,8 @@ final class AppModel: ObservableObject {
     /// être **différentes** et dans la grille affichée. La vue agrandie, si elle était ouverte, est fermée.
     private func openComparison(left: Int64, right: Int64) {
         guard left != right,
-              let leftPhoto = displayedPhotos.first(where: { $0.id == left }),
-              let rightPhoto = displayedPhotos.first(where: { $0.id == right })
+              let leftPhoto = consultedFile(forEntry: left) ?? displayedPhotos.first(where: { $0.id == left }),
+              let rightPhoto = consultedFile(forEntry: right) ?? displayedPhotos.first(where: { $0.id == right })
         else {
             compareMark = nil
             return
@@ -4011,7 +4268,8 @@ final class AppModel: ObservableObject {
     /// dont la photo n'est plus dans la liste.
     func activateComparisonPane(_ pane: ViewerPane) {
         guard isComparing, comparison.activate(pane), let id = comparison.photoID(of: pane) else { return }
-        if selectedPhotoID != id { selectedPhotoID = id }
+        let entryID = entryIdentity(forFile: id)
+        if selectedPhotoID != entryID { selectedPhotoID = entryID }
         requestGridFocus()
     }
 
@@ -4025,12 +4283,14 @@ final class AppModel: ObservableObject {
     /// **sautant** la photo de l'autre volet ; s'arrête aux extrémités. S'il n'y a aucune autre photo, **rien ne se
     /// passe** : jamais la photo de l'autre volet en double. L'autre volet n'est pas touché.
     func stepComparison(_ delta: Int) {
-        guard isComparing, let activeID = comparison.activePhotoID,
-              let otherID = comparison.photoID(of: comparison.active.other),
-              let targetID = ComparePairRules.neighbour(
-                of: activeID, other: otherID, in: displayedPhotos.map(\.id), step: delta
-              ),
-              let photo = displayedPhotos.first(where: { $0.id == targetID })
+        guard isComparing, let activeFile = comparison.activePhotoID,
+              let otherFile = comparison.photoID(of: comparison.active.other)
+        else { return }
+        let activeID = entryIdentity(forFile: activeFile)
+        let otherID = entryIdentity(forFile: otherFile)
+        guard let targetID = ComparePairRules.neighbour(
+            of: activeID, other: otherID, in: displayedPhotos.map(\.id), step: delta
+        ), let photo = consultedFile(forEntry: targetID) ?? displayedPhotos.first(where: { $0.id == targetID })
         else { return }
         comparison.replaceActive(with: photo, library: selectedLibrary, root: selectedRoot)
         if selectedPhotoID != targetID { selectedPhotoID = targetID }
@@ -4038,8 +4298,9 @@ final class AppModel: ObservableObject {
 
     /// Position (à partir de 1) de la photo d'un volet dans la grille affichée, et nombre de photos affichées.
     func comparisonPosition(of pane: ViewerPane) -> (position: Int, count: Int)? {
-        guard let id = comparison.photoID(of: pane),
-              let index = displayedPhotos.firstIndex(where: { $0.id == id }) else { return nil }
+        guard let id = comparison.photoID(of: pane) else { return nil }
+        let entryID = entryIdentity(forFile: id)
+        guard let index = displayedPhotos.firstIndex(where: { $0.id == entryID }) else { return nil }
         return (index + 1, displayedPhotos.count)
     }
 
@@ -4062,7 +4323,9 @@ final class AppModel: ObservableObject {
 
     /// La sélection a changé **sans passer par la comparaison** : règle pure de `ComparePairRules`.
     private func applyExternalSelectionToComparison() {
-        guard let left = comparison.photoID(of: .left), let right = comparison.photoID(of: .right) else { return }
+        guard let leftFile = comparison.photoID(of: .left), let rightFile = comparison.photoID(of: .right) else { return }
+        let left = entryIdentity(forFile: leftFile)
+        let right = entryIdentity(forFile: rightFile)
         switch ComparePairRules.afterExternalSelection(
             newID: selectedPhotoID, left: left, right: right, active: comparison.active
         ) {
@@ -4073,7 +4336,7 @@ final class AppModel: ObservableObject {
         case let .activate(pane):
             comparison.activate(pane)
         case let .replace(_, id):
-            guard let photo = displayedPhotos.first(where: { $0.id == id }) else { return }
+            guard let photo = consultedFile(forEntry: id) ?? displayedPhotos.first(where: { $0.id == id }) else { return }
             comparison.replaceActive(with: photo, library: selectedLibrary, root: selectedRoot)
         }
     }
@@ -4081,7 +4344,10 @@ final class AppModel: ObservableObject {
     /// La grille affichée a été recalculée : la marque qui n'y est plus est effacée ; le volet inactif dont la photo
     /// n'y est plus le dit. La photo **active** retirée vide la sélection et ferme la comparaison (règle existante).
     private func syncComparisonAfterGridChange() {
-        let ids = Set(displayedPhotos.map(\.id))
+        var ids = Set(displayedPhotos.map(\.id))
+        for entry in browseEntries where ids.contains(entry.identity) {
+            ids.formUnion(entry.memberIDs)
+        }
         if let mark = compareMark, !ids.contains(mark) { compareMark = nil }
         comparison.updateRemoved(displayedIDs: ids)
     }
@@ -4248,6 +4514,7 @@ final class AppModel: ObservableObject {
         case .completed:
             relocationNotice = RelocationNotice(relocation)
             refreshRelocationProposals()
+            recomputeDisplayedPhotos()
         case .cancelled:
             break
         }
@@ -4279,8 +4546,9 @@ final class AppModel: ObservableObject {
     /// Décision sur la cible copiée au déclenchement. Aucune avance. La sélection ne bouge pas.
     func decideGroup(_ action: DecisionAction) {
         guard let catalog else { return }
-        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
+        armCoupleWriteReport(ids)
         beforeGroupWrite?()
         defer { requestGridFocus() }
         do {
@@ -4328,8 +4596,10 @@ final class AppModel: ObservableObject {
     /// Fige les photos transportées. N'écrit rien.
     func beginPhotoDrag(_ payload: PhotoDrag.Payload) {
         guard !payload.photoIDs.isEmpty else { return }
-        draggedPhotos = payload
-        photoDragCount = payload.photoIDs.count
+        let ids = BrowsePublication.expand(payload.photoIDs, entries: browseEntries)
+        let frozen = PhotoDrag.Payload(libraryID: payload.libraryID, photoIDs: ids)
+        draggedPhotos = frozen
+        photoDragCount = frozen.photoIDs.count
         photoDropCue = nil
     }
 
@@ -4398,7 +4668,7 @@ final class AppModel: ObservableObject {
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
-                ),
+                ) + CapturePairText.filesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
             )
             return true
@@ -4434,7 +4704,7 @@ final class AppModel: ObservableObject {
     /// Ajoute la cible copiée à une collection manuelle. Ni la sélection ni la vue ne changent.
     func addSelection(toCollection collectionID: Int64) {
         guard let catalog else { return }
-        let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
+        let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         let name = manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
         beforeGroupWrite?()
@@ -4446,7 +4716,7 @@ final class AppModel: ObservableObject {
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
-                ),
+                ) + CapturePairText.filesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
             )
         } catch let error as CollectionError {

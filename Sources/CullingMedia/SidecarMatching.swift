@@ -54,6 +54,11 @@ public enum SidecarMatcher {
                     let sharing = photosByBase[base] ?? []
                     if sharing.count == 1 {
                         candidates.append((observation(basename, .basename, .retained), .basename))
+                    } else if Self.coupleRetainsBasename(sharing), CapturePairing.isJPEG(photo.fileExtension) {
+                        // `nom.xmp` reste au JPEG du couple. Il n'est pas une source du DNG.
+                        candidates.append((observation(basename, .basename, .retained), .basename))
+                    } else if Self.coupleRetainsBasename(sharing) {
+                        // Le DNG du couple ne reçoit pas `nom.xmp`.
                     } else {
                         ambiguous.append(observation(basename, .basename, .ambiguous))
                     }
@@ -85,6 +90,14 @@ public enum SidecarMatcher {
         SidecarObservation(
             relativePath: file.relativePath, naming: naming, size: file.size, mtime: file.mtime, role: role
         )
+    }
+
+    /// Exactement un JPEG et un DNG, rien d'autre de ce nom.
+    private static func coupleRetainsBasename(_ sharing: [Photo]) -> Bool {
+        guard sharing.count == 2 else { return false }
+        let jpeg = sharing.filter { CapturePairing.isJPEG($0.fileExtension) }
+        let dng = sharing.filter { CapturePairing.isDNG($0.fileExtension) }
+        return jpeg.count == 1 && dng.count == 1
     }
 
     private static func lowered(_ name: String) -> String {

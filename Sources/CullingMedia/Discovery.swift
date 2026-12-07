@@ -19,7 +19,7 @@ public struct DiscoveryReport: Sendable {
 }
 
 /// Un fichier `.xmp` vu pendant le parcours (nom, taille, date). Ce n'est pas
-/// une photo : `SupportedFormats` et `src_asset` ne le connaissent pas.
+/// une photo : `SupportedFormats` ne le connaît pas. Le DNG, lui, est une photo.
 public struct SidecarFile: Sendable, Equatable {
     /// Chemin relatif au dossier de la bibliothèque, forme NFC.
     public var relativePath: String
@@ -257,6 +257,9 @@ public struct LibraryDiscovery: Sendable {
                 libraryID: library.id, seen: seen, identityChanges: identityChanges
             )
             relocation = result.summary
+            // Seulement après une découverte complète : pas d'annulation, d'erreur,
+            // de volume contradictoire ni de dossier suspect (ces issues sont déjà sorties).
+            try CapturePairRefresh.refresh(catalog: catalog, libraryID: library.id, root: root)
             return .completed(found: found, removed: result.removed)
         } catch {
             return .failed(String(describing: error))

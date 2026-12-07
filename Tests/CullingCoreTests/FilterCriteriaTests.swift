@@ -67,7 +67,11 @@ final class FilterCriteriaTests: XCTestCase {
         XCTAssertEqual(ids(FilterCriteria(formats: [.jpeg]), in: ctx), [1, 2], "jpg et jpeg sont un seul format")
         XCTAssertEqual(ids(FilterCriteria(formats: [.heic, .png]), in: ctx), [3, 4], "OU entre formats")
         XCTAssertEqual(FileFormat(extension: "TIF"), .tiff)
+        XCTAssertEqual(FileFormat(extension: "dng"), .dng)
+        XCTAssertEqual(FileFormat(extension: "DNG"), .dng)
+        XCTAssertEqual(FileFormat.dng.title, "DNG")
         XCTAssertNil(FileFormat(extension: "xyz"))
+        XCTAssertNil(FileFormat(extension: "cr2"))
     }
 
     func testTheNoteIsOnlyComputedWhenTheStarsAreFiltered() {
