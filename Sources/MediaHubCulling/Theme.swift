@@ -29,26 +29,18 @@ enum Theme {
     /// Teinte du symbole et du liseré de la pastille. La couleur aide, elle ne
     /// porte pas l'information : chaque décision a aussi son propre symbole
     /// (coche, horloge, croix).
-    /// Fond du disque de décision dans la bande sous la vignette (symbole blanc dessus).
+    /// Fond du disque de décision dans la bande sous la vignette.
     static func nsDecisionDisc(_ decision: PhotoDecision) -> NSColor {
-        switch decision {
-        case .keep: return NSColor(hex: 0x30B25C)
-        case .maybe: return NSColor(hex: 0xD98E1F)
-        case .reject: return NSColor(hex: 0xDC4B4B)
-        }
+        DecisionMarkStyle.nsDisc(decision)
     }
 
+    /// Glyphe teinté du repère (ligne d'état, tests de teinte).
     static func nsDecisionTint(_ decision: PhotoDecision) -> NSColor {
-        switch decision {
-        case .keep: return NSColor(hex: 0x8FD3A4)
-        case .maybe: return NSColor(hex: 0xF2C46D)
-        case .reject: return NSColor(hex: 0xEE8F8F)
-        }
+        DecisionMarkStyle.nsGlyph(decision)
     }
 
-    /// Même teinte que la pastille, pour les boutons de « Votre décision ».
     static func decisionTint(_ decision: PhotoDecision) -> Color {
-        Color(nsColor: nsDecisionTint(decision))
+        DecisionMarkStyle.swiftGlyph(decision)
     }
 }
 

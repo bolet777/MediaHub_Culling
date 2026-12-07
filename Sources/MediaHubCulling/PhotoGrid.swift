@@ -1090,12 +1090,15 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         } else {
             tile.setImage(nil)
         }
+        applyDecisionPresentation()
+        announce()
     }
 
     func setSelectionRole(_ role: SelectionRole, grouped: Bool) {
         self.role = role
         self.grouped = grouped
         applyChrome()
+        announce()
     }
 
     private func applyChrome() {
@@ -1109,6 +1112,8 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         guard mark.decision != decision else { return }
         decisionUpdateCount += 1
         mark.setDecision(decision)
+        applyDecisionPresentation()
+        announce()
     }
 
     /// Change la bande, sans recharger la vignette ni la sélection.
@@ -1135,6 +1140,7 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
                 } else if photo.state == .present {
                     self.tile.markUndecodable()
                 }
+                self.applyDecisionPresentation()
                 self.loadTask = nil
             }
         }
@@ -1150,6 +1156,9 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         cancelLoading()
         photo = nil
         request = nil
+        role = .none
+        grouped = false
+        tile.resetPresentationChrome()
         tile.setImage(nil)
         caption.stringValue = ""
         onStarClick = nil
@@ -1157,6 +1166,41 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         mark.setDecision(nil)
         view.alphaValue = 1
         view.toolTip = nil
+        view.setAccessibilityLabel(nil)
+    }
+
+    private func applyDecisionPresentation() {
+        let state = photo?.state ?? .present
+        tile.setPhotoVeil(
+            opacity: DecisionMarkStyle.photoVeilOpacity(
+                decision: mark.decision, state: state, hasImage: tile.hasImage
+            )
+        )
+    }
+
+    private func announce() {
+        guard let photo else { return }
+        let note = band.shown.accessibilityLabel
+        let parts = [
+            photo.fileName,
+            note,
+            DecisionMarkStyle.decisionText(mark.decision),
+            DecisionMarkStyle.selectionText(isSelected: isSelected, role: role, grouped: grouped),
+        ]
+        view.setAccessibilityElement(true)
+        view.setAccessibilityLabel(parts.joined(separator: ", "))
+        caption.setAccessibilityElement(false)
+        band.setAccessibilityElement(false)
+        mark.setAccessibilityElement(false)
+    }
+
+    /// Lecture des tests (voile, cadre).
+    var photoVeilOpacityForTesting: CGFloat { tile.photoVeilOpacityForTesting }
+    var selectionBorderWidthForTesting: CGFloat { tile.selectionBorderWidthForTesting }
+
+    func applyThumbnailForTesting(_ image: CGImage?) {
+        tile.setImage(image)
+        applyDecisionPresentation()
     }
 }
 
@@ -1274,25 +1318,28 @@ final class DecisionMarkView: NSImageView {
             setAccessibilityLabel(nil)
             return
         }
-        image = Self.disc(symbol: value.action.symbol, fill: Theme.nsDecisionDisc(value))
+        image = Self.disc(
+            symbol: value.action.symbol,
+            discFill: DecisionMarkStyle.nsDisc(value),
+            glyphFill: DecisionMarkStyle.nsGlyph(value)
+        )
         contentTintColor = nil
-        setAccessibilityLabel("Décision : \(DecisionPanel.stateText(value))")
+        setAccessibilityLabel(DecisionMarkStyle.decisionText(value))
         isHidden = false
     }
 
-    /// Disque plein de la couleur de la décision, symbole blanc au centre. Dessiné à une taille
-    /// fixe (16 pt, centré dans le cadre carré) : le disque reste rond à toutes les largeurs.
+    /// Disque 16 pt centré dans le cadre 18 pt ; glyphe teinté, pas de symbole blanc.
     static let discDiameter: CGFloat = 16
 
-    private static func disc(symbol: String, fill: NSColor) -> NSImage {
+    private static func disc(symbol: String, discFill: NSColor, glyphFill: NSColor) -> NSImage {
         let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .heavy))?
-            .withSymbolConfiguration(.init(paletteColors: [.white]))
+            .withSymbolConfiguration(.init(paletteColors: [glyphFill]))
         let canvas = NSSize(width: side, height: side)
         return NSImage(size: canvas, flipped: false) { rect in
             let d = discDiameter
             let circle = NSRect(x: (rect.width - d) / 2, y: (rect.height - d) / 2, width: d, height: d)
-            fill.setFill()
+            discFill.setFill()
             NSBezierPath(ovalIn: circle).fill()
             if let glyph {
                 let g = glyph.size
@@ -1409,7 +1456,7 @@ final class NoteBandView: NSView {
     }
 }
 
-/// Vignette arrondie, anneau pêche à la sélection, marque pour une photo
+/// Vignette arrondie, cadre cuivre à la sélection, marque pour une photo
 /// illisible ou indisponible. L'icône de décision est dans la bande, pas sur la photo.
 final class TileView: NSView {
     private let imageLayer = CALayer()
@@ -1426,7 +1473,7 @@ final class TileView: NSView {
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.backgroundColor = Theme.nsCard.cgColor
-        layer?.borderColor = Theme.nsPeach.cgColor
+        layer?.borderColor = DecisionMarkStyle.nsSelectionBorder.cgColor
         imageLayer.contentsGravity = .resizeAspectFill
         imageLayer.masksToBounds = true
         layer?.addSublayer(imageLayer)
@@ -1492,11 +1539,30 @@ final class TileView: NSView {
 
     /// Anneau épais pour la principale, anneau fin et coche pour les autres d'un groupe.
     /// Une seule photo garde l'anneau épais, sans coche ni libellé supplémentaire.
+    func setPhotoVeil(opacity: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        imageLayer.opacity = Float(opacity)
+        CATransaction.commit()
+    }
+
+    func resetPresentationChrome() {
+        setPhotoVeil(opacity: 1)
+        applyChrome(selected: false, role: .none, grouped: false, fileName: "")
+    }
+
+    var photoVeilOpacityForTesting: CGFloat { CGFloat(imageLayer.opacity) }
+    var selectionBorderWidthForTesting: CGFloat { layer?.borderWidth ?? 0 }
+
     func applyChrome(selected: Bool, role: SelectionRole, grouped: Bool, fileName: String) {
         self.selected = selected
         let inGroup = selected && grouped && role != .none
         let secondary = inGroup && role == .selected
-        layer?.borderWidth = selected ? (secondary ? 1 : 3) : 0
+        let width: CGFloat = selected ? (secondary ? 1 : 3) : 0
+        layer?.borderWidth = width
+        if width > 0 {
+            layer?.borderColor = DecisionMarkStyle.nsSelectionBorder.cgColor
+        }
         checkBadge.isHidden = !secondary
         if inGroup, role == .primary {
             setAccessibilityLabel("\(fileName), sélectionnée, photo principale")
@@ -1546,6 +1612,8 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
     private var loadTask: Task<Void, Never>?
     private var shownDecision: PhotoDecision?
     private var shownNoteKey = 0
+    private var selectionRole: SelectionRole = .none
+    private var selectionGrouped = false
 
     var thumbnailRequest: ThumbnailRequest? { request }
     var fileNameText: String { caption.stringValue }
@@ -1593,18 +1661,24 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
         } else {
             tile.setImage(nil)
         }
+        applyDecisionPresentation()
+        announce()
     }
 
     func setSelectionRole(_ role: SelectionRole, grouped: Bool) {
+        selectionRole = role
+        selectionGrouped = grouped
         tile.applyChrome(
             selected: isSelected, role: role, grouped: grouped, fileName: photo?.fileName ?? ""
         )
         tile.setAccessibilityElement(false)
+        announce()
     }
 
     func updateDecision(_ decision: PhotoDecision?) {
         shownDecision = decision
         mark.setDecision(decision)
+        applyDecisionPresentation()
         announce()
     }
 
@@ -1627,6 +1701,7 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
                 let image = await thumbnails.load(request, allowDecoding: allowDecoding)
                 guard !Task.isCancelled, let self, self.photo?.id == photoID else { return }
                 if let image { self.tile.setImage(image.cgImage) }
+                self.applyDecisionPresentation()
                 self.loadTask = nil
             }
         }
@@ -1643,6 +1718,11 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
         cancelLoading()
         photo = nil
         request = nil
+        shownDecision = nil
+        shownNoteKey = 0
+        selectionRole = .none
+        selectionGrouped = false
+        tile.resetPresentationChrome()
         tile.setImage(nil)
         caption.stringValue = ""
         onStarClick = nil
@@ -1653,15 +1733,39 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
         view.setAccessibilityLabel(nil)
     }
 
+    private func applyDecisionPresentation() {
+        let state = photo?.state ?? .present
+        tile.setPhotoVeil(
+            opacity: DecisionMarkStyle.photoVeilOpacity(
+                decision: shownDecision, state: state, hasImage: tile.hasImage
+            )
+        )
+    }
+
     private func announce() {
         guard let photo else { return }
         let note = NoteBand(key: shownNoteKey).accessibilityLabel
-        let decisionText = shownDecision.map { "Décision : \(DecisionPanel.stateText($0))" } ?? "Sans décision"
+        let parts = [
+            photo.fileName,
+            note,
+            DecisionMarkStyle.decisionText(shownDecision),
+            DecisionMarkStyle.selectionText(
+                isSelected: isSelected, role: selectionRole, grouped: selectionGrouped
+            ),
+        ]
         view.setAccessibilityElement(true)
-        view.setAccessibilityLabel("\(photo.fileName), \(note), \(decisionText)")
+        view.setAccessibilityLabel(parts.joined(separator: ", "))
         caption.setAccessibilityElement(false)
         band.setAccessibilityElement(false)
         mark.setAccessibilityElement(false)
+    }
+
+    var photoVeilOpacityForTesting: CGFloat { tile.photoVeilOpacityForTesting }
+    var selectionBorderWidthForTesting: CGFloat { tile.selectionBorderWidthForTesting }
+
+    func applyThumbnailForTesting(_ image: CGImage?) {
+        tile.setImage(image)
+        applyDecisionPresentation()
     }
 }
 

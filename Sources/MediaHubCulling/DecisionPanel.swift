@@ -96,7 +96,7 @@ struct DecisionPanel: View {
         HStack(spacing: 7) {
             Image(systemName: (current?.action ?? .clear).symbol)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(current.map { Theme.decisionTint($0) } ?? Theme.textTertiary)
+                .foregroundStyle(current.map { DecisionMarkStyle.swiftGlyph($0) } ?? Theme.textTertiary)
                 .accessibilityHidden(true)
             Text(DecisionPanel.stateText(current))
                 .font(.system(size: 13, weight: .medium))

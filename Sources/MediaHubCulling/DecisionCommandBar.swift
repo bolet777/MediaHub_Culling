@@ -1048,8 +1048,13 @@ private struct DecisionChoiceCard: View {
     private var rowHeight: CGFloat { (72 + reservedMark) * min(typeScale, 1.25) }
 
     private var tint: Color {
-        guard let decision = action.decision else { return Theme.textSecondary }
-        return Theme.decisionTint(decision)
+        guard action.decision != nil else { return Theme.textSecondary }
+        return Theme.copper
+    }
+
+    private var activeBarColor: Color {
+        guard let decision = action.decision else { return Theme.textPrimary }
+        return DecisionMarkStyle.inspectorActiveBar(for: decision)
     }
 
     var body: some View {
@@ -1131,7 +1136,7 @@ private struct DecisionChoiceCard: View {
     private var activeMark: some View {
         if style.markHeight > 0 {
             ZStack {
-                Capsule().fill(Theme.textPrimary)
+                Capsule().fill(activeBarColor)
                 LayoutMarker(name: DecisionCommandID.activeMark)
             }
             .frame(maxWidth: .infinity)
