@@ -149,7 +149,7 @@ public enum KeywordXMP {
     }
 
     private static func insert(_ element: String, xmlns: (String, String), into packet: String) throws -> String {
-        guard let close = packet.range(of: "</rdf:Description>") else { throw KeywordXMPRefusal.notAList }
+        guard packet.range(of: "</rdf:Description>") != nil else { throw KeywordXMPRefusal.notAList }
         var text = packet
         if !text.contains("xmlns:\(xmlns.0)=") {
             guard let description = text.range(of: "<rdf:Description") else { throw KeywordXMPRefusal.notAList }

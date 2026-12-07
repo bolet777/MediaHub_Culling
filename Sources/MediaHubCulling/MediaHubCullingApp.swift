@@ -4461,13 +4461,14 @@ final class AppModel: ObservableObject {
         guard discovery == .idle else { return }
         if case .running = keywordIndexing { return }
         guard !fileWriteInFlight else { return }
-        var focused: [Int64] = []
-        if let id = selectedPhotoID { focused.append(id) }
-        if isViewerOpen, let id = viewer.photoID { focused.append(id) }
+        var gatheredFocus: [Int64] = []
+        if let id = selectedPhotoID { gatheredFocus.append(id) }
+        if isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
         if isComparing {
-            if let id = comparison.photoID(of: .left) { focused.append(id) }
-            if let id = comparison.photoID(of: .right) { focused.append(id) }
+            if let id = comparison.photoID(of: .left) { gatheredFocus.append(id) }
+            if let id = comparison.photoID(of: .right) { gatheredFocus.append(id) }
         }
+        let focused = gatheredFocus
         let ids = DisplayedFilePlan.identifiers(visible: visiblePickCache, focused: focused)
         let wanted = Set(ids)
         let targets = photos.filter { wanted.contains($0.id) }
@@ -4493,7 +4494,17 @@ final class AppModel: ObservableObject {
                 if let rating = outcome.rating { ratings[id] = rating }
             }
             if !discovered.isEmpty {
-                try? catalog.upsertPhotos(discovered, inLibrary: libraryID)
+                // Aucune observation n'est jointe : le tableau renvoyé est vide
+                // et n'est pas réconcilié. Les changements d'identité le sont
+                // seulement à la fin d'une découverte complète. Si l'écriture
+                // échoue, la taille et la date déjà connues restent ; le
+                // prochain retour relance cette vérification. La note relue
+                // est enregistrée quand même.
+                do {
+                    let identityChanges = try catalog.upsertPhotos(discovered, inLibrary: libraryID)
+                    assert(identityChanges.isEmpty)
+                } catch {
+                }
             }
             try? catalog.recordReadRatings(ratings, at: started)
         }
