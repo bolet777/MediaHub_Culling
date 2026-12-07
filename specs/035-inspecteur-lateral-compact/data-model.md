@@ -6,7 +6,7 @@ Les noms de champs ci-dessous sont la source des contraintes. Une tâche qui les
 
 ## EtatDepliage
 
-Mémoire de l’inspecteur pendant qu’il est affiché. Pas une propriété de la photo. Perdu à la fin du processus. Défaut au lancement : les cinq champs sont faux.
+Mémoire de la fenêtre, pas de la photo. Elle survit au masquage de la colonne quand aucune photo n’est sélectionnée. Perdue à la fin du processus. Défaut au lancement : les cinq champs sont faux.
 
 | Champ | Contrainte |
 |---|---|

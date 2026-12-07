@@ -58,7 +58,7 @@ Ouvrir avec `./Scripts/run-app.sh`. Bibliothèque de démonstration ou dossier d
 4. « + » des collections, section fermée : le sélecteur s’ouvre, la section reste fermée. Une collection intelligente n’y est pas. Une collection déjà contenante est inactive. « Nouvelle collection… » puis annuler ne crée rien. Ajouter puis retirer ne change pas la décision.
 5. Ouvrir Détails techniques et Mots-clés, passer à trois photos : les deux restent ouvertes. Relancer l’application : les quatre sont fermées.
 6. Fenêtre à 1 020 pt, mot-clé long, nom de personne long : chevron, « +N » et « + » restent cliquables. Tab atteint le repliage, « +N » et « + ». Le focus se voit. Espace ou Entrée sur « + » ne déplie pas.
-7. Aucune photo : message actuel, pas les trois sections Mots-clés, Collections et Personnes. Plusieurs photos : le bloc de groupe et son ajout restent ; la ligne Collections d’une seule photo est absente.
+7. Aucune photo : la colonne de droite et son séparateur sont absents, la grille prend leur place. Plusieurs photos : la colonne revient, le bloc de groupe et son ajout restent ; la ligne Collections d’une seule photo est absente.
 8. Décision, étoiles, conflit de notes et passage à la photo suivante : mêmes gestes qu’avant, au même endroit.
 
 VoiceOver, le rendu Retina et une photothèque réelle ne sont pas couverts par les tests. Les noter à part s’ils ne sont pas faits.

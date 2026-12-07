@@ -2,11 +2,15 @@ import CullingCore
 import SwiftUI
 
 /// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
-/// (`contracts/parcours-bibliotheque.md`), avec les décisions de la slice 002
-/// (`contracts/decisions-photo.md`). Aucune autre commande des slices
-/// suivantes n'est présentée.
+/// lorsqu'une photo est sélectionnée (`contracts/parcours-bibliotheque.md`),
+/// avec les décisions de la slice 002 (`contracts/decisions-photo.md`).
+/// Sans sélection, la colonne de droite et son séparateur sont absents.
+/// Aucune autre commande des slices suivantes n'est présentée.
 struct LibraryWindow: View {
     @ObservedObject var model: AppModel
+    /// Sections dépliées : mémoire d'affichage, pas une propriété de la photo.
+    /// Elle survit au masquage de la colonne, quand la sélection est vide.
+    @State private var inspectorFold = EtatDepliage()
 
     var body: some View {
         NavigationSplitView {
@@ -31,16 +35,21 @@ struct LibraryWindow: View {
                     VStack(spacing: 0) {
                         HStack(spacing: 0) {
                             LibraryContent(model: model, library: library)
-                            Rectangle().fill(Theme.separator).frame(width: 1)
-                            PhotoPreview(model: model, library: library)
-                                .frame(width: 340)
-                                .background(Theme.panel.ignoresSafeArea(edges: .top))
-                                .overlay {
-                                    if model.isFilterPanelOpen {
-                                        FilterVeil(model: model, name: "filter-panel-veil-preview").ignoresSafeArea(edges: .top)
+                            // La sélection réelle, pas l'image décodée : une photo
+                            // indisponible garde l'inspecteur. Rien n'est choisi à sa place.
+                            if model.selectedPhoto != nil {
+                                Rectangle().fill(Theme.separator).frame(width: 1)
+                                PhotoPreview(model: model, library: library, fold: $inspectorFold)
+                                    .frame(width: 340)
+                                    .background(Theme.panel.ignoresSafeArea(edges: .top))
+                                    .overlay {
+                                        if model.isFilterPanelOpen {
+                                            FilterVeil(model: model, name: "filter-panel-veil-preview").ignoresSafeArea(edges: .top)
+                                        }
                                     }
-                                }
+                            }
                         }
+                        .animation(nil, value: model.selectedPhoto != nil)
                         // Les boutons de la fenêtre sont au-dessus de la barre latérale.
                         // Le centre et l'aperçu montent dans cette bande.
                         Rectangle().fill(Theme.separator).frame(height: 1)

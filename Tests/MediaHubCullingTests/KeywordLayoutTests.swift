@@ -316,7 +316,10 @@ final class KeywordLayoutTests: XCTestCase {
 
     func testErrorBannersDoNotChangeTheMinimumSizeEither() async throws {
         await mount(idle: true)
-        let reference = try XCTUnwrap(measure())
+        // La colonne n'existe qu'avec une sélection : la référence est prise après, pour que la bannière
+        // soit le seul changement mesuré.
+        model.selectedPhotoID = model.photos[0].id
+        let reference = await settle()
         model.openKeywordList()
         let withList = await settle()
         assertLayoutIsStable(withList, against: withList, "référence liste ouverte")

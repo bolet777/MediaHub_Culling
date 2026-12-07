@@ -1,6 +1,10 @@
 # Vérification — Inspecteur latéral compact (slice 035)
 
-Date : 2026-12-07. État : **implémentée, non validée à la main**. Aucun commit, aucun push, aucune installation dans `/Applications`. `Scripts/run-app.sh`, `Scripts/install-app.sh`, `Sources/MediaHubCulling/Theme.swift`, `Sources/CullingCore/`, `Sources/MediaHubCulling/DecisionPanel.swift`, `Sources/MediaHubCulling/GroupActionPanel.swift`, `Sources/MediaHubCulling/PhotoComparison.swift` et `Sources/MediaHubCulling/PhotoGrid.swift` n’ont pas de diff.
+Date : 2026-12-07. État : **implémentée, non validée à la main**.
+
+Correction du 2026-12-07, après la première livraison : sans photo sélectionnée, la colonne de droite et son séparateur sont absents. Le message « Aucune photo sélectionnée », « Lire les indicateurs » et « Calculer à la sélection » ne restent pas à l’écran. L’inspecteur revient avec une sélection, y compris une photo indisponible, et garde la largeur de 340 pt, les sections dépliées et la préférence de calcul. Le dépliage est porté par la fenêtre. Filtre `InspectorVisibilityTests|InspectorFoldTests|PeopleLayoutTests|ManualCollectionLayoutTests|CollectionLayoutTests|KeywordLayoutTests|InspectorLayoutTests|TechnicalReadingLayoutTests|SelectionLayoutTests|CompareLayoutTests|InspectorSnapshotTests` : **43 tests, 0 échec, 1 ignoré** (`InspectorSnapshotTests`, sans `CULLING_INSPECTOR_SNAPSHOT`). Passe complète non relancée. Parcours dans la fenêtre réelle non fait.
+
+La première livraison n’avait ni commit, ni push, ni installation dans `/Applications`. `Scripts/run-app.sh`, `Scripts/install-app.sh`, `Sources/MediaHubCulling/Theme.swift`, `Sources/CullingCore/`, `Sources/MediaHubCulling/DecisionPanel.swift`, `Sources/MediaHubCulling/GroupActionPanel.swift`, `Sources/MediaHubCulling/PhotoComparison.swift` et `Sources/MediaHubCulling/PhotoGrid.swift` n’ont pas de diff.
 
 Analyse de cohérence, avant le code : les exigences FR-001 à FR-016 et les critères SC-001 à SC-008 sont couverts par les dix-huit tâches. Aucun conflit avec la constitution. Le titre « Détails techniques » et la disparition de la carte s’écartent du contrat de la slice 017, qui figeait « Indicateurs techniques » et la carte. Cet écart est voulu par cette slice. Le calcul, « Détails du calcul », les phrases des boutons et le résumé de comparaison restent.
 

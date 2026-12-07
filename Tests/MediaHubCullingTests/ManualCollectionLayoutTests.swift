@@ -175,10 +175,12 @@ final class ManualCollectionLayoutTests: XCTestCase {
 
     func testTheMembershipBlockWithAPhotoInFortyOneCollectionsOfLongNamesKeepsTheLayout() async throws {
         await mount()
-        let reference = try XCTUnwrap(measure())
+        let bare = await settle()
         model.selectedPhotoID = try XCTUnwrap(model.photos.first).id
-        let withoutBlockContent = await settle()
-        assertLayoutIsStable(withoutBlockContent, against: reference, "photo sélectionnée, dans aucune collection")
+        let reference = await settle()
+        XCTAssertEqual(reference.fitting, bare.fitting, "ouvrir l'inspecteur ne change pas la taille minimale")
+        XCTAssertEqual(reference.sidebar, bare.sidebar)
+        XCTAssertEqual(reference.grid.width, bare.grid.width - 341, accuracy: 2, "340 pt et le séparateur quittent la grille")
         XCTAssertTrue(model.selectedPhotoCollections.isEmpty)
 
         for index in 0..<41 {
@@ -255,8 +257,8 @@ final class ManualCollectionLayoutTests: XCTestCase {
 
     func testTheManualNameSheetFromAPhotoIsAttachedHasTheFocusAndReceivesTheTypingWithoutDecidingAnything() async throws {
         await mount()
-        let reference = await settle()
         model.selectedPhotoID = try XCTUnwrap(model.photos.first).id
+        let reference = await settle()
         let decisionsBefore = model.decisions
 
         model.beginCreatingManualCollection(addingSelectedPhoto: true)

@@ -94,7 +94,7 @@ La personne utilise le clavier, un lecteur d’écran ou une fenêtre minimale. 
 
 ### Edge Cases
 
-- Aucune photo sélectionnée : le message actuel « Aucune photo sélectionnée » reste. Les sections Mots-clés, Collections et Personnes ne sont pas affichées. Le titre « Détails techniques » et les commandes de lecture déjà montrées dans cet état restent disponibles, sans les trois autres lignes.
+- Aucune photo sélectionnée : la colonne de droite et son séparateur sont absents. Ni message vide, ni icône, ni « Lire les indicateurs », ni « Calculer à la sélection ». La grille ou la liste occupe la largeur libérée. Dès qu’une sélection existe, l’inspecteur revient à 340 pt. Les sections dépliées et la préférence de calcul sont celles d’avant le masquage. Une photo sélectionnée mais indisponible garde l’inspecteur et son état d’erreur. Rien n’est sélectionné à sa place.
 - Deux photos ou plus : le bloc de décision de groupe reste à sa place et garde son propre ajout à une collection. La section Collections d’une seule photo reste absente. Mots-clés, Personnes et Détails techniques décrivent la photo principale, sous la forme compacte. Le bouton de lecture continue de porter sur toute la sélection.
 - Collection intelligente : elle n’apparaît pas dans le sélecteur d’ajout et ne compte pas dans le nombre de la ligne Collections. Le refus actuel d’y déposer une photo ne change pas.
 - Photo déjà dans la collection choisie : l’entrée reste visible, marquée et inactive, comme aujourd’hui.
@@ -106,7 +106,7 @@ La personne utilise le clavier, un lecteur d’écran ou une fenêtre minimale. 
 - Section ouverte : l’en-tête garde le chevron, le titre, le nombre des collections ou des personnes, et le « + » des collections. Les pastilles et « +N » quittent l’en-tête pour ne pas doubler la liste. Le « + » n’est pas répété dans le contenu.
 - Fenêtre basse : le défilement actuel de l’inspecteur continue d’atteindre les sections ouvertes.
 - Vue agrandie ou comparaison : l’inspecteur droit reste. La ligne technique déjà affichée dans la comparaison, hors de ces quatre sections, ne change pas.
-- Changement de bibliothèque : l’état ouvert ou fermé appartient à l’inspecteur, pas à la bibliothèque. Il reste tant que l’inspecteur reste affiché, et il n’est pas relu depuis le catalogue.
+- Changement de bibliothèque : l’état ouvert ou fermé appartient à la fenêtre, pas à la bibliothèque ni à la photo. Masquer la colonne quand la sélection est vide ne le remet pas à fermé. Il n’est pas relu depuis le catalogue et disparaît à la fin du processus.
 - Décision, note, conflit « Notes différentes », passage à la photo suivante et calcul automatique à la sélection : mêmes emplacements, mêmes libellés, mêmes effets. La maquette plus large qui redessine ces zones n’est pas appliquée.
 
 ## Requirements *(mandatory)*
@@ -117,7 +117,7 @@ La personne utilise le clavier, un lecteur d’écran ou une fenêtre minimale. 
 - **FR-002**: Chaque section MUST avoir un en-tête d’une ligne : chevron à gauche, titre, résumé éventuel, commande d’ajout éventuelle à droite. Les quatre en-têtes MUST partager hauteur, espacements, alignement et taille de commande.
 - **FR-003**: Le style MUST rester le sombre chaud existant, texte ivoire, accent cuivre ou pêche limité aux accents déjà utilisés, séparateurs discrets. L’encadré qui isolait les indicateurs techniques MUST disparaître.
 - **FR-004**: Le titre visible de la première section MUST être « Détails techniques ». Les commandes « Lire les indicateurs », « Recalculer les indicateurs », « Lecture en cours… » et « Annuler la lecture » MUST garder leurs phrases. Le second repliage MUST garder le titre « Détails du calcul ».
-- **FR-005**: Plusieurs sections MUST pouvoir rester ouvertes ensemble. Leur état MUST être indépendant, MUST survivre au changement de photo tant que l’inspecteur est affiché, et MUST revenir à fermé au prochain lancement. Il MUST NOT être enregistré dans le catalogue ni suivi avec la photo.
+- **FR-005**: Plusieurs sections MUST pouvoir rester ouvertes ensemble. Leur état MUST être indépendant, MUST survivre au changement de photo et au masquage de la colonne, et MUST revenir à fermé au prochain lancement. Il MUST NOT être enregistré dans le catalogue ni suivi avec la photo.
 - **FR-006**: Ouvrir ou fermer une section MUST NOT modifier la sélection, la décision, la note, les appartenances, les mots-clés, les personnes, ni aucun fichier.
 - **FR-007**: Détails techniques fermés MUST montrer uniquement le chevron et le titre. La section ouverte MUST montrer l’état, les indicateurs, l’avertissement de lecture, les détails du calcul et les commandes de lecture déjà existants. L’ouvrir MUST NOT lancer une lecture. La fermer MUST NOT annuler une lecture en cours.
 - **FR-008**: Mots-clés fermés, quand des mots-clés sont affichés, MUST montrer des pastilles sur une seule ligne, puis « +N » pour le reste. N et le nombre de pastilles visibles MUST s’adapter à la largeur. L’ordre MUST être l’ordre déjà utilisé. « +N » MUST déplier la section, MUST NOT filtrer, et MUST rester distinct d’un bouton d’ajout.
@@ -157,7 +157,7 @@ La personne utilise le clavier, un lecteur d’écran ou une fenêtre minimale. 
 - `Maquette/droite.png` redessine aussi la décision, la note, le conflit, le passage automatique à la photo suivante et des préférences. Ces zones sont hors de cette slice. Seules les quatre sections le sont.
 - Le « + » dessiné à droite de Mots-clés et de Personnes n’est pas implémenté. Aucune écriture de mot-clé ni d’association de personne n’existe. Le signaler remplace l’invention d’une fonction.
 - Le compteur 0 des personnes n’est affiché que pour une lecture terminée sans réserve. Les autres états gardent leur phrase, pour ne pas contredire « Aucune personne lue » et « Personnes non lues ».
-- L’état ouvert ou fermé dure le temps de l’inspecteur affiché, y compris pendant un changement de bibliothèque qui laisse l’inspecteur en place. Il ne survit pas à un relancement et n’est pas une préférence.
+- L’état ouvert ou fermé dure le temps de la fenêtre, y compris quand la colonne est masquée et pendant un changement de bibliothèque. Il ne survit pas à un relancement et n’est pas une préférence.
 - « Détails du calcul » partage cette mémoire. Le refermer n’est pas exigé quand on ferme « Détails techniques » : il se retrouve tel quel à la réouverture de la section.
 - La colonne d’aperçu et la taille minimale de la fenêtre restent celles d’aujourd’hui.
 - La marque discrète d’un avertissement, à côté de pastilles ou d’un nombre, reprend un symbole déjà utilisé pour une information ou une limite. Elle ne rédige pas un nouveau texte.

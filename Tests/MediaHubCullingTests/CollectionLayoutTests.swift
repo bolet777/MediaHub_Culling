@@ -258,9 +258,8 @@ final class CollectionLayoutTests: XCTestCase {
         await mount()
         let reference = try XCTUnwrap(measure())
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
-        let withBar = await settle()
-
         model.selectedPhotoID = model.displayedPhotos.first?.id
+        let withBar = await settle()
         let decisionsBefore = model.decisions
         model.beginSavingCollection()
         XCTAssertEqual(model.collectionDraft?.name, "Architecture", "nom proposé : le dernier composant")
@@ -332,8 +331,8 @@ final class CollectionLayoutTests: XCTestCase {
         await mount()
         saveLieuxArchitecture()
         let id = try XCTUnwrap(model.activeCollectionID)
-        let reference = await settle()
         model.selectedPhotoID = model.displayedPhotos.first?.id
+        let reference = await settle()
         let decisionsBefore = model.decisions
 
         model.requestCollectionDeletion(id: id)

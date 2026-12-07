@@ -9,49 +9,54 @@ import SwiftUI
 struct PhotoPreview: View {
     @ObservedObject var model: AppModel
     let library: Bibliotheque
-    /// Au-dessus de l'identité de la photo : changer de photo ne referme pas les sections.
-    @State private var fold = EtatDepliage()
+    /// Au-dessus de l'identité de la photo : changer de photo, ou masquer la colonne, ne referme pas les sections.
+    @Binding var fold: EtatDepliage
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let photo = model.selectedPhoto {
-                PreviewBody(model: model, library: library, photo: photo, fold: $fold)
-                    .id(photo.id)
-            } else {
-                MessageView(
-                    symbol: "photo", title: "Aucune photo sélectionnée",
-                    detail: "Sélectionnez une photo dans la grille pour la voir ici."
-                )
-                Text(TechnicalCopy.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .padding(.horizontal, 20)
-                    .background(LayoutMarker(name: "inspector-empty-technical", label: TechnicalCopy.title))
-                TechnicalReadingControls(model: model)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                PreviewOptions(model: model, showsAdvance: false)
-                    .padding(20)
-            }
+        if let photo = model.selectedPhoto {
+            let library = currentLibrary
+            PreviewBody(model: model, library: library, photo: photo, fold: $fold)
+                // La disponibilité fait partie de l'identité : le même fichier devenu
+                // absent reconstruit le message d'erreur, sans changer de sélection.
+                .id("\(photo.id)-\(photo.state.rawValue)-\(library.state.rawValue)")
+                .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Bibliothèque du catalogue, pas la copie prise quand la colonne est apparue.
+    private var currentLibrary: Bibliotheque {
+        if let live = model.selectedLibrary, live.id == library.id { return live }
+        return library
     }
 }
 
 private struct PreviewBody: View {
     @ObservedObject var model: AppModel
-    let library: Bibliotheque
-    let photo: Photo
+    private let anchoredLibrary: Bibliotheque
+    private let anchoredPhoto: Photo
 
     @ObservedObject private var controller: PreviewController
     @Binding var fold: EtatDepliage
 
     init(model: AppModel, library: Bibliotheque, photo: Photo, fold: Binding<EtatDepliage>) {
         self.model = model
-        self.library = library
-        self.photo = photo
+        self.anchoredLibrary = library
+        self.anchoredPhoto = photo
         self._fold = fold
         controller = model.preview
+    }
+
+    /// La sélection réelle du catalogue. Une photo devenue indisponible
+    /// après l'ouverture de la colonne n'est pas une copie figée.
+    private var photo: Photo {
+        if let live = model.selectedPhoto, live.id == anchoredPhoto.id { return live }
+        return model.photos.first { $0.id == anchoredPhoto.id } ?? anchoredPhoto
+    }
+
+    private var library: Bibliotheque {
+        let id = anchoredLibrary.id
+        if let live = model.selectedLibrary, live.id == id { return live }
+        return model.libraries.first { $0.id == id } ?? anchoredLibrary
     }
 
     private var effectiveState: PhotoState {
@@ -139,6 +144,11 @@ private struct PreviewBody: View {
         .padding(.top, 10)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(
+            name: "preview-effective-state",
+            label: message ?? "",
+            value: effectiveState.rawValue
+        ))
     }
 
     /// Une seule ligne à la place du bloc Format / Taille / Modifiée.
@@ -383,6 +393,11 @@ struct TechnicalAutomaticToggle: View {
         .toggleStyle(.checkbox)
         .focusable(false)
         .help(TechnicalCopy.automaticHelp)
+        .background(LayoutMarker(
+            name: "technical-reading-automatic",
+            label: TechnicalCopy.automaticToggle,
+            value: model.automaticTechnicalReading ? "oui" : "non"
+        ))
         .accessibilityIdentifier("technical-reading-automatic")
     }
 }
