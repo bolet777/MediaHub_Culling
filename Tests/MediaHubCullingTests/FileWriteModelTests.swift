@@ -132,6 +132,16 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.fileWrites[id]?.kind, .verified)
     }
 
+    private func noteCard(_ model: AppModel, _ id: Int64) -> NoteDifferenceContent? {
+        let external = model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
+        return NotePanelPresentation.difference(
+            displayed: model.displayedNote(for: id),
+            external: external,
+            conflict: model.ratingSync[id]?.relation == .conflict,
+            read: model.fileRatings[id]
+        )
+    }
+
     private func wait(_ model: AppModel, _ condition: @MainActor (AppModel) -> Bool) async {
         let deadline = Date().addingTimeInterval(8)
         while !condition(model), Date() < deadline {
@@ -579,6 +589,263 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertNil(model.decisionError)
         model.applySelection(SelectionState(order: [id], anchor: id))
         XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.missing)))
+    }
+
+    func testWritingOneStarToTwoClearsTheCardAndARepeatDoesNotRewrite() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.4).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(imageToken: .stars(1), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+        ])
+        await wait(model) { $0.fileRatings[id]?.imageToken == .stars(1) }
+        model.rate(PhotoRating(2))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2)
+                && $0.fileRatings[id]?.imageToken == .stars(2)
+                && $0.fileRatings[id]?.sidecarToken == nil
+                && $0.fileWrites[id]?.kind == .verified
+                && $0.ratingSync[id]?.relation == .synced
+                && $0.ratings[id]?.value == 2
+                && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(model.fileRatings[id]?.imageToken, .stars(2))
+        XCTAssertNil(noteCard(model, id))
+        XCTAssertEqual(model.ratingSync[id]?.relation, .synced)
+        let launches = model.fileWriteLaunches
+        let bytes = try Data(contentsOf: jpeg)
+        model.writeSelectedFileRating()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertFalse(model.fileWriteInFlight)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(try Data(contentsOf: jpeg), bytes)
+        XCTAssertNil(noteCard(model, id))
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+    }
+
+    func testRepeatedResolveClicksWhileAWriteRunsDoNotQueueAnother() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.45).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        let gate = SuspendGate()
+        DirectFileWriteProbe.shared.resetObservation()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        model.rate(PhotoRating(2))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        model.writeSelectedFileRating()
+        model.writeSelectedFileRating()
+        gate.release()
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+        }
+        XCTAssertEqual(model.fileWriteLaunches, 1)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(2))
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+    }
+
+    func testAnExternalFileChangeCanBeWrittenAgain() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.2).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        model.rate(PhotoRating(2))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2)
+                && $0.fileWrites[id]?.kind == .verified
+                && $0.fileWriteInFlight == false
+        }
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.9).write(to: jpeg)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
+        )
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
+        let launches = model.fileWriteLaunches
+        model.writeSelectedFileRating()
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+        }
+        XCTAssertGreaterThan(model.fileWriteLaunches, launches)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(2))
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+        XCTAssertEqual(model.fileRatings[id]?.imageToken, .stars(2))
+        XCTAssertNil(noteCard(model, id))
+    }
+
+    func testASidecarKeepsItsNoteAndIsNotRewritten() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        let sidecar = box.url("note.jpg.xmp")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.3).write(to: jpeg)
+        let sidecarBytes = KeywordFixtures.xmpData(XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"))
+        try sidecarBytes.write(to: sidecar)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first { $0.relativePath == "note.jpg" }).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(
+                imageToken: .stars(1), imageFailed: false, sidecarToken: .stars(1), sidecarFailed: false
+            ),
+        ])
+        await wait(model) { $0.fileRatings[id]?.sidecarToken == .stars(1) }
+        let sideBefore = try Data(contentsOf: sidecar)
+        model.rate(PhotoRating(2))
+        await wait(model) {
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2)
+                && $0.fileRatings[id]?.imageToken == .stars(2)
+                && $0.fileRatings[id]?.sidecarToken == .stars(1)
+                && $0.ratings[id]?.value == 2
+                && $0.fileWriteInFlight == false
+        }
+        let card = noteCard(model, id)
+        XCTAssertEqual(card?.leadingTitle, "Image")
+        XCTAssertEqual(card?.source, .sidecar)
+        XCTAssertEqual(card?.culling, .stars(2))
+        XCTAssertEqual(card?.file, .stars(1))
+        XCTAssertNotEqual(model.ratingSync[id]?.relation, .synced)
+        XCTAssertEqual(try Data(contentsOf: sidecar), sideBefore)
+        let external = ExternalRatingRules.external(from: try XCTUnwrap(model.fileRatings[id]))
+        XCTAssertEqual(
+            NotePanelPresentation.storage(
+                caption: model.selectedFileWriteCaption,
+                kind: model.fileWrites[id]?.kind,
+                readAgrees: NotePanelPresentation.readAgrees(record: model.fileWrites[id], external: external),
+                source: external.source
+            ),
+            .explanation(DecisionRatingCopy.sidecarKeeps)
+        )
+        let launches = model.fileWriteLaunches
+        let imageBefore = try Data(contentsOf: jpeg)
+        model.writeSelectedFileRating()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(try Data(contentsOf: jpeg), imageBefore)
+        XCTAssertEqual(try Data(contentsOf: sidecar), sideBefore)
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+        XCTAssertEqual(noteCard(model, id)?.source, .sidecar)
+        XCTAssertEqual(noteCard(model, id)?.file, .stars(1))
+    }
+
+    func testAFalseConflictOfTwoAgainstTwoClearsWithoutWriting() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.4).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        let bytes = try Data(contentsOf: jpeg)
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(imageToken: .stars(1), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+        ])
+        await wait(model) { $0.fileRatings[id]?.imageToken == .stars(1) }
+        _ = try model.catalog?.setRating(PhotoRating(2), forPhoto: id)
+        await wait(model) { $0.ratings[id]?.value == 2 && $0.ratingSync[id]?.relation == .needsWrite }
+        XCTAssertEqual(noteCard(model, id)?.culling, .stars(2))
+        XCTAssertEqual(noteCard(model, id)?.file, .stars(1))
+        let launches = model.fileWriteLaunches
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+        ])
+        await wait(model) {
+            $0.fileRatings[id]?.imageToken == .stars(2)
+                && $0.ratingSync[id]?.relation == .synced
+                && self.noteCard($0, id) == nil
+        }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(try Data(contentsOf: jpeg), bytes)
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+        XCTAssertNil(noteCard(model, id))
+        XCTAssertNil(model.ratingConflictText)
+    }
+
+    func testAnExternalChangeCarryingTheSameNoteDoesNotWrite() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.2).write(to: jpeg)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let id = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [id], anchor: id))
+        let seen = Date().addingTimeInterval(5)
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+        ], at: seen)
+        let ready = Date().addingTimeInterval(2)
+        while model.fileRatings[id]?.imageToken != .stars(2) || model.fileRatings[id]?.readAt == nil, Date() < ready {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let read = try XCTUnwrap(model.fileRatings[id], "aucune lecture — note « \(model.selectedNoteCaption) »")
+        XCTAssertEqual(read.imageToken, .stars(2))
+        XCTAssertEqual(
+            read.readAt?.timeIntervalSince1970 ?? 0, seen.timeIntervalSince1970, accuracy: 0.001
+        )
+        let launches = model.fileWriteLaunches
+        let original = try Data(contentsOf: jpeg)
+        model.rate(PhotoRating(2))
+        let rated = Date().addingTimeInterval(2)
+        while (model.ratings[id]?.value != 2 || model.fileWriteInFlight), Date() < rated {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+        XCTAssertFalse(model.fileWriteInFlight)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(try Data(contentsOf: jpeg), original)
+        XCTAssertEqual(model.ratingSync[id]?.relation, .synced)
+        XCTAssertNil(noteCard(model, id))
+
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.85).write(to: jpeg)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
+        )
+        let externalBytes = try Data(contentsOf: jpeg)
+        XCTAssertNotEqual(externalBytes, original)
+        let reread = Date().addingTimeInterval(90)
+        try model.catalog?.recordReadRatings([
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+        ], at: reread)
+        await wait(model) {
+            let stamp = $0.fileRatings[id]?.readAt?.timeIntervalSince1970 ?? 0
+            return stamp + 0.001 >= reread.timeIntervalSince1970
+                && $0.ratingSync[id]?.relation == .synced
+                && self.noteCard($0, id) == nil
+        }
+        model.writeSelectedFileRating()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertFalse(model.fileWriteInFlight)
+        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(try Data(contentsOf: jpeg), externalBytes)
+        XCTAssertEqual(model.ratings[id]?.value, 2)
+        XCTAssertNil(noteCard(model, id))
     }
 }
 

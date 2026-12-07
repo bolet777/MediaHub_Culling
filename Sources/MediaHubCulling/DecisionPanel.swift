@@ -43,10 +43,12 @@ struct DecisionPanel: View {
                 fileGrant: { model.needsWriteGrant ? model.grantWriteAccess() : model.activateNotesWriting() },
                 compactRating: true,
                 noteDifference: noteDifference,
-                resolveWriteEnabled: model.canWriteSelectedFile,
+                resolveWriteEnabled: model.canWriteSelectedFile && model.selectedWriteWouldReplaceFile(),
                 storage: NotePanelPresentation.storage(
                     caption: model.selectedFileWriteCaption,
-                    kind: selectedWriteRecord?.kind
+                    kind: selectedWriteRecord?.kind,
+                    readAgrees: NotePanelPresentation.readAgrees(record: selectedWriteRecord, external: selectedExternal),
+                    source: selectedExternal.source
                 ),
                 showWriteButton: NotePanelPresentation.showsManualWrite(
                     canWrite: model.canWriteSelectedFile,
@@ -77,16 +79,21 @@ struct DecisionPanel: View {
     /// Carte « Notes différentes », seulement quand la note de Culling n'est pas celle du fichier.
     private var noteDifference: NoteDifferenceContent? {
         guard let id = model.selectedPhotoID, model.selectionCount < 2 else { return nil }
-        let external = model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
         return NotePanelPresentation.difference(
             displayed: model.displayedNote(for: id),
-            external: external,
-            conflict: model.ratingConflictText != nil
+            external: selectedExternal,
+            conflict: model.ratingConflictText != nil,
+            read: model.fileRatings[id]
         )
     }
 
     private var selectedWriteRecord: FileWriteRecord? {
         model.selectedPhotoID.flatMap { model.fileWrites[$0] }
+    }
+
+    private var selectedExternal: ExternalNote {
+        guard let id = model.selectedPhotoID else { return .none }
+        return model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
     }
 
     private var stateLine: some View {

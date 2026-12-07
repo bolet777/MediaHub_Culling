@@ -63,10 +63,17 @@ enum DecisionRatingCopy {
     static let sectionTitle = "Note"
     static let differTitle = "Notes différentes"
     static let cullingSide = "Culling"
+    static let imageSide = "Image"
     static let fileSide = "Fichier"
     static let resolve = "Résoudre"
     static let resolveKeep = "Écrire la note de Culling dans le fichier"
     static let resolveTake = "Reprendre la note du fichier"
+    static let readDisagrees = "La note lue n'est pas celle de la dernière écriture."
+    static let sidecarKeeps = "Le sidecar a encore une autre note. Il n'est pas modifié."
+
+    static func resolveTake(from source: NoteProvenance) -> String {
+        source == .sidecar ? "Reprendre la note du sidecar" : resolveTake
+    }
     static let resolveHelp = "Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
     static let storedInCulling = "Notes enregistrées dans Culling"
     static let writtenInFile = "Note écrite dans le fichier"
@@ -95,9 +102,15 @@ enum NoteMark: Equatable {
 struct NoteDifferenceContent: Equatable {
     var culling: NoteMark
     var file: NoteMark
+    var source: NoteProvenance = .file
+    var leadingTitle: String = DecisionRatingCopy.cullingSide
+
+    var sideTitle: String {
+        source == .sidecar ? "Sidecar" : DecisionRatingCopy.fileSide
+    }
 
     var spoken: String {
-        "\(DecisionRatingCopy.differTitle). \(DecisionRatingCopy.cullingSide), \(culling.spoken). \(DecisionRatingCopy.fileSide), \(file.spoken). \(DecisionRatingCopy.untouched)"
+        "\(DecisionRatingCopy.differTitle). \(leadingTitle), \(culling.spoken). \(sideTitle), \(file.spoken). \(DecisionRatingCopy.untouched)"
     }
 }
 
@@ -115,24 +128,42 @@ enum NoteStorageLine: Equatable {
 /// Présentation de la zone Note. Elle ne décide pas quelle note garder.
 enum NotePanelPresentation {
     static func difference(
-        displayed: DisplayedNote, external: ExternalNote, conflict: Bool
+        displayed: DisplayedNote, external: ExternalNote, conflict: Bool, read: FileRatingRead? = nil
     ) -> NoteDifferenceContent? {
+        if let read, ExternalRatingRules.sourcesContradict(read) {
+            return NoteDifferenceContent(
+                culling: mark(token: read.imageToken, failed: read.imageFailed),
+                file: mark(token: read.sidecarToken ?? .unreadable, failed: read.sidecarFailed),
+                source: .sidecar,
+                leadingTitle: DecisionRatingCopy.imageSide
+            )
+        }
+        // `conflict` peut rester vrai une observation trop tard, alors que les deux notes
+        // normalisées sont déjà les mêmes. Ce retard n'est pas une différence de note.
+        _ = conflict
         let culling: NoteMark
         let diverges: Bool
         switch displayed {
         case let .stars(value, provenance, differs, _):
             guard provenance == .culling else { return nil }
-            diverges = differs || conflict
+            diverges = differs
             culling = .stars(value)
         case let .unrated(provenance, differs, _):
             guard provenance == .culling else { return nil }
-            diverges = differs || conflict
+            diverges = differs
             culling = .words(DecisionRatingCopy.state(nil))
         default:
             return nil
         }
         guard diverges else { return nil }
-        return NoteDifferenceContent(culling: culling, file: fileMark(external))
+        return NoteDifferenceContent(culling: culling, file: fileMark(external), source: external.source)
+    }
+
+    private static func mark(token: ExternalRatingToken, failed: Bool) -> NoteMark {
+        let note = failed
+            ? ExternalNote(token: token, failed: true, source: .file, identity: "unreadable:\(token.code)")
+            : ExternalNote(token: token, failed: false, source: .file, identity: token.code)
+        return fileMark(note)
     }
 
     static func fileMark(_ external: ExternalNote) -> NoteMark {
@@ -145,7 +176,9 @@ enum NotePanelPresentation {
         return .words(DecisionRatingCopy.state(nil))
     }
 
-    static func storage(caption: String, kind: FileWriteKind?) -> NoteStorageLine {
+    static func storage(
+        caption: String, kind: FileWriteKind?, readAgrees: Bool = true, source: NoteProvenance = .file
+    ) -> NoteStorageLine {
         switch kind {
         case nil, .local:
             return caption == FileWriteCopy.local
@@ -156,12 +189,23 @@ enum NotePanelPresentation {
                 ? .lock(FileWriteCopy.pending)
                 : .explanation(caption)
         case .verified:
-            return calmWritten(caption)
-                ? .lock(DecisionRatingCopy.writtenInFile)
-                : .explanation(caption)
+            guard calmWritten(caption) else { return .explanation(caption) }
+            if readAgrees { return .lock(DecisionRatingCopy.writtenInFile) }
+            if source == .sidecar { return .explanation(DecisionRatingCopy.sidecarKeeps) }
+            return .explanation(DecisionRatingCopy.readDisagrees)
         case .failed:
             return .explanation(caption)
         }
+    }
+
+    /// La dernière écriture vérifiée ne prouve l'accord que si la note lue est cette valeur.
+    static func readAgrees(record: FileWriteRecord?, external: ExternalNote) -> Bool {
+        guard let record, record.kind == .verified else { return true }
+        if record.requestedClear || record.stars == nil {
+            return external.token == .absent || external.token == .zero
+        }
+        guard let stars = record.stars else { return false }
+        return external.token == .stars(stars)
     }
 
     /// Le bouton d'écriture reste hors de la carte. « Résoudre » s'en charge quand les notes diffèrent.
@@ -679,13 +723,13 @@ private struct DecisionRatingRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.peach)
             HStack(spacing: 8) {
-                sideLabel(DecisionRatingCopy.cullingSide)
+                sideLabel(difference.leadingTitle)
                 markView(difference.culling)
                 Rectangle()
                     .fill(Theme.separator)
                     .frame(width: 1, height: 14)
                     .accessibilityHidden(true)
-                sideLabel(DecisionRatingCopy.fileSide)
+                sideLabel(difference.sideTitle)
                 markView(difference.file)
                 Spacer(minLength: 8)
                 resolveMenu
@@ -740,7 +784,7 @@ private struct DecisionRatingRow: View {
             Button(DecisionRatingCopy.resolveKeep, action: resolveWrite)
                 .disabled(!resolveWriteEnabled)
                 .accessibilityIdentifier(DecisionCommandID.fileWrite)
-            Button(DecisionRatingCopy.resolveTake, action: release)
+            Button(DecisionRatingCopy.resolveTake(from: difference?.source ?? .file), action: release)
                 .disabled(!releaseEnabled)
                 .accessibilityIdentifier(DecisionCommandID.releaseRating)
                 .accessibilityLabel(DecisionRatingCopy.releaseLabel)

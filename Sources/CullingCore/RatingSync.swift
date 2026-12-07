@@ -166,6 +166,9 @@ public enum RatingSyncRules {
     ) -> RatingSyncDecision {
         let localChanged = state.agreedStars != stars || state.agreedClear != clear
         let fileChanged = state.agreedCode != fileCode
+        if same(stars: stars, clear: clear, fileCode: fileCode) {
+            return agree(fileCode: fileCode, external: external, localUpdate: .keep, clear: clear, stars: stars)
+        }
         if !localChanged, !fileChanged {
             return agree(fileCode: fileCode, external: external, localUpdate: .keep, clear: clear, stars: stars)
         }
@@ -178,9 +181,6 @@ public enum RatingSyncRules {
                 agreedCode: state.agreedCode, agreedStars: state.agreedStars,
                 agreedClear: state.agreedClear, pendingFileCode: nil, observedCode: fileCode
             )
-        }
-        if same(stars: stars, clear: clear, fileCode: fileCode) {
-            return agree(fileCode: fileCode, external: external, localUpdate: .keep, clear: clear, stars: stars)
         }
         return RatingSyncDecision(
             relation: .conflict, localUpdate: .keep, agreed: true,

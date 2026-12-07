@@ -335,6 +335,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var fileWriteInFlight = false
     private(set) var fileWriteLaunches = 0
     private var directQueue = DirectFileWriteQueue()
+    /// Valeur déjà sortie de la file. Une demande identique n'en ajoute pas une autre.
+    private var directValueInFlight: [Int64: ValeurEcrite] = [:]
+    /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
+    private var settlingNotes = false
     private let fileWriteEpochs = FileWriteEpochs()
     private var directWritePump: Task<Void, Never>?
     private let fileWriteBackups: URL?
@@ -757,6 +761,57 @@ final class AppModel: ObservableObject {
         return valeurLocaleEcrite(for: photo.id) != nil
     }
 
+    /// Faux quand cette valeur est déjà en cours, déjà en file, ou déjà vérifiée sur le fichier inchangé.
+    func selectedWriteWouldReplaceFile() -> Bool {
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else {
+            return false
+        }
+        return writeWouldReplace(photo, valeur: valeur)
+    }
+
+    private func writeWouldReplace(_ photo: Photo, valeur: ValeurEcrite) -> Bool {
+        if sameWriteAlreadyQueued(photo.id, valeur) { return false }
+        guard let library = libraries.first(where: { $0.id == photo.libraryId }),
+              let target = directTarget(for: photo, library: library)
+        else { return true }
+        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target) { return false }
+        return !storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target)
+    }
+
+    /// La note déjà lue sur ce fichier est la valeur demandée. Un changement de taille
+    /// ou de date, à lui seul, ne justifie pas une écriture. Une lecture plus ancienne
+    /// que le fichier actuel ne compte pas : elle n'a pas vu la modification.
+    private func storedNoteMatchesCurrentFile(
+        _ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget
+    ) -> Bool {
+        guard let read = fileRatings[photoID], let readAt = read.readAt else { return false }
+        let live = Double(target.mtimeNs) / 1_000_000_000
+        guard readAt.timeIntervalSince1970 + 0.002 >= live else { return false }
+        if ExternalRatingRules.sourcesContradict(read) || read.imageFailed || read.sidecarFailed { return false }
+        switch (read.imageToken, valeur.etoiles) {
+        case (.absent, nil), (.zero, nil):
+            return true
+        case let (.stars(count), stars?):
+            return count == stars
+        default:
+            return false
+        }
+    }
+
+    private func sameVerifiedUnchanged(_ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget) -> Bool {
+        guard let record = fileWrites[photoID], record.kind == .verified,
+              let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
+              size == target.size, nanos == target.mtimeNs
+        else { return false }
+        if valeur.etoiles == nil { return record.requestedClear || record.stars == nil }
+        return record.stars == valeur.etoiles && !record.requestedClear
+    }
+
+    private func sameWriteAlreadyQueued(_ photoID: Int64, _ valeur: ValeurEcrite) -> Bool {
+        if case let .write(_, queued, _) = directQueue.pending[photoID], queued == valeur { return true }
+        return directValueInFlight[photoID] == valeur && directQueue.pending[photoID] == nil
+    }
+
     var canRestoreSelectedFile: Bool {
         guard selectionCount < 2, let id = selectedPhotoID else { return false }
         if case .write = directQueue.pending[id] { return true }
@@ -1054,20 +1109,24 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.ratings = ratings
             self.noteSourcesChanged()
+            self.settleAgreedNotes()
         }
         ratingClearSubscription = catalog.observeRatingClears(inLibrary: libraryID) { [weak self] clears in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.ratingClears = clears
             self.noteSourcesChanged()
+            self.settleAgreedNotes()
         }
         fileRatingSubscription = catalog.observeFileRatings(inLibrary: libraryID) { [weak self] ratings in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.fileRatings = ratings
             self.noteSourcesChanged()
+            self.settleAgreedNotes()
         }
         ratingSyncSubscription = catalog.observeRatingSync(inLibrary: libraryID) { [weak self] rows in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.ratingSync = rows
+            self.settleAgreedNotes()
         }
         fileWriteSubscription = catalog.observeFileWrites(inLibrary: libraryID) { [weak self] writes in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -2845,6 +2904,12 @@ final class AppModel: ObservableObject {
             recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .missing, detail: nil, fileName: title)
             return false
         }
+        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target)
+            || sameWriteAlreadyQueued(photo.id, valeur)
+            || storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target) {
+            deferredFileWrites.remove(photo.id)
+            return true
+        }
         let prepared = prepareWriteAccess(for: library, ask: askForGrant)
         guard prepared.allowed else {
             rememberUnwritten(photo.id, valeur: valeur)
@@ -3264,7 +3329,9 @@ final class AppModel: ObservableObject {
         while !Task.isCancelled, let work = directQueue.takeNext() {
             switch work {
             case let .write(target, valeur, epoch):
+                directValueInFlight[target.assetID] = valeur
                 await performDirectWrite(target, valeur: valeur, epoch: epoch, backups: backups)
+                directValueInFlight[target.assetID] = nil
             case let .restore(target):
                 await performDirectRestore(target, backups: backups)
             }
@@ -3380,6 +3447,32 @@ final class AppModel: ObservableObject {
     private func noteSourcesChanged() {
         guard displayDependsOnNotes else { return }
         recomputeDisplayedPhotos()
+    }
+
+    /// Les deux notes normalisées concordent, mais l'accord enregistré dit encore le contraire.
+    /// On le recalcule sans relire ni réécrire le fichier. Une note locale encore différente reste en attente.
+    private func settleAgreedNotes() {
+        guard let catalog, !settlingNotes else { return }
+        let ids = fileRatings.keys.filter(agreedButNotRecorded)
+        guard !ids.isEmpty else { return }
+        settlingNotes = true
+        defer { settlingNotes = false }
+        for id in ids {
+            try? catalog.reconcileCurrentRating(forPhoto: id)
+        }
+    }
+
+    private func agreedButNotRecorded(_ id: Int64) -> Bool {
+        switch ratingSync[id]?.relation {
+        case .conflict, .needsWrite: break
+        default: return false
+        }
+        guard let read = fileRatings[id], !ExternalRatingRules.sourcesContradict(read) else { return false }
+        let external = ExternalRatingRules.external(from: read)
+        if external.review != nil || external.failed { return false }
+        if let stars = ratings[id]?.value { return external.token == .stars(stars) }
+        if ratingClears[id] != nil { return external.token == .absent || external.token == .zero }
+        return false
     }
 
     private func externalNote(for photoID: Int64) -> ExternalNote {
@@ -4128,6 +4221,7 @@ final class AppModel: ObservableObject {
         displayedCheckToken &+= 1
         let token = displayedCheckToken
         let peers = photos
+        let started = Date()
         let scope = self.scope ?? WorkScope()
         if self.scope == nil { self.scope = scope }
         scope.launch(priority: .utility) {
@@ -4147,14 +4241,20 @@ final class AppModel: ObservableObject {
             if !discovered.isEmpty {
                 try? catalog.upsertPhotos(discovered, inLibrary: libraryID)
             }
-            try? catalog.recordReadRatings(ratings)
+            try? catalog.recordReadRatings(ratings, at: started)
         }
     }
 
     var ratingConflictText: String? {
         guard selectionCount < 2, let id = selectedPhotoID,
               ratingSync[id]?.relation == .conflict else { return nil }
+        if let read = fileRatings[id], ExternalRatingRules.sourcesContradict(read) { return nil }
         let external = fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
+        if external.review == nil, !external.failed {
+            if let stars = ratings[id]?.value, external.token == .stars(stars) { return nil }
+            if ratings[id] == nil, ratingClears[id] != nil,
+               external.token == .absent || external.token == .zero { return nil }
+        }
         return RatingSyncRules.sentence(localStars: ratings[id]?.value, file: external.token)
     }
 

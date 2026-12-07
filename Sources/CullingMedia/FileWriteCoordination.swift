@@ -265,30 +265,55 @@ public enum FileWriteCoordination {
         let decision = FileWriteResume.decide(
             fileSHA: FileWriteHash.hex(actuel), writtenSHA: written, backupSHA: FileWriteHash.hex(sauvegarde)
         )
-        let kind: FileWriteKind
-        let failure: FileWriteFailure?
-        switch (bilan.etat.kind, decision) {
-        case (.verified, .octetsPrepares):
-            kind = .verified
-            failure = nil
-        case (_, .externalConflict):
-            kind = .failed
-            failure = .externalChange
-        default:
-            kind = .failed
-            failure = raisonFichier(bilan.etat.failureReason ?? .interrupted)
-        }
+        let decided = conclusion(
+            writerVerified: bilan.etat.kind == .verified,
+            resume: decision,
+            reread: RatingFileWrite.noteDesOctets(actuel),
+            requested: valeur,
+            writerFailure: bilan.etat.failureReason
+        )
         let adopte = decision != .externalConflict
-        let lu = RatingFileWrite.noteDesOctets(actuel)
-        let tokenImage: ExternalRatingToken? = kind == .verified ? noteLue(valeur, lu) : nil
         try catalog.recordFileWrite(
-            assetID: assetID, kind: kind, failure: failure,
+            assetID: assetID, kind: decided.kind, failure: decided.failure,
             stars: record.stars, requestedClear: record.requestedClear,
             backupName: backupName, writtenSHA256: written,
             contentSHA256: FileWriteHash.hex(actuel),
             adoption: adopte ? adoption(url: url, observer: observer, root: root, at: date) : nil,
-            imageToken: tokenImage, at: date
+            imageToken: decided.imageToken, at: date
         )
+    }
+
+    /// Une relecture qui ne confirme pas la valeur demandée n'est pas une écriture vérifiée.
+    /// Le jeton n'est alors pas mis à jour : l'ancienne lecture ne sert pas de preuve.
+    struct Conclusion: Equatable {
+        var kind: FileWriteKind
+        var failure: FileWriteFailure?
+        var imageToken: ExternalRatingToken?
+    }
+
+    static func conclusion(
+        writerVerified: Bool,
+        resume: FileWriteResume.Decision,
+        reread: ExternalRatingToken,
+        requested: ValeurEcrite,
+        writerFailure: EcritureFailure?
+    ) -> Conclusion {
+        switch (writerVerified, resume) {
+        case (true, .octetsPrepares):
+            if let token = noteLue(requested, reread) {
+                return Conclusion(kind: .verified, failure: nil, imageToken: token)
+            }
+            let failure: FileWriteFailure = reread == .unreadable ? .unreadable : .preservation
+            return Conclusion(kind: .failed, failure: failure, imageToken: nil)
+        case (_, .externalConflict):
+            return Conclusion(kind: .failed, failure: .externalChange, imageToken: nil)
+        default:
+            return Conclusion(
+                kind: .failed,
+                failure: raisonFichier(writerFailure ?? .interrupted),
+                imageToken: nil
+            )
+        }
     }
 
     private static func recordBackup(backupsOf bilan: BilanEcriture, fallbackName: String) -> URL {

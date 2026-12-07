@@ -169,6 +169,13 @@ final class NotePanelPresentationTests: XCTestCase {
         )
         XCTAssertNil(same)
 
+        let stale = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: false, review: nil),
+            external: ExternalNote(token: .stars(2), failed: false, source: .file, identity: "stars:2"),
+            conflict: true
+        )
+        XCTAssertNil(stale, "un conflit en retard ne dessine pas 2 contre 2")
+
         let fromFile = NotePanelPresentation.difference(
             displayed: .stars(1, provenance: .file, differs: false, review: nil),
             external: file, conflict: false
@@ -184,6 +191,89 @@ final class NotePanelPresentationTests: XCTestCase {
         )
         XCTAssertEqual(card?.culling, .words("Sans note"))
         XCTAssertEqual(card?.file, .words("Rejet dans le fichier"))
+    }
+
+    func testAgreeingImageAndSidecarAreNotADifference() {
+        let read = FileRatingRead(
+            imageToken: .stars(2), imageFailed: false, sidecarToken: .stars(2), sidecarFailed: false
+        )
+        let external = ExternalRatingRules.external(from: read)
+        XCTAssertFalse(ExternalRatingRules.sourcesContradict(read))
+        XCTAssertNil(NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: false, review: nil),
+            external: external, conflict: true, read: read
+        ))
+    }
+
+    func testASourceDisagreementShowsEachValueInsteadOfEqualStars() {
+        let read = FileRatingRead(
+            imageToken: .stars(1), imageFailed: false, sidecarToken: .stars(2), sidecarFailed: false
+        )
+        let external = ExternalRatingRules.external(from: read)
+        let displayed = ExternalRatingRules.display(stars: PhotoRating(2), clearIdentity: nil, external: external)
+        let card = NotePanelPresentation.difference(
+            displayed: displayed, external: external, conflict: false, read: read
+        )
+        XCTAssertEqual(card?.leadingTitle, "Image")
+        XCTAssertEqual(card?.culling, .stars(1))
+        XCTAssertEqual(card?.file, .stars(2))
+        XCTAssertEqual(card?.sideTitle, "Sidecar")
+        XCTAssertFalse(card?.spoken.contains("Culling, 2 étoiles") == true)
+    }
+
+    func testContradictoryOrInvalidFieldsStayWords() {
+        XCTAssertEqual(ExternalRatingRules.token(xmp: "2.0", microsoft: nil, acdsee: nil), .invalid)
+        let invalid = ExternalNote(token: .invalid, failed: false, source: .file, identity: "invalid")
+        let invalidCard = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: true, review: .invalid),
+            external: invalid, conflict: true
+        )
+        XCTAssertEqual(invalidCard?.file, .words("Note invalide"))
+        let contradictory = ExternalNote(
+            token: .contradictory, failed: false, source: .file, identity: "contradictory"
+        )
+        let card = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: true, review: .contradictory),
+            external: contradictory, conflict: true
+        )
+        XCTAssertEqual(card?.file, .words("Notes contradictoires"))
+        XCTAssertNotEqual(card?.file, .stars(2))
+    }
+
+    func testTheCardNamesASidecarWhenThatSourceWins() {
+        let sidecar = ExternalNote(token: .stars(1), failed: false, source: .sidecar, identity: "stars:1")
+        let card = NotePanelPresentation.difference(
+            displayed: .stars(2, provenance: .culling, differs: true, review: nil),
+            external: sidecar, conflict: true
+        )
+        XCTAssertEqual(card?.source, .sidecar)
+        XCTAssertEqual(card?.sideTitle, "Sidecar")
+        XCTAssertEqual(card?.file, .stars(1))
+        XCTAssertTrue(card?.spoken.contains("Sidecar") == true)
+    }
+
+    func testAVerifiedJournalDoesNotClaimResolutionWhenTheReadDisagrees() {
+        let calm = "2 étoiles écrites dans le fichier."
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: calm, kind: .verified, readAgrees: true),
+            .lock(DecisionRatingCopy.writtenInFile)
+        )
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: calm, kind: .verified, readAgrees: false, source: .file),
+            .explanation(DecisionRatingCopy.readDisagrees)
+        )
+        XCTAssertEqual(
+            NotePanelPresentation.storage(caption: calm, kind: .verified, readAgrees: false, source: .sidecar),
+            .explanation(DecisionRatingCopy.sidecarKeeps)
+        )
+        let record = FileWriteRecord(
+            assetID: 1, kind: .verified, failureReason: nil, stars: 2, requestedClear: false,
+            backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
+        )
+        let file = ExternalNote(token: .stars(2), failed: false, source: .file, identity: "stars:2")
+        let sidecar = ExternalNote(token: .stars(1), failed: false, source: .sidecar, identity: "stars:1")
+        XCTAssertTrue(NotePanelPresentation.readAgrees(record: record, external: file))
+        XCTAssertFalse(NotePanelPresentation.readAgrees(record: record, external: sidecar))
     }
 
     func testStorageUsesTheLockForACalmNoteAndTheFullSentenceOtherwise() {

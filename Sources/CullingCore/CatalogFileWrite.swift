@@ -214,7 +214,7 @@ extension Catalog {
                         sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
                         sidecarFailed: sidecarFailed != 0
                     ),
-                    photoID: assetID, readAt: date, db: db,
+                    photoID: assetID, readAt: Date(), db: db,
                     preserveLocal: kind == .local
                 )
             }

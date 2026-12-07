@@ -55,15 +55,19 @@ public struct FileRatingRead: Equatable, Sendable {
     public var imageFailed: Bool
     public var sidecarToken: ExternalRatingToken?
     public var sidecarFailed: Bool
+    /// Moment de la lecture qui a produit ces jetons. `nil` : inconnu, donc pas une preuve que le fichier actuel a été vu.
+    public var readAt: Date?
 
     public init(
         imageToken: ExternalRatingToken, imageFailed: Bool,
-        sidecarToken: ExternalRatingToken?, sidecarFailed: Bool
+        sidecarToken: ExternalRatingToken?, sidecarFailed: Bool,
+        readAt: Date? = nil
     ) {
         self.imageToken = imageToken
         self.imageFailed = imageFailed
         self.sidecarToken = sidecarToken
         self.sidecarFailed = sidecarFailed
+        self.readAt = readAt
     }
 }
 
@@ -188,6 +192,19 @@ public enum ExternalRatingRules {
             case 1 ... 5: return .stars(number)
             default: return .invalid
             }
+        }
+    }
+
+    /// L'image et le sidecar ne portent pas la même note valide, ou l'un des deux est contradictoire ou illisible.
+    /// Deux étoiles égales, même après un changement de taille du fichier, ne sont pas une contradiction.
+    public static func sourcesContradict(_ read: FileRatingRead) -> Bool {
+        guard let sidecar = read.sidecarToken, sidecar != .absent else { return false }
+        if read.imageFailed || read.sidecarFailed { return true }
+        switch (read.imageToken, sidecar) {
+        case (.contradictory, _), (_, .contradictory), (.invalid, _), (_, .invalid):
+            return true
+        default:
+            return read.imageToken != sidecar
         }
     }
 

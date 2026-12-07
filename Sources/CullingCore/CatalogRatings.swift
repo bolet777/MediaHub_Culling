@@ -91,7 +91,11 @@ extension Catalog {
         _ stars: PhotoRating?, forPhoto photoID: Int64, at date: Date = Date()
     ) throws -> RatingWriteResult {
         try pool.write { db in
-            try Self.applyRating(stars, photoID: photoID, at: date, db: db).result
+            let result = try Self.applyRating(stars, photoID: photoID, at: date, db: db).result
+            if result != .photoNotFound {
+                try Self.reconcileRating(photoID: photoID, previousFileCode: nil, at: date, db: db)
+            }
+            return result
         }
     }
 
@@ -123,8 +127,10 @@ extension Catalog {
                 case .changed:
                     changed.append(change.photoID)
                     previous.append(PreviousRating(photoID: change.photoID, stars: applied.previous, clear: mark))
+                    try Self.reconcileRating(photoID: change.photoID, previousFileCode: nil, at: date, db: db)
                 case .unchanged:
                     unchanged.append(change.photoID)
+                    try Self.reconcileRating(photoID: change.photoID, previousFileCode: nil, at: date, db: db)
                 case .photoNotFound:
                     missing.append(change.photoID)
                 }
@@ -207,7 +213,11 @@ extension Catalog {
         forPhoto photoID: Int64, identity: String, at date: Date = Date()
     ) throws -> RatingWriteResult {
         try pool.write { db in
-            try Self.applyClear(photoID: photoID, identity: identity, at: date, db: db)
+            let result = try Self.applyClear(photoID: photoID, identity: identity, at: date, db: db)
+            if result != .photoNotFound {
+                try Self.reconcileRating(photoID: photoID, previousFileCode: nil, at: date, db: db)
+            }
+            return result
         }
     }
 
@@ -231,8 +241,10 @@ extension Catalog {
                 case .changed:
                     changed.append(request.photoID)
                     previous.append(PreviousRating(photoID: request.photoID, stars: stars, clear: mark))
+                    try Self.reconcileRating(photoID: request.photoID, previousFileCode: nil, at: date, db: db)
                 case .unchanged:
                     unchanged.append(request.photoID)
+                    try Self.reconcileRating(photoID: request.photoID, previousFileCode: nil, at: date, db: db)
                 case .photoNotFound:
                     missing.append(request.photoID)
                 }
@@ -258,6 +270,7 @@ extension Catalog {
                 guard stars != nil || mark != nil else { unchanged.append(photoID); continue }
                 try db.execute(sql: "DELETE FROM cull_rating WHERE asset_id = ?", arguments: [photoID])
                 try db.execute(sql: "DELETE FROM cull_rating_clear WHERE asset_id = ?", arguments: [photoID])
+                try Self.reconcileRating(photoID: photoID, previousFileCode: nil, at: Date(), db: db)
                 changed.append(photoID)
                 previous.append(PreviousRating(photoID: photoID, stars: stars, clear: mark))
             }
@@ -284,6 +297,7 @@ extension Catalog {
                         INSERT INTO cull_rating_clear (asset_id, identity, cleared_at) VALUES (?, ?, ?)
                         """, arguments: [item.photoID, clear.identity, clear.clearedAt])
                 }
+                try Self.reconcileRating(photoID: item.photoID, previousFileCode: nil, at: date, db: db)
                 changed.append(item.photoID)
             }
             return GroupRatingResult(changed: changed, unchanged: [], missing: missing, previous: [])
@@ -331,6 +345,13 @@ extension Catalog {
     static func storeFileRating(
         _ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database, preserveLocal: Bool = false
     ) throws {
+        // Une lecture commencée avant la note déjà rangée ne la remplace pas,
+        // et ne rapproche pas non plus la note locale.
+        if let existingReadAt = try Double.fetchOne(
+            db, sql: "SELECT read_at FROM src_file_rating WHERE asset_id = ?", arguments: [photoID]
+        ), existingReadAt > readAt.timeIntervalSince1970 {
+            return
+        }
         var imageToken = read.imageToken
         let imageFailed = read.imageFailed
         var sidecarToken = read.sidecarToken
@@ -381,6 +402,13 @@ extension Catalog {
 
     public func ratingSync(forPhoto photoID: Int64) throws -> RatingSyncState? {
         try pool.read { db in try Self.fetchRatingSync(photoID, db: db) }
+    }
+
+    /// Recalcule l'accord à partir des notes déjà enregistrées. Ni le fichier, ni la date de lecture ne changent.
+    public func reconcileCurrentRating(forPhoto photoID: Int64, at date: Date = Date()) throws {
+        try pool.write { db in
+            try Self.reconcileRating(photoID: photoID, previousFileCode: nil, at: date, db: db)
+        }
     }
 
     public func observeRatingSync(
@@ -537,7 +565,7 @@ extension Catalog {
         var result: [Int64: FileRatingRead] = [:]
         for row in try Row.fetchAll(db, sql: """
             SELECT r.asset_id AS id, r.image_token AS image, r.image_failed AS image_failed,
-                   r.sidecar_token AS sidecar, r.sidecar_failed AS sidecar_failed
+                   r.sidecar_token AS sidecar, r.sidecar_failed AS sidecar_failed, r.read_at AS read_at
             FROM src_file_rating r
             JOIN src_asset a ON a.id = r.asset_id
             WHERE a.root_id = ?
@@ -545,11 +573,14 @@ extension Catalog {
             let id: Int64 = row["id"]
             let image = ExternalRatingToken(code: row["image"]) ?? .invalid
             let sidecarCode: String? = row["sidecar"]
+            let readStamp: Double? = row["read_at"]
+            let readAt = readStamp.map { Date(timeIntervalSince1970: $0) }
             result[id] = FileRatingRead(
                 imageToken: image,
                 imageFailed: (row["image_failed"] as Int) == 1,
                 sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
-                sidecarFailed: (row["sidecar_failed"] as Int) == 1
+                sidecarFailed: (row["sidecar_failed"] as Int) == 1,
+                readAt: readAt
             )
         }
         return result
