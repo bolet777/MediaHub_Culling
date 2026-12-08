@@ -9,6 +9,8 @@ struct EtatDepliage: Equatable {
     var peopleOpen = false
     /// Reste à sa valeur quand `technicalOpen` redevient faux.
     var calculationDetailsOpen = false
+    /// Détail des deux fichiers d'un couple (« 2 fichiers »). Conservé à travers un changement de photo.
+    var fileDetailsOpen = false
 }
 
 /// Pastilles qui tiennent sur une ligne, et le nombre masqué derrière « +N ».

@@ -114,47 +114,45 @@ struct GroupActionPanel: View {
         GroupRatingSummary.make(ids: targetIDs, keys: model.displayedRatingKeys)
     }
 
+    private var decisionState: CompactDecisionState {
+        CompactDecisionState.make(ids: targetIDs, decisions: model.decisions)
+    }
+
+    /// Un groupe ou un couple : décision de groupe, note de groupe, jamais un statut d'écriture de fichier (FR-027).
     var body: some View {
+        let state = decisionState
         VStack(alignment: .leading, spacing: 10) {
-            Text(targetIDs.count == model.selectionCount
-                 ? GroupActionText.panelTitle(count: model.selectionCount)
-                 : "\(targetIDs.count) fichiers · \(model.selectionCount) \(model.selectionCount > 1 ? "prises de vue" : "prise de vue")")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("group-panel-title")
-
-            Text(GroupActionText.groupState(summary))
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(4)
-                .accessibilityLabel(GroupActionText.groupState(summary))
-                .background(LayoutMarker(name: "group-state", label: GroupActionText.groupState(summary)))
-                .accessibilityIdentifier("group-state")
-
-            Text(groupRatingCaption)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(4)
-                .accessibilityIdentifier("group-rating-state")
-
             DecisionCommandBar(
-                active: activeDecision,
-                clearSelected: clearSelected,
+                active: state.active,
+                clearSelected: false,
                 commandsEnabled: true,
-                clearEnabled: true,
-                perform: { model.decide($0) },
+                clearEnabled: state.clearEnabled,
+                perform: { action in model.performFromInspector { model.decide(action) } },
                 rating: ratingSummary.uniformRating,
                 ratingMixed: !ratingSummary.isUniform && ratingSummary.total > 0,
                 ratingCaption: groupRatingCaption,
                 ratingEnabled: true,
-                rate: { model.rate($0) },
+                rate: { stars in model.performFromInspector { model.rate(stars) } },
                 clearHighlighted: ratingSummary.isUniform && ratingSummary.uniformRating == nil
                     && ratingSummary.counts[-1] == nil && ratingSummary.total > 0,
                 releaseEnabled: model.canReleaseGroupNote(ids: targetIDs),
-                release: { model.releaseNote() }
+                release: { model.releaseNote() },
+                compactRating: true,
+                noteStatus: NoteCompactPresentation.groupStatus(groupRatingCaption),
+                noteMenuActions: NoteCompactPresentation.groupActions(canRelease: model.canReleaseGroupNote(ids: targetIDs)),
+                onNoteMenuAction: { action in
+                    model.performFromInspector {
+                        switch action {
+                        case .clearGroupNote: model.rate(nil)
+                        case .releaseFileNote: model.releaseNote()
+                        default: break
+                        }
+                    }
+                },
+                decisionAccessibleValue: state.accessibleValue,
+                variedSummary: state.variedSummary,
+                writeReport: model.noteWriteReportForSelection
             )
-
-            addMenu
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "group-panel"))
@@ -177,29 +175,5 @@ struct GroupActionPanel: View {
     /// « Sans décision » en évidence seulement si aucune photo du groupe n'a de décision.
     private var clearSelected: Bool {
         summary.isUniform && summary.uniformDecision == .some(.none)
-    }
-
-    private var addMenu: some View {
-        Menu {
-            if model.manualCollectionChoices.isEmpty {
-                Button(GroupActionText.noManualCollection) {}
-                    .disabled(true)
-            } else {
-                ForEach(model.manualCollectionChoices) { summary in
-                    Button(summary.collection.name) {
-                        model.addSelection(toCollection: summary.id)
-                    }
-                }
-            }
-        } label: {
-            Text(GroupActionText.addMenu)
-                .font(.system(size: 12.5, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.tail)
-        }
-        .menuStyle(.borderlessButton)
-        .focusable(false)
-        .accessibilityLabel(GroupActionText.addMenu)
-        .accessibilityIdentifier("group-add-menu")
     }
 }

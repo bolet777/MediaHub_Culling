@@ -379,7 +379,8 @@ final class DecisionPresentationTests: XCTestCase {
         await host.waitUntil { self.host.model.decisions[id] == .keep }
         settle(view)
         assertChoiceRow(in: view, marked: .keep)
-        XCTAssertEqual(text(DecisionCommandID.state, in: view), "Décision de la photo : Conservée")
+        XCTAssertEqual(text(DecisionCommandID.state, in: view), "", "la ligne « Conservée » disparaît (spec 040)")
+        XCTAssertEqual(value("decision-group", in: view), "Conservée", "l'état reste dit, une fois, au groupe de boutons")
         XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), true, outline(view))
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
 
@@ -420,7 +421,7 @@ final class DecisionPresentationTests: XCTestCase {
         settle(view)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "le grand texte ne doit pas élargir la fenêtre \(outline(view))")
         assertChoiceRow(
-            in: view, marked: .keep, minimumButtonHeight: 84,
+            in: view, marked: .keep, minimumButtonHeight: 44,
             readableSize: 15, readableWeight: .bold, minimumMarkHeight: 7, maximumMarkHeight: 9
         )
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"], "les réglages d'accessibilité n'écrivent rien")
@@ -447,7 +448,7 @@ final class DecisionPresentationTests: XCTestCase {
         assertChoiceRow(in: view, marked: nil)
         XCTAssertEqual(value(DecisionCommandID.choice(.clear), in: view), DecisionChoiceCopy.notSelected)
         XCTAssertTrue(strings(in: view).contains(GroupActionText.addMenu))
-        XCTAssertTrue(strings(in: view).contains { $0.contains("Passer à la photo suivante") })
+        XCTAssertTrue(strings(in: view).contains { $0.contains("Avance automatique") })
 
         XCTAssertTrue(press(DecisionCommandID.choice(.reject), in: view), outline(view))
         await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
@@ -459,12 +460,11 @@ final class DecisionPresentationTests: XCTestCase {
         let undecided = ["vrac/g.jpg", "vrac/h.jpg"]
         try host.select(undecided)
         settle(view)
-        XCTAssertEqual(text("group-state", in: view), "Toutes : sans décision")
-        assertChoiceRow(in: view, marked: .clear)
+        XCTAssertEqual(text("group-state", in: view), "", "aucune ligne quand aucune photo n'a de décision (spec 040)")
+        XCTAssertEqual(value("decision-group", in: view), "Sans décision")
+        assertChoiceRow(in: view, marked: nil)
+        XCTAssertEqual(enabled(DecisionCommandID.choice(.clear), in: view), false)
         XCTAssertEqual(value(DecisionCommandID.choice(.keep), in: view), DecisionChoiceCopy.notSelected)
-        let clearFrame = frame(of: try XCTUnwrap(match(DecisionCommandID.choice(.clear), in: view)), in: view)
-        let mark = frame(of: try XCTUnwrap(match(DecisionCommandID.activeMark, in: view)), in: view)
-        XCTAssertTrue(clearFrame.insetBy(dx: -2, dy: -2).contains(CGPoint(x: mark.midX, y: mark.midY)))
     }
 
     private func library(accessible: Bool) -> some View {
@@ -483,7 +483,7 @@ final class DecisionPresentationTests: XCTestCase {
     }
 
     private func assertChoiceRow(
-        in root: NSView, marked: DecisionAction?, minimumButtonHeight: CGFloat = 68,
+        in root: NSView, marked: DecisionAction?, minimumButtonHeight: CGFloat = 36,
         readableSize: CGFloat = 12.5, readableWeight: NSFont.Weight = .semibold,
         minimumMarkHeight: CGFloat = 3, maximumMarkHeight: CGFloat = 5.5,
         file: StaticString = #filePath, line: UInt = #line
@@ -500,16 +500,18 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertEqual(maybe.width, reject.width, accuracy: 2, file: file, line: line)
         XCTAssertGreaterThanOrEqual(keep.width, 70, file: file, line: line)
         XCTAssertGreaterThanOrEqual(keep.height, minimumButtonHeight, file: file, line: line)
-        XCTAssertLessThan(clear.height, keep.height - 6, "Sans décision doit rester plus compact que les trois boutons", file: file, line: line)
-        XCTAssertLessThan(clear.width, reject.maxX - keep.minX - 40, "Sans décision reste une commande compacte", file: file, line: line)
+        // Spec 040 : « Sans décision » devient une gomme de 32 pt à droite du titre, au-dessus des trois boutons.
+        XCTAssertGreaterThanOrEqual(clear.width, 28, "cible minimale de la gomme", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(clear.height, 28, "cible minimale de la gomme", file: file, line: line)
+        XCTAssertLessThan(clear.width, keep.width, "la gomme reste une commande compacte", file: file, line: line)
         XCTAssertLessThanOrEqual(reject.maxX - keep.minX, 320, file: file, line: line)
         XCTAssertGreaterThanOrEqual(reject.maxX - keep.minX, 220, file: file, line: line)
         XCTAssertLessThanOrEqual(keep.maxX, maybe.minX + 1, file: file, line: line)
         XCTAssertLessThanOrEqual(maybe.maxX, reject.minX + 1, file: file, line: line)
         XCTAssertEqual(keep.midY, maybe.midY, accuracy: 2, file: file, line: line)
         XCTAssertEqual(maybe.midY, reject.midY, accuracy: 2, file: file, line: line)
-        XCTAssertTrue(isAbove(keep, clear, flipped: root.isFlipped), "Sans décision \(clear) sous les boutons \(keep)", file: file, line: line)
-        XCTAssertTrue(isAbove(clear, rating, flipped: root.isFlipped), "étoiles \(rating) sous Sans décision \(clear)", file: file, line: line)
+        XCTAssertTrue(isAbove(clear, keep, flipped: root.isFlipped), "la gomme \(clear) est au-dessus des boutons \(keep)", file: file, line: line)
+        XCTAssertTrue(isAbove(keep, rating, flipped: root.isFlipped), "étoiles \(rating) sous les boutons \(keep)", file: file, line: line)
         XCTAssertTrue(isAbove(rating, advance, flipped: root.isFlipped), file: file, line: line)
 
         for action in DecisionAction.primaryChoices {
@@ -520,13 +522,10 @@ final class DecisionPresentationTests: XCTestCase {
             XCTAssertTrue(spoken.contains(action.shortcut), spoken, file: file, line: line)
             let button = rect(DecisionCommandID.choice(action), in: root, file: file, line: line) ?? .zero
             assertReadable(action.label, size: readableSize, weight: readableWeight, inside: button, file: file, line: line)
-            assertReadable(action.shortcut, size: 11, weight: .semibold, inside: button, file: file, line: line)
+            // La lettre du raccourci n'est plus sur la face (spec 040) : elle reste dite et en aide.
         }
         let clearSpoken = text(DecisionCommandID.choice(.clear), in: root)
-        XCTAssertTrue(clearSpoken.contains("Sans décision"), clearSpoken, file: file, line: line)
-        XCTAssertTrue(clearSpoken.contains("U"), clearSpoken, file: file, line: line)
-        assertReadable("Sans décision", size: min(readableSize, 16), weight: readableWeight, inside: clear, file: file, line: line)
-        assertReadable("U", size: 11, weight: .semibold, inside: clear, file: file, line: line)
+        XCTAssertTrue(clearSpoken.contains("Retirer la décision"), clearSpoken, file: file, line: line)
         let ratingLabel = text(DecisionCommandID.rating, in: root)
         XCTAssertTrue(
             ratingLabel.contains("Sans note") || ratingLabel.contains("étoile"),
@@ -538,7 +537,7 @@ final class DecisionPresentationTests: XCTestCase {
             announced, file: file, line: line
         )
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: root), .button, outline(root), file: file, line: line)
-        XCTAssertTrue(strings(in: root).contains { $0.contains("Passer à la photo suivante") }, outline(root), file: file, line: line)
+        XCTAssertTrue(strings(in: root).contains { $0.contains("Avance automatique") }, outline(root), file: file, line: line)
 
         let marks = markers(DecisionCommandID.activeMark, in: root).filter { self.frame(of: $0, in: root).height > 1 }
         if let marked {

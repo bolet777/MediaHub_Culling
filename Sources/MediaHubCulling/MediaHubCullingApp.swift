@@ -268,10 +268,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
     /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
     @Published private(set) var memberWriteReport: String?
+    /// Catégorie du bilan : il reste associé à la note (FR-033). Une décision ou un geste sur les mots-clés
+    /// n'en produit pas, et un bilan de note n'est jamais affiché comme celui d'une autre catégorie.
+    @Published private(set) var memberWriteReportCategory: WriteReportCategory?
     /// Ajouté aux confirmations existantes quand elles visent les deux fichiers d'un couple.
     @Published private(set) var concernedFilesClause: String = ""
     private var capturePairs: [StoredCapturePair] = []
     private var resultFileCount = 0
+    /// Ce que dit un bilan d'écriture par fichier.
+    enum WriteReportCategory: Equatable, Sendable { case note }
     private var coupleWriteJPEG: Int64?
     private var coupleWriteDNG: Int64?
     @Published private(set) var photosLoaded = false
@@ -710,6 +715,42 @@ final class AppModel: ObservableObject {
         gridFocusToken &+= 1
     }
 
+    // MARK: - Focus de l'inspecteur (specs/040, contracts/focus.md)
+
+    /// Vrai pendant un geste de l'inspecteur fait au clavier ou par VoiceOver : la commande garde alors le focus.
+    private(set) var keepsInspectorFocus = false
+    /// Un clic de souris rend le clavier à la grille ; Espace, Retour ou VoiceOver laissent le focus sur la commande.
+    /// Remplaçable par les tests, qui ne peuvent pas poser `NSApp.currentEvent`.
+    var activationIsPointer: @MainActor () -> Bool = {
+        switch NSApp.currentEvent?.type {
+        case .leftMouseDown?, .leftMouseUp?, .rightMouseDown?, .rightMouseUp?, .otherMouseDown?, .otherMouseUp?:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Enrobe l'action d'une commande de l'inspecteur (décision, gomme, étoile, menu, réglage).
+    func performFromInspector(_ body: () -> Void) {
+        let before = keepsInspectorFocus
+        keepsInspectorFocus = !activationIsPointer()
+        defer { keepsInspectorFocus = before }
+        body()
+    }
+
+    /// Réglage de l'inspecteur : un clic de souris rend ensuite le clavier à la grille, une activation au clavier non.
+    /// Les réglages rendent le clavier à la grille eux-mêmes, sauf pendant une activation au clavier.
+    func performInspectorSetting(_ body: () -> Void) {
+        performFromInspector(body)
+    }
+
+    /// Après un geste : la grille reprend le clavier, sauf si une activation au clavier ou par VoiceOver a laissé
+    /// la commande en place. Si la photo a changé (avance automatique), la commande est recréée et la grille reprend.
+    fileprivate func returnFocusAfterAction(selectionBefore: Int64?) {
+        if keepsInspectorFocus, selectedPhotoID == selectionBefore { return }
+        requestGridFocus()
+    }
+
     var selectedLibrary: Bibliotheque? {
         libraries.first { $0.id == selectedLibraryID }
     }
@@ -812,7 +853,13 @@ final class AppModel: ObservableObject {
             showGrant: needsWriteGrant,
             resolveWriteEnabled: canWriteSelectedFile && selectedWriteWouldReplaceFile(),
             releaseEnabled: canReleaseSelectedNote,
-            differenceSource: difference?.source ?? external.source
+            differenceSource: difference?.source ?? external.source,
+            // Taille et date déjà en mémoire : aucune lecture de fichier à l'affichage.
+            writtenFileFreshness: record.map {
+                FileWriteCopy.freshness(
+                    $0, photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
+                )
+            } ?? .fresh
         )
     }
 
@@ -1852,9 +1899,7 @@ final class AppModel: ObservableObject {
         consultedByEntry = [:]
         capturePairs = []
         resultFileCount = 0
-        memberWriteReport = nil
-        coupleWriteJPEG = nil
-        coupleWriteDNG = nil
+        disarmCoupleWriteReport()
         concernedFilesClause = ""
     }
 
@@ -1979,14 +2024,29 @@ final class AppModel: ObservableObject {
         _ = comparison.activate(active)
     }
 
+    /// Bilan de la **note** d'un couple, pour la sélection courante seulement.
+    var noteWriteReportForSelection: String? {
+        guard memberWriteReportCategory == .note, let report = memberWriteReport,
+              let jpeg = coupleWriteJPEG,
+              let entry = browseEntries.first(where: { $0.identity == selectedPhotoID }),
+              entry.kind == .couple, entry.memberIDs.contains(jpeg) else { return nil }
+        return report
+    }
+
+    /// Un geste de décision ou de mots-clés ne produit aucun bilan de note.
+    private func disarmCoupleWriteReport() {
+        coupleWriteJPEG = nil
+        coupleWriteDNG = nil
+        memberWriteReport = nil
+        memberWriteReportCategory = nil
+    }
+
     private func armCoupleWriteReport(_ ids: [Int64]) {
         let couple = browseEntries.first { entry in
             entry.kind == .couple && entry.memberIDs.allSatisfy { ids.contains($0) }
         }
         guard let couple, couple.memberIDs.count == 2 else {
-            coupleWriteJPEG = nil
-            coupleWriteDNG = nil
-            memberWriteReport = nil
+            disarmCoupleWriteReport()
             return
         }
         coupleWriteJPEG = couple.memberIDs[0]
@@ -2013,8 +2073,16 @@ final class AppModel: ObservableObject {
     private func publishMemberWriteReport() {
         guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
         let jpegState: CoupleMemberFileState
-        if fileWrites[jpeg]?.kind == .verified {
-            jpegState = .written
+        if let record = fileWrites[jpeg], record.kind == .verified {
+            // « JPEG écrit » exige un fichier inchangé depuis l'écriture, comme le statut de la note.
+            let photo = photos.first { $0.id == jpeg }
+            switch FileWriteCopy.freshness(
+                record, photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
+            ) {
+            case .fresh: jpegState = .written
+            case .changed: jpegState = .refused("Le JPEG a changé depuis son écriture.")
+            case .unconfirmed: jpegState = .refused("L'état du JPEG n'est pas confirmé.")
+            }
         } else if let record = fileWrites[jpeg], record.kind == .failed {
             jpegState = .refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
         } else {
@@ -2024,6 +2092,7 @@ final class AppModel: ObservableObject {
             jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
         )
         memberWriteReport = report.text
+        memberWriteReportCategory = .note
     }
 
     private func matches(_ criteria: FilterCriteria, _ photo: Photo, keywordIDs: Set<Int64>) -> Bool {
@@ -3367,8 +3436,9 @@ final class AppModel: ObservableObject {
             return
         }
         guard let catalog, let photoID = selectedPhotoID else { return }
-        // Bouton ou touche, le clavier doit rester à la grille.
-        defer { requestGridFocus() }
+        // Bouton ou touche, le clavier revient à la grille ; une activation au clavier garde la commande (focus.md).
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecision(action.decision, forPhoto: photoID)
             decisionError = nil
@@ -3406,7 +3476,8 @@ final class AppModel: ObservableObject {
             return
         }
         guard let catalog, let photoID = selectedPhotoID else { return }
-        defer { requestGridFocus() }
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result: RatingWriteResult
             let valeur: ValeurEcrite?
@@ -3453,6 +3524,8 @@ final class AppModel: ObservableObject {
             performNotesWriteMenu()
         case .releaseFileNote, .resolveTake:
             releaseNote()
+        case .clearGroupNote:
+            rate(nil)
         }
     }
 
@@ -4079,7 +4152,8 @@ final class AppModel: ObservableObject {
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
         beforeGroupWrite?()
-        defer { requestGridFocus() }
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.releaseRatings(ids)
             decisionError = nil
@@ -4108,7 +4182,8 @@ final class AppModel: ObservableObject {
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
         beforeGroupWrite?()
-        defer { requestGridFocus() }
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result: GroupRatingResult
             if let stars {
@@ -4352,13 +4427,13 @@ final class AppModel: ObservableObject {
         comparison.updateRemoved(displayedIDs: ids)
     }
 
-    /// Change l'option « Passer à la photo suivante » (geste de la personne) et
-    /// la mémorise. Le clavier revient à la grille : un clic sur la case ne doit
-    /// pas priver les raccourcis de leur focus.
+    /// Change l'option « Avance automatique » (geste de la personne) et la mémorise. Le clavier revient à la grille :
+    /// un clic sur l'interrupteur ne doit pas priver les raccourcis de leur focus. Une activation au clavier depuis
+    /// l'inspecteur (`performInspectorSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
     func setAdvanceAfterDecision(_ value: Bool) {
         advanceAfterDecision = value
         preferences.set(value, forKey: Self.advancePreferenceKey)
-        requestGridFocus()
+        if !keepsInspectorFocus { requestGridFocus() }
     }
 
     /// Coupe ou reprend le calcul à la sélection. Les lectures déjà enregistrées restent.
@@ -4376,7 +4451,7 @@ final class AppModel: ObservableObject {
                 technicalJob?.phase = .cancelled
             }
         }
-        requestGridFocus()
+        if !keepsInspectorFocus { requestGridFocus() }
     }
 
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).
@@ -4548,9 +4623,10 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
-        armCoupleWriteReport(ids)
+        disarmCoupleWriteReport()
         beforeGroupWrite?()
-        defer { requestGridFocus() }
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecisions(ids.map { DecisionChange(photoID: $0, decision: action.decision) })
             decisionError = nil
@@ -4708,7 +4784,8 @@ final class AppModel: ObservableObject {
         guard ids.count >= 2 else { return }
         let name = manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
         beforeGroupWrite?()
-        defer { requestGridFocus() }
+        let selectionBefore = selectedPhotoID
+        defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()

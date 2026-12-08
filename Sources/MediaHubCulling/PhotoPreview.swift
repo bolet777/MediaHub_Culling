@@ -73,46 +73,50 @@ private struct PreviewBody: View {
         controller.photoID == shown.id ? controller.phase : .loading
     }
 
+    /// Hauteur occupée par l'inspecteur dans la fenêtre. Mesurée sans influencer la mise en page.
+    @State private var availableHeight: CGFloat = 0
+    /// Contenu visible en dessous duquel le pied défile avec le contenu au lieu de rester en bas (contracts/reglages.md).
+    private static let minimumVisibleContent: CGFloat = 120
+    private static let footerHeight: CGFloat = 48
+
+    private var footerScrolls: Bool {
+        availableHeight > 0 && availableHeight - Self.footerHeight < Self.minimumVisibleContent
+    }
+
     var body: some View {
-        // Défilement de repli : sur une fenêtre basse, le bloc de décision et
-        // les détails restent atteignables au lieu d'être rognés.
-        ScrollView(.vertical, showsIndicators: false) { content }
-            .task(id: "\(shown.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(shown.byteSize)-\(shown.modifiedAt.timeIntervalSince1970)") {
-                model.preview.show(photo: shown, library: library, root: model.selectedRoot)
+        // Défilement de repli : sur une fenêtre basse, le bloc de décision et les détails restent atteignables au
+        // lieu d'être rognés. Le pied reste en bas, hors du défilement, sauf dans une fenêtre très basse.
+        VStack(spacing: 0) {
+            ScrollView(.vertical, showsIndicators: false) { content }
+            if !footerScrolls {
+                Rectangle().fill(Theme.separator).frame(height: 1)
+                InspectorFooter(model: model)
             }
+        }
+        .background(GeometryReader { proxy in
+            Color.clear.preference(key: InspectorHeightKey.self, value: proxy.size.height)
+        })
+        .onPreferenceChange(InspectorHeightKey.self) { availableHeight = $0 }
+        // Échap sur une commande de l'inspecteur rend le clavier à la grille (contracts/focus.md, F7).
+        .onExitCommand { model.requestGridFocus() }
+        .task(id: "\(shown.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(shown.byteSize)-\(shown.modifiedAt.timeIntervalSince1970)") {
+            model.preview.show(photo: shown, library: library, root: model.selectedRoot)
+        }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            imageArea
-                .frame(maxWidth: .infinity)
-                .frame(height: 220)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(shown.fileName)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
-                Text(fileSummary)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let context = model.pairContext(for: photo.id) {
-                    CoupleCaptureSection(model: model, photo: photo, pair: context.pair, entry: context.entry)
-                }
-                if model.selectionCount >= 2 {
-                    Text(GroupActionText.primaryTitle(fileName: photo.fileName))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .accessibilityIdentifier("primary-photo-title")
-                }
+        let context = model.inspectorContext(for: photo)
+        let usesGroupRules = model.actionTargetPhotoIDs().count >= 2
+        return VStack(alignment: .leading, spacing: 12) {
+            InspectorHeader(
+                model: model,
+                header: model.inspectorHeaderModel(photo: photo, shown: shown),
+                picker: model.memberPickerState(photo: photo),
+                infoLine: PreviewInfoLine.text(shown),
+                isGroup: context == .group,
+                fileDetailsOpen: $fold.fileDetailsOpen
+            ) {
+                imageArea
             }
 
             if let message {
@@ -129,42 +133,36 @@ private struct PreviewBody: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
             }
 
-            if model.actionTargetPhotoIDs().count >= 2 {
+            if usesGroupRules {
                 GroupActionPanel(model: model)
             } else {
                 DecisionPanel(model: model)
             }
 
+            // Ordre : Mots-clés, Collections, Personnes, Détails techniques.
             VStack(alignment: .leading, spacing: 0) {
+                KeywordPanel(model: model, isOpen: $fold.keywordsOpen)
+                CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen, isGroup: usesGroupRules)
+                PersonPanel(model: model, isOpen: $fold.peopleOpen)
                 TechnicalReadingPanel(
                     model: model, photo: photo,
                     sectionOpen: $fold.technicalOpen, detailsOpen: $fold.calculationDetailsOpen
                 )
-                KeywordPanel(model: model, isOpen: $fold.keywordsOpen)
-                if model.actionTargetPhotoIDs().count < 2 {
-                    CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen)
-                }
-                PersonPanel(model: model, isOpen: $fold.peopleOpen)
             }
-            PreviewOptions(model: model, showsAdvance: true)
+            if footerScrolls {
+                InspectorFooter(model: model)
+                    .padding(.horizontal, -20)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
-        .padding(.bottom, 20)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(
             name: "preview-effective-state",
             label: message ?? "",
             value: effectiveState.rawValue
         ))
-    }
-
-    /// Une seule ligne à la place du bloc Format / Taille / Modifiée.
-    private var fileSummary: String {
-        let date = shown.modifiedAt.formatted(
-            .dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))
-        )
-        return "\(shown.fileExtension.uppercased()) · \(Format.bytes(shown.byteSize)) · \(date)"
     }
 
     @ViewBuilder
@@ -178,6 +176,8 @@ private struct PreviewBody: View {
             Image(decorative: image.cgImage, scale: 1)
                 .resizable()
                 .scaledToFit()
+                // Jamais agrandie au-delà de sa taille.
+                .frame(maxWidth: CGFloat(image.cgImage.width), maxHeight: CGFloat(image.cgImage.height))
                 .opacity(effectiveState == .unavailable ? 0.4 : 1)
                 .overlay {
                     if effectiveState == .unavailable {
@@ -218,23 +218,9 @@ private struct PreviewBody: View {
 
 }
 
-/// Réglages du panneau, sous les personnes. Le fonctionnement des cases ne change pas.
-private struct PreviewOptions: View {
-    @ObservedObject var model: AppModel
-    var showsAdvance: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Options")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.textTertiary)
-            if showsAdvance {
-                DecisionAdvanceToggle(model: model)
-            }
-            TechnicalAutomaticToggle(model: model)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+private struct InspectorHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// Indicateurs de la photo affichée. Les nombres ne décident pas et ne notent pas.
@@ -248,6 +234,8 @@ struct TechnicalReadingPanel: View {
         let presentation = model.technicalPresentation(for: photo)
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: TechnicalCopy.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
+                EmptyView()
+            } counter: {
                 EmptyView()
             } trailing: {
                 EmptyView()
@@ -391,7 +379,7 @@ struct TechnicalAutomaticToggle: View {
     var body: some View {
         Toggle(isOn: Binding(
             get: { model.automaticTechnicalReading },
-            set: { model.setAutomaticTechnicalReading($0) }
+            set: { value in model.performInspectorSetting { model.setAutomaticTechnicalReading(value) } }
         )) {
             Text(TechnicalCopy.automaticToggle)
                 .font(.system(size: 12))
@@ -399,7 +387,7 @@ struct TechnicalAutomaticToggle: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .toggleStyle(.checkbox)
-        .focusable(false)
+        .inspectorFocusRing(radius: 4, marker: "technical-reading-automatic")
         .help(TechnicalCopy.automaticHelp)
         .background(LayoutMarker(
             name: "technical-reading-automatic",
@@ -437,87 +425,5 @@ struct TechnicalReadingControls: View {
             .background(LayoutMarker(name: "technical-reading-action", label: action.title))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Bandeau d'un couple : les deux fichiers, le fichier consulté, et les commandes.
-private struct CoupleCaptureSection: View {
-    @ObservedObject var model: AppModel
-    let photo: Photo
-    let pair: StoredCapturePair
-    let entry: BrowseEntry?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let missing {
-                Text(missing)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.peach)
-                    .accessibilityIdentifier("couple-missing")
-            }
-            Text(memberLine)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("couple-members")
-            Text(consultedLabel)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("couple-consulted")
-            if entry?.kind == .couple {
-                HStack(spacing: 8) {
-                    Button(CapturePairText.viewJPEG) { model.consultJPEG() }
-                        .accessibilityLabel(CapturePairText.viewJPEG)
-                    Button(CapturePairText.viewDNG) { model.consultDNG() }
-                        .accessibilityLabel(CapturePairText.viewDNG)
-                    Button(CapturePairText.separate) { model.showSeparately() }
-                        .accessibilityLabel(CapturePairText.separate)
-                }
-                .buttonStyle(QuietButtonStyle())
-            } else if pair.separated, pair.bothLinked {
-                Button(CapturePairText.regroup) { model.regroup() }
-                    .buttonStyle(QuietButtonStyle())
-                    .accessibilityLabel(CapturePairText.regroup)
-            }
-            if let report = model.memberWriteReport, entry?.kind == .couple {
-                Text(report)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("couple-write-report")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("couple-capture")
-    }
-
-    private var consultedLabel: String {
-        guard entry?.kind == .couple else {
-            return photo.fileExtension.lowercased() == "dng" ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
-        }
-        let file = model.consultedFile(forEntry: photo.id)
-        return file?.fileExtension.lowercased() == "dng" ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
-    }
-
-    private var missing: String? {
-        if pair.jpegAssetID == nil { return CapturePairText.missingJPEG }
-        if pair.dngAssetID == nil { return CapturePairText.missingDNG }
-        return nil
-    }
-
-    private var memberLine: String {
-        "\(named(pair.jpegAssetID, fallback: "JPEG")) · \(named(pair.dngAssetID, fallback: "DNG"))"
-    }
-
-    private func named(_ id: Int64?, fallback: String) -> String {
-        guard let id, let file = model.photos.first(where: { $0.id == id }) else { return fallback }
-        return "\(file.fileName) · \(file.fileExtension.uppercased()) · \(availability(file.state))"
-    }
-
-    private func availability(_ state: PhotoState) -> String {
-        switch state {
-        case .present: return "présent"
-        case .unreadable: return "illisible"
-        case .unavailable: return "indisponible"
-        }
     }
 }

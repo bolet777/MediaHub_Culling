@@ -18,14 +18,14 @@ final class InspectorLayoutTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         try await settle(view)
 
-        let rows = ["technical", "keywords", "collections", "people"].map { marker("inspector-row-\($0)", in: view) }
+        let rows = ["keywords", "collections", "people", "technical"].map { marker("inspector-row-\($0)", in: view) }
         let frames = try rows.map { frame(try XCTUnwrap($0)) }
         let height = frames[0].height
         for item in frames {
             XCTAssertEqual(item.height, height, accuracy: 1, "les quatre en-têtes ont la même hauteur")
             XCTAssertGreaterThanOrEqual(item.height, 32)
         }
-        let toggles = ["technical", "keywords", "collections", "people"].map { marker("inspector-toggle-\($0)", in: view) }
+        let toggles = ["keywords", "collections", "people", "technical"].map { marker("inspector-toggle-\($0)", in: view) }
         let origins = try toggles.map { frame(try XCTUnwrap($0)).minX }
         for origin in origins {
             XCTAssertEqual(origin, origins[0], accuracy: 1, "chevrons alignés")
@@ -294,21 +294,9 @@ final class InspectorLayoutTests: XCTestCase {
 
     private func frame(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
 
+    /// Amène la cible dans la partie visible du défilement (spec 040 : le pied fixe réduit la zone visible).
     private func reveal(_ target: NSView) {
-        guard let scroll = target.enclosingScrollView else { return }
-        let clip = scroll.contentView
-        let before = target.convert(target.bounds, to: nil).minY
-        guard before < 40 || before > 580 else { return }
-        var origin = clip.bounds.origin
-        origin.y += 200
-        clip.scroll(to: origin)
-        scroll.reflectScrolledClipView(clip)
-        let afterPlus = target.convert(target.bounds, to: nil).minY
-        if abs(afterPlus - 200) > abs(before - 200) {
-            origin.y -= 400
-            clip.scroll(to: origin)
-            scroll.reflectScrolledClipView(clip)
-        }
+        target.scrollToVisible(target.bounds)
     }
 
     private func click(_ target: NSView?, in window: NSWindow, file: StaticString = #filePath, line: UInt = #line) async throws {

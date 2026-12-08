@@ -12,11 +12,11 @@ struct PersonPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: PeopleText.panelTitle, marker: "people", isOpen: isOpen, toggle: { isOpen.toggle() }) {
-                if isOpen {
-                    openCount
-                } else {
+                if !isOpen {
                     closedSummary
                 }
+            } counter: {
+                peopleCounter
             } trailing: {
                 EmptyView()
             }
@@ -33,8 +33,9 @@ struct PersonPanel: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Le compteur, zéro compris, est dans la colonne fixe de la ligne, ouverte ou fermée.
     @ViewBuilder
-    private var openCount: some View {
+    private var peopleCounter: some View {
         if case let .count(counter) = InspectorHeaderRules.people(
             state: info.state, namedCount: info.people.count, incomplete: info.isPotentiallyIncomplete
         ) {
@@ -50,15 +51,9 @@ struct PersonPanel: View {
         switch InspectorHeaderRules.people(
             state: info.state, namedCount: info.people.count, incomplete: info.isPotentiallyIncomplete
         ) {
-        case let .count(counter):
-            HStack(spacing: 6) {
-                Text("\(counter.count)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textTertiary)
-                    .background(LayoutMarker(name: "inspector-count-people", label: "\(counter.count)", value: "\(counter.count)"))
-                if warning.visible {
-                    warningMark
-                }
+        case .count:
+            if warning.visible {
+                warningMark
             }
         case .status:
             let text = PeopleText.status(info, indexing: model.keywordIndexing, discovering: model.discovery)

@@ -1,0 +1,127 @@
+import CullingCore
+import CullingMedia
+import Foundation
+
+// Valeurs de présentation de l'inspecteur (specs/040, data-model.md). Elles sont dérivées d'états que `AppModel`
+// publie déjà : aucun accès au catalogue ni au disque, aucune cible d'action (`actionTargetPhotoIDs()` reste la
+// seule source) et aucune donnée persistante.
+
+/// Ce que l'inspecteur montre : une photo, un couple groupé, un membre séparé ou un groupe de prises de vue.
+enum InspectorContext: Equatable {
+    case single, couple, separatedMember, group
+
+    /// `selectionCount` : prises de vue sélectionnées. `isCoupleEntry` : l'entrée principale est un couple groupé.
+    /// `linkedSeparated` : la photo est un membre d'un couple dont les deux fichiers sont liés mais séparés.
+    static func resolve(selectionCount: Int, isCoupleEntry: Bool, linkedSeparated: Bool) -> InspectorContext {
+        if selectionCount >= 2 { return .group }
+        if isCoupleEntry { return .couple }
+        return linkedSeparated ? .separatedMember : .single
+    }
+
+    /// Un couple groupé a deux fichiers cibles et suit les règles de groupe pour la décision et la note.
+    func usesGroupRules(targetCount: Int) -> Bool { targetCount >= 2 }
+}
+
+/// Décision affichée : un bouton n'est actif que si toutes les décisions de la cible sont identiques.
+struct CompactDecisionState: Equatable {
+    var active: PhotoDecision?
+    var clearEnabled: Bool
+    /// Seulement si les décisions diffèrent (« Décisions variées : conservées 1 · sans décision 1 »).
+    var variedSummary: String?
+    var accessibleValue: String
+
+    static let title = "Décision"
+    static let clearLabel = "Retirer la décision"
+
+    static func make(ids: [Int64], decisions: [Int64: PhotoDecision]) -> CompactDecisionState {
+        let summary = GroupDecisionSummary.make(ids: ids, decisions: decisions)
+        if summary.total > 0, summary.isUniform, let uniform = summary.uniformDecision {
+            return CompactDecisionState(
+                active: uniform, clearEnabled: uniform != nil, variedSummary: nil,
+                accessibleValue: DecisionPanel.stateText(uniform)
+            )
+        }
+        return CompactDecisionState(
+            active: nil, clearEnabled: summary.total > 0 && summary.undecided < summary.total,
+            variedSummary: summary.total > 0 ? GroupActionText.groupState(summary) : nil,
+            accessibleValue: "Décisions variées"
+        )
+    }
+}
+
+/// Sélecteur JPEG | DNG d'un couple groupé. Il ne désigne jamais une cible d'écriture.
+struct MemberPickerState: Equatable {
+    enum Member: Equatable { case jpeg, dng }
+
+    var visible: Bool
+    var consulted: Member
+    var jpegAvailable: Bool
+    var dngAvailable: Bool
+
+    var accessibleValue: String {
+        consulted == .dng ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
+    }
+}
+
+/// Ligne unique sous l'aperçu : « JPEG · 10,8 Mo · 7 déc. 2026 ». La date est celle du fichier.
+enum PreviewInfoLine {
+    static func text(_ file: Photo) -> String {
+        "\(file.fileExtension.uppercased()) · \(Format.bytes(file.byteSize)) · \(date(file.modifiedAt))"
+    }
+
+    static func date(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "fr_FR")))
+    }
+}
+
+/// En-tête : titre, repère de couple, détail des fichiers et actions secondaires.
+struct InspectorHeaderModel: Equatable {
+    struct FileDetail: Equatable {
+        var name: String
+        var format: String
+        var size: String
+        var availability: String?
+
+        var line: String {
+            [name, format, size, availability].compactMap { $0 }.joined(separator: " · ")
+        }
+    }
+
+    enum MenuAction: Equatable {
+        case showSeparately, regroup
+
+        var title: String {
+            switch self {
+            case .showSeparately: return CapturePairText.separate
+            case .regroup: return CapturePairText.regroup
+            }
+        }
+    }
+
+    var title: String
+    var badge: String?
+    var filesLabel: String?
+    var subtitle: String?
+    var availabilityMessage: String?
+    var fileDetails: [FileDetail]
+    /// Vide : le menu n'est pas affiché (FR-034).
+    var menuActions: [MenuAction]
+
+    var menuLabel: String { menuActions.isEmpty ? "Actions du fichier" : "Actions du couple" }
+
+    /// « présent » n'est jamais écrit : seuls les états qui demandent d'y regarder le sont.
+    static func availability(_ state: PhotoState) -> String? {
+        switch state {
+        case .present: return nil
+        case .unreadable: return "illisible"
+        case .unavailable: return "indisponible"
+        }
+    }
+
+    static func detail(of file: Photo) -> FileDetail {
+        FileDetail(
+            name: file.fileName, format: file.fileExtension.uppercased(), size: Format.bytes(file.byteSize),
+            availability: availability(file.state)
+        )
+    }
+}

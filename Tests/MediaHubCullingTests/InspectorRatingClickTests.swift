@@ -53,7 +53,7 @@ final class InspectorRatingClickTests: XCTestCase {
 
         let phrase = "Notes variées : 2 étoiles : 1 · sans note : 1"
         XCTAssertTrue(scene.contains("group-panel"))
-        XCTAssertEqual(scene.text(DecisionCommandID.provenance), phrase, scene.outline())
+        XCTAssertEqual(scene.text(DecisionCommandID.noteStatus), phrase, scene.outline())
         XCTAssertEqual(scene.markerEnabled(DecisionCommandID.star(1)), true, "le mélange reste modifiable")
         XCTAssertEqual(scene.markerEnabled(DecisionCommandID.star(4)), true)
         XCTAssertNotEqual(scene.value(DecisionCommandID.star(1)), DecisionChoiceCopy.selected)
@@ -97,7 +97,7 @@ final class InspectorRatingClickTests: XCTestCase {
         scene.settle()
         XCTAssertTrue(scene.contains("group-panel"))
         XCTAssertEqual(
-            scene.text(DecisionCommandID.provenance),
+            scene.text(DecisionCommandID.noteStatus),
             "Notes variées : 2 étoiles : 1 · sans note : 1",
             scene.outline()
         )
@@ -168,7 +168,7 @@ final class InspectorRatingClickTests: XCTestCase {
         scene.settle()
 
         let phrase = "Notes variées : 2 étoiles : 1 · sans note : 1"
-        XCTAssertEqual(scene.text(DecisionCommandID.provenance), phrase, scene.outline())
+        XCTAssertEqual(scene.text(DecisionCommandID.noteStatus), phrase, scene.outline())
         let map = scene.coverage(DecisionCommandID.star(1))
         let click = scene.click(DecisionCommandID.star(4), route: .application)
         await scene.waitUntil(host) { ids.allSatisfy { host.model.ratings[$0]?.value == 4 } }

@@ -3,9 +3,12 @@ import SwiftUI
 
 enum NoteCompactStatusID: String, Equatable, Sendable {
     case noSelection, unrated, cullingOnlyFormat, cullingOnlyActivation, cullingOnlyGrant
-    case pendingWrite, writingNow, writtenVerified, readDisagrees, sidecarKeeps
+    case pendingWrite, writingNow, writtenVerified, writtenFileChanged, writtenFileUnconfirmed
+    case readDisagrees, sidecarKeeps
     case writeFailed, syncConflict, notesDiffer
     case reviewRejected, reviewInvalid, reviewContradictory, reviewUnreadable, reviewUnsupported
+    /// Groupe ou couple : phrase de `GroupRatingSummary`. Jamais un statut d'écriture de fichier.
+    case groupNote
 }
 
 struct NoteCompactStatusLine: Equatable, Sendable {
@@ -14,11 +17,27 @@ struct NoteCompactStatusLine: Equatable, Sendable {
     var shortLabel: String
     var detailText: String
     var showsInfoButton: Bool
+
+    /// Un statut qui demande une action ou une décision : conflit, différence, échec, relecture différente,
+    /// note à revoir, écriture ancienne. L'attention ne tient pas à la seule teinte : l'icône et le libellé diffèrent.
+    var needsAttention: Bool {
+        switch id {
+        case .syncConflict, .notesDiffer, .writeFailed, .readDisagrees, .sidecarKeeps,
+             .reviewRejected, .reviewInvalid, .reviewContradictory, .reviewUnreadable, .reviewUnsupported,
+             .writtenFileChanged, .writtenFileUnconfirmed:
+            return true
+        case .noSelection, .unrated, .cullingOnlyFormat, .cullingOnlyActivation, .cullingOnlyGrant,
+             .pendingWrite, .writingNow, .writtenVerified, .groupNote:
+            return false
+        }
+    }
 }
 
 enum NoteMenuActionID: String, Equatable, Sendable {
     case writeFile, retryWrite, cancelWrite, grantFolder, activateWrite, deactivateWrite
     case releaseFileNote, resolveWrite, resolveTake
+    /// Groupe ou couple : « Sans note, raccourci 0 ».
+    case clearGroupNote
 }
 
 struct NoteMenuAction: Equatable, Sendable, Identifiable {
@@ -55,6 +74,8 @@ struct NoteCompactInput: Equatable, Sendable {
     var resolveWriteEnabled: Bool
     var releaseEnabled: Bool
     var differenceSource: NoteProvenance
+    /// Fraîcheur de l'écriture vérifiée. Par défaut `fresh` : les appels qui ne la connaissent pas gardent leur sens.
+    var writtenFileFreshness: WrittenFileFreshness = .fresh
 }
 
 enum NoteCompactPresentation {
@@ -106,10 +127,24 @@ enum NoteCompactPresentation {
 
         if input.record?.kind == .verified {
             if input.readAgrees, input.conflictText == nil, input.difference == nil {
-                return line(
-                    .writtenVerified, icon: "checkmark.circle", short: "Écrite dans le fichier",
-                    detail: input.detailCaption
-                )
+                // « Écrite dans le fichier » exige un fichier inchangé depuis l'écriture.
+                switch input.writtenFileFreshness {
+                case .fresh:
+                    return line(
+                        .writtenVerified, icon: "checkmark.circle", short: "Écrite dans le fichier",
+                        detail: input.detailCaption
+                    )
+                case .changed:
+                    return line(
+                        .writtenFileChanged, icon: "exclamationmark.circle", short: "Fichier modifié depuis l'écriture",
+                        detail: input.detailCaption
+                    )
+                case .unconfirmed:
+                    return line(
+                        .writtenFileUnconfirmed, icon: "questionmark.circle", short: "État du fichier non confirmé",
+                        detail: input.detailCaption
+                    )
+                }
             }
             if input.externalSource == .sidecar {
                 return line(
@@ -240,6 +275,28 @@ enum NoteCompactPresentation {
             ))
         }
 
+        return items
+    }
+
+    /// Statut court d'un groupe ou d'un couple : la phrase de groupe actuelle, sans détail ni écriture de fichier.
+    static func groupStatus(_ phrase: String) -> NoteCompactStatusLine {
+        NoteCompactStatusLine(
+            id: .groupNote, iconName: "star", shortLabel: phrase, detailText: phrase, showsInfoButton: false
+        )
+    }
+
+    /// Entrées du menu d'un groupe ou d'un couple : « Sans note » et « Reprendre la note du fichier » si possible.
+    /// Aucune action d'écriture de fichier : elle n'existe que pour une photo seule.
+    static func groupActions(canRelease: Bool) -> [NoteMenuAction] {
+        var items = [NoteMenuAction(
+            id: .clearGroupNote, title: DecisionRatingCopy.clearLabel, enabled: true, systemImage: "star.slash"
+        )]
+        if canRelease {
+            items.append(NoteMenuAction(
+                id: .releaseFileNote, title: DecisionRatingCopy.releaseLabel, enabled: true,
+                systemImage: "arrow.uturn.backward"
+            ))
+        }
         return items
     }
 

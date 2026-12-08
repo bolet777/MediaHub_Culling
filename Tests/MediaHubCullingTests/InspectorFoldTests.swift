@@ -126,9 +126,11 @@ final class InspectorFoldTests: XCTestCase {
 
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
         try await settle(view)
-        XCTAssertNil(marker("inspector-row-collections", in: view))
+        // Spec 040 (choix accepté) : l'ajout aux collections est ouvert à la sélection multiple, dans la section
+        // Collections ; le menu autonome « Ajouter la sélection… » n'existe plus.
+        XCTAssertNotNil(marker("inspector-row-collections", in: view))
         XCTAssertNotNil(marker("inspector-row-keywords", in: view))
-        XCTAssertTrue(strings(in: view).contains(GroupActionText.addMenu))
+        XCTAssertEqual(marker("inspector-add", in: view)?.accessibilityLabel(), GroupActionText.addMenu)
     }
 
     // MARK: - Fenêtre
@@ -154,21 +156,10 @@ final class InspectorFoldTests: XCTestCase {
 
     private func frame(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
 
+    /// Amène la cible dans la partie visible du défilement (spec 040 : le pied fixe réduit la zone visible, la
+    /// vieille heuristique par décalage de 200 pt n'y suffisait plus).
     private func reveal(_ target: NSView) {
-        guard let scroll = target.enclosingScrollView else { return }
-        let clip = scroll.contentView
-        let before = target.convert(target.bounds, to: nil).minY
-        guard before < 40 || before > 580 else { return }
-        var origin = clip.bounds.origin
-        origin.y += 200
-        clip.scroll(to: origin)
-        scroll.reflectScrolledClipView(clip)
-        let afterPlus = target.convert(target.bounds, to: nil).minY
-        if abs(afterPlus - 200) > abs(before - 200) {
-            origin.y -= 400
-            clip.scroll(to: origin)
-            scroll.reflectScrolledClipView(clip)
-        }
+        target.scrollToVisible(target.bounds)
     }
 
     private func click(_ target: NSView?, in window: NSWindow, file: StaticString = #filePath, line: UInt = #line) async throws {

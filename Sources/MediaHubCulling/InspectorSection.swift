@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Ligne commune des quatre sections : chevron et titre d'un côté, résumé au milieu, commande à droite.
-struct InspectorLine<Summary: View, Trailing: View>: View {
+/// Ligne commune des quatre sections : chevron, titre et compteur (gris, juste après le titre) à gauche, résumé
+/// flexible au centre, bouton « + » dans une dernière colonne fixe contre la marge droite. La colonne du « + » est
+/// **toujours réservée**, même vide : les « + » de toutes les sections restent alignés, ouvertes ou fermées.
+struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
+    /// Largeur de la dernière colonne : la cible du « + » (28 pt, minimum de l'inspecteur).
+    static var trailingColumnWidth: CGFloat { 28 }
+
     let title: String
     let marker: String
     var isOpen: Bool
     var toggle: () -> Void
     @ViewBuilder var summary: () -> Summary
+    @ViewBuilder var counter: () -> Counter
     @ViewBuilder var trailing: () -> Trailing
 
     @FocusState private var disclosureFocused: Bool
@@ -14,46 +20,30 @@ struct InspectorLine<Summary: View, Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
-                Button(action: toggle) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .rotationEffect(.degrees(isOpen ? 90 : 0))
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 12, height: 12)
-                            .accessibilityHidden(true)
-                        Text(title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+                // Le titre et son compteur gardent leur largeur avant le résumé.
+                HStack(alignment: .center, spacing: 6) {
+                    titleButton
+                    counter()
                 }
-                .buttonStyle(.plain)
-                .focusable()
-                .focused($disclosureFocused)
-                .frame(maxWidth: 168, minHeight: 32, alignment: .leading)
-                .accessibilityLabel(title)
-                .accessibilityValue(isOpen ? "ouvert" : "fermé")
-                .accessibilityHint(isOpen ? "Replier la section" : "Déplier la section")
-                .overlay(
-                    RoundedRectangle(cornerRadius: 4)
-                        .stroke(Theme.copper, lineWidth: disclosureFocused ? 1.5 : 0)
-                )
-                .background(LayoutMarker(
-                    name: "inspector-toggle-\(marker)",
-                    label: title,
-                    value: disclosureFocused ? "focalisé" : (isOpen ? "ouvert" : "fermé")
-                ))
+                .layoutPriority(1)
 
-                summary()
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                // Colonne centrale flexible, toujours présente : elle pousse le « + » contre la marge droite même
+                // quand le résumé est vide. Son fond vide déplie aussi la section (comme l'ancienne zone du
+                // titre, large) ; il n'est pas annoncé : la commande accessible reste le bouton du titre.
+                ZStack(alignment: .leading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: toggle)
+                        .accessibilityHidden(true)
+                    summary()
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32, alignment: .leading)
 
-                trailing()
+                ZStack { trailing() }
+                    .frame(width: Self.trailingColumnWidth, height: 28)
+                    .background(LayoutMarker(name: "inspector-trailing-column-\(marker)", label: ""))
             }
-            .frame(minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 32)
             .background(LayoutMarker(
                 name: "inspector-row-\(marker)",
                 label: title,
@@ -62,6 +52,102 @@ struct InspectorLine<Summary: View, Trailing: View>: View {
             Rectangle().fill(Theme.separator).frame(height: 1)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var titleButton: some View {
+        Button(action: toggle) {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 12, height: 12)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable()
+        .focused($disclosureFocused)
+        .frame(minHeight: 32, alignment: .leading)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOpen ? "ouvert" : "fermé")
+        .accessibilityHint(isOpen ? "Replier la section" : "Déplier la section")
+        .overlay(
+            RoundedRectangle(cornerRadius: 4)
+                .stroke(Theme.copper, lineWidth: disclosureFocused ? 1.5 : 0)
+        )
+        .background(LayoutMarker(
+            name: "inspector-toggle-\(marker)",
+            label: title,
+            value: disclosureFocused ? "focalisé" : (isOpen ? "ouvert" : "fermé")
+        ))
+    }
+}
+
+/// Présentation commune du « + » des sections (Mots-clés, Collections) : même cible, même symbole, même couleur.
+/// Le bouton et le menu l'utilisent tous deux, sans décalage propre à une section.
+struct InspectorPlusLabel: View {
+    static var side: CGFloat { InspectorLine<EmptyView, EmptyView, EmptyView>.trailingColumnWidth }
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Theme.textPrimary)
+            .frame(width: Self.side, height: Self.side)
+            .contentShape(Rectangle())
+    }
+}
+
+/// « + » qui agit directement (Mots-clés).
+struct InspectorPlusButton: View {
+    let accessibilityLabel: String
+    let help: String
+    let marker: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) { InspectorPlusLabel() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+            .help(help)
+            .frame(width: InspectorPlusLabel.side, height: InspectorPlusLabel.side)
+            .background(LayoutMarker(name: marker, label: accessibilityLabel))
+    }
+}
+
+/// « + » qui ouvre un menu (Collections). Le style du menu est neutralisé : il dessine exactement le même symbole
+/// que le bouton, à la même place.
+struct InspectorPlusMenu<Content: View>: View {
+    let accessibilityLabel: String
+    let help: String
+    let marker: String
+    var identifier: String?
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Menu(content: content) { InspectorPlusLabel() }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(accessibilityLabel)
+            .modifier(OptionalIdentifier(identifier: identifier))
+            .help(help)
+            .frame(width: InspectorPlusLabel.side, height: InspectorPlusLabel.side)
+            .background(LayoutMarker(name: marker, label: accessibilityLabel))
+    }
+}
+
+private struct OptionalIdentifier: ViewModifier {
+    let identifier: String?
+
+    func body(content: Content) -> some View {
+        if let identifier { content.accessibilityIdentifier(identifier) } else { content }
     }
 }
 

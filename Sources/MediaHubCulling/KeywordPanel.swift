@@ -26,6 +26,8 @@ struct KeywordPanel: View {
                 } else {
                     closedSummary
                 }
+            } counter: {
+                EmptyView()
             } trailing: {
                 addButton
             }
@@ -50,18 +52,12 @@ struct KeywordPanel: View {
     @ViewBuilder
     private var addButton: some View {
         if model.selectionCount > 0 {
-            Button(action: model.toggleKeywordPicker) {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Ajouter un mot-clé")
-            .help("Ajouter un mot-clé aux photos sélectionnées")
-            .frame(width: 28, height: 28)
-            .background(LayoutMarker(name: "inspector-keyword-add", label: "Ajouter un mot-clé"))
+            InspectorPlusButton(
+                accessibilityLabel: "Ajouter un mot-clé",
+                help: "Ajouter un mot-clé aux photos sélectionnées",
+                marker: "inspector-keyword-add",
+                action: model.toggleKeywordPicker
+            )
         }
     }
 

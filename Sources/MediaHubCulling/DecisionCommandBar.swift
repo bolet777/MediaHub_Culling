@@ -232,6 +232,13 @@ enum NotePanelPresentation {
     }
 }
 
+/// L'écriture vérifiée d'une note est-elle encore celle du fichier ? `fresh` : taille et date adoptées concordent ;
+/// `changed` : le fichier a une autre taille ou date, ou sa taille actuelle n'est pas connue ; `unconfirmed` : aucune
+/// taille n'a été adoptée, l'état du fichier n'est pas confirmé.
+enum WrittenFileFreshness: Equatable, Sendable {
+    case fresh, changed, unconfirmed
+}
+
 enum FileWriteCopy {
     static let local = "Note enregistrée dans Culling"
     static let pending = "Note enregistrée dans Culling, en attente d'écriture dans la photo"
@@ -403,10 +410,20 @@ enum FileWriteCopy {
 
     /// Une seconde d'écart, comme la comparaison déjà utilisée pour les indicateurs.
     private static func stale(_ record: FileWriteRecord, photoSize: Int64?, photoMTime: TimeInterval?) -> Bool {
+        freshness(record, photoSize: photoSize, photoMTime: photoMTime) != .fresh
+    }
+
+    /// Fraîcheur d'une écriture vérifiée, d'après la taille et la date déjà enregistrées et celles de la photo
+    /// publiée. Même partition que `verifiedLine` : aucune lecture de fichier.
+    static func freshness(
+        _ record: FileWriteRecord, photoSize: Int64?, photoMTime: TimeInterval?
+    ) -> WrittenFileFreshness {
         guard let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
-              let photoSize, let photoMTime else { return true }
+              let photoSize, let photoMTime else {
+            return record.adoptedSize == nil ? .unconfirmed : .changed
+        }
         let mtime = Double(nanos) / 1_000_000_000
-        return size != photoSize || abs(mtime - photoMTime) >= 1
+        return size != photoSize || abs(mtime - photoMTime) >= 1 ? .changed : .fresh
     }
 }
 
@@ -539,9 +556,28 @@ struct DecisionCommandBar: View {
     var noteStatus: NoteCompactStatusLine? = nil
     var noteMenuActions: [NoteMenuAction] = []
     var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
+    /// Valeur accessible de la décision : « Conservée », « Décisions variées »…
+    var decisionAccessibleValue = ""
+    /// Seulement si les décisions diffèrent (groupe, couple).
+    var variedSummary: String? = nil
+    /// Bilan par fichier d'un couple, de la catégorie « note » seulement (FR-033).
+    var writeReport: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(CompactDecisionState.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                DecisionClearCommand(
+                    isSelected: clearSelected,
+                    isEnabled: clearEnabled,
+                    perform: { perform(.clear) }
+                )
+            }
             HStack(alignment: .top, spacing: 8) {
                 ForEach(DecisionAction.primaryChoices, id: \.self) { action in
                     DecisionChoiceCard(
@@ -553,11 +589,18 @@ struct DecisionCommandBar: View {
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
-            DecisionClearCommand(
-                isSelected: clearSelected,
-                isEnabled: clearEnabled,
-                perform: { perform(.clear) }
-            )
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(CompactDecisionState.title)
+            .accessibilityValue(decisionAccessibleValue)
+            .background(LayoutMarker(name: "decision-group", label: CompactDecisionState.title, value: decisionAccessibleValue))
+            if let variedSummary {
+                Text(variedSummary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(LayoutMarker(name: "group-state", label: variedSummary))
+                    .accessibilityIdentifier("group-state")
+            }
             DecisionRatingRow(
                 rating: rating, mixed: ratingMixed, caption: ratingCaption,
                 enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
@@ -565,7 +608,8 @@ struct DecisionCommandBar: View {
                 compact: compactRating, difference: noteDifference,
                 resolveWriteEnabled: resolveWriteEnabled, resolveWrite: fileWrite,
                 storage: storage, showsStorage: showsFileWrite && !compactRating,
-                noteStatus: noteStatus, noteMenuActions: noteMenuActions, onNoteMenuAction: onNoteMenuAction
+                noteStatus: noteStatus, noteMenuActions: noteMenuActions, onNoteMenuAction: onNoteMenuAction,
+                writeReport: writeReport
             )
             if showsFileWrite, !compactRating, showWriteButton || showRestoreButton || showGrantButton {
                 FileWriteRow(
@@ -603,6 +647,7 @@ private struct DecisionRatingRow: View {
     var noteStatus: NoteCompactStatusLine? = nil
     var noteMenuActions: [NoteMenuAction] = []
     var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
+    var writeReport: String? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var noteDetailOpen = false
@@ -663,10 +708,19 @@ private struct DecisionRatingRow: View {
                     }
                 }
                 Spacer(minLength: 4)
-                noteOptionsMenu
+                // Un menu sans entrée n'apporte aucune information : il n'est pas affiché (FR-034).
+                if !noteMenuActions.isEmpty { noteOptionsMenu }
             }
             if let noteStatus {
                 compactStatusRow(noteStatus)
+            }
+            if let writeReport {
+                Text(writeReport)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(LayoutMarker(name: "couple-write-report", label: writeReport))
+                    .accessibilityIdentifier("couple-write-report")
             }
         }
     }
@@ -692,12 +746,22 @@ private struct DecisionRatingRow: View {
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
+                .overlay(alignment: .topTrailing) {
+                    // Point d'attention : décoration, la valeur accessible dit « à traiter ».
+                    if noteStatus?.needsAttention == true {
+                        Circle().fill(Theme.peach).frame(width: 7, height: 7).accessibilityHidden(true)
+                    }
+                }
         }
         .frame(width: 32, height: 32)
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .background(LayoutMarker(name: DecisionCommandID.noteOptionsMenu, label: NoteCompactPresentation.optionsMenuLabel))
+        .background(LayoutMarker(
+            name: DecisionCommandID.noteOptionsMenu, label: NoteCompactPresentation.optionsMenuLabel,
+            value: noteStatus?.needsAttention == true ? "à traiter" : ""
+        ))
+        .accessibilityValue(noteStatus?.needsAttention == true ? "à traiter" : "")
         .accessibilityLabel(NoteCompactPresentation.optionsMenuLabel)
         .accessibilityIdentifier(DecisionCommandID.noteOptionsMenu)
         .help(NoteCompactPresentation.optionsMenuLabel)
@@ -707,12 +771,12 @@ private struct DecisionRatingRow: View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: status.iconName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(status.needsAttention ? Theme.peach : Theme.textTertiary)
                 .frame(width: 16)
                 .accessibilityHidden(true)
             Text(status.shortLabel)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
+                .font(.system(size: 12, weight: status.needsAttention ? .medium : .regular))
+                .foregroundStyle(status.needsAttention ? Theme.textPrimary : Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if status.showsInfoButton {
@@ -779,7 +843,8 @@ private struct DecisionRatingRow: View {
             Image(systemName: filled ? "star.fill" : "star")
                 .font(.system(size: starSize, weight: selected && !compact ? .bold : .regular))
                 .foregroundStyle(filled ? (compact ? Theme.peach : Theme.copper) : Theme.textTertiary)
-                .frame(width: starSize + 6, height: starSize + 8)
+                .frame(width: max(28, starSize + 8), height: max(28, starSize + 10))
+                .contentShape(Rectangle())
                 .overlay(alignment: .bottom) {
                     if selected && !compact {
                         Capsule().fill(Theme.textPrimary).frame(height: 2)
@@ -787,8 +852,8 @@ private struct DecisionRatingRow: View {
                 }
         }
         .buttonStyle(.plain)
-        .focusable(false)
         .disabled(!enabled)
+        .inspectorFocusRing(radius: 4, marker: DecisionCommandID.star(rank))
         .background(LayoutMarker(
             name: DecisionCommandID.star(rank),
             label: DecisionRatingCopy.starLabel(rank),
@@ -1003,6 +1068,8 @@ private struct FileWriteRow: View {
     }
 }
 
+/// Bouton de décision de la rangée basse (symbole et libellé, 36 pt au moins). Le raccourci quitte la face : il reste dans
+/// l'aide et dans le libellé accessible. Atteignable par Tab et VoiceOver ; les raccourcis de la grille ne changent pas.
 private struct DecisionChoiceCard: View {
     let action: DecisionAction
     let isActive: Bool
@@ -1032,7 +1099,6 @@ private struct DecisionChoiceCard: View {
         )
     }
 
-    /// Même réserve sur les trois cartes, pour que la barre active ne les décale pas.
     private var reservedMark: CGFloat {
         DecisionChoiceStyle.resolve(
             isActive: true,
@@ -1043,9 +1109,11 @@ private struct DecisionChoiceCard: View {
 
     private var typeScale: CGFloat { DecisionChoiceMetrics.scale(for: dynamicType) }
     private var labelSize: CGFloat { 12.5 * min(typeScale, 1.35) }
-    private var iconSize: CGFloat { 20 * min(typeScale, 1.2) }
-    private var shortcutSize: CGFloat { min(11, 9.5 * min(typeScale, 1.15)) }
-    private var rowHeight: CGFloat { (72 + reservedMark) * min(typeScale, 1.25) }
+    private var iconSize: CGFloat { 14 * min(typeScale, 1.2) }
+    /// Hauteur minimale de 36 pt, qui suit la taille du texte ; la barre active est réservée dans tous les états.
+    private var rowHeight: CGFloat { max(36, 30 + reservedMark) * min(typeScale, 1.25) }
+    /// Texte très grand ou « sans la couleur » : symbole au-dessus du libellé.
+    private var forcesVertical: Bool { typeScale > 1.3 || differentiateWithoutColor }
 
     private var tint: Color {
         guard action.decision != nil else { return Theme.textSecondary }
@@ -1057,47 +1125,71 @@ private struct DecisionChoiceCard: View {
         return DecisionMarkStyle.inspectorActiveBar(for: decision)
     }
 
+    private var icon: some View {
+        Image(systemName: action.symbol)
+            .font(.system(size: iconSize, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(height: iconSize * 1.25)
+            .accessibilityHidden(true)
+    }
+
+    private static var longestLabel: String {
+        DecisionAction.primaryChoices.map(\.label).max { $0.count < $1.count } ?? ""
+    }
+
+    /// La largeur du libellé est celle de sa graisse la plus large : passer à l'état actif ne change ni la largeur
+    /// ni le choix de la mise en page (horizontale ou verticale), donc aucune géométrie (spec 040, contracts/decision.md).
+    private var label: some View {
+        ZStack {
+            // Le plus long des trois libellés, gras : les trois boutons prennent la même mise en page.
+            Text(Self.longestLabel)
+                .font(.system(size: labelSize, weight: DecisionChoiceMetrics.labelWeight(active: true, boldText: true)))
+                .lineLimit(1)
+                .hidden()
+                .accessibilityHidden(true)
+            Text(action.label)
+                .font(.system(
+                    size: labelSize,
+                    weight: DecisionChoiceMetrics.labelWeight(active: isActive, boldText: legibility == .bold)
+                ))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .allowsTightening(true)
+        }
+    }
+
+    private var horizontal: some View {
+        HStack(spacing: 4) { icon; label }
+    }
+
+    private var vertical: some View {
+        VStack(spacing: 2) { icon; label }
+    }
+
     var body: some View {
         Button(action: perform) {
-            VStack(spacing: 5) {
-                Image(systemName: action.symbol)
-                    .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(height: iconSize + 2)
-                    .accessibilityHidden(true)
-                Text(action.label)
-                    .font(.system(
-                        size: labelSize,
-                        weight: DecisionChoiceMetrics.labelWeight(active: isActive, boldText: legibility == .bold)
-                    ))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.45)
-                    .allowsTightening(true)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+            Group {
+                if forcesVertical {
+                    vertical
+                } else {
+                    ViewThatFits(in: .horizontal) { horizontal; vertical }
+                }
             }
-            .padding(.horizontal, 5)
-            .padding(.top, 16)
-            .padding(.bottom, 8 + reservedMark)
-            .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .top)
+            .padding(.horizontal, 4)
+            .padding(.top, 4)
+            .padding(.bottom, 4 + reservedMark / 2)
+            .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: .infinity)
             .background { cardFill }
             .overlay { cardBorder }
-            .overlay(alignment: .topTrailing) {
-                Text(action.shortcut)
-                    .font(.system(size: shortcutSize, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(hovered ? Theme.textPrimary : Theme.textTertiary)
-                    .padding(6)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.5)
-        .focusable(false)
+        .inspectorFocusRing(radius: 10, marker: DecisionCommandID.choice(action))
         .onHover { hovered = $0 }
-        .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: .infinity)
         .background(LayoutMarker(
             name: DecisionCommandID.choice(action),
             label: DecisionChoiceCopy.accessibilityLabel(for: action),
@@ -1115,20 +1207,20 @@ private struct DecisionChoiceCard: View {
 
     private var cardFill: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.card)
             if isActive {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(tint.opacity(increasedContrast ? 0.4 : 0.26))
             } else if hovered && isEnabled {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.white.opacity(0.05))
             }
         }
     }
 
     private var cardBorder: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
             .stroke(isActive ? tint : (increasedContrast ? Theme.textSecondary : Theme.separator), lineWidth: style.borderWidth)
     }
 
@@ -1139,106 +1231,41 @@ private struct DecisionChoiceCard: View {
                 Capsule().fill(activeBarColor)
                 LayoutMarker(name: DecisionCommandID.activeMark)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: style.markHeight)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 7)
+            .frame(width: 28, height: style.markHeight)
+            .padding(.bottom, 4)
             .accessibilityIdentifier(DecisionCommandID.activeMark)
         }
     }
 }
 
-/// Lien texte sous les trois boutons. Le U reste affiché : le raccourci ne dépend pas du survol.
+/// Gomme à droite du titre « Décision » : retire la décision (raccourci U). Icône seule de 32 pt ; son libellé
+/// accessible est « Retirer la décision », l'ancien libellé devient l'aide. Inactive sans décision à retirer.
 private struct DecisionClearCommand: View {
     let isSelected: Bool
     let isEnabled: Bool
     let perform: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicType
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-    @Environment(\.legibilityWeight) private var legibility
-    @Environment(\.decisionAccessibilityOverride) private var accessibilityOverride
-
-    private var increasedContrast: Bool {
-        accessibilityOverride.increasedContrast ?? (contrast == .increased)
-    }
-
-    private var differentiateWithoutColor: Bool {
-        accessibilityOverride.differentiateWithoutColor ?? differentiate
-    }
-
-    private var style: DecisionChoiceStyle {
-        DecisionChoiceStyle.resolve(
-            isActive: isSelected,
-            increasedContrast: increasedContrast,
-            differentiateWithoutColor: differentiateWithoutColor
-        )
-    }
-
-    private var reservedMark: CGFloat {
-        DecisionChoiceStyle.resolve(
-            isActive: true,
-            increasedContrast: increasedContrast,
-            differentiateWithoutColor: differentiateWithoutColor
-        ).markHeight
-    }
-
-    private var labelSize: CGFloat {
-        12 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.55)
-    }
-
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: perform) {
-                HStack(spacing: 6) {
-                    Text(DecisionAction.clear.label)
-                        .font(.system(
-                            size: labelSize,
-                            weight: DecisionChoiceMetrics.labelWeight(active: isSelected, boldText: legibility == .bold)
-                        ))
-                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .allowsTightening(true)
-                    Text(DecisionAction.clear.shortcut)
-                        .font(.system(size: min(12, labelSize), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Theme.textTertiary)
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 4)
-                .padding(.bottom, 4 + (isSelected ? reservedMark : 0))
+        Button(action: perform) {
+            Image(systemName: "eraser")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(isEnabled ? Theme.textSecondary : Theme.textTertiary)
+                .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!isEnabled)
-            .opacity(isEnabled ? 1 : 0.72)
-            .focusable(false)
-            .background(LayoutMarker(
-                name: DecisionCommandID.choice(.clear),
-                label: DecisionChoiceCopy.accessibilityLabel(for: .clear),
-                value: isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
-                enabled: isEnabled
-            ))
-            .overlay(alignment: .bottom) {
-                if style.markHeight > 0 {
-                    ZStack {
-                        Capsule().fill(Theme.textPrimary)
-                        LayoutMarker(name: DecisionCommandID.activeMark)
-                    }
-                    .frame(width: 36, height: style.markHeight)
-                    .padding(.bottom, 4)
-                    .accessibilityIdentifier(DecisionCommandID.activeMark)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(DecisionChoiceCopy.accessibilityLabel(for: .clear))
-            .accessibilityValue(isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .accessibilityIdentifier(DecisionCommandID.choice(.clear))
-            .help(DecisionChoiceCopy.help(for: .clear))
-            Spacer(minLength: 0)
         }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.6)
+        .inspectorFocusRing(radius: 6, marker: DecisionCommandID.choice(.clear))
+        .background(LayoutMarker(
+            name: DecisionCommandID.choice(.clear),
+            label: CompactDecisionState.clearLabel,
+            value: isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
+            enabled: isEnabled
+        ))
+        .accessibilityLabel(CompactDecisionState.clearLabel)
+        .accessibilityValue(isSelected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
+        .accessibilityIdentifier(DecisionCommandID.choice(.clear))
+        .help(DecisionChoiceCopy.help(for: .clear))
     }
 }

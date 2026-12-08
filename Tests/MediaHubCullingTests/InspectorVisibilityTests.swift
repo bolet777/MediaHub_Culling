@@ -75,10 +75,13 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertEqual(value("inspector-row-technical", in: view), "ouvert", "la section dépliée est conservée")
         XCTAssertFalse(host.model.automaticTechnicalReading)
         revealInspectorEnd()
-        try await waitUntil("la case revient avec l'inspecteur") {
+        // Spec 040 : la case « Calculer à la sélection » vit dans la feuille Réglages ; c'est le pied de
+        // l'inspecteur qui revient avec la colonne, et la valeur mémorisée reste décochée.
+        try await waitUntil("le pied et ses réglages reviennent avec l'inspecteur") {
             self.flush()
-            return self.value("technical-reading-automatic", in: self.view) == "non"
+            return self.marker("inspector-settings", in: self.view) != nil
         }
+        XCTAssertFalse(host.model.automaticTechnicalReading)
         let back = try await settledGridWidth()
         XCTAssertEqual(back, narrow, accuracy: 2)
 
@@ -86,7 +89,7 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertEqual(host.model.selectionCount, 2)
         XCTAssertEqual(host.model.selectedPhotoID, try host.id("2024/03/b.jpg"), "la principale reste la dernière")
         try await assertColumnShown("sélection multiple", width: 340)
-        XCTAssertTrue(texts(in: view).contains(GroupActionText.addMenu))
+        XCTAssertEqual(marker("inspector-add", in: view)?.accessibilityLabel(), GroupActionText.addMenu)
         let grouped = try await settledGridWidth()
         XCTAssertEqual(grouped, narrow, accuracy: 2, "plusieurs photos ne changent pas la largeur de la colonne")
 

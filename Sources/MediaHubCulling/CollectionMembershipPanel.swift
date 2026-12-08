@@ -6,6 +6,8 @@ import SwiftUI
 struct CollectionMembershipPanel: View {
     @ObservedObject var model: AppModel
     @Binding var isOpen: Bool
+    /// Deux fichiers cibles ou plus (sélection multiple, couple) : « + » d'ajout de la sélection, sans compteur ni retrait.
+    var isGroup = false
 
     private var count: CompteurCollections {
         CompteurCollections(manualMemberships: model.selectedPhotoCollections.count)
@@ -14,21 +16,31 @@ struct CollectionMembershipPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: ManualCollectionText.panelTitle, marker: "collections", isOpen: isOpen, toggle: { isOpen.toggle() }) {
-                Text("\(count.count)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textTertiary)
-                    .background(LayoutMarker(
-                        name: "inspector-count-collections",
-                        label: "\(count.count)",
-                        value: "\(count.count)"
-                    ))
+                EmptyView()
+            } counter: {
+                if !isGroup {
+                    Text("\(count.count)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                        .background(LayoutMarker(
+                            name: "inspector-count-collections",
+                            label: "\(count.count)",
+                            value: "\(count.count)"
+                        ))
+                }
             } trailing: {
-                addMenu
+                if isGroup { groupAddMenu } else { addMenu }
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 4) {
                     let containing = model.selectedPhotoCollections
-                    if containing.isEmpty {
+                    if isGroup {
+                        Text(GroupActionText.removeNeedsOnePhoto)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .background(LayoutMarker(name: "inspector-open-collections", label: GroupActionText.removeNeedsOnePhoto))
+                    } else if containing.isEmpty {
                         Text(ManualCollectionText.inNoCollection)
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
@@ -74,8 +86,31 @@ struct CollectionMembershipPanel: View {
         .accessibilityLabel(ManualCollectionText.membershipRowLabel(name))
     }
 
+    /// Ajoute toute la sélection, comme l'ancien menu du panneau de groupe (`GroupCollectionModel`).
+    private var groupAddMenu: some View {
+        InspectorPlusMenu(
+            accessibilityLabel: GroupActionText.addMenu, help: GroupActionText.addMenu,
+            marker: "inspector-add", identifier: "group-add-menu"
+        ) {
+            if model.manualCollectionChoices.isEmpty {
+                Button(GroupActionText.noManualCollection) {}
+                    .disabled(true)
+            } else {
+                ForEach(model.manualCollectionChoices) { summary in
+                    Button(summary.collection.name) {
+                        model.performFromInspector { model.addSelection(toCollection: summary.id) }
+                    }
+                }
+            }
+        }
+    }
+
     private var addMenu: some View {
-        Menu {
+        InspectorPlusMenu(
+            accessibilityLabel: "Ajouter à une collection",
+            help: "Ajouter la photo sélectionnée à une collection de la bibliothèque",
+            marker: "inspector-add"
+        ) {
             ForEach(model.manualCollectionChoices) { summary in
                 let already = model.membershipCollectionIDs.contains(summary.id)
                 Button {
@@ -93,18 +128,6 @@ struct CollectionMembershipPanel: View {
             Button(ManualCollectionText.newCollectionItem) {
                 model.beginCreatingManualCollection(addingSelectedPhoto: true)
             }
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .accessibilityLabel("Ajouter à une collection")
-        .help("Ajouter la photo sélectionnée à une collection de la bibliothèque")
-        .frame(width: 28, height: 28)
-        .background(LayoutMarker(name: "inspector-add", label: "Ajouter à une collection"))
     }
 }

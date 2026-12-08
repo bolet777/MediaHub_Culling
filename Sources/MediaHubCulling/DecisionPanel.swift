@@ -3,8 +3,7 @@ import CullingCore
 import CullingMedia
 import SwiftUI
 
-/// Bloc « Votre décision » de la zone d'aperçu (`contracts/decisions-photo.md`) :
-/// l'état courant en toutes lettres, trois grands boutons, puis « Sans décision ».
+/// Bloc « Décision » de la zone d'aperçu : trois boutons bas et une gomme (specs/040).
 /// « Rejeter » est une décision, pas une suppression : le symbole est une croix.
 /// La zone « Note » note la photo. Un JPEG ou un HEIC pris en charge, dans un dossier déjà autorisé, est aussi écrit. Elle ne fait pas avancer.
 struct DecisionPanel: View {
@@ -15,24 +14,16 @@ struct DecisionPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Votre décision")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-
-            if current != nil { stateLine }
-
             DecisionCommandBar(
                 active: current,
                 clearSelected: false,
                 commandsEnabled: hasSelection,
                 clearEnabled: hasSelection && current != nil,
-                perform: { model.decide($0) },
+                perform: { action in model.performFromInspector { model.decide(action) } },
                 rating: model.selectedStarValue,
                 ratingCaption: model.selectedNoteCaption,
                 ratingEnabled: hasSelection,
-                rate: { model.rate($0) },
+                rate: { stars in model.performFromInspector { model.rate(stars) } },
                 clearHighlighted: model.selectedClearHighlighted,
                 releaseEnabled: model.canReleaseSelectedNote,
                 release: { model.releaseNote() },
@@ -60,7 +51,8 @@ struct DecisionPanel: View {
                 showGrantButton: model.needsWriteGrant || model.showsNotesActivation,
                 noteStatus: model.noteCompactPresentation.status,
                 noteMenuActions: model.noteCompactPresentation.actions,
-                onNoteMenuAction: { model.performNoteMenuAction($0) }
+                onNoteMenuAction: { action in model.performFromInspector { model.performNoteMenuAction(action) } },
+                decisionAccessibleValue: DecisionPanel.stateText(current)
             )
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
@@ -92,27 +84,6 @@ struct DecisionPanel: View {
         return model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
     }
 
-    private var stateLine: some View {
-        HStack(spacing: 7) {
-            Image(systemName: (current?.action ?? .clear).symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(current.map { DecisionMarkStyle.swiftGlyph($0) } ?? Theme.textTertiary)
-                .accessibilityHidden(true)
-            Text(DecisionPanel.stateText(current))
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(current == nil ? Theme.textSecondary : Theme.textPrimary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Décision de la photo : \(DecisionPanel.stateText(current))")
-        .background(LayoutMarker(
-            name: DecisionCommandID.state,
-            label: "Décision de la photo : \(DecisionPanel.stateText(current))"
-        ))
-        .accessibilityIdentifier(DecisionCommandID.state)
-    }
-
     /// Texte de l'état : « Sans décision » ne se confond jamais avec « À revoir ».
     static func stateText(_ decision: PhotoDecision?) -> String {
         switch decision {
@@ -124,10 +95,13 @@ struct DecisionPanel: View {
     }
 }
 
-/// Même case qu'auparavant, placée dans « Options ». Désactivée pendant une comparaison
-/// ou une sélection multiple : la valeur enregistrée n'est pas touchée.
+/// Interrupteur « Avance automatique » du pied de l'inspecteur. Même préférence (`advanceAfterDecision`), mêmes
+/// inhibitions : désactivé pendant une comparaison ou une sélection multiple, la valeur enregistrée n'est pas touchée.
+/// Seule la forme change (interrupteur au lieu de case) ; l'ancienne phrase devient l'aide.
 struct DecisionAdvanceToggle: View {
     @ObservedObject var model: AppModel
+
+    static let title = "Avance automatique"
 
     private var advanceHelp: String {
         if model.selectionCount >= 2 { return GroupActionText.noAdvance }
@@ -135,30 +109,37 @@ struct DecisionAdvanceToggle: View {
         return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
     }
 
+    private var inhibited: Bool { model.isComparing || model.selectionCount >= 2 }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(isOn: Binding(
                 get: { model.advanceAfterDecision },
-                set: { model.setAdvanceAfterDecision($0) }
+                set: { value in model.performInspectorSetting { model.setAdvanceAfterDecision(value) } }
             )) {
-                Text("Passer à la photo suivante après une décision")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(Self.title)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
             }
-            .toggleStyle(.checkbox)
-            .focusable(false)
-            .disabled(model.isComparing || model.selectionCount >= 2)
+            .toggleStyle(.switch)
+            .tint(Theme.copper)
+            .controlSize(.small)
+            .inspectorFocusRing(radius: 8, marker: "inspector-advance")
+            .disabled(inhibited)
             .help(advanceHelp)
-            if model.isComparing || model.selectionCount >= 2 {
+            .accessibilityLabel(Self.title)
+            .accessibilityValue(model.advanceAfterDecision ? "activée" : "désactivée")
+            if inhibited {
                 Text(model.selectionCount >= 2 ? GroupActionText.noAdvance : CompareText.advanceDisabled)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .background(LayoutMarker(
-            name: DecisionCommandID.advance,
-            label: "Passer à la photo suivante après une décision"
+            name: DecisionCommandID.advance, label: Self.title,
+            value: model.advanceAfterDecision ? "activée" : "désactivée", enabled: !inhibited
         ))
         .accessibilityIdentifier(DecisionCommandID.advance)
     }

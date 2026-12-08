@@ -1,0 +1,64 @@
+import SwiftUI
+
+/// Pied de l'inspecteur : « Avance automatique » en interrupteur et « Réglages » qui ouvre la feuille des réglages de
+/// l'inspecteur (specs/040, contracts/reglages.md). Aucune préférence nouvelle : les deux clés existent déjà.
+struct InspectorFooter: View {
+    @ObservedObject var model: AppModel
+    @State private var settingsOpen = false
+
+    static let settingsLabel = "Réglages de l'inspecteur"
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            DecisionAdvanceToggle(model: model)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            settingsButton
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LayoutMarker(name: "inspector-footer"))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("inspector-footer")
+    }
+
+    private var settingsButton: some View {
+        Button {
+            settingsOpen.toggle()
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    Image(systemName: "gearshape").accessibilityHidden(true)
+                    Text("Réglages").lineLimit(1)
+                }
+                Image(systemName: "gearshape").accessibilityHidden(true)
+            }
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 32, minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .inspectorFocusRing(radius: 6, marker: "inspector-settings")
+        .popover(isPresented: $settingsOpen, arrowEdge: .top) { settingsSheet }
+        .accessibilityLabel(Self.settingsLabel)
+        .help(Self.settingsLabel)
+        .background(LayoutMarker(name: "inspector-settings", label: Self.settingsLabel))
+        .accessibilityIdentifier("inspector-settings")
+    }
+
+    private var settingsSheet: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Self.settingsLabel)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            TechnicalAutomaticToggle(model: model)
+        }
+        .padding(14)
+        .frame(width: 280, alignment: .leading)
+        .onExitCommand { settingsOpen = false }
+        .accessibilityIdentifier("inspector-settings-sheet")
+    }
+}

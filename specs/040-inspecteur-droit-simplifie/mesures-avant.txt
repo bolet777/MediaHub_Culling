@@ -1,0 +1,23 @@
+hauteur photo-seule largeur 340 : idéale 749.0 pt, dernier pixel 729.0 pt (fenêtre 753 pt)
+hauteur photo-seule-paysage largeur 340 : idéale 749.0 pt, dernier pixel 729.0 pt (fenêtre 753 pt)
+hauteur couple largeur 340 : idéale 900.0 pt, dernier pixel 880.0 pt (fenêtre 904 pt)
+hauteur selection-multiple largeur 340 : idéale 932.0 pt, dernier pixel 912.0 pt (fenêtre 936 pt)
+hauteur conflit largeur 340 : idéale 749.0 pt, dernier pixel 729.0 pt (fenêtre 753 pt)
+hauteur etroit-photo-seule largeur 280 : idéale 780.0 pt, dernier pixel 760.0 pt (fenêtre 784 pt)
+hauteur etroit-couple largeur 280 : idéale 929.0 pt, dernier pixel 909.0 pt (fenêtre 933 pt)
+cible decision-choice-keep : 95 × 76
+cible decision-choice-maybe : 95 × 76
+cible decision-choice-reject : 95 × 76
+cible decision-choice-clear : 102 × 23
+cible decision-rating-star-1 : 21 × 23
+cible decision-rating-star-5 : 21 × 23
+cible note-options-menu : 32 × 32
+cible note-info-button : absente
+cible decision-advance : 279 × 16
+cible technical-reading-automatic : 146 × 16
+cible inspector-row-technical : 168 × 32
+cible inspector-row-keywords : 204 × 32
+cible inspector-row-collections : 300 × 32
+cible inspector-row-people : 300 × 32
+cible inspector-add : 28 × 28
+cible inspector-keyword-add : 28 × 28
