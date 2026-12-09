@@ -42,7 +42,9 @@ final class SelectionTestHost {
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
-            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            keywordIndexer: { _ in IdleKeywordIndexer() },
+            semanticServices: .testMock(encoder: { _ in DeterministicSemanticImageEncoder() }),
+            chooseFolder: { nil },
             chooseWriteFolder: { nil }
         )
         await model.start()?.value
@@ -58,7 +60,9 @@ final class SelectionTestHost {
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
-            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            keywordIndexer: { _ in IdleKeywordIndexer() },
+            semanticServices: .testMock(encoder: { _ in DeterministicSemanticImageEncoder() }),
+            chooseFolder: { nil },
             chooseWriteFolder: { nil }
         )
         await model.start()?.value

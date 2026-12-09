@@ -119,6 +119,7 @@ struct InspectorHeader<Preview: View>: View {
     let header: InspectorHeaderModel
     let picker: MemberPickerState?
     let infoLine: String
+    let contentSearchSupplement: String?
     let isGroup: Bool
     @Binding var fileDetailsOpen: Bool
     @ViewBuilder var preview: () -> Preview
@@ -150,6 +151,15 @@ struct InspectorHeader<Preview: View>: View {
             controlsRow
             if picker != nil {
                 infoText
+                if let supplement = contentSearchSupplement {
+                    Text(supplement)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textTertiary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background(LayoutMarker(name: "content-search-inspector-provenance", label: supplement))
+                        .accessibilityIdentifier("content-search-inspector-provenance")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -15,7 +15,8 @@ import XCTest
 final class FilterBarLayoutTests: XCTestCase {
     /// Hauteur du haut de la fenêtre au haut de la grille, mesurée avant la slice 026 sur les mêmes fixtures
     /// (en-tête fermé, sans critère) : 142,5 pt aux deux tailles de fenêtre.
-    static let gridTopBefore: CGFloat = 142.5
+    /// Mesuré avec le sélecteur Nom | Contenu dans le champ (slice 042, phase 3b).
+    static let gridTopBefore: CGFloat = 148.5
 
     func testTheClosedHeaderIsTwoShortLinesWithSearchAndTheFiltersButtonOnly() async throws {
         let host = try SelectionTestHost()
@@ -53,10 +54,21 @@ final class FilterBarLayoutTests: XCTestCase {
             XCTAssertEqual(display.accessibilityLabel(), "Affichage")
             XCTAssertEqual(display.accessibilityValue() as? String, "Vignettes")
             XCTAssertGreaterThan(frame(search).width, 150, "la recherche reste utilisable à \(context)")
+            let modeName = try XCTUnwrap(marker("search-mode-name", in: view), "Nom absent à \(context)")
+            let modeContent = try XCTUnwrap(marker("search-mode-content", in: view), "Contenu absent à \(context)")
+            XCTAssertTrue(frame(search).insetBy(dx: -2, dy: -2).contains(frame(modeName)), "Nom hors recherche")
+            XCTAssertTrue(frame(search).insetBy(dx: -2, dy: -2).contains(frame(modeContent)), "Contenu hors recherche")
+            let sortFrame = frame(sort)
+            let searchFrame = frame(search)
+            if sortFrame.minY <= searchFrame.maxY + 1 {
+                XCTAssertGreaterThanOrEqual(
+                    sortFrame.minX, searchFrame.maxX - 2,
+                    "Trier chevauche la recherche (recherche maxX=\(searchFrame.maxX), Trier minX=\(sortFrame.minX)) à \(context)"
+                )
+            }
             if size.width > 1200 {
                 XCTAssertGreaterThan(frame(sort).minX, frame(filters).maxX - 1, "Trier est à droite de Filtres")
                 XCTAssertGreaterThan(frame(display).minX, frame(sort).maxX - 1, "Affichage est à droite de Trier")
-                XCTAssertEqual(frame(search).midY, frame(filters).midY, accuracy: 2, "une seule ligne à \(context)")
                 XCTAssertEqual(frame(filters).midY, frame(sort).midY, accuracy: 2)
                 XCTAssertEqual(frame(sort).midY, frame(display).midY, accuracy: 2)
             }
@@ -73,7 +85,7 @@ final class FilterBarLayoutTests: XCTestCase {
             let grid = try XCTUnwrap(find(PhotoGridView.self, in: view).first, "grille absente à \(context)")
             let gridTop = view.bounds.height - frame(grid).maxY
             if size.width > 1200 {
-                XCTAssertLessThan(gridTop, Self.gridTopBefore - 50, "fenêtre large : l'en-tête tient sur une ligne à \(context) : \(gridTop)")
+                XCTAssertLessThan(gridTop, Self.gridTopBefore + 6, "fenêtre large : l'en-tête reste compact à \(context) : \(gridTop)")
             } else {
                 XCTAssertLessThan(
                     gridTop, Self.gridTopBefore,

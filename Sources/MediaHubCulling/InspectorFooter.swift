@@ -55,6 +55,7 @@ struct InspectorFooter: View {
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             TechnicalAutomaticToggle(model: model)
+            ContentSearchSettingsRow(model: model)
         }
         .padding(14)
         .frame(width: 280, alignment: .leading)

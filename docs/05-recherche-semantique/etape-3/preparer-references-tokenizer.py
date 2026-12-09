@@ -159,7 +159,84 @@ brut.tofile(sys.argv[3]); norm.tofile(sys.argv[4])
     (SORTIE / "manifeste.json").write_text(
         json.dumps(manifeste, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+
+    exporter_fixtures_golden_versionne(
+        processeur,
+        strategie,
+        cibles,
+        textes_lot32,
+        requetes,
+        ids_cibles,
+        ids_lot32,
+    )
     print(json.dumps({"sortie": str(SORTIE), "ok": True}, indent=2))
+
+
+def exporter_fixtures_golden_versionne(
+    processeur,
+    strategie: dict,
+    cibles: list[dict],
+    textes_lot32: list[str],
+    requetes: dict,
+    ids_cibles: np.ndarray,
+    ids_lot32: np.ndarray,
+) -> None:
+    """Jeux versionnés (< 200 Ko texte) pour la slice 042 — sans poids."""
+    sortie = RACINE / "specs/042-recherche-par-contenu/fixtures/tokenizer-golden.json"
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+
+    cas: list[dict] = []
+    for meta, row in zip(cibles, ids_cibles, strict=True):
+        cas.append(
+            {
+                "key": meta["cle"],
+                "text": meta["texte"],
+                "note": meta.get("note"),
+                "ids": row.tolist(),
+            }
+        )
+    for i, texte in enumerate(textes_lot32):
+        cas.append({"key": f"lot32_{i:02d}", "text": texte, "ids": ids_lot32[i].tolist()})
+
+    extras: list[tuple[str, str]] = [
+        ("slash_chevrons", "path / to <item> page"),
+        ("mot_300_lettres", "x" * 300),
+        ("hors_vocab", "\u2060zzq\u2060"),
+    ]
+    for cle, texte in extras:
+        ids = ids_pour_textes(processeur, strategie, [texte])[0]
+        cas.append({"key": cle, "text": texte, "ids": ids.tolist()})
+
+    # Échantillon équilibré FR/EN (budget < 200 Ko pour le dépôt).
+    objectif = 220
+    reste = max(0, objectif - len(cas))
+    par_langue = reste // 2
+    for langue in ("fr", "en"):
+        textes = [item["texte"] for item in requetes[langue]]
+        pas = max(1, len(textes) // par_langue)
+        indices = list(range(0, len(textes), pas))[:par_langue]
+        ids_bloc = ids_pour_textes(processeur, strategie, [textes[j] for j in indices])
+        for j, idx in enumerate(indices):
+            cas.append(
+                {
+                    "key": f"corpus_{langue}_{idx}",
+                    "text": textes[idx],
+                    "ids": ids_bloc[j].tolist(),
+                }
+            )
+
+    payload = {
+        "revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+        "maxLength": LONGUEUR,
+        "eosTokenID": 1,
+        "caseCount": len(cas),
+        "cases": cas,
+    }
+    brut = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    taille = len(brut.encode("utf-8"))
+    if taille >= 200_000:
+        raise RuntimeError(f"tokenizer-golden.json trop volumineux ({taille} octets)")
+    sortie.write_text(brut + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

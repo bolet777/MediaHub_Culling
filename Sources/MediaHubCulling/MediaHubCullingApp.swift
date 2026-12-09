@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CullingCore
 import CullingMedia
 import SwiftUI
@@ -19,12 +20,7 @@ struct MediaHubCullingApp: App {
 
     var body: some Scene {
         Window("MediaHubCulling", id: "main") {
-            LibraryWindow(model: model)
-                .frame(minWidth: 1020, minHeight: 640)
-                .preferredColorScheme(.dark)
-                // La barre unifiée gardait une bande vide après le retrait du bouton.
-                .toolbar(.hidden, for: .windowToolbar)
-                .background(TitleBarSpace())
+            AppWindowRoot(model: model)
                 .task { model.start() }
         }
         .defaultSize(width: 1280, height: 800)
@@ -51,9 +47,32 @@ struct MediaHubCullingApp: App {
     }
 }
 
+enum TitleBarChrome {
+    /// Marge sous les boutons de fenêtre en plein contenu (mesurée hors écran, fenêtre titrée transparente).
+    static let contentTopInset: CGFloat = 28
+}
+
+/// Contenu de la fenêtre unique, avec le chrome exact de l'application. Les tests le montent tel quel.
+struct AppWindowRoot: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        LibraryWindow(model: model)
+            .frame(minWidth: 1020, minHeight: 640)
+            .preferredColorScheme(.dark)
+            // La barre unifiée gardait une bande vide après le retrait du bouton.
+            .toolbar(.hidden, for: .windowToolbar)
+            .background(TitleBarSpace())
+            // Réserve la bande des traffic lights : l’en-tête ne monte plus hors écran quand il grandit.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: TitleBarChrome.contentTopInset)
+            }
+    }
+}
+
 /// Le contenu occupe le haut de la fenêtre. Les boutons fermer, réduire
 /// et zoomer restent ; chaque colonne peint son propre fond derrière eux.
-private struct TitleBarSpace: NSViewRepresentable {
+struct TitleBarSpace: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { TitleBarSpaceView() }
     func updateNSView(_ view: NSView, context: Context) {}
 }
@@ -394,6 +413,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var filters = FilterCriteria()
     /// Texte tapé dans le champ de recherche, tel quel ; `filters.name` en est la forme normalisée.
     @Published private(set) var filterSearchText = ""
+    /// Mode du champ : nom (filtre immédiat) ou contenu (validation à l'Entrée). Non persisté.
+    @Published private(set) var filterSearchMode: ContentSearchFieldMode = .name
+    /// Brouillon du mode Contenu : ne lance pas de recherche à la frappe.
+    @Published private(set) var contentSearchDraftText = ""
+    /// Tri de session pendant une recherche active ; `nil` hors recherche.
+    @Published private(set) var contentSearchSessionSort: ContentSearchSessionSortOrder?
+    @Published var isContentSearchDetailsPresented = false
+    @Published var isContentSearchLimitsPresented = false
+    #if DEBUG
+    /// Tests : rejoue l'ancien `DisclosureGroup` inline dans l'en-tête (régression Limites).
+    @Published var debugContentSearchInlineLimitsExpanded = false
+    #endif
     /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
     @Published private(set) var isFilterSearchFocused = false
     /// Slice 026 : session du panneau « Filtres » (brouillon des décisions, étoiles, mot-clé et formats). Les critères
@@ -475,9 +506,37 @@ final class AppModel: ObservableObject {
     @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
     @Published private(set) var semanticIndexingStatus = SemanticIndexingStatus(phase: .idle)
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
+    @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
+    @Published var semanticModelImportProgress: Double?
+    @Published var contentSearchImportFailure: String?
+    /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
+    @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
+    var contentSearchPanelRefreshGeneration = 0
+    @Published var pendingSemanticModelRemoval = false
+    var semanticModelStore: SemanticModelStore?
+    var semanticModelImportScope: WorkScope?
+    var semanticModelImportCancelFlag: SemanticModelImportCancelFlag?
+    var contentSearchTextEncoder: (any SemanticTextEncoding)?
+    var contentSearchQueryTokenizer: (any ContentQueryTokenizing)?
+    var contentSearchBlockingPanelDismissed = false
+    /// Jeton du corpus au moment de la dernière validation ou « Actualiser » (résultat figé si l’analyse avance).
+    var contentSearchFrozenCorpusToken: SemanticIndex.CorpusInvalidationToken?
+    let contentSearchCorpusCache = ContentSearchCorpusCache()
+    /// Dernière lecture du jeton d’invalidation (hors fil principal).
+    var contentSearchLatestCorpusToken: SemanticIndex.CorpusInvalidationToken?
+    var contentSearchCorpusTokenPollTask: Task<Void, Never>?
+    var contentSearchLastCorpusTokenPoll: CFAbsoluteTime = 0
+    private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
+    var contentSearchFrozenTokenCaptureGeneration: UInt64 = 0
 
     func applySemanticIndexingStatus(_ status: SemanticIndexingStatus) {
         semanticIndexingStatus = status
+        contentSearchNoteCorpusAfterIndexingProgress()
+        let now = CFAbsoluteTimeGetCurrent()
+        if now - contentSearchPanelLastRefresh >= 0.5 {
+            contentSearchPanelLastRefresh = now
+            refreshContentSearchPanelPresentation()
+        }
     }
 
     func applySemanticModelReadiness(_ readiness: SemanticModelReadiness) {
@@ -580,6 +639,8 @@ final class AppModel: ObservableObject {
     private let chooseNotesActivation: @MainActor (String) -> Bool
     private let chooseDecisionsActivation: @MainActor (String) -> Bool
     private let chooseKeywordsActivation: @MainActor (String) -> Bool
+    let chooseSemanticModelFolder: @MainActor () -> URL?
+    let chooseSemanticModelRemovalConfirmation: @MainActor () -> Bool
     private(set) var catalog: Catalog?
     private(set) var access: LibraryAccess?
     private let preferences: UserDefaults
@@ -587,7 +648,9 @@ final class AppModel: ObservableObject {
     var semanticScope: WorkScope?
     var semanticRunToken: UUID?
     var semanticRunLibraryID: Int64?
-    let semanticServices: SemanticIndexingServices
+    var semanticServices: SemanticIndexingServices
+    var contentSearchController: ContentSearchController?
+    private var contentSearchStateSink: AnyCancellable?
     private var librarySubscription: CatalogSubscription?
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
@@ -653,6 +716,8 @@ final class AppModel: ObservableObject {
         chooseNotesActivation: @escaping @MainActor (String) -> Bool = { NotesWriteAlert.confirm(libraryName: $0) },
         chooseDecisionsActivation: @escaping @MainActor (String) -> Bool = { DecisionsWriteAlert.confirm(libraryName: $0) },
         chooseKeywordsActivation: @escaping @MainActor (String) -> Bool = { KeywordsWriteAlert.confirm(libraryName: $0) },
+        chooseSemanticModelFolder: @escaping @MainActor () -> URL? = { SemanticModelFolderPicker.choosePackage() },
+        chooseSemanticModelRemovalConfirmation: @escaping @MainActor () -> Bool = { SemanticModelRemovalAlert.confirm() },
         fileWriteBackups: URL? = nil
     ) {
         self.chooseFolder = chooseFolder
@@ -660,6 +725,8 @@ final class AppModel: ObservableObject {
         self.chooseNotesActivation = chooseNotesActivation
         self.chooseDecisionsActivation = chooseDecisionsActivation
         self.chooseKeywordsActivation = chooseKeywordsActivation
+        self.chooseSemanticModelFolder = chooseSemanticModelFolder
+        self.chooseSemanticModelRemovalConfirmation = chooseSemanticModelRemovalConfirmation
         self.fileWriteBackups = fileWriteBackups
         makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
         self.semanticServices = semanticServices
@@ -1326,6 +1393,18 @@ final class AppModel: ObservableObject {
     func start() -> Task<Void, Never>? {
         guard !started, let catalog, let access else { return nil }
         started = true
+        if let support = try? Catalog.defaultDirectory().deletingLastPathComponent() {
+            configureSemanticModelStoreIfNeeded(applicationSupport: support)
+        }
+        if semanticServices.configuration.activeVectorSpace.isSimulated {
+            applyContentSearchModelAvailability(.ready)
+            installContentSearchController()
+        } else {
+            refreshContentSearchModelAvailability()
+            if contentSearchModelAvailability != .ready {
+                reinstallRefusedContentSearchController()
+            }
+        }
         librarySubscription = catalog.observeLibraries { [weak self] in self?.libraries = $0 }
         countSubscription = catalog.observePhotoCounts { [weak self] in self?.photoCounts = $0 }
         let known = (try? catalog.libraries()) ?? []
@@ -1403,6 +1482,7 @@ final class AppModel: ObservableObject {
         relocationProposalTask?.cancel()
         relocationSubscription = nil
         semanticIndexingWillChangeDisplayedLibrary()
+        contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
         activeRun = nil
@@ -1877,14 +1957,23 @@ final class AppModel: ObservableObject {
         let ordered = sortDirection == .descending ? Array(filtered.reversed()) : filtered
         let previousEntries = browseEntries
         let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: capturePairs)
-        browseEntries = entries
+        var publishedEntries = entries
+        var publishedPhotos: [Photo] = []
         let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
-        displayedPhotos = entries.compactMap { byID[$0.identity] }
+        publishedPhotos = entries.compactMap { byID[$0.identity] }
+        applyContentSearchRankingIfNeeded(
+            entries: entries, displayed: &publishedPhotos, result: &publishedEntries
+        )
+        browseEntries = publishedEntries
+        displayedPhotos = publishedPhotos
         let ids = displayedPhotos.map(\.id)
         let next = publishedSelection(previous: previousEntries, entries: entries, displayed: ids)
         pendingViewChange = false
         applySelection(next)
         syncComparisonAfterGridChange()
+        if filterSearchMode == .content, !isContentSearchActive {
+            refreshContentSearchPanelPresentation()
+        }
     }
 
     private func publishedSelection(
@@ -2392,10 +2481,6 @@ final class AppModel: ObservableObject {
     /// combinaison). Dans une collection, une personne, une période ou une vue des notes, la règle ne saurait pas
     /// reproduire ce que la grille montre : le bouton n'est pas offert (report, `specs/024-combinable-filters`).
     /// On ne crée jamais une collection sans règle.
-    var canSaveCollection: Bool { combinationToSave != nil }
-
-    /// La combinaison que le bouton enregistrerait : les filtres de la barre, plus le filtre par mot-clé ordinaire
-    /// de la vue. `nil` si elle n'est pas enregistrable exactement (deux mots-clés différents, vue non enregistrable).
     var combinationToSave: FilterCriteria? {
         guard catalog != nil, selectedLibraryID != nil, activeCollectionID == nil, memberPhotoIDs == nil,
               activePerson == nil, activePeriod == nil, activeNoteFilter == nil, ruleCriteria == nil else { return nil }
@@ -2405,6 +2490,15 @@ final class AppModel: ObservableObject {
             criteria.keyword = scoped.components
         }
         return criteria.isSavable ? criteria : nil
+    }
+
+    var offersSmartCollectionSave: Bool { combinationToSave != nil }
+
+    var canSaveCollection: Bool { offersSmartCollectionSave && !isContentSearchActive }
+
+    var smartCollectionSaveHelp: String {
+        if isContentSearchActive { return ContentSearchText.smartCollectionBlocked }
+        return CollectionText.createHelp
     }
 
     /// Relit la liste et les nombres tout de suite après une écriture : l'interface n'attend
@@ -2583,6 +2677,7 @@ final class AppModel: ObservableObject {
         case keyword
         case name
         case format(FileFormat)
+        case content
     }
 
     /// Chips des critères actifs, dans l'ordre fixe de la barre.
@@ -2592,7 +2687,29 @@ final class AppModel: ObservableObject {
         if filters.keyword != nil { chips.append(.keyword) }
         if !filters.name.isEmpty { chips.append(.name) }
         chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
+        if contentSearchController?.isActive == true { chips.append(.content) }
         return chips
+    }
+
+    var isContentSearchActive: Bool { contentSearchController?.isActive == true }
+
+    /// Libellé d'accessibilité du bouton « Trier » pendant une recherche par contenu.
+    var sortMenuAccessibilityValue: String {
+        if isContentSearchActive, contentSearchSessionSort == .proximity {
+            return ContentSearchText.Sort.proximity
+        }
+        return sortDirection == .ascending ? "Croissant" : "Décroissant"
+    }
+
+    /// Vrai quand un résultat classé est affiché pendant un nouveau calcul (atténuation).
+    var contentSearchGridIsAttenuated: Bool {
+        guard isContentSearchActive else { return false }
+        switch contentSearch {
+        case .preparing, .searching:
+            return !(contentSearchController?.rankedEntries.isEmpty ?? true)
+        default:
+            return false
+        }
     }
 
     /// Les formats présents dans la bibliothèque, dans l'ordre fixe : « Plus de filtres » n'offre que ce qui existe.
@@ -2670,8 +2787,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Texte du champ de recherche. La grille suit à chaque frappe ; le focus reste au champ.
+    /// Texte du champ en mode Nom. La grille suit à chaque frappe ; le focus reste au champ.
     func setFilterSearchText(_ text: String) {
+        guard filterSearchMode == .name else { return }
         // Le champ réécrit parfois le même texte (perte ou prise de focus) : ce n'est pas une saisie.
         guard text != filterSearchText else { return }
         filterSearchText = text
@@ -2679,6 +2797,51 @@ final class AppModel: ObservableObject {
         updateFilters(requestFocus: false) { $0.name = normalized }
         // Slice 026 : la recherche est hors du panneau. Son effet est déjà écrit ; la session prend fin.
         endFilterPanelSession()
+    }
+
+    func setContentSearchDraftText(_ text: String) {
+        guard filterSearchMode == .content else { return }
+        guard text != contentSearchDraftText else { return }
+        contentSearchDraftText = text
+        endFilterPanelSession()
+    }
+
+    func setFilterSearchMode(_ mode: ContentSearchFieldMode) {
+        guard mode != filterSearchMode else { return }
+        filterSearchMode = mode
+        endFilterPanelSession()
+        refreshContentSearchPanelPresentation()
+    }
+
+    func clearActiveSearchFieldDraft() {
+        switch filterSearchMode {
+        case .name:
+            guard !filterSearchText.isEmpty else { return }
+            removeFilterChip(.name)
+        case .content:
+            guard !contentSearchDraftText.isEmpty else { return }
+            contentSearchDraftText = ""
+        }
+    }
+
+    /// Entrée dans le champ de recherche : valide en mode Contenu, rend le clavier en mode Nom.
+    func submitFilterSearchField() {
+        switch filterSearchMode {
+        case .name:
+            leaveFilterSearch()
+        case .content:
+            submitContentSearchFromField()
+        }
+    }
+
+    private func submitContentSearchFromField() {
+        let trimmed = contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        contentSearchSessionSort = .proximity
+        validateContentSearch(description: trimmed)
+        contentSearchDraftText = trimmed
+        isFilterSearchFocused = false
+        requestGridFocus()
     }
 
     func setFilterSearchFocused(_ focused: Bool) {
@@ -2690,7 +2853,7 @@ final class AppModel: ObservableObject {
         if focused, filterPanel.phase == .open { endFilterPanelSession() }
     }
 
-    /// Entrée ou Échap dans le champ : le filtre reste, le clavier revient à la grille.
+    /// Entrée (mode Nom) ou Échap : le critère ou la recherche reste, le clavier revient à la grille.
     func leaveFilterSearch() {
         isFilterSearchFocused = false
         requestGridFocus()
@@ -2705,6 +2868,9 @@ final class AppModel: ObservableObject {
             filterSearchText = ""
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
+        case .content:
+            removeContentSearchChip()
+            return
         }
         // Slice 026 : l'effet immédiat est écrit ; le reste du brouillon est abandonné, sans être réécrit.
         if filterPanel.isPresent {
@@ -2715,7 +2881,9 @@ final class AppModel: ObservableObject {
 
     /// « Tout effacer » : retire les filtres, **pas la vue** (collection, personne, période restent).
     func clearAllFilters() {
-        guard !filters.isEmpty || !filterSearchText.isEmpty else { return }
+        let hadContentSearch = contentSearchController?.isActive == true
+        guard !filters.isEmpty || !filterSearchText.isEmpty || hadContentSearch else { return }
+        if hadContentSearch { contentSearchController?.removeActiveSearch() }
         discardFilters()
         recomputeDisplayedPhotos()
         requestGridFocus()
@@ -2773,9 +2941,26 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    /// Choisit le sens. Le choix déjà actif ferme le menu sans réordonner ni déplacer l'écran.
+    /// Choisit le sens de chemin. Pendant une recherche par contenu, reclasse les mêmes entrées affichées.
     func setSortDirection(_ direction: LibrarySortDirection) {
         openPresentationMenu = nil
+        let sessionPath: ContentSearchSessionSortOrder =
+            direction == .ascending ? .pathAscending : .pathDescending
+        if isContentSearchActive {
+            let orderChanged = contentSearchSessionSort != sessionPath
+            contentSearchSessionSort = sessionPath
+            let persistChanged = direction != sortDirection
+            if persistChanged {
+                sortDirection = direction
+                preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
+                presentationRevealToken &+= 1
+            }
+            if orderChanged || persistChanged {
+                recomputeDisplayedPhotos()
+            }
+            requestGridFocus()
+            return
+        }
         guard direction != sortDirection else {
             requestGridFocus()
             return
@@ -2784,6 +2969,22 @@ final class AppModel: ObservableObject {
         preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
         recomputeDisplayedPhotos()
         presentationRevealToken &+= 1
+        requestGridFocus()
+    }
+
+    /// Premier choix du menu « Trier » pendant une recherche active. N'écrit pas `librarySortDirection`.
+    func setContentSearchProximitySort() {
+        openPresentationMenu = nil
+        guard isContentSearchActive else {
+            requestGridFocus()
+            return
+        }
+        guard contentSearchSessionSort != .proximity else {
+            requestGridFocus()
+            return
+        }
+        contentSearchSessionSort = .proximity
+        recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
@@ -2929,7 +3130,13 @@ final class AppModel: ObservableObject {
     /// Changement de bibliothèque : les filtres ne valent que pour celle qui est affichée.
     private func resetFilterBar() {
         discardFilters()
+        filterSearchMode = .name
+        contentSearchDraftText = ""
+        contentSearchSessionSort = nil
         isFilterSearchFocused = false
+        isContentSearchDetailsPresented = false
+        isContentSearchLimitsPresented = false
+        refreshContentSearchPanelPresentation()
     }
 
     // MARK: - Retrait d'une bibliothèque
@@ -3035,6 +3242,7 @@ final class AppModel: ObservableObject {
         relocationProposalTask = nil
         relocationSubscription = nil
         semanticIndexingWillChangeDisplayedLibrary()
+        contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
         activeRun = nil
@@ -5305,4 +5513,289 @@ final class AppModel: ObservableObject {
         self.catalog = catalog
         self.access = access
     }
+
+    // MARK: - Recherche par contenu (slice 042)
+
+    func replaceContentSearchControllerForTests(_ controller: ContentSearchController) {
+        wireContentSearchController(controller)
+    }
+
+    func installContentSearchController() {
+        guard contentSearchController == nil else { return }
+        reinstallRefusedContentSearchController()
+    }
+
+    func wireContentSearchController(_ controller: ContentSearchController) {
+        controller.onCorpusSnapshotPublished = { [weak self] in
+            self?.contentSearchCaptureFrozenCorpusToken()
+        }
+        controller.onRankingPublished = { [weak self] in
+            self?.recomputeDisplayedPhotos()
+        }
+        contentSearchController = controller
+        contentSearchStateSink = controller.objectWillChange.sink { [weak self] in
+            self?.refreshContentSearchPanelPresentation()
+            self?.objectWillChange.send()
+        }
+    }
+
+    var contentSearch: ContentSearchState {
+        contentSearchController?.state ?? .inactive
+    }
+
+    var contentSearchChipText: String? {
+        guard let text = contentSearchController?.activeQueryText else { return nil }
+        return ContentSearchText.Chip.title(description: text)
+    }
+
+    func validateContentSearch(description: String) {
+        installContentSearchController()
+        guard let controller = contentSearchController else { return }
+        contentSearchSessionSort = .proximity
+        let readiness: SemanticModelReadiness = {
+            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
+            switch contentSearchModelAvailability {
+            case .ready: return .ready
+            case .absent: return .unconfigured
+            case let .invalid(message): return .unavailable(message: message)
+            case .importing: return semanticModelReadiness
+            }
+        }()
+        let online = selectedLibrary?.state == .online
+        controller.validate(description: description, readiness: readiness, libraryOnline: online)
+    }
+
+    func removeContentSearchChip() {
+        contentSearchController?.removeActiveSearch()
+        contentSearchSessionSort = nil
+        isContentSearchDetailsPresented = false
+        isContentSearchLimitsPresented = false
+        contentSearchClearFrozenCorpusToken()
+        contentSearchClearCorpusRuntimeState()
+        recomputeDisplayedPhotos()
+        requestGridFocus()
+    }
+
+    func contentSearchWillChangeLibrary() {
+        contentSearchClearFrozenCorpusToken()
+        contentSearchClearCorpusRuntimeState()
+        contentSearchController?.libraryWillChange()
+    }
+
+    func rankContentSearch(input: ContentSearchRankingInput) async throws -> ContentSearchRankingOutput {
+        try Task.checkCancellation()
+        let corpusStart = ContentSearchDebugTrace.begin("corpus")
+        let snapshotStart = ContentSearchDebugTrace.begin("browseSnapshot")
+        let snapshot = try buildBrowseSnapshotForContentSearch()
+        ContentSearchDebugTrace.end("browseSnapshot", started: snapshotStart)
+        guard let catalog else { throw CancellationError() }
+        guard let libraryID = selectedLibraryID else { throw CancellationError() }
+        let space = semanticServices.configuration.activeVectorSpace
+        let photoList = photos
+        let pairList = capturePairs
+        guard let context = semanticEmbeddingServeContext() else { throw CancellationError() }
+        let catalogInstanceID = try catalog.catalogInstanceID()
+        let token = try await currentContentSearchCorpusToken()
+        guard let token else { throw CancellationError() }
+        let corpus = try await contentSearchCorpusCache.corpus(
+            catalog: catalog,
+            libraryID: libraryID,
+            space: space,
+            token: token,
+            catalogInstanceID: catalogInstanceID
+        )
+        ContentSearchDebugTrace.end("corpus", started: corpusStart)
+        let rankStart = ContentSearchDebugTrace.begin("rank")
+        let output = try await Self.rankContentSearchDetached(
+            entries: snapshot.entries,
+            corpus: corpus,
+            catalog: catalog,
+            libraryID: libraryID,
+            space: space,
+            photoList: photoList,
+            pairList: pairList,
+            queryVector: input.queryVector,
+            context: context
+        )
+        ContentSearchDebugTrace.end("rank", started: rankStart)
+        return output
+    }
+
+    nonisolated private static func rankContentSearchDetached(
+        entries: [BrowseEntry],
+        corpus: SemanticSearchCorpus,
+        catalog: Catalog,
+        libraryID: Int64,
+        space: SemanticVectorSpace,
+        photoList: [Photo],
+        pairList: [StoredCapturePair],
+        queryVector: [Float],
+        context: SemanticEmbeddingServeContext
+    ) async throws -> ContentSearchRankingOutput {
+        try await Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
+            defer { try? index.shutDown() }
+            let photosByID = Dictionary(uniqueKeysWithValues: photoList.map { ($0.id, $0) })
+            let (ranked, coverage) = try ContentRanking.rank(
+                entries: entries,
+                corpus: corpus,
+                index: index,
+                photosByID: photosByID,
+                pairs: pairList,
+                queryVector: queryVector,
+                context: context,
+                space: space
+            )
+            return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
+        }.value
+    }
+
+    private static let contentSearchSynchronousRankEntryBudget = 12_000
+
+    private func syncContentSearchRanking(for entries: [BrowseEntry]) {
+        guard let controller = contentSearchController,
+              let vector = controller.cachedQueryVector,
+              controller.isActive else { return }
+        if contentSearchCorpusIsStaleForFrozenResult() { return }
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        let space = semanticServices.configuration.activeVectorSpace
+        guard let token = contentSearchLatestCorpusToken,
+              let catalogInstanceID = try? catalog.catalogInstanceID()
+        else {
+            scheduleAsyncContentSearchRerank()
+            return
+        }
+        let cacheKey = contentSearchCorpusCache.key(
+            catalogInstanceID: catalogInstanceID,
+            libraryID: libraryID,
+            vectorSpaceID: space.id,
+            token: token
+        )
+        guard contentSearchCorpusCache.corpusIfMatching(cacheKey) != nil else {
+            scheduleAsyncContentSearchRerank()
+            return
+        }
+        if entries.count > Self.contentSearchSynchronousRankEntryBudget {
+            scheduleAsyncContentSearchRerank()
+            return
+        }
+        guard let output = try? rankContentSearchSynchronously(entries: entries, vector: vector) else {
+            scheduleAsyncContentSearchRerank()
+            return
+        }
+        controller.applySynchronousRanking(output)
+    }
+
+    private func scheduleAsyncContentSearchRerank() {
+        guard let controller = contentSearchController, controller.isActive else { return }
+        let readiness: SemanticModelReadiness = {
+            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
+            switch contentSearchModelAvailability {
+            case .ready: return .ready
+            case .absent: return .unconfigured
+            case let .invalid(message): return .unavailable(message: message)
+            case .importing: return semanticModelReadiness
+            }
+        }()
+        let online = selectedLibrary?.state == .online
+        controller.refreshRanking(readiness: readiness, libraryOnline: online)
+    }
+
+    func rankContentSearchSynchronously(entries: [BrowseEntry], vector: [Float]) throws -> ContentSearchRankingOutput {
+        guard let catalog, let libraryID = selectedLibraryID else { throw CancellationError() }
+        let space = semanticServices.configuration.activeVectorSpace
+        guard let token = contentSearchLatestCorpusToken,
+              let catalogInstanceID = try? catalog.catalogInstanceID(),
+              let corpus = contentSearchCorpusCache.corpusIfMatching(
+                  contentSearchCorpusCache.key(
+                      catalogInstanceID: catalogInstanceID,
+                      libraryID: libraryID,
+                      vectorSpaceID: space.id,
+                      token: token
+                  )
+              ),
+              let context = semanticEmbeddingServeContext()
+        else {
+            throw CancellationError()
+        }
+        let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
+        defer { try? index.shutDown() }
+        let photosByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        let (ranked, coverage) = try ContentRanking.rank(
+            entries: entries,
+            corpus: corpus,
+            index: index,
+            photosByID: photosByID,
+            pairs: capturePairs,
+            queryVector: vector,
+            context: context,
+            space: space
+        )
+        return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
+    }
+
+    func buildBrowseSnapshotForContentSearch() throws -> BrowseSnapshot {
+        let scoped: [Photo]
+        switch currentScope {
+        case .library:
+            scoped = photos
+        case let .keyword(_, ids, _):
+            scoped = photos.filter { ids.contains($0.id) }
+        case let .manualCollection(_, members):
+            scoped = photos.filter { members.contains($0.id) }
+        case let .person(_, ids):
+            scoped = photos.filter { ids.contains($0.id) }
+        case let .period(selection):
+            scoped = periodIndex.photos(in: selection, of: photos)
+        case let .note(choice):
+            scoped = photos.filter { choice.matches(displayedNote(for: $0.id)) }
+        case let .rule(_, criteria, keywordIDs):
+            scoped = photos.filter { matches(criteria, $0, keywordIDs: keywordIDs) }
+        }
+        let filtered = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
+        let pairs = capturePairs
+        let ordered = sortDirection == .descending ? Array(filtered.reversed()) : filtered
+        let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: pairs)
+        return BrowseSnapshot(
+            entries: entries,
+            capturePairs: pairs,
+            displayedPhotoIDs: entries.map(\.identity)
+        )
+    }
+
+    private func applyContentSearchRankingIfNeeded(
+        entries: [BrowseEntry],
+        displayed: inout [Photo],
+        result: inout [BrowseEntry]
+    ) {
+        syncContentSearchRanking(for: entries)
+        guard let controller = contentSearchController, controller.isActive,
+              case .result = controller.state,
+              !controller.rankedEntries.isEmpty
+        else { return }
+        let order = controller.rankedEntries.map(\.entryIdentity)
+        let entryByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.identity, $0) })
+        var rankedEntries = order.compactMap { entryByID[$0] }
+        guard !rankedEntries.isEmpty else { return }
+        if let session = contentSearchSessionSort, session != .proximity {
+            let byIdentity = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.relativePath) })
+            rankedEntries.sort { lhs, rhs in
+                let left = byIdentity[lhs.identity] ?? ""
+                let right = byIdentity[rhs.identity] ?? ""
+                let ascending = LibraryPathOrder.comesBefore(left, right)
+                return session == .pathAscending ? ascending : !ascending
+            }
+        }
+        result = rankedEntries
+        let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        displayed = rankedEntries.compactMap { byID[$0.identity] }
+    }
 }
+
+struct BrowseSnapshot {
+    var entries: [BrowseEntry]
+    var capturePairs: [StoredCapturePair]
+    var displayedPhotoIDs: [Int64]
+}
+

@@ -10,6 +10,8 @@ let package = Package(
     dependencies: [
         // Catalogue SQLite privé (research.md, section 1). Licence MIT.
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
+        // Repli T009 (slice 042) : tokenizer hors ligne seulement, épinglé.
+        .package(url: "https://github.com/huggingface/swift-transformers", exact: "1.4.0"),
     ],
     targets: [
         // Modèle, catalogue, accès aux dossiers choisis.
@@ -18,7 +20,14 @@ let package = Package(
             dependencies: [.product(name: "GRDB", package: "GRDB.swift")]
         ),
         // Découverte, vignettes, aperçus. Aucune dépendance au-delà de ImageIO.
-        .target(name: "CullingMedia", dependencies: ["CullingCore"]),
+        .target(
+            name: "CullingMedia",
+            dependencies: [
+                "CullingCore",
+                .product(name: "Tokenizers", package: "swift-transformers"),
+                .product(name: "Hub", package: "swift-transformers"),
+            ]
+        ),
         // Application : SwiftUI pour la structure, AppKit pour la grille.
         .executableTarget(
             name: "MediaHubCulling",

@@ -58,7 +58,6 @@ struct LibraryWindow: View {
                         KeywordErrorBanner(model: model)
                         ShortcutHint()
                     }
-                    .ignoresSafeArea(edges: .top)
                 } else {
                     MessageView(
                         symbol: "folder", title: "Choisissez une bibliothèque",
@@ -377,7 +376,7 @@ private struct LibraryContent: View {
                 counter
                     .layoutPriority(1)
                 Spacer(minLength: 4)
-                if model.canSaveCollection {
+                if model.offersSmartCollectionSave {
                     SmartCollectionHeaderButton(model: model)
                         .layoutPriority(1)
                 }
@@ -399,8 +398,14 @@ private struct LibraryContent: View {
                 .accessibilityLabel(refresh)
             }
             FilterSearchRow(model: model)
-            if !model.filters.isEmpty {
+            if let panel = model.contentSearchPanelPresentation {
+                ContentSearchStatePanel(model: model, presentation: panel)
+            }
+            if !model.filters.isEmpty || model.isContentSearchActive {
                 FilterChips(model: model)
+            }
+            if model.isContentSearchActive {
+                ContentSearchResultHeader(model: model)
             }
         }
         .padding(.horizontal, 24)
@@ -663,6 +668,7 @@ struct PhotoArea: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .opacity(model.contentSearchGridIsAttenuated ? 0.55 : 1)
             }
         }
     }

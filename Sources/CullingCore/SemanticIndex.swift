@@ -740,7 +740,7 @@ public final class SemanticIndex: @unchecked Sendable {
     ) throws -> ServedEmbeddingRecord? {
         try requireOpen()
         guard let photo = photoInCatalog, photo.id == assetID else { return nil }
-        guard photo.state == .present else { return nil }
+        guard photo.state == .present || photo.state == .unavailable else { return nil }
         guard context.visibleLibraryIDs.contains(photo.libraryId) else { return nil }
         let vectorSpaceID = context.activeVectorSpaceID
         guard let stored = try storedEmbedding(assetID: assetID, vectorSpaceID: vectorSpaceID) else { return nil }
@@ -760,6 +760,86 @@ public final class SemanticIndex: @unchecked Sendable {
         photoInCatalog: Photo?
     ) throws -> Data? {
         try servedEmbeddingRecord(assetID: assetID, context: context, photoInCatalog: photoInCatalog)?.vector
+    }
+
+    // MARK: - Corpus (slice 042, lecture paginée)
+
+    public struct CorpusInvalidationToken: Sendable, Equatable {
+        public var vectorSpaceID: String
+        public var encodingEpoch: Int64
+        public var validCount: Int
+        public var maxUpdatedAt: TimeInterval
+
+        public init(
+            vectorSpaceID: String,
+            encodingEpoch: Int64,
+            validCount: Int,
+            maxUpdatedAt: TimeInterval
+        ) {
+            self.vectorSpaceID = vectorSpaceID
+            self.encodingEpoch = encodingEpoch
+            self.validCount = validCount
+            self.maxUpdatedAt = maxUpdatedAt
+        }
+    }
+
+    /// Jeton d’invalidation du corpus pour une bibliothèque et un espace.
+    public func corpusInvalidationToken(
+        libraryID: Int64,
+        vectorSpaceID: String
+    ) throws -> CorpusInvalidationToken {
+        try requireOpen()
+        return try pool.read { db in
+            let epoch = try Self.encodingEpoch(db: db, vectorSpaceID: vectorSpaceID)
+            let row = try Row.fetchOne(
+                db,
+                sql: """
+                SELECT COUNT(*) AS cnt, COALESCE(MAX(updated_at), 0) AS max_u
+                FROM ai_embedding
+                WHERE vector_space_id = ? AND library_id = ? AND state = 'valid'
+                """,
+                arguments: [vectorSpaceID, libraryID]
+            )
+            let count = (row?["cnt"] as Int?) ?? 0
+            let maxUpdated = (row?["max_u"] as Double?) ?? 0
+            return CorpusInvalidationToken(
+                vectorSpaceID: vectorSpaceID,
+                encodingEpoch: epoch,
+                validCount: count,
+                maxUpdatedAt: maxUpdated
+            )
+        }
+    }
+
+    /// Pages de lignes `valid` pour une bibliothèque (taille de page typique 4 096).
+    public func readValidEmbeddingPages(
+        libraryID: Int64,
+        vectorSpace: SemanticVectorSpace,
+        pageSize: Int,
+        body: (Array<SemanticStoredEmbedding>) throws -> Void
+    ) throws {
+        try requireOpen()
+        precondition(pageSize > 0)
+        var offset = 0
+        while true {
+            let page = try pool.read { db -> [SemanticStoredEmbedding] in
+                let rows = try Row.fetchAll(
+                    db,
+                    sql: """
+                    SELECT * FROM ai_embedding
+                    WHERE vector_space_id = ? AND library_id = ? AND state = 'valid'
+                    ORDER BY asset_id
+                    LIMIT ? OFFSET ?
+                    """,
+                    arguments: [vectorSpace.id, libraryID, pageSize, offset]
+                )
+                return rows.map(Self.embedding(from:))
+            }
+            if page.isEmpty { break }
+            try body(page)
+            if page.count < pageSize { break }
+            offset += page.count
+        }
     }
 
     public func vectorSpaceDefinition(id: String) throws -> SemanticVectorSpace? {

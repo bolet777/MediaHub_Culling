@@ -113,6 +113,11 @@ private struct PreviewBody: View {
                 header: model.inspectorHeaderModel(photo: photo, shown: shown),
                 picker: model.memberPickerState(photo: photo),
                 infoLine: PreviewInfoLine.text(shown),
+                contentSearchSupplement: ContentSearchInspectorLine.text(
+                    isContentSearchActive: model.isContentSearchActive,
+                    browseEntries: model.browseEntries,
+                    selectedPhotoID: photo.id
+                ),
                 isGroup: context == .group,
                 fileDetailsOpen: $fold.fileDetailsOpen
             ) {

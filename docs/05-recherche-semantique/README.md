@@ -9,10 +9,10 @@
 | **Étape 2** — conversion Core ML, contrôles Python, encodeur image | **Livrée** (hors copie personnelle) | [etape-2/](etape-2/) ; synthèse [validation-32-images-LISEZMOI.md](etape-2/validation-32-images-LISEZMOI.md), [validation-32-images.json](etape-2/validation-32-images.json) |
 | **Étape 3** — tokenizer, prétraitement image, contrôle Core ML **natif Swift** (prototype isolé) | **Livrée** (pas l’app) | [etape-3/LISEZMOI.md](etape-3/LISEZMOI.md) ; [resultats-controle-natif.md](etape-3/resultats-controle-natif.md), [resultats-controle-tokenizer.md](etape-3/resultats-controle-tokenizer.md), [resultats-pretraitement-image.md](etape-3/resultats-pretraitement-image.md) |
 | **Slice 041** — indexation sémantique locale **persistante** (fichier `ai_`, file, invalidation, mock + Core ML opt-in) | **Implémentée, clôture avec réserves** | [spec 041](../../specs/041-indexation-semantique-locale-persistante/spec.md), [verification.md](../../specs/041-indexation-semantique-locale-persistante/verification.md) — prétraitement / encodeur en `Sources/CullingMedia/` (`MSigLIPImagePreprocessor`, tests `SemanticModelEncoderTests`, `MSigLIPPreprocessorLimitsTests`) |
-| **Recherche par phrase dans l’UI** | **Hors périmètre** (slice ultérieure) | Non livrée ; les documents [04](04-fonctionnement-et-experience.md) / [07](07-slices-possibles.md) décrivent l’intention, pas le produit |
-| **Modèle embarqué / import utilisateur en .app** | **Non livré** | Paquet Core ML opt-in en tests (`MEDIAHUB_SEMANTIC_MODEL_COMPILE`) ; pas de téléchargement ni de poids dans le bundle |
-| **HEIC / DNG pour l’index** | **Non promis** | JPEG/PNG pour l’encodage image en 041 ; couples DNG+JPEG : JPEG seulement ([contracts couples](../../specs/041-indexation-semantique-locale-persistante/contracts/couples-dng.md)) |
-| **Passe tests applicative (T041)** | **Verte au HEAD actuel** | **2009** exécutés, **62** ignorés (inclus), **0** échec — journal local `.build/semantic-slice041-precommit-full-tests.log` (build : `.build/semantic-slice041-precommit-full-build.log`) |
+| **Recherche par phrase dans l’UI** | **Close avec réserves (042, 2026-12-09)** | [verification.md](../../specs/042-recherche-par-contenu/verification.md) ; essai manuel [checklists/recherche.md](../../specs/042-recherche-par-contenu/checklists/recherche.md) **non fait** |
+| **Modèle embarqué / import utilisateur en .app** | **Import utilisateur (042), pas embarqué** | Application Support ; licences diffusion non closes |
+| **HEIC / DNG pour l’index et la recherche** | **HEIC en 042** (même recette que JPEG, sans correction orientation) | DNG seul toujours refusé ; couples DNG+JPEG : JPEG ([contracts couples](../../specs/041-indexation-semantique-locale-persistante/contracts/couples-dng.md)) |
+| **Passe tests applicative** | **041** : 2009 / 62 skip / 0 échec (pre-commit) ; **042 clôture** : `.build/semantic-slice042-full-tests.log` |
 
 Les paragraphes et tableaux **antérieurs au 2026-12-09** dans ce README restent l’historique de l’étude ; ils ne sont pas réécrits rétroactivement.
 
@@ -146,7 +146,7 @@ Point d'attention né de ces décisions : à 100 000 photos, l'estimation de mé
 | [04-fonctionnement-et-experience.md](04-fonctionnement-et-experience.md) | Analyse de fond, vie de l'index, couples DNG+JPEG, filtres, limites, interface | 4 et 5, en appui |
 | [05-ressources-licences-risques.md](05-ressources-licences-risques.md) | Disque, mémoire, durées, licences, risques, inconnues | 6 |
 | [06-preuve-de-concept.md](06-preuve-de-concept.md) | Protocole, corpus, requêtes, mesures, seuils, règle de décision, prototype minimal | 7 |
-| [07-slices-possibles.md](07-slices-possibles.md) | Découpage possible en slices, non ouvertes | 8 |
+| [07-slices-possibles.md](07-slices-possibles.md) | Découpage en slices : 041 faite (indexation) ; prochaine = recherche dans l’interface | 8 |
 
 ## 3. Ce qui a été fait, ce qui ne l'a pas été
 

@@ -22,6 +22,20 @@ public enum SemanticFixturePaths {
             .appendingPathComponent("specs/041-indexation-semantique-locale-persistante/fixtures/msiglip-image-reference-vectors-fp16.json")
     }
 
+    public static func tokenizerGoldenURL(fromTestFile: URL) -> URL {
+        packageRoot(fromTestFile: fromTestFile)
+            .appendingPathComponent("specs/042-recherche-par-contenu/fixtures/tokenizer-golden.json")
+    }
+
+    public static var tokenizerGoldenURL: URL {
+        tokenizerGoldenURL(fromTestFile: URL(fileURLWithPath: #filePath))
+    }
+
+    public static var contentSearchRanks32ReferenceURL: URL {
+        packageRoot(fromTestFile: URL(fileURLWithPath: #filePath))
+            .appendingPathComponent("specs/042-recherche-par-contenu/fixtures/content-search-ranks-32-reference.json")
+    }
+
     public static func stageImageBundle(linkingCompiledModelFrom compileRoot: URL) throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("semantic-staged-bundle-\(UUID().uuidString)", isDirectory: true)

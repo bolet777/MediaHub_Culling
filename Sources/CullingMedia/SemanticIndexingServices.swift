@@ -46,4 +46,19 @@ public struct SemanticIndexingServices: Sendable {
             return .unavailable(message: String(describing: error))
         }
     }
+
+  /// Configuration après import ou relance (racine du paquet copié ou de développement).
+  public static func configured(bundleRoot: URL?) -> SemanticIndexingServices {
+    let space = SemanticVectorSpace.msiglipImageFP16V1
+    guard let bundleRoot else { return productionUnconfigured() }
+    let root = bundleRoot
+    return SemanticIndexingServices(
+      configuration: SemanticIndexingConfiguration(bundleRootURL: root, activeVectorSpace: space),
+      makeIndexer: { SemanticIndexer() },
+      makeEncoder: { _ in
+        let bundle = try SemanticModelBundle.load(from: root, expectedSpace: space)
+        return try CoreMLSemanticImageEncoder(bundle: bundle)
+      }
+    )
+  }
 }

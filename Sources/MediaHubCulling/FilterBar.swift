@@ -59,11 +59,17 @@ enum FilterBarText {
         case .keyword: return (filters.keyword ?? []).joined(separator: " › ")
         case .name: return "Nom : \(filters.name)"
         case let .format(format): return format.title
+        case .content: return ""
         }
     }
 
     static func chipLabel(_ chip: AppModel.FilterChip, filters: FilterCriteria) -> String {
-        "Retirer le filtre \(chipTitle(chip, filters: filters))"
+        switch chip {
+        case .content:
+            return ""
+        default:
+            return "Retirer le filtre \(chipTitle(chip, filters: filters))"
+        }
     }
 
     /// Annonce vocale quand les filtres changent.
@@ -258,15 +264,8 @@ struct FilterSearchRow: View {
             HeaderMenuButton(
                 model: model, title: "Trier", systemImage: "arrow.up.arrow.down",
                 marker: "sort-button", menu: .sort, optionMarker: "sort-option",
-                value: model.sortDirection == .ascending ? "Croissant" : "Décroissant",
-                choices: [
-                    PresentationChoice(title: "Croissant", selected: model.sortDirection == .ascending) {
-                        model.setSortDirection(.ascending)
-                    },
-                    PresentationChoice(title: "Décroissant", selected: model.sortDirection == .descending) {
-                        model.setSortDirection(.descending)
-                    },
-                ]
+                value: model.sortMenuAccessibilityValue,
+                choices: model.sortMenuChoices
             )
             HeaderMenuButton(
                 model: model, title: "Affichage",
@@ -414,7 +413,8 @@ struct SmartCollectionHeaderButton: View {
         .focusable(false)
         .background(LayoutMarker(name: "save-smart-collection", label: FilterBarText.saveAccessibility))
         .accessibilityLabel(FilterBarText.saveAccessibility)
-        .help(CollectionText.createHelp)
+        .disabled(!model.canSaveCollection)
+        .help(model.smartCollectionSaveHelp)
     }
 }
 
@@ -454,12 +454,39 @@ struct FilterOptionRow: View {
 }
 
 
-/// Champ de recherche par nom de fichier. La frappe filtre la grille à chaque caractère sans lui rendre le
-/// clavier : tant que le champ a le focus, les lettres sont du texte et jamais un raccourci de tri. Entrée ou
-/// Échap rendent le clavier à la grille et gardent le filtre.
+/// Champ de recherche à deux modes. Nom : filtre immédiat. Contenu : validation à l'Entrée, aucune requête à la frappe.
 struct FilterSearchField: View {
     @ObservedObject var model: AppModel
     @FocusState private var focused: Bool
+
+    private var fieldText: Binding<String> {
+        Binding(
+            get: {
+                model.filterSearchMode == .name ? model.filterSearchText : model.contentSearchDraftText
+            },
+            set: { new in
+                if model.filterSearchMode == .name {
+                    model.setFilterSearchText(new)
+                } else {
+                    model.setContentSearchDraftText(new)
+                }
+            }
+        )
+    }
+
+    private var showsClear: Bool {
+        model.filterSearchMode == .name ? !model.filterSearchText.isEmpty : !model.contentSearchDraftText.isEmpty
+    }
+
+    private var placeholder: String {
+        model.filterSearchMode == .name
+            ? ContentSearchText.Mode.namePlaceholder
+            : ContentSearchText.Mode.contentPlaceholder
+    }
+
+    private var fieldActive: Bool {
+        model.filterSearchMode == .name ? !model.filters.name.isEmpty : model.isContentSearchActive
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -467,26 +494,28 @@ struct FilterSearchField: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)
-            TextField(
-                FilterBarText.searchPlaceholder,
-                text: Binding(get: { model.filterSearchText }, set: { model.setFilterSearchText($0) })
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: 12.5))
-            .foregroundStyle(Theme.textPrimary)
-            .focused($focused)
-            .onSubmit { model.leaveFilterSearch() }
-            .onExitCommand { model.leaveFilterSearch() }
-            .accessibilityLabel("Rechercher un fichier par son nom")
-            if !model.filterSearchText.isEmpty {
-                Button { model.removeFilterChip(.name) } label: {
+            modeSelector
+            TextField(placeholder, text: fieldText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textPrimary)
+                .focused($focused)
+                .onSubmit { model.submitFilterSearchField() }
+                .onExitCommand { model.leaveFilterSearch() }
+                .accessibilityLabel(
+                    model.filterSearchMode == .name
+                        ? "Rechercher un fichier par son nom"
+                        : "Décrire ce que montre la photo pour une recherche par contenu"
+                )
+            if showsClear {
+                Button { model.clearActiveSearchFieldDraft() } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Effacer la recherche")
+                .accessibilityLabel("Effacer le brouillon")
             }
         }
         .padding(.horizontal, 10)
@@ -495,12 +524,53 @@ struct FilterSearchField: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(focused ? Theme.copper : (model.filters.name.isEmpty ? Theme.separator : Theme.copper.opacity(0.8)), lineWidth: 1)
+                .stroke(focused ? Theme.copper : (fieldActive ? Theme.copper.opacity(0.8) : Theme.separator), lineWidth: 1)
+                .allowsHitTesting(false)
         )
-        .background(LayoutMarker(name: "filter-search-field", value: model.filters.name.isEmpty ? "" : "actif"))
+        .background(LayoutMarker(name: "filter-search-field", value: fieldActive ? "actif" : ""))
         .onChange(of: focused) { _, new in model.setFilterSearchFocused(new) }
         .onChange(of: model.isFilterSearchFocused) { _, new in if !new, focused { focused = false } }
         .onDisappear { model.setFilterSearchFocused(false) }
+    }
+
+    private var modeSelector: some View {
+        HStack(spacing: 0) {
+            modeButton(
+                title: ContentSearchText.Mode.name, mode: .name, marker: "search-mode-name"
+            )
+            modeButton(
+                title: ContentSearchText.Mode.content, mode: .content, marker: "search-mode-content"
+            )
+        }
+        .padding(2)
+        .background(Theme.background, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.separator, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func modeButton(title: String, mode: ContentSearchFieldMode, marker: String) -> some View {
+        let active = model.filterSearchMode == mode
+        return Button { model.setFilterSearchMode(mode) } label: {
+            Text(title)
+                .font(.system(size: 11, weight: active ? .bold : .regular))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .overlay(alignment: .bottom) {
+                    if active {
+                        Rectangle()
+                            .fill(Theme.copper)
+                            .frame(height: 2)
+                            .padding(.horizontal, 4)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .background(LayoutMarker(name: marker, label: ContentSearchText.Mode.accessibilityLabel(mode: title), value: active ? "sélectionné" : ""))
+        .accessibilityLabel(ContentSearchText.Mode.accessibilityLabel(mode: title))
+        .accessibilityValue(active ? "sélectionné" : "")
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
@@ -537,7 +607,12 @@ struct FilterChips: View {
     }
 
     private func chipView(_ chip: AppModel.FilterChip) -> some View {
-        let title = FilterBarText.chipTitle(chip, filters: model.filters)
+        let title = chip == .content
+            ? (model.contentSearchChipText ?? "")
+            : FilterBarText.chipTitle(chip, filters: model.filters)
+        let accessibility = chip == .content
+            ? ContentSearchText.Chip.accessibilityLabel(fullDescription: model.contentSearchController?.activeQueryText ?? "")
+            : FilterBarText.chipLabel(chip, filters: model.filters)
         return Button { model.removeFilterChip(chip) } label: {
             HStack(spacing: 7) {
                 Text(title)
@@ -557,9 +632,301 @@ struct FilterChips: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .background(LayoutMarker(name: "filter-chip", label: title))
-        .accessibilityLabel(FilterBarText.chipLabel(chip, filters: model.filters))
-        .help(FilterBarText.chipLabel(chip, filters: model.filters))
+        .background(LayoutMarker(name: chip == .content ? "content-search-chip" : "filter-chip", label: title))
+        .accessibilityLabel(accessibility)
+        .help(accessibility)
+    }
+}
+
+// MARK: - En-tête du résultat (recherche par contenu)
+
+/// Ligne sous les pastilles : couverture, état du calcul, limites.
+struct ContentSearchResultHeader: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if model.isContentSearchActive {
+            VStack(alignment: .leading, spacing: 6) {
+                statusLine
+                if let coverage = model.contentSearchController?.lastCoverage, coverage.entriesInView > 0 {
+                    coverageLine(coverage)
+                }
+                limitsDisclosure
+            }
+            .font(.system(size: 12.5))
+            .foregroundStyle(Theme.textSecondary)
+            .opacity(model.contentSearchGridIsAttenuated ? 0.55 : 1)
+            .background(LayoutMarker(name: "content-search-header", label: model.contentSearchHeaderAccessibilityLabel()))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(model.contentSearchHeaderAccessibilityLabel())
+            .sheet(isPresented: $model.isContentSearchDetailsPresented) {
+                ContentSearchDetailsSheet(model: model)
+            }
+            .sheet(isPresented: $model.isContentSearchLimitsPresented) {
+                ContentSearchLimitsSheet()
+            }
+        }
+    }
+
+    @ViewBuilder private var statusLine: some View {
+        switch model.contentSearch {
+        case .preparing:
+            Text(ContentSearchText.preparingModel)
+                .foregroundStyle(Theme.peach)
+        case .searching:
+            Text(ContentSearchText.searching)
+                .foregroundStyle(Theme.peach)
+                .accessibilityLabel(ContentSearchText.searchInProgressAccessibility)
+        case .result(let query, _, _):
+            if query.truncated {
+                Text(ContentSearchText.truncatedDescription)
+            }
+        case .failed(let message):
+            Text(message)
+                .foregroundStyle(Theme.peach)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func coverageLine(_ coverage: CoverageReport) -> some View {
+        let unit = model.contentSearchCoverageUnit
+        let base: String = {
+            if coverage.shown < coverage.eligible {
+                return ContentSearchText.Header.truncated(
+                    showing: coverage.shown, eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
+                )
+            }
+            return ContentSearchText.Header.allRanked(
+                eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
+            )
+        }()
+        let notIndexed = coverage.entriesInView - coverage.eligible
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(base)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if notIndexed > 0 {
+                    Text(ContentSearchText.Header.notAnalyzed(notIndexed))
+                    Button(ContentSearchText.Header.detailsButton) { model.isContentSearchDetailsPresented = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.peach)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background(LayoutMarker(name: "content-search-details", label: ContentSearchText.Header.detailsButton))
+                }
+                if let progress = model.contentSearchAnalysisProgressSuffix {
+                    Text(progress)
+                }
+                if let refresh = model.contentSearchNewlyAnalyzedPresentation {
+                    Button(refresh.label) { model.refreshContentSearchFromCorpus() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.peach)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background(LayoutMarker(name: "content-search-refresh", label: ContentSearchText.Header.refreshButton))
+                }
+            }
+        }
+    }
+
+    private var limitsDisclosure: some View {
+        Group {
+            #if DEBUG
+            if model.debugContentSearchInlineLimitsExpanded {
+                inlineLimitsDisclosure
+            } else {
+                limitsSheetButton
+            }
+            #else
+            limitsSheetButton
+            #endif
+        }
+    }
+
+    private var limitsSheetButton: some View {
+        Button { model.isContentSearchLimitsPresented = true } label: {
+            Text(ContentSearchText.limitsButton)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .frame(minWidth: 28, minHeight: 28, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .background(LayoutMarker(name: "content-search-limits", label: ContentSearchText.limitsTitle))
+        .accessibilityLabel("\(ContentSearchText.limitsButton). \(ContentSearchText.limitsTitle)")
+    }
+
+    #if DEBUG
+    @State private var debugInlineLimitsExpanded = true
+
+    private var inlineLimitsDisclosure: some View {
+        DisclosureGroup(isExpanded: $debugInlineLimitsExpanded) {
+            contentSearchLimitsBody()
+        } label: {
+            Text(ContentSearchText.limitsButton)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .frame(minWidth: 28, minHeight: 28, alignment: .leading)
+        }
+        .background(LayoutMarker(name: "content-search-limits", label: ContentSearchText.limitsTitle))
+    }
+    #endif
+
+}
+
+@ViewBuilder
+private func contentSearchLimitsBody(fontSize: CGFloat = 12) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+        Text(ContentSearchText.Limits.approximate)
+        Text(ContentSearchText.Limits.noCounting)
+        Text(ContentSearchText.Limits.negation)
+        Text(ContentSearchText.Limits.names)
+        Text(ContentSearchText.Limits.textInImage)
+        Text(ContentSearchText.Limits.metadata)
+    }
+    .font(.system(size: fontSize))
+    .foregroundStyle(Theme.textSecondary)
+    .padding(.top, fontSize <= 12 ? 4 : 0)
+}
+
+private struct ContentSearchLimitsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ContentSearchText.limitsTitle)
+                .font(.headline)
+            contentSearchLimitsBody(fontSize: 13)
+            Spacer()
+            Button(ContentSearchText.Panel.close) { dismiss() }
+                .buttonStyle(PeachButtonStyle())
+        }
+        .padding(20)
+        .frame(width: 420)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+private struct ContentSearchDetailsSheet: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ContentSearchText.Header.detailsButton)
+                .font(.headline)
+            if let coverage = model.contentSearchController?.lastCoverage {
+                ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
+                    Text("\(row.1) : \(row.0)")
+                        .font(.system(size: 13))
+                }
+            }
+            Spacer()
+            Button(ContentSearchText.Panel.close) { dismiss() }
+                .buttonStyle(PeachButtonStyle())
+        }
+        .padding(20)
+        .frame(width: 360)
+    }
+
+}
+
+extension AppModel {
+    var contentSearchCoverageUnit: String {
+        browseEntries.contains { $0.kind == .couple } ? "prises de vue" : "photos"
+    }
+
+    var contentSearchAnalysisProgressSuffix: String? {
+        guard case let .running(done, total) = semanticIndexingStatus.phase, total > 0 else { return nil }
+        let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        return ContentSearchText.Header.analysisProgress(done: doneText, total: totalText)
+    }
+
+    struct ContentSearchRefreshPresentation {
+        var label: String
+    }
+
+    var contentSearchNewlyAnalyzedPresentation: ContentSearchRefreshPresentation? {
+        guard isContentSearchActive else { return nil }
+        guard case let .result(_, _, count) = contentSearch, count > 0 else { return nil }
+        return ContentSearchRefreshPresentation(label: ContentSearchText.Header.newlyAnalyzed(count))
+    }
+
+    var sortMenuChoices: [PresentationChoice] {
+        var choices: [PresentationChoice] = []
+        if isContentSearchActive {
+            choices.append(
+                PresentationChoice(
+                    title: ContentSearchText.Sort.proximity,
+                    selected: contentSearchSessionSort == .proximity
+                ) { self.setContentSearchProximitySort() }
+            )
+        }
+        choices.append(
+            PresentationChoice(title: "Croissant", selected: contentSearchSessionSortSelectedAscending) {
+                self.setSortDirection(.ascending)
+            }
+        )
+        choices.append(
+            PresentationChoice(title: "Décroissant", selected: contentSearchSessionSortSelectedDescending) {
+                self.setSortDirection(.descending)
+            }
+        )
+        return choices
+    }
+
+    private var contentSearchSessionSortSelectedAscending: Bool {
+        if isContentSearchActive {
+            return contentSearchSessionSort == .pathAscending
+        }
+        return sortDirection == .ascending
+    }
+
+    private var contentSearchSessionSortSelectedDescending: Bool {
+        if isContentSearchActive {
+            return contentSearchSessionSort == .pathDescending
+        }
+        return sortDirection == .descending
+    }
+
+    func contentSearchHeaderAccessibilityLabel() -> String {
+        var parts: [String] = []
+        switch contentSearch {
+        case .preparing:
+            parts.append(ContentSearchText.preparingModel)
+        case .searching:
+            parts.append(ContentSearchText.searchInProgressAccessibility)
+        case .result(let query, let coverage, _):
+            if query.truncated { parts.append(ContentSearchText.truncatedDescription) }
+            let unit = contentSearchCoverageUnit
+            if coverage.shown < coverage.eligible {
+                parts.append(
+                    ContentSearchText.Header.truncated(
+                        showing: coverage.shown, eligible: coverage.eligible,
+                        total: coverage.entriesInView, unit: unit
+                    )
+                )
+            } else {
+                parts.append(
+                    ContentSearchText.Header.allRanked(
+                        eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
+                    )
+                )
+            }
+            let notIndexed = coverage.entriesInView - coverage.eligible
+            if notIndexed > 0 {
+                parts.append(ContentSearchText.Header.notAnalyzed(notIndexed))
+            }
+        case .failed(let message):
+            parts.append(message)
+        default:
+            break
+        }
+        if let progress = contentSearchAnalysisProgressSuffix { parts.append(progress) }
+        if let refresh = contentSearchNewlyAnalyzedPresentation { parts.append(refresh.label) }
+        return parts.joined(separator: " ")
     }
 }
 
@@ -589,9 +956,11 @@ struct FilterPanelOverlay: View {
     static let panelWidth: CGFloat = 340
 
     var body: some View {
-        GeometryReader { proxy in
-            if model.isFilterPanelOpen, let header = anchors.header {
-                let frame = proxy[header]
+        // Sans panneau ouvert, pas de GeometryReader : sinon il prend toute la colonne et perturbe
+        // la disposition quand l’en-tête change (ex. panneau d’état en mode Contenu).
+        if model.isFilterPanelOpen, let headerAnchor = anchors.header {
+            GeometryReader { proxy in
+                let frame = proxy[headerAnchor]
                 let top = frame.maxY
                 // « Filtres » est au bout de la deuxième ligne : le panneau s'aligne sur le bord droit de l'en-tête.
                 let x = max(8, min(frame.maxX - 24 - Self.panelWidth, proxy.size.width - Self.panelWidth - 8))
@@ -797,7 +1166,7 @@ struct FilterPanelView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.canSaveCollection {
+            if model.offersSmartCollectionSave {
                 Button { model.requestSavingSmartCollection() } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "folder.badge.plus").accessibilityHidden(true)
@@ -806,9 +1175,10 @@ struct FilterPanelView: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
+                .disabled(!model.canSaveCollection)
                 .background(LayoutMarker(name: "save-smart-collection-panel", label: FilterBarText.saveAccessibility))
                 .accessibilityLabel(FilterBarText.saveAccessibility)
-                .help(CollectionText.createHelp)
+                .help(model.smartCollectionSaveHelp)
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)

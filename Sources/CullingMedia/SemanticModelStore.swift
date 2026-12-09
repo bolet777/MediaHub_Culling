@@ -1,0 +1,256 @@
+import CryptoKit
+import CullingCore
+import Foundation
+
+public enum SemanticModelImportRefusal: Error, Equatable {
+    case manifestMissing
+    case manifestInvalid(String)
+    case artifactMissing(String)
+    case artifactHashMismatch(String)
+    case artifactPathNotConfined(String)
+    case compiledModelTreeIncomplete(String)
+    case compiledModelSymlinkEscape(String)
+    case vectorSpaceMismatch
+    case pairingMismatch
+    case insufficientDisk(requiredBytes: Int64)
+    case selfCheckFailed
+    case modelLoadFailed
+    case cancelled
+}
+
+public struct SemanticModelStoredPackage: Sendable, Equatable {
+    public var packageID: String
+    public var rootURL: URL
+
+    public init(packageID: String, rootURL: URL) {
+        self.packageID = packageID
+        self.rootURL = rootURL
+    }
+}
+
+public protocol SemanticTextModelTrialLoading: Sendable {
+    func verifyTrialLoad(textBundle: SemanticTextBundle) throws
+}
+
+public struct CoreMLSemanticTextModelTrialLoader: SemanticTextModelTrialLoading, Sendable {
+    public init() {}
+    public func verifyTrialLoad(textBundle: SemanticTextBundle) throws {
+        let encoder = try CoreMLSemanticTextEncoder(bundle: textBundle)
+        try encoder.warmLoad()
+    }
+}
+
+public protocol SemanticModelDiskSpaceProviding: Sendable {
+    func availableBytes(at directory: URL) throws -> Int64
+}
+
+public struct FileManagerSemanticModelDiskSpace: SemanticModelDiskSpaceProviding, Sendable {
+    public init() {}
+    public func availableBytes(at directory: URL) throws -> Int64 {
+        let values = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let capacity = values.volumeAvailableCapacityForImportantUsage {
+            return capacity
+        }
+        let attrs = try FileManager.default.attributesOfFileSystem(forPath: directory.path)
+        if let free = attrs[.systemFreeSize] as? NSNumber {
+            return free.int64Value
+        }
+        return 0
+    }
+}
+
+/// Import atomique du paquet image + texte sous `semanticModelDirectory`.
+public final class SemanticModelStore: @unchecked Sendable {
+    public let semanticModelDirectory: URL
+    public let pairedImageSpace: SemanticVectorSpace
+    private let trialLoader: SemanticTextModelTrialLoading
+    private let diskSpace: SemanticModelDiskSpaceProviding
+
+    public static let subdirectoryName = "SemanticModel"
+
+    public init(
+        semanticModelDirectory: URL,
+        pairedImageSpace: SemanticVectorSpace = .msiglipImageFP16V1,
+        trialLoader: SemanticTextModelTrialLoading = CoreMLSemanticTextModelTrialLoader(),
+        diskSpace: SemanticModelDiskSpaceProviding = FileManagerSemanticModelDiskSpace()
+    ) {
+        self.semanticModelDirectory = semanticModelDirectory
+        self.pairedImageSpace = pairedImageSpace
+        self.trialLoader = trialLoader
+        self.diskSpace = diskSpace
+    }
+
+    public static func defaultSemanticModelDirectory(beneath applicationSupport: URL) -> URL {
+        applicationSupport.appendingPathComponent(subdirectoryName, isDirectory: true)
+    }
+
+    public func cleanupStagingOnLaunch() throws {
+        try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
+        let contents = try FileManager.default.contentsOfDirectory(
+            at: semanticModelDirectory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: []
+        )
+        for url in contents where url.lastPathComponent.hasPrefix(".staging-") {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    public func activePackage() throws -> SemanticModelStoredPackage? {
+        try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
+        let contents = try FileManager.default.contentsOfDirectory(
+            at: semanticModelDirectory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+        let packages = contents.filter {
+            !$0.lastPathComponent.hasPrefix(".") && !$0.lastPathComponent.hasPrefix(".staging-")
+        }
+        guard let first = packages.first else { return nil }
+        let textManifest = first.appendingPathComponent(SemanticTextBundle.manifestFileName)
+        guard FileManager.default.fileExists(atPath: textManifest.path) else { return nil }
+        let data = try Data(contentsOf: textManifest)
+        let fingerprint = data.sha256HexDigest
+        return SemanticModelStoredPackage(packageID: fingerprint, rootURL: first)
+    }
+
+    public func removeActivePackage() throws {
+        guard let active = try activePackage() else { return }
+        try FileManager.default.removeItem(at: active.rootURL)
+    }
+
+    public func importPackage(
+        from sourceRoot: URL,
+        textEncoder: SemanticTextEncoding,
+        tokenize: @escaping @Sendable (String) async throws -> [Int32],
+        isCancelled: @escaping @Sendable () -> Bool = { false },
+        onStep: @Sendable (String) -> Void = { _ in }
+    ) async -> Result<SemanticModelStoredPackage, SemanticModelImportRefusal> {
+        if isCancelled() { return .failure(.cancelled) }
+        onStep("Vérification…")
+        var stagingURL: URL?
+        defer {
+            if let stagingURL, FileManager.default.fileExists(atPath: stagingURL.path) {
+                try? FileManager.default.removeItem(at: stagingURL)
+            }
+        }
+
+        do {
+            _ = try SemanticModelBundle.load(from: sourceRoot, expectedSpace: pairedImageSpace)
+            let textBundle = try SemanticTextBundle.load(from: sourceRoot, pairedImageSpace: pairedImageSpace)
+
+            if isCancelled() { return .failure(.cancelled) }
+
+            let packageBytes = try directoryByteSize(sourceRoot)
+            let required = Int64(Double(packageBytes) * 1.2)
+            let available = try diskSpace.availableBytes(at: semanticModelDirectory)
+            if available < required {
+                return .failure(.insufficientDisk(requiredBytes: required))
+            }
+
+            try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
+            let staging = semanticModelDirectory.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
+            stagingURL = staging
+            onStep("Copie…")
+            try copyPackage(from: sourceRoot, to: staging)
+
+            if isCancelled() { return .failure(.cancelled) }
+
+            _ = try SemanticModelBundle.load(from: staging, expectedSpace: pairedImageSpace)
+            let stagedText = try SemanticTextBundle.load(from: staging, pairedImageSpace: pairedImageSpace)
+            try trialLoader.verifyTrialLoad(textBundle: stagedText)
+            onStep("Contrôle du texte…")
+            try await SemanticTextSelfCheck.run(
+                entries: stagedText.manifest.selfCheck,
+                dimension: pairedImageSpace.dimension
+            ) { text in
+                let ids = try await tokenize(text)
+                return try await textEncoder.encode(ids: ids)
+            }
+
+            if isCancelled() { return .failure(.cancelled) }
+
+            let destination = semanticModelDirectory.appendingPathComponent(textBundle.manifestFingerprint, isDirectory: true)
+            let previous = try activePackage()
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
+            try FileManager.default.moveItem(at: staging, to: destination)
+            stagingURL = nil
+            if let previous, previous.rootURL != destination {
+                try? FileManager.default.removeItem(at: previous.rootURL)
+            }
+
+            return .success(SemanticModelStoredPackage(packageID: textBundle.manifestFingerprint, rootURL: destination))
+        } catch let error as SemanticModelBundleError {
+            return .failure(mapImageError(error))
+        } catch let error as SemanticTextBundleError {
+            return .failure(mapTextError(error))
+        } catch is SemanticTextSelfCheckError {
+            return .failure(.selfCheckFailed)
+        } catch CoreMLSemanticTextEncoderError.modelLoadFailed {
+            return .failure(.modelLoadFailed)
+        } catch {
+            return .failure(.manifestInvalid(error.localizedDescription))
+        }
+    }
+
+    private func mapImageError(_ error: SemanticModelBundleError) -> SemanticModelImportRefusal {
+        switch error {
+        case .manifestMissing: return .manifestMissing
+        case .manifestInvalid(let field): return .manifestInvalid(field)
+        case .manifestFingerprintMismatch: return .artifactHashMismatch("image manifest")
+        case .vectorSpaceMismatch: return .vectorSpaceMismatch
+        case .artifactMissing(let path): return .artifactMissing(path)
+        case .artifactHashMismatch(let path): return .artifactHashMismatch(path)
+        case .artifactPathNotConfined(let path): return .artifactPathNotConfined(path)
+        case .compiledModelMissing: return .compiledModelTreeIncomplete("compiled model")
+        case .compiledModelTreeIncomplete(let path): return .compiledModelTreeIncomplete(path)
+        case .compiledModelSymlinkEscape(let path): return .compiledModelSymlinkEscape(path)
+        case .networkRefused: return .manifestInvalid("network")
+        }
+    }
+
+    private func mapTextError(_ error: SemanticTextBundleError) -> SemanticModelImportRefusal {
+        switch error {
+        case .manifestMissing: return .manifestMissing
+        case .manifestInvalid(let field): return .manifestInvalid(field)
+        case .pairingMismatch: return .pairingMismatch
+        case .artifactMissing(let path): return .artifactMissing(path)
+        case .artifactHashMismatch(let path): return .artifactHashMismatch(path)
+        case .artifactPathNotConfined(let path): return .artifactPathNotConfined(path)
+        case .compiledModelMissing: return .compiledModelTreeIncomplete("compiled model")
+        case .compiledModelTreeIncomplete(let path): return .compiledModelTreeIncomplete(path)
+        case .compiledModelSymlinkEscape(let path): return .compiledModelSymlinkEscape(path)
+        }
+    }
+
+    private func copyPackage(from source: URL, to destination: URL) throws {
+        if FileManager.default.fileExists(atPath: destination.path) {
+            try FileManager.default.removeItem(at: destination)
+        }
+        try FileManager.default.copyItem(at: source, to: destination)
+    }
+
+    private func directoryByteSize(_ root: URL) throws -> Int64 {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else { return 0 }
+        var total: Int64 = 0
+        for case let url as URL in enumerator {
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if values.isRegularFile == true, let size = values.fileSize {
+                total += Int64(size)
+            }
+        }
+        return total
+    }
+}
+
+private extension Data {
+    var sha256HexDigest: String {
+        CryptoKit.SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined()
+    }
+}

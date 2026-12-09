@@ -1,61 +1,68 @@
 # Découpage possible en futures slices
 
-Date : 2026-12-08. **Aucune de ces slices n'est ouverte.** Pas de dossier dans `specs/`, pas de spécification, pas de branche. L'ordre est indicatif.
+Découpage rédigé le 2026-12-08. **Mise à jour : 2026-12-09.**
 
-## 1. Préalable : la preuve de concept
+## État au 2026-12-09
 
-La preuve de [06-preuve-de-concept.md](06-preuve-de-concept.md) n'est pas une slice. Elle produit une décision : un modèle, une précision de poids, un moteur, ou l'abandon.
+La [slice 041](../../specs/041-indexation-semantique-locale-persistante/spec.md) (indexation sémantique locale persistante) est **close avec réserves** le 2026-12-09. Détail : [verification.md](../../specs/041-indexation-semantique-locale-persistante/verification.md). Passe de clôture : **2009** tests exécutés, **62** ignorés, **0** échec.
 
-Elle demande des accords explicites : installation d'outils dans un environnement temporaire, téléchargement de poids, choix d'un échantillon de photos.
+Elle a livré le fichier `ai_` séparé du catalogue, la file d’indexation, la reprise après interruption, l’exclusion des vecteurs périmés, les couples DNG+JPEG encodés par le JPEG, et un encodeur mock plus un Core ML opt-in. Elle n’est pas une validation produit distribuable : le modèle n’est pas dans l’application, les licences du paquet ne sont pas closes pour une diffusion, la charge réelle sur 8 Go n’est pas mesurée.
 
-## 2. Slices possibles
+Les étapes 0 à 3 de la [preuve de concept](06-preuve-de-concept.md) sont documentées dans ce dossier : vecteurs synthétiques, Crossmodal-3600, conversion Core ML, contrôles Swift natifs. Le modèle retenu pour l’index est mSigLIP, révision consignée dans la spec 041. La copie de photos personnelles et la mesure mémoire sur une machine de 8 Go restent à faire ; elles ne sont pas la slice suivante.
 
-Chacune donne un résultat visible et utilisable, comme le demande le principe I de la constitution.
+**Slice 042 — close avec réserves (2026-12-09).** Recherche par contenu dans l’interface (mode « Contenu », import local, analyse explicite, HEIC). [verification.md](../../specs/042-recherche-par-contenu/verification.md). Le modèle n’est pas embarqué ; l’essai manuel checklist n’a pas été fait.
 
-| Ordre | Slice possible | Résultat visible | Laisse de côté |
-|---|---|---|---|
-| 1 | **Chercher par contenu dans une bibliothèque** | Importer un modèle. Voir l'analyse avancer et pouvoir l'arrêter. Reprendre après une interruption. Ne pas servir un vecteur périmé. Rester sous un plafond mémoire. Passer en mode « Contenu », valider une description, obtenir une grille classée par proximité, dans la vue et avec les filtres. | DNG, pause sur chaleur ou batterie, plancher de score, changement de modèle, matrice en 8 bits, index approché, grandes tailles |
-| 2 | **Une analyse qui dure** | Pause et reprise explicites. Suspension sur chaleur, batterie ou pression mémoire, avec la raison affichée. Fichiers modifiés réanalysés. Vecteurs orphelins purgés. Liste des fichiers non analysés avec leur raison. | file multi-bibliothèques |
-| 3 | **DNG seuls et couples DNG+JPEG** | Un couple reste une seule entrée dans un résultat par contenu. Un DNG seul est trouvé. L'inspecteur dit quel fichier a servi. | RAW propriétaires |
-| 4 | **Dire quand rien ne ressort** | Message « aucune photo ne ressort nettement », étalonné. « Afficher 200 de plus ». | seuil réglable par l'utilisateur |
-| 5 | **Changer de modèle sans mélange** | Importer un second paquet. La recherche continue sur l'ancien pendant la nouvelle analyse. Bascule, puis libération du disque. | plusieurs modèles actifs à la fois |
-| 6 | **Grandes bibliothèques** | Mesures à 100 000 photos et au-delà, puis seulement ce qu'elles exigent : matrice 8 bits, fichier projeté en mémoire, ou index approché. | recherche dans plusieurs bibliothèques |
-| 7 | **Analyser hors de la bibliothèque affichée** | Une file d'analyse. Les bibliothèques accessibles sont analysées l'une après l'autre. | — |
+**Plan de match proposé** (non acquis) : **043** recette d’image v2 (orientation EXIF + décodage plus rapide + mesure en release — un nouvel espace, une seule réindexation) ; **044** pause/reprise, chaleur, batterie, débit ; **045** modèle embarqué dans le `.app` ; **046** « rien ne ressort » et plancher de score ; **047** qualité de requête.
 
-La slice 1 est le plus petit parcours utile. Elle suffit à juger la fonction sur une bibliothèque de quelques dizaines de milliers de photos.
+## 1. Slices
 
-Trois garanties en font partie, dès ce premier parcours : la reprise après interruption, une mémoire bornée, et l'exclusion des vecteurs périmés. Ce ne sont pas des optimisations. On peut reporter la matrice en 8 bits, le fichier projeté et l'index approché. On ne reporte pas ces trois garanties. La pause explicite, la chaleur et la batterie restent dans la slice suivante : la reprise minimale, elle, est déjà dans la première.
+L’ordre d’origine (2026-12-08) est conservé. La première ligne de ce tableau a été scindée : l’indexation est la 041 ; la recherche visible est la suite.
 
-## 3. Ce que la slice 1 devrait trancher en spécification
+| Ordre | Slice | Statut | Résultat visible | Laisse de côté |
+|---|---|---|---|---|
+| 1a | **Indexation locale persistante** | **Faite** — [041](../../specs/041-indexation-semantique-locale-persistante/spec.md), clôture avec réserves | Fichier SQLite séparé. Analyse par lots, annulable, reprenable. Vecteur périmé non servi. Plafond mémoire du pipeline. JPEG et PNG ; couple DNG+JPEG = le JPEG. | Recherche dans l’interface, modèle embarqué, DNG seul, pause sur chaleur ou batterie, plancher de score, changement de modèle, matrice en 8 bits, index approché |
+| 1b | **Chercher par contenu dans l’interface** | **Close avec réserves (2026-12-09)** — [042](../../specs/042-recherche-par-contenu/spec.md), [verification.md](../../specs/042-recherche-par-contenu/verification.md) | Mode « Contenu », import, analyse, grille classée, **HEIC** analysé comme JPEG (orientation EXIF non corrigée). | Modèle embarqué, essai manuel T034, Mac 8 Gio, qualité requête, plancher de score, RELEASE perf, comparatif Swift/Python bibliothèque réelle |
+| 2 | **Une analyse qui dure** | Non ouverte | Pause et reprise explicites. Suspension sur chaleur, batterie ou pression mémoire, avec la raison affichée. Fichiers modifiés réanalysés. Vecteurs orphelins purgés. Liste des fichiers non analysés avec leur raison. | file multi-bibliothèques |
+| 3 | **DNG seuls et couples DNG+JPEG** | Partiel (HEIC livré en **042**) | Couple DNG+JPEG inchangé ; HEIC/HEIF en analyse de contenu (042). | DNG seul encore non encodé ; orientation EXIF (proposition **043**) |
+| 4 | **Dire quand rien ne ressort** | Non ouverte | Message « aucune photo ne ressort nettement », étalonné. « Afficher 200 de plus ». | seuil réglable par l'utilisateur |
+| 5 | **Changer de modèle sans mélange** | Non ouverte | Importer un second paquet. La recherche continue sur l'ancien pendant la nouvelle analyse. Bascule, puis libération du disque. | plusieurs modèles actifs à la fois |
+| 6 | **Grandes bibliothèques** | Non ouverte | Mesures à 100 000 photos et au-delà, puis seulement ce qu'elles exigent : matrice 8 bits, fichier projeté en mémoire, ou index approché. | recherche dans plusieurs bibliothèques |
+| 7 | **Analyser hors de la bibliothèque affichée** | Non ouverte | Une file d'analyse. Les bibliothèques accessibles sont analysées l'une après l'autre. | — |
 
-| Question | Proposition de l'étude |
-|---|---|
-| Où ranger les vecteurs | Fichier SQLite séparé du catalogue, sans migration de `catalog.sqlite`. |
-| Comment fournir le modèle | Import explicite d'un paquet, empreinte vérifiée. |
-| Portée de l'analyse | La bibliothèque affichée. |
-| Coupe | Les 200 plus proches. |
-| Score affiché | Aucun sur la grille. |
-| Texte de l'interface | Mots de proximité. Aucun mot de certitude. |
-| Essais | Encodeurs remplacés par des doubles déterministes. Aucun poids dans le dépôt, aucun téléchargement pendant les tests. |
-| Reprise | Même règle que [03](03-architectures.md), section 2.2. Un lot interrompu est refait. Un vecteur périmé n'est pas servi. |
-| Mémoire | File et lots bornés. La matrice a une taille connue. Dépasser le plafond arrête l'analyse et décharge le modèle, plutôt que de grandir sans limite. |
+La recherche dans l’interface est le plus petit parcours encore absent. Avec l’index de la 041, elle suffit à juger la fonction sur une bibliothèque de quelques dizaines de milliers de photos.
 
-Sur le dernier point : les tests automatisés ne peuvent ni embarquer ni télécharger un modèle. Les encodeurs doivent donc se placer derrière un protocole, avec un double qui renvoie des vecteurs fixes. La qualité du vrai modèle se vérifie hors de la suite de tests, par le protocole de la preuve de concept.
+Trois garanties de l’index sont déjà dans la 041 : la reprise après interruption, une mémoire bornée sur le pipeline, et l’exclusion des vecteurs périmés. On peut reporter la matrice en 8 bits, le fichier projeté et l'index approché. La pause explicite, la chaleur et la batterie restent dans la slice 2.
 
-## 4. Points de gouvernance à vérifier avant d'ouvrir une slice
+## 2. Ce que la recherche dans l’interface doit encore trancher
 
-Cette étude ne modifie pas la constitution. Elle signale ce qu'une spécification devra vérifier.
+La 041 a déjà fixé le stockage, la portée, les essais et la reprise. Le tableau de 2026-12-08 est repris ci-dessous avec l’état au 2026-12-09.
+
+| Question | Proposition de l'étude | État au 2026-12-09 |
+|---|---|---|
+| Où ranger les vecteurs | Fichier SQLite séparé du catalogue, sans migration de `catalog.sqlite`. | **Tranché pour les vecteurs** : fichier `ai_`. L’identité d’instance est, elle, dans `cull_catalog_meta` du catalogue (041, T003). |
+| Comment fournir le modèle | Import explicite d'un paquet, empreinte vérifiée. | Contrat écrit. Le paquet n’est pas dans l’application : opt-in de test (`MEDIAHUB_SEMANTIC_MODEL_COMPILE`). L’import visible reste à livrer avec la recherche, ou juste avant. |
+| Portée de l'analyse | La bibliothèque affichée. | **Tranché par la 041.** |
+| Coupe | Les 200 plus proches. | À trancher dans la spec de la recherche UI. |
+| Score affiché | Aucun sur la grille. | À trancher dans la spec de la recherche UI. |
+| Texte de l'interface | Mots de proximité. Aucun mot de certitude. | À trancher dans la spec de la recherche UI. |
+| Essais | Encodeurs remplacés par des doubles déterministes. Aucun poids dans le dépôt, aucun téléchargement pendant les tests. | **En vigueur** (mock 041). La qualité du vrai modèle se vérifie hors de la suite de tests. |
+| Reprise | Même règle que [03](03-architectures.md), section 2.2. Un lot interrompu est refait. Un vecteur périmé n'est pas servi. | **Tranché par la 041**, avec les réserves de sa vérification (tâches partielles T012, T017, T019, T021–T023, T033–T034, T038, T040). |
+| Mémoire | File et lots bornés. La matrice a une taille connue. Dépasser le plafond arrête l'analyse et décharge le modèle, plutôt que de grandir sans limite. | File et lots bornés dans la 041. La matrice de recherche et le déchargement mesuré du modèle restent pour la recherche UI et les mesures. |
+
+## 3. Points de gouvernance
+
+Cette étude ne modifie pas la constitution. État au 2026-12-09.
 
 | Point | État |
 |---|---|
-| Hypothèse ouverte « licences des modèles » | À fermer pour le modèle retenu, après la preuve. |
+| Hypothèse ouverte « licences des modèles » | Modèle retenu : mSigLIP. NOTICE Pillow et conditions du checkpoint rédigés pour la 041. **Non clos pour une diffusion** : poids hors Git, pas de validation juridique. |
 | Hypothèse ouverte « moteur Facet » | La recherche sémantique n'en a pas besoin. L'hypothèse reste ouverte pour les autres analyses. |
-| Contraintes techniques de la constitution (Swift, ImageIO, SQLite) | Core ML et Accelerate sont des composants du système. À confirmer : leur mention est-elle nécessaire ? |
-| Famille `ai_` | Les vecteurs en relèvent. Aucune table `cull_` ni `src_` n'est touchée. |
-| Sandbox | Inchangé avec l'import explicite. |
-| Principe VI | Les essais de qualité exigent des images réelles. Le corpus temporaire proposé demande votre accord. |
+| Contraintes techniques de la constitution (Swift, ImageIO, SQLite) | Core ML et Accelerate sont utilisés par la 041, comme composants du système. La constitution n’a pas été amendée pour les nommer. |
+| Famille `ai_` | Les vecteurs en relèvent. Aucune table `src_` n’est écrite. La 041 a ajouté `cull_catalog_meta` (clé `catalog_instance_id`) pour lier le fichier `ai_` au bon catalogue. |
+| Sandbox | Inchangé : pas de téléchargement du modèle par l’application. |
+| Principe VI | Les essais de qualité sur images réelles personnelles demandent toujours un accord. Le corpus public et les contrôles synthétiques ne le remplacent pas. |
 
-## 5. Hors périmètre maintenu
+## 4. Hors périmètre maintenu
 
 Ces fonctions sont voisines. Elles ne sont pas préparées par les slices ci-dessus.
 

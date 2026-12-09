@@ -125,7 +125,16 @@ public struct SemanticIndexer: SemanticIndexing {
                     )
                     if let stored = try index.storedEmbedding(assetID: live.id, vectorSpaceID: vectorSpace.id) {
                         if stored.state == .unsupported {
-                            if stored.sourceBinding.matches(photo: live) { return .skipAbsent }
+                            if stored.sourceBinding.matches(photo: live) {
+                                if SemanticImageEncodingFormats.shouldReencodeFormerEncoderRefusal(
+                                    failureReason: stored.failureReason,
+                                    extension: live.fileExtension
+                                ) {
+                                    try index.recordPending(photo: live, vectorSpaceID: vectorSpace.id)
+                                } else {
+                                    return .skipAbsent
+                                }
+                            }
                         }
                         if stored.state == .failed, stored.sourceBinding.matches(photo: live) {
                             let policy = testingRetryPolicy
@@ -153,7 +162,12 @@ public struct SemanticIndexer: SemanticIndexing {
                     )) != nil {
                         return .skipServed
                     }
-                    guard Self.sourceFileURL(libraryRoot: libraryRoot, photo: live) != nil else { return .skipAbsent }
+                    if !encoder.isSimulated {
+                        let sourceURL = Self.sourceFileURL(libraryRoot: libraryRoot, photo: live)
+                        guard FileManager.default.isReadableFile(atPath: sourceURL.path) else {
+                            return .skipAbsent
+                        }
+                    }
                     let capture = try index.beginEncoding(
                         photo: live,
                         vectorSpaceID: vectorSpace.id,
@@ -202,11 +216,13 @@ public struct SemanticIndexer: SemanticIndexing {
                         )
                     }
                     do {
-                        vector = try encoder.encode(
-                            photo: photoForEncode,
-                            sourceFileURL: fileURL,
-                            fingerprint: capture.binding.fingerprint
-                        )
+                        vector = try await Task.detached(priority: .utility) {
+                            try encoder.encode(
+                                photo: photoForEncode,
+                                sourceFileURL: fileURL,
+                                fingerprint: capture.binding.fingerprint
+                            )
+                        }.value
                     } catch {
                         await SemanticHeavyEncodingLimiter.shared.release()
                         throw error

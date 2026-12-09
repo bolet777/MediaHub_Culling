@@ -8,6 +8,15 @@ Pillow (MIT-CMU / HPND)
 mSigLIP / SigLIP 2 — model weights and license terms per the Hugging Face model card
 for revision 8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6. Weights are NOT vendored in this repository.
 
+Text tower (slice 042) — same mSigLIP revision as the image encoder above. The
+application expects a user-imported model package that includes a text Core ML
+encoder and a Hugging Face–format tokenizer (`tokenizer.json`). Tokenizer
+artefacts travel with that import; they are not committed to this repository.
+
+If the slice falls back to Hugging Face swift-transformers (Tokenizers product,
+Apache-2.0, pinned release), its transitive packages are used only to decode
+`tokenizer.json` offline; no Hub download runs in the app.
+
 Core ML encoders — Apple SDK, subject to Apple platform license.
 
 No model weights or Python environments from the out-of-repo prototype are copied into Git.

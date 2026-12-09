@@ -34,11 +34,52 @@ public struct SemanticModelBundleManifest: Sendable, Equatable, Codable {
         public var dimension: Int
         public var normalization: String
         public var schemaVersion: Int
+
+        public init(
+            id: String,
+            modelRevision: String,
+            preprocessRecipe: String,
+            tokenizerRevision: String,
+            weightPrecision: String,
+            dimension: Int,
+            normalization: String,
+            schemaVersion: Int
+        ) {
+            self.id = id
+            self.modelRevision = modelRevision
+            self.preprocessRecipe = preprocessRecipe
+            self.tokenizerRevision = tokenizerRevision
+            self.weightPrecision = weightPrecision
+            self.dimension = dimension
+            self.normalization = normalization
+            self.schemaVersion = schemaVersion
+        }
     }
 
     public struct ManifestArtifact: Sendable, Equatable, Codable {
         public var relativePath: String
         public var sha256: String
+
+        public init(relativePath: String, sha256: String) {
+            self.relativePath = relativePath
+            self.sha256 = sha256
+        }
+    }
+
+    public init(
+        manifestVersion: Int,
+        vectorSpace: ManifestVectorSpace,
+        compiledModelRelativePath: String,
+        inputFeatureName: String,
+        outputFeatureName: String,
+        artifacts: [ManifestArtifact]
+    ) {
+        self.manifestVersion = manifestVersion
+        self.vectorSpace = vectorSpace
+        self.compiledModelRelativePath = compiledModelRelativePath
+        self.inputFeatureName = inputFeatureName
+        self.outputFeatureName = outputFeatureName
+        self.artifacts = artifacts
     }
 
     public func semanticVectorSpace(fingerprint: String) -> SemanticVectorSpace {

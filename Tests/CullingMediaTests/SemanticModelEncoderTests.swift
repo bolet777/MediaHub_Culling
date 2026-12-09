@@ -48,8 +48,8 @@ final class SemanticModelEncoderTests: XCTestCase {
         let library = try store.addLibrary()
         try store.catalog.upsertPhotos(
             [DiscoveredPhoto(
-                relativePath: "p/sample.heic",
-                fileExtension: "heic",
+                relativePath: "p/sample.gif",
+                fileExtension: "gif",
                 byteSize: 12,
                 modifiedAt: Date(timeIntervalSince1970: 1_700_000_000),
                 state: .present

@@ -1,0 +1,129 @@
+import AppKit
+import CullingCore
+import CullingMedia
+import CullingTestSupport
+@testable import MediaHubCulling
+import SwiftUI
+import XCTest
+
+@MainActor
+final class ContentSearchLayoutTests: XCTestCase {
+    func testContentSearchChromeAtMinimumWindowSize() async throws {
+        let host = try SelectionTestHost()
+        await host.open()
+        defer { host.close() }
+        host.model.startSemanticIndexing()
+        await host.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
+        ContentSearchTestSupport.attachDeterministicContentSearch(to: host.model)
+        host.model.setFilterSearchMode(.content)
+        host.model.setContentSearchDraftText("paysage")
+        host.model.submitFilterSearchField()
+        try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
+
+        let size = NSSize(width: 1020, height: 640)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        let view = NSHostingView(
+            rootView: AnyView(LibraryWindow(model: host.model).frame(minWidth: 1020, minHeight: 640))
+        )
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.setContentSize(size)
+        try await settle(view)
+
+        XCTAssertNotNil(marker("search-mode-name", in: view))
+        XCTAssertNotNil(marker("search-mode-content", in: view))
+        XCTAssertNotNil(marker("content-search-chip", in: view))
+        let header = try XCTUnwrap(marker("content-search-header", in: view))
+        XCTAssertFalse((header.accessibilityLabel() ?? "").isEmpty)
+        XCTAssertNotNil(marker("content-search-limits", in: view))
+        window.orderOut(nil)
+    }
+
+    func testContentSearchStatePanelsAtMinimumWindow() async throws {
+        let host = try SelectionTestHost()
+        await host.open()
+        defer { host.close() }
+        host.model.setFilterSearchMode(.content)
+
+        let cases: [(ContentSearchModelAvailability, String?, ContentSearchPanelPresentation?)] = [
+            (.absent, nil, .noModel),
+            (.invalid(message: SemanticModelLaunch.damagedUserMessage), nil, .damaged),
+            (.importing(step: ContentSearchText.Import.copy), nil, .importing(step: ContentSearchText.Import.copy, progress: nil)),
+        ]
+        for (availability, failure, expected) in cases {
+            host.model.applyContentSearchModelAvailability(availability)
+            host.model.contentSearchImportFailure = failure
+            host.model.refreshContentSearchPanelPresentation()
+            if let expected {
+                XCTAssertEqual(host.model.contentSearchPanelPresentation, expected)
+            }
+            let size = NSSize(width: 1020, height: 640)
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: size),
+                styleMask: [.titled, .resizable], backing: .buffered, defer: false
+            )
+            let view = NSHostingView(
+                rootView: AnyView(LibraryWindow(model: host.model).frame(minWidth: 1020, minHeight: 640))
+            )
+            window.contentView = view
+            window.setContentSize(size)
+            try await settle(view)
+            XCTAssertNotNil(marker("content-search-state-panel", in: view), "\(availability)")
+            _ = try XCTUnwrap(marker("content-search-state-panel", in: view), "\(availability)")
+            window.orderOut(nil)
+        }
+    }
+
+    func testDetailsRowsAlignWithCoverage() async throws {
+        let coverage = CoverageReport(
+            entriesInView: 5,
+            eligible: 2,
+            shown: 2,
+            ineligible: [.pending: 1, .stale: 1, .coupleMemberWithoutOwnVector: 1]
+        )
+        XCTAssertTrue(coverage.satisfiesInvariant)
+        XCTAssertEqual(ContentSearchDetailsFormatting.displayedIneligibleSum(coverage: coverage), 3)
+        let rows = ContentSearchDetailsFormatting.rows(coverage: coverage)
+        XCTAssertEqual(rows.count, 3)
+    }
+
+    func testImportFailurePanelShowsReadableRefusal() async throws {
+        let host = try SelectionTestHost()
+        await host.open()
+        defer { host.close() }
+        host.model.setFilterSearchMode(.content)
+        host.model.applyContentSearchModelAvailability(.absent)
+        host.model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.pairingMismatch)
+        host.model.refreshContentSearchPanelPresentation()
+        XCTAssertEqual(
+            host.model.contentSearchPanelPresentation,
+            .importFailed(ContentSearchText.importRefusalMessage(.pairingMismatch))
+        )
+    }
+
+    private func settle(_ view: NSView) async throws {
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        view.layoutSubtreeIfNeeded()
+    }
+
+    private func assertInside(_ child: NSView, _ root: NSView, _ label: String) {
+        let childFrame = child.convert(child.bounds, to: root)
+        XCTAssertTrue(root.bounds.insetBy(dx: -2, dy: -2).contains(childFrame), "\(label) hors fenêtre")
+    }
+
+    private func marker(_ name: String, in root: NSView) -> LayoutMarker.MarkerView? {
+        var found: LayoutMarker.MarkerView?
+        func walk(_ view: NSView) {
+            if let marker = view as? LayoutMarker.MarkerView, marker.accessibilityIdentifier() == name {
+                found = marker
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+        return found
+    }
+}
