@@ -1,4 +1,5 @@
 import CullingCore
+import CryptoKit
 import Foundation
 import SQLite3
 
@@ -38,6 +39,18 @@ public final class TestCatalog {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// Racine fictive pour `SemanticIndexer.run` quand les fichiers ne sont pas matérialisés (encodeur simulé).
+    public func indexerRoot(for library: Bibliotheque) -> URL {
+        directory.appendingPathComponent("indexer-root-\(library.id)", isDirectory: true)
+    }
+
+    /// Empreinte du fichier catalogue (hors fichiers sémantiques) pour non-régression V-13.
+    public func catalogContentFingerprint() throws -> (sha256: String, decisions: [RawDecisionRow]) {
+        let sha = try SemanticTestSupport.sha256Hex(of: catalog.databaseURL)
+        let decisions = try rawDecisionRows()
+        return (sha, decisions)
+    }
+
     // MARK: - Photos de test (sans dossier de photos)
 
     /// Ajoute une bibliothèque fictive (chemin et signet factices : aucun
@@ -47,6 +60,44 @@ public final class TestCatalog {
         path: String = "/culling-test/library-\(UUID().uuidString)", name: String = "Test"
     ) throws -> Bibliotheque {
         try catalog.addOrUpdateLibrary(path: path, name: name, bookmark: Data([1]), volumeUUID: nil)
+    }
+
+    /// Bibliothèque sur disque temporaire avec fichiers JPEG synthétiques (empreintes SHA testables).
+    public func addOnDiskLibrary(
+        photoCount: Int, folder: String = "p", name: String = "OnDisk"
+    ) throws -> (library: Bibliotheque, root: URL, fileURLs: [URL]) {
+        let root = directory.appendingPathComponent("photos-\(UUID().uuidString)", isDirectory: true)
+        let folderURL = root.appendingPathComponent(folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        var fileURLs: [URL] = []
+        var discovered: [DiscoveredPhoto] = []
+        for index in 0..<photoCount {
+            let relative = "\(folder)/IMG_\(String(format: "%04d", index)).jpg"
+            let fileURL = root.appendingPathComponent(relative)
+            let payload = Data("culling-test-on-disk-\(index)-\(UUID().uuidString)".utf8)
+            try payload.write(to: fileURL)
+            fileURLs.append(fileURL)
+            discovered.append(
+                DiscoveredPhoto(
+                    relativePath: relative,
+                    fileExtension: "jpg",
+                    byteSize: Int64(payload.count),
+                    modifiedAt: Date(timeIntervalSince1970: 1_700_000_000 + Double(index)),
+                    state: .present
+                )
+            )
+        }
+        let library = try catalog.addOrUpdateLibrary(
+            path: root.path, name: name, bookmark: Data([2]), volumeUUID: nil
+        )
+        try catalog.upsertPhotos(discovered, inLibrary: library.id)
+        return (library, root, fileURLs)
+    }
+
+    public func sha256Fingerprints(of fileURLs: [URL]) throws -> [URL: String] {
+        try Dictionary(uniqueKeysWithValues: fileURLs.map {
+            ($0, try SemanticTestSupport.sha256Hex(of: $0))
+        })
     }
 
     /// Insère `count` photos découvertes dans la bibliothèque, aux chemins

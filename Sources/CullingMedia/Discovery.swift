@@ -84,9 +84,12 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> DiscoveryOutcome {
-        await FileActivitySerializer.shared.run {
+        await BackgroundWorkAdmission.shared.discoveryBegan()
+        let outcome = await FileActivitySerializer.shared.run {
             self.scan(library: library, root: root, progress: progress).outcome
         }
+        await BackgroundWorkAdmission.shared.discoveryEnded()
+        return outcome
     }
 
     /// Comme `runCollectingSidecars`, et rend aussi ce que la découverte a fait des départs
@@ -96,10 +99,13 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> DiscoveryReport {
-        await FileActivitySerializer.shared.run {
+        await BackgroundWorkAdmission.shared.discoveryBegan()
+        let report = await FileActivitySerializer.shared.run {
             let result = self.scan(library: library, root: root, progress: progress)
             return DiscoveryReport(outcome: result.outcome, sidecars: result.sidecars, relocation: result.relocation)
         }
+        await BackgroundWorkAdmission.shared.discoveryEnded()
+        return report
     }
 
     /// Comme `run`, et rend aussi les sidecars `.xmp` vus pendant le parcours.
@@ -108,10 +114,13 @@ public struct LibraryDiscovery: Sendable {
         root: URL,
         progress: @Sendable (Int) -> Void
     ) async -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
-        await FileActivitySerializer.shared.run {
+        await BackgroundWorkAdmission.shared.discoveryBegan()
+        let collected = await FileActivitySerializer.shared.run {
             let result = self.scan(library: library, root: root, progress: progress)
             return (result.outcome, result.sidecars)
         }
+        await BackgroundWorkAdmission.shared.discoveryEnded()
+        return collected
     }
 
     private func scan(

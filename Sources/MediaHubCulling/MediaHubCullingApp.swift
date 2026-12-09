@@ -464,7 +464,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
-    @Published private var sessions: [Int64: FolderSession] = [:]
+    @Published var sessions: [Int64: FolderSession] = [:]
     @Published var notice: String?
     /// Échec d'enregistrement d'une décision (FR-019). Affiché par une bannière
     /// de la fenêtre, **non modale** : pas d'alerte, les raccourcis et les flèches
@@ -473,6 +473,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var decisionError: String?
     /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
     @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
+    @Published private(set) var semanticIndexingStatus = SemanticIndexingStatus(phase: .idle)
+    @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
+
+    func applySemanticIndexingStatus(_ status: SemanticIndexingStatus) {
+        semanticIndexingStatus = status
+    }
+
+    func applySemanticModelReadiness(_ readiness: SemanticModelReadiness) {
+        semanticModelReadiness = readiness
+    }
     /// Échec d'écriture de la lecture des mots-clés : message non modal, jamais une alerte.
     @Published private(set) var keywordError: String?
     /// Découverte et lecture de la bibliothèque affichée en cours, et d'où elles viennent
@@ -570,10 +580,14 @@ final class AppModel: ObservableObject {
     private let chooseNotesActivation: @MainActor (String) -> Bool
     private let chooseDecisionsActivation: @MainActor (String) -> Bool
     private let chooseKeywordsActivation: @MainActor (String) -> Bool
-    let catalog: Catalog?
-    private let access: LibraryAccess?
+    private(set) var catalog: Catalog?
+    private(set) var access: LibraryAccess?
     private let preferences: UserDefaults
-    private var scope: WorkScope?
+    var scope: WorkScope?
+    var semanticScope: WorkScope?
+    var semanticRunToken: UUID?
+    var semanticRunLibraryID: Int64?
+    let semanticServices: SemanticIndexingServices
     private var librarySubscription: CatalogSubscription?
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
@@ -633,6 +647,7 @@ final class AppModel: ObservableObject {
         comparison: CompareController? = nil,
         preferences: UserDefaults = .standard,
         keywordIndexer: (@Sendable (Catalog) -> any KeywordIndexing)? = nil,
+        semanticServices: SemanticIndexingServices = .productionUnconfigured(),
         chooseFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseFolder() },
         chooseWriteFolder: @escaping @MainActor () -> URL? = { FolderPicker.chooseWriteFolder() },
         chooseNotesActivation: @escaping @MainActor (String) -> Bool = { NotesWriteAlert.confirm(libraryName: $0) },
@@ -647,6 +662,8 @@ final class AppModel: ObservableObject {
         self.chooseKeywordsActivation = chooseKeywordsActivation
         self.fileWriteBackups = fileWriteBackups
         makeKeywordIndexer = keywordIndexer ?? { KeywordIndexer(catalog: $0) }
+        self.semanticServices = semanticServices
+        SemanticIndexErasure.installCoordinationIfNeeded()
         self.preferences = preferences
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
         advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
@@ -692,6 +709,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated {
                 self?.requestGridFocus()
                 self?.checkDisplayedFiles()
+                self?.resumeSemanticIndexingAfterAppActivation()
             }
         })
         observers.append(center.addObserver(
@@ -1384,6 +1402,7 @@ final class AppModel: ObservableObject {
         }
         relocationProposalTask?.cancel()
         relocationSubscription = nil
+        semanticIndexingWillChangeDisplayedLibrary()
         scope?.cancelAll()
         scope = nil
         activeRun = nil
@@ -2955,6 +2974,7 @@ final class AppModel: ObservableObject {
         }
         sessions[removedID]?.stop()
         sessions[removedID] = nil
+        semanticIndexingWillWithdrawLibrary(removedID)
         libraries = (try? catalog.libraries()) ?? previous.filter { $0.id != removedID }
         guard selectedLibraryID == removedID else {
             requestGridFocus()
@@ -3014,6 +3034,7 @@ final class AppModel: ObservableObject {
         relocationProposalTask?.cancel()
         relocationProposalTask = nil
         relocationSubscription = nil
+        semanticIndexingWillChangeDisplayedLibrary()
         scope?.cancelAll()
         scope = nil
         activeRun = nil
@@ -5247,8 +5268,11 @@ final class AppModel: ObservableObject {
         compareMark = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
+        cancelSemanticIndexing(keepingModelReadiness: true)
         scope?.cancelAll()
         scope = nil
+        semanticScope?.cancelAll()
+        semanticScope = nil
         photoSubscription = nil
         decisionSubscription = nil
         ratingSubscription = nil
@@ -5274,5 +5298,11 @@ final class AppModel: ObservableObject {
         peopleInfoSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
+    }
+
+    /// Essai : remplace le catalogue actif pour valider les lectures servies asynchrones.
+    func testingReplaceCatalogForSemanticServeValidation(catalog: Catalog, access: LibraryAccess) {
+        self.catalog = catalog
+        self.access = access
     }
 }

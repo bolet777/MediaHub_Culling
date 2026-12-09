@@ -196,6 +196,9 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v19-dng-couple", foreignKeyChecks: .deferred) { db in
             try Self.migrateCapturePairs(db)
         }
+        migrator.registerMigration("v20-catalog-instance-id") { db in
+            try Self.installCatalogInstanceMeta(in: db)
+        }
         migrator.registerMigration("v18-cull-keyword") { db in
             try db.execute(sql: """
                 ALTER TABLE src_root ADD COLUMN keywords_write_enabled INTEGER

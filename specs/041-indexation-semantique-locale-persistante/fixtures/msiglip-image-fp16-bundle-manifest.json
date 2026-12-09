@@ -1,0 +1,26 @@
+{
+  "artifacts": [
+    {
+      "relativePath": "image-fp16.mlmodelc/weights/weight.bin",
+      "sha256": "d4f8f028b6d1d4669548a56631b2d6f039392f183c1801fec756a2517bcb441b"
+    },
+    {
+      "relativePath": "image-fp16.mlmodelc/coremldata.bin",
+      "sha256": "c59011bae071003f2806fcc676db7962812ab505eda4ae881809e797713adf18"
+    }
+  ],
+  "compiledModelRelativePath": "image-fp16.mlmodelc",
+  "inputFeatureName": "pixel_values",
+  "manifestVersion": 1,
+  "outputFeatureName": "embedding",
+  "vectorSpace": {
+    "dimension": 768,
+    "id": "msiglip-8952a4e-pillow-bicubic-v1-fp16-768",
+    "modelRevision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+    "normalization": "l2-unit",
+    "preprocessRecipe": "pillow-bicubic-v1",
+    "schemaVersion": 1,
+    "tokenizerRevision": "none-indexation-image-only",
+    "weightPrecision": "fp16"
+  }
+}

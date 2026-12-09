@@ -1,0 +1,13 @@
+Semantic indexing — third-party acknowledgements (documentation only).
+
+Pillow (MIT-CMU / HPND)
+- Reference for preprocess recipe "pillow-bicubic-v1".
+- Port: Sources/CullingMedia/PillowBicubicResize.swift (see Resources/PILLOW-BICUBIC-EMPRUNT.md).
+- Full license text: Resources/Pillow-LICENSE.txt (upstream python-pillow/Pillow; POC used Pillow 13.0.0).
+
+mSigLIP / SigLIP 2 — model weights and license terms per the Hugging Face model card
+for revision 8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6. Weights are NOT vendored in this repository.
+
+Core ML encoders — Apple SDK, subject to Apple platform license.
+
+No model weights or Python environments from the out-of-repo prototype are copied into Git.

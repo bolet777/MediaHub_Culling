@@ -58,12 +58,15 @@ public struct KeywordIndexer: KeywordIndexing {
         retryUnreadable: Bool = false,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
-        await FileActivitySerializer.shared.run {
+        await BackgroundWorkAdmission.shared.keywordBegan()
+        let outcome = await FileActivitySerializer.shared.run {
             await self.runSerialized(
                 library: library, root: root, sidecarFiles: sidecarFiles,
                 retryUnreadable: retryUnreadable, progress: progress
             )
         }
+        await BackgroundWorkAdmission.shared.keywordEnded()
+        return outcome
     }
 
     private func runSerialized(
