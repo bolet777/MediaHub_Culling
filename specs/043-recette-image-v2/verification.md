@@ -1,6 +1,8 @@
 # Vérification slice 043 — recette d'image v2
 
-**Statut** : **clôturée avec réserves le 2026-12-09** — code et tests automatisés livrés ; **T012 essai manuel in-app à faire par l’utilisateur**. Aucun commit dans cette passe de clôture.
+**Statut** : **clôturée avec réserves le 2026-12-09** — code et tests automatisés livrés ; **T012 essai manuel in-app à faire par l’utilisateur**.
+
+**Commit** : `18c518e` ; T012 en attente de l’essai manuel utilisateur.
 
 ## Tâches ([tasks.md](tasks.md))
 
