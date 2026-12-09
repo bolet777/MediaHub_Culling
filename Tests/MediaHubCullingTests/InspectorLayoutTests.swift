@@ -318,7 +318,7 @@ final class InspectorLayoutTests: XCTestCase {
         window.contentView?.layoutSubtreeIfNeeded()
     }
 
-    /// Le menu suit le clic jusqu'à un mouseUp. On l'envoie pendant le suivi pour ne pas bloquer le test.
+    /// Menu « Ajouter à une collection » (SwiftUI PullDown) : lecture pendant le suivi puis mouseUp synthétique.
     private func clickTracking(_ target: NSView?, in window: NSWindow, file: StaticString = #filePath, line: UInt = #line) async throws {
         let target = try XCTUnwrap(target, "cible du clic absente", file: file, line: line)
         reveal(target)
@@ -342,19 +342,20 @@ final class InspectorLayoutTests: XCTestCase {
         ) { note in
             tracked = note.object as? NSMenu
         }
-        defer { NotificationCenter.default.removeObserver(token) }
-        let timer = Timer(timeInterval: 0.12, repeats: false) { _ in
-            let items = (tracked?.items ?? self.menuItems(in: window.contentView ?? target))
-                .filter { !$0.isSeparatorItem }
-            if !items.isEmpty {
-                self.capturedMenu = items.map { ($0.title, $0.isEnabled) }
-            }
+        defer {
+            NotificationCenter.default.removeObserver(token)
             tracked?.cancelTracking()
             NSApp.postEvent(up, atStart: true)
         }
-        RunLoop.main.add(timer, forMode: .eventTracking)
         window.sendEvent(down)
-        timer.invalidate()
+        try await Task.sleep(nanoseconds: 120_000_000)
+        let items = (tracked?.items ?? menuItems(in: window.contentView ?? target))
+            .filter { !$0.isSeparatorItem }
+        if !items.isEmpty {
+            capturedMenu = items.map { ($0.title, $0.isEnabled) }
+        }
+        tracked?.cancelTracking()
+        NSApp.postEvent(up, atStart: true)
         try await Task.sleep(nanoseconds: 80_000_000)
     }
 

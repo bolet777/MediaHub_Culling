@@ -287,7 +287,13 @@ final class ManualCollectionLayoutTests: XCTestCase {
         await waitUntil { self.window.attachedSheet == nil }
         XCTAssertTrue(model.manualCollections.isEmpty, "annuler ne crée rien")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier est rendu à la grille à la fermeture")
-        let closed = await settle()
+        // La feuille modale peut laisser la grille à ±1 pt tant que AppKit n'a pas fini le layout ;
+        // on attend la géométrie de référence exacte avant l'assertion finale (pas de tolérance sur l'égalité).
+        await waitUntil(timeout: 3) {
+            guard self.window.attachedSheet == nil else { return false }
+            return self.measure() == reference
+        }
+        let closed = try XCTUnwrap(measure())
         XCTAssertEqual(closed, reference)
     }
 
