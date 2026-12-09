@@ -77,20 +77,45 @@ enum SemanticIndexingCoordinator {
             return
         }
 
-        let outcome = await indexer.run(
-            catalog: catalog,
-            library: library,
-            libraryRoot: session.url,
-            vectorSpace: vectorSpace,
-            encoder: encoder,
-            assetIDs: assetIDs,
-            publish: { status in
-                Task { await callbacks.applyStatus(status) }
-            },
-            progress: { done, total in
-                Task { await callbacks.applyProgress(done, total) }
+        let outcome: SemanticIndexOutcome
+        if var parallelIndexer = indexer as? SemanticIndexer {
+            let supplemental: (@Sendable () throws -> any SemanticImageEncoding)?
+            if encoder.isSimulated {
+                supplemental = nil
+            } else {
+                supplemental = { try services.makeEncoder(catalog) }
             }
-        )
+            outcome = await parallelIndexer.run(
+                catalog: catalog,
+                library: library,
+                libraryRoot: session.url,
+                vectorSpace: vectorSpace,
+                encoder: encoder,
+                assetIDs: assetIDs,
+                publish: { status in
+                    Task { await callbacks.applyStatus(status) }
+                },
+                progress: { done, total in
+                    Task { await callbacks.applyProgress(done, total) }
+                },
+                makeSupplementalEncoder: supplemental
+            )
+        } else {
+            outcome = await indexer.run(
+                catalog: catalog,
+                library: library,
+                libraryRoot: session.url,
+                vectorSpace: vectorSpace,
+                encoder: encoder,
+                assetIDs: assetIDs,
+                publish: { status in
+                    Task { await callbacks.applyStatus(status) }
+                },
+                progress: { done, total in
+                    Task { await callbacks.applyProgress(done, total) }
+                }
+            )
+        }
 
         await callbacks.applyFinished(outcome)
     }

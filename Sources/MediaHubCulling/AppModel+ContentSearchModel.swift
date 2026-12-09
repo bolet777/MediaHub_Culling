@@ -44,6 +44,11 @@ extension AppModel {
                 applyContentSearchModelAvailability(.invalid(message: message))
                 applySemanticModelReadiness(.unavailable(message: message))
                 reinstallRefusedContentSearchController()
+            case let .reimportRequired(message):
+                semanticServices = .productionUnconfigured()
+                applyContentSearchModelAvailability(.invalid(message: message))
+                applySemanticModelReadiness(.unavailable(message: message))
+                reinstallRefusedContentSearchController()
             }
         } catch {
             semanticServices = .productionUnconfigured()
@@ -137,7 +142,7 @@ extension AppModel {
 
         let storeRef = store
         scope.launch(priority: .userInitiated) { [weak self] in
-            let paired = SemanticVectorSpace.msiglipImageFP16V1
+            let paired = SemanticVectorSpace.msiglipImageFP16V2
             let result: Result<SemanticModelStoredPackage, SemanticModelImportRefusal>
             do {
                 let textBundle = try SemanticTextBundle.load(from: source, pairedImageSpace: paired)
@@ -156,6 +161,12 @@ extension AppModel {
                         }
                     }
                 )
+            } catch let error as SemanticTextBundleError {
+                if case .legacyImageRecipe = error {
+                    result = .failure(.legacyImageRecipe)
+                } else {
+                    result = .failure(.modelLoadFailed)
+                }
             } catch {
                 result = .failure(.modelLoadFailed)
             }
@@ -184,7 +195,7 @@ extension AppModel {
         applyContentSearchModelAvailability(.ready)
         Task { @MainActor in
             do {
-                let textBundle = try SemanticTextBundle.load(from: root, pairedImageSpace: .msiglipImageFP16V1)
+                let textBundle = try SemanticTextBundle.load(from: root, pairedImageSpace: .msiglipImageFP16V2)
                 let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
                 self.contentSearchQueryTokenizer = PackageContentQueryTokenizer(tokenizer: tokenizer)
                 let encoder = try ContentSearchProduction.makeTextEncoder(bundleRoot: root)
@@ -345,6 +356,26 @@ extension AppModel {
         guard let catalog, let libraryID = selectedLibraryID else { return false }
         let count = (try? contentSearchValidEmbeddingCount(catalog: catalog, libraryID: libraryID)) ?? 0
         return count > SearchCorpusLimit.rows
+    }
+
+    var contentSearchLegacyRecipeNotice: String? {
+        guard semanticServices.configuration.activeVectorSpace.id == SemanticVectorSpace.msiglipImageFP16V2.id else {
+            return nil
+        }
+        guard let catalog, let libraryID = selectedLibraryID else { return nil }
+        let legacy = (try? contentSearchLegacyValidCount(catalog: catalog, libraryID: libraryID)) ?? 0
+        guard legacy > 0 else { return nil }
+        return ContentSearchText.Legacy.needsReanalysis
+    }
+
+    private func contentSearchLegacyValidCount(catalog: Catalog, libraryID: Int64) throws -> Int {
+        let active = semanticServices.configuration.activeVectorSpace
+        let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: active)
+        defer { try? index.shutDown() }
+        return try index.corpusInvalidationToken(
+            libraryID: libraryID,
+            vectorSpaceID: SemanticVectorSpace.msiglipImageFP16V1.id
+        ).validCount
     }
 
     private func contentSearchValidEmbeddingCount(catalog: Catalog, libraryID: Int64) throws -> Int {

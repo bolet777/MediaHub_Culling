@@ -15,6 +15,7 @@ final class SemanticCoexistenceTests: XCTestCase {
         defer { barrier.releaseBarrier() }
 
         let firstEncoding = expectation(description: "first encoding started")
+        firstEncoding.assertForOverFulfill = false
         let discoveryStarted = expectation(description: "discovery progress")
         discoveryStarted.assertForOverFulfill = false
 

@@ -40,7 +40,9 @@ final class ContentSearchRealModelOptInTests: XCTestCase {
         let reference = try loadRankReference()
         XCTAssertEqual(reference.imageIDs.count, 32)
 
-        let space = SemanticVectorSpace.msiglipImageFP16V1
+        // Le classement figé vient des vecteurs image Python v1 (fichier de référence, non réencodé).
+        // Le manifeste de texte du paquet v2 déclare l’espace image v2. L’égalité de rang n’est pas assouplie.
+        let space = SemanticVectorSpace.msiglipImageFP16V2
         let textBundle = try SemanticTextBundle.load(from: packageRoot, pairedImageSpace: space)
         let coreText = try CoreMLSemanticTextEncoder(bundle: textBundle, clock: SteppingSemanticTextEncoderClock())
         let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)

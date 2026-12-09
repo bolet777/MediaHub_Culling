@@ -100,6 +100,17 @@ enum ContentSearchText {
         static let unsupported = "non pris en charge"
         static let failed = "échec d'analyse"
         static let coupleDNG = "pas de vecteur propre (DNG d'un couple)"
+        static let legacyRecipe = "analyse ancienne (à refaire)"
+    }
+
+    enum Legacy {
+        static let needsReanalysis = "Analyse sur l’ancienne recette — à refaire"
+        static func analyzedWithCurrentRecipe(_ count: Int) -> String {
+            "\(count) photos analysées avec la recette actuelle"
+        }
+        static func stillOnPreviousRecipe(_ count: Int) -> String {
+            "\(count) photos encore sur l’ancienne analyse"
+        }
     }
 
     enum Limits {
@@ -142,6 +153,8 @@ enum ContentSearchText {
             return "Le paquet contient un chemin qui sort du dossier. Il n'est pas importé."
         case .vectorSpaceMismatch, .pairingMismatch:
             return "Ce modèle ne correspond pas à l'analyse déjà faite sur vos photos."
+        case .legacyImageRecipe:
+            return SemanticModelLaunch.reimportUserMessage
         case let .insufficientDisk(requiredBytes):
             let mo = max(1, Int((Double(requiredBytes) / 1_000_000.0).rounded()))
             return "Il n'y a pas assez de place pour copier le modèle (\(mo) Mo nécessaires)."
@@ -174,11 +187,16 @@ enum ContentSearchText {
             Panel.tooLargeTitle, Panel.tooLargeBody, Panel.offlineTitle, Panel.offlineBody,
             Header.notAnalyzed(1), Header.detailsButton, Header.refreshButton,
             Details.pending, Details.stale, Details.unsupported, Details.failed, Details.coupleDNG,
+            Details.legacyRecipe,
+            Legacy.needsReanalysis,
+            Legacy.analyzedWithCurrentRecipe(3),
+            Legacy.stillOnPreviousRecipe(2),
             Limits.approximate, Limits.noCounting, Limits.negation, Limits.names,
             Limits.textInImage, Limits.metadata,
             Sort.proximity,             Settings.lineImported, Settings.removeModel,
             Import.verify, Import.copy, Import.textCheck,
             importRefusalMessage(.manifestMissing),
+            importRefusalMessage(.legacyImageRecipe),
             importRefusalMessage(.selfCheckFailed),
             readableFailure(NSError(domain: "test", code: 0)),
             Chip.title(description: "exemple"),

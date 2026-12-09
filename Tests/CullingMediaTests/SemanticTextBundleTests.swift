@@ -13,6 +13,16 @@ final class SemanticTextBundleTests: XCTestCase {
         }
     }
 
+    func testV1ImageCouplingRefusedWhenActiveSpaceIsV2() throws {
+        let root = try SemanticTextPackageFixtures.writeTextOnlyFragment(paired: .msiglipImageFP16V1)
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertThrowsError(
+            try SemanticTextBundle.load(from: root, pairedImageSpace: .msiglipImageFP16V2)
+        ) { error in
+            XCTAssertEqual(error as? SemanticTextBundleError, .legacyImageRecipe)
+        }
+    }
+
     func testPairingMismatchRefused() throws {
         let root = try SemanticTextPackageFixtures.writeTextOnlyFragment(
             paired: .testMockV1, pairingBroken: true

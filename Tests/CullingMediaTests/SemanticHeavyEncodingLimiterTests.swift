@@ -3,12 +3,19 @@ import CullingTestSupport
 import XCTest
 
 final class SemanticHeavyEncodingLimiterTests: XCTestCase {
+    override func setUp() async throws {
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_setMaxSlots(1)
+    }
+
     func testSecondAcquireCancelledWhileFirstHoldsSlot() async throws {
         await SemanticHeavyEncodingLimiter.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_setMaxSlots(1)
         let barrier = FirstEncodeBarrierSemanticImageEncoder()
         defer { barrier.releaseBarrier() }
 
         let firstStarted = expectation(description: "first encode waiting")
+        firstStarted.assertForOverFulfill = false
         let secondFinished = expectation(description: "second acquire done")
 
         let store = try TestCatalog()

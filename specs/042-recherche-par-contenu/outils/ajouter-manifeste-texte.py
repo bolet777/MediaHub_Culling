@@ -25,6 +25,8 @@ TEXT_MANIFEST = "msiglip-text-fp16-bundle-manifest.json"
 LONGUEUR = 64
 DIMENSION = 768
 MIN_COSINE = 0.99
+# Espace image actif après la slice 043. Le manifeste d’image reste celui de la 041.
+PAIRED_IMAGE_V2_ID = "msiglip-8952a4e-exif-thumb-bicubic-v2-fp16-768"
 SELF_CHECK_PHRASES = (
     "Ça, c'est l'été ; non ?",
     "Une personne près d'un canoë rouge",
@@ -237,6 +239,9 @@ def main() -> int:
         print(f"usage: {sys.argv[0]} /chemin/du/paquet", file=sys.stderr)
         return 2
     racine = Path(sys.argv[1]).resolve()
+    if "_poc-recherche-semantique" in str(racine):
+        print("refus : cet outil n’écrit pas sur le paquet POC d’origine", file=sys.stderr)
+        return 2
     if not racine.is_dir():
         print("dossier paquet introuvable", file=sys.stderr)
         return 2
@@ -297,7 +302,7 @@ def main() -> int:
     artefacts = lister_fichiers_mlmodelc(racine, rel_compiled)
     manifest = {
         "manifestVersion": 1,
-        "pairedImageVectorSpaceID": vs["id"],
+        "pairedImageVectorSpaceID": PAIRED_IMAGE_V2_ID,
         "modelRevision": vs["modelRevision"],
         "dimension": vs["dimension"],
         "normalization": vs["normalization"],
@@ -335,6 +340,7 @@ def main() -> int:
                 "paquet": str(racine),
                 "text_manifest": TEXT_MANIFEST,
                 "image_manifest_sha256": image_hash_after,
+                "pairedImageVectorSpaceID": PAIRED_IMAGE_V2_ID,
                 "phrases_controle": len(self_check),
                 "artefacts_texte": len(artefacts),
             },

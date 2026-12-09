@@ -7,6 +7,16 @@ private struct NoOpTrialLoader: SemanticTextModelTrialLoading, Sendable {
     func verifyTrialLoad(textBundle: SemanticTextBundle) throws {}
 }
 
+private final class ExplodingTrialLoader: SemanticTextModelTrialLoading, @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var calls = 0
+    func verifyTrialLoad(textBundle: SemanticTextBundle) throws {
+        lock.lock()
+        calls += 1
+        lock.unlock()
+    }
+}
+
 private struct FixedDiskSpace: SemanticModelDiskSpaceProviding, Sendable {
     var bytes: Int64
     func availableBytes(at directory: URL) throws -> Int64 { bytes }
@@ -118,6 +128,50 @@ final class SemanticModelStoreTests: XCTestCase {
         }
         XCTAssertEqual(fail, .failure(.selfCheckFailed))
         XCTAssertEqual(try store.activePackage()?.packageID, first?.packageID)
+    }
+
+    func testStoreRefusesV1PairedPackageBeforeCoreML() async throws {
+        let fragment = try SemanticTextPackageFixtures.writeTextOnlyFragment(paired: .msiglipImageFP16V1)
+        defer { try? FileManager.default.removeItem(at: fragment) }
+        let trial = ExplodingTrialLoader()
+        let store = SemanticModelStore(
+            semanticModelDirectory: storeDirectory.appendingPathComponent("legacy-import", isDirectory: true),
+            pairedImageSpace: .msiglipImageFP16V2,
+            trialLoader: trial,
+            diskSpace: FixedDiskSpace(bytes: 1_000_000_000)
+        )
+        let result = await store.importPackage(from: fragment, textEncoder: MockSemanticTextEncoder()) { _ in
+            Array(repeating: 1, count: 64)
+        }
+        XCTAssertEqual(result, .failure(.legacyImageRecipe))
+        XCTAssertEqual(trial.calls, 0)
+    }
+
+    func testInstalledV1PackageAsksForReimportAndLeavesPhotosUntouched() throws {
+        let photoDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("legacy-photos-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: photoDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: photoDir) }
+        let photo = photoDir.appendingPathComponent("sentinel.jpg")
+        let bytes = Data("photo-sentinel".utf8)
+        try bytes.write(to: photo)
+        let fragment = try SemanticTextPackageFixtures.writeTextOnlyFragment(paired: .msiglipImageFP16V1)
+        let installed = storeDirectory.appendingPathComponent("installed-v1", isDirectory: true)
+        try FileManager.default.moveItem(at: fragment, to: installed)
+        let trial = ExplodingTrialLoader()
+        let store = SemanticModelStore(
+            semanticModelDirectory: storeDirectory,
+            pairedImageSpace: .msiglipImageFP16V2,
+            trialLoader: trial
+        )
+        let outcome = try SemanticModelLaunch.refresh(store: store)
+        XCTAssertEqual(outcome, .reimportRequired(message: SemanticModelLaunch.reimportUserMessage))
+        XCTAssertEqual(try Data(contentsOf: photo), bytes)
+        XCTAssertEqual(trial.calls, 0)
+        let lowered = SemanticModelLaunch.reimportUserMessage.lowercased()
+        for word in ["probabilité", "confiance", "certitude", "reconnu", "identifié", "correspond", "score"] {
+            XCTAssertFalse(lowered.contains(word), word)
+        }
     }
 }
 

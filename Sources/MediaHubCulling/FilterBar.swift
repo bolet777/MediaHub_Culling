@@ -706,6 +706,11 @@ struct ContentSearchResultHeader: View {
             Text(base)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
+            ForEach(ContentSearchDetailsFormatting.legacyHeaderLines(coverage: coverage), id: \.self) { line in
+                Text(line)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if notIndexed > 0 {
                     Text(ContentSearchText.Header.notAnalyzed(notIndexed))

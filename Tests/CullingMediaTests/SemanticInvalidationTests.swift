@@ -132,6 +132,7 @@ final class SemanticInvalidationTests: XCTestCase {
         let space = SemanticVectorSpace.prototypeV1
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -171,6 +172,7 @@ final class SemanticInvalidationTests: XCTestCase {
         try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -218,6 +220,7 @@ final class SemanticInvalidationTests: XCTestCase {
         try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -264,6 +267,7 @@ final class SemanticInvalidationTests: XCTestCase {
         try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: libraryA,
@@ -299,6 +303,7 @@ final class SemanticInvalidationTests: XCTestCase {
         try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -330,6 +335,7 @@ final class SemanticInvalidationTests: XCTestCase {
         _ = try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -367,6 +373,7 @@ final class SemanticInvalidationTests: XCTestCase {
 
         let barrier = BarrierSemanticImageEncoder(space: spaceA)
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let staleTask = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: spaceA,
@@ -409,8 +416,12 @@ final class SemanticInvalidationTests: XCTestCase {
         addTeardownBlock { barrier.releaseBarrier() }
         let firstPhotoID = photos[0].id
         let encoding = expectation(description: "encoding-first-photo")
-        let task = Task {
-            await SemanticIndexer().run(
+        encoding.assertForOverFulfill = false
+        // Un seul worker : la 2e photo doit rester en file derrière la barrière de la 1re.
+        var indexer = SemanticIndexer()
+        indexer.testingWorkerCount = 1
+        let task = Task { [indexer] in
+            await indexer.run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
                 encoder: barrier, assetIDs: photos.map(\.id),
                 publish: { status in
@@ -448,6 +459,7 @@ final class SemanticInvalidationTests: XCTestCase {
         let barrier = BarrierSemanticImageEncoder()
         addTeardownBlock { barrier.releaseBarrier() }
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let blocked = Task {
             await SemanticIndexer().run(
                 catalog: store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,
@@ -613,6 +625,7 @@ final class SemanticInvalidationTests: XCTestCase {
         try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
         let barrier = BarrierSemanticImageEncoder()
         let encoding = expectation(description: "encoding")
+        encoding.assertForOverFulfill = false
         let task = Task {
             await SemanticIndexer().run(
                 catalog: self.store.catalog, library: library, libraryRoot: self.store.indexerRoot(for: library), vectorSpace: space,

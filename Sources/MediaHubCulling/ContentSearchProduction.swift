@@ -28,7 +28,7 @@ enum ContentSearchProduction {
     }
 
     static func makeTextEncoder(bundleRoot: URL) throws -> SemanticTextEncoding {
-        let space = SemanticVectorSpace.msiglipImageFP16V1
+        let space = SemanticVectorSpace.msiglipImageFP16V2
         let textBundle = try SemanticTextBundle.load(from: bundleRoot, pairedImageSpace: space)
         let core = try CoreMLSemanticTextEncoder(bundle: textBundle)
         return IdleUnloadingTextEncoder(inner: core, dimension: textBundle.manifest.dimension)

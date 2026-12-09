@@ -10,6 +10,7 @@ public final class FirstEncodeBarrierSemanticImageEncoder: SemanticImageEncoding
     private var gate = DispatchSemaphore(value: 0)
     private var blockNextEncode = true
     private var released = false
+    private var blockedEncodeStarted = false
 
     public var isSimulated: Bool { space.isSimulated }
 
@@ -27,6 +28,7 @@ public final class FirstEncodeBarrierSemanticImageEncoder: SemanticImageEncoding
         lock.lock()
         if blockNextEncode {
             blockNextEncode = false
+            blockedEncodeStarted = true
             shouldWait = true
         }
         lock.unlock()
@@ -34,6 +36,14 @@ public final class FirstEncodeBarrierSemanticImageEncoder: SemanticImageEncoding
             gate.wait()
         }
         return try inner.encode(photo: photo, sourceFileURL: sourceFileURL, fingerprint: fingerprint)
+    }
+
+    /// Vrai dès qu'un encodage est effectivement bloqué sur la barrière (indépendant du statut publié,
+    /// qui est « dernier écrit gagne » avec plusieurs workers).
+    public var isFirstEncodeBlocked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return blockedEncodeStarted && !released
     }
 
     public func releaseBarrier() {

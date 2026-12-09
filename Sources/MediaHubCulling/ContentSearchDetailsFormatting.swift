@@ -6,12 +6,14 @@ enum ContentSearchDetailsFormatting {
     /// `(nombre formaté, libellé)` pour chaque raison comptée, dans l'ordre du contrat.
     static func rows(coverage: CoverageReport) -> [(String, String)] {
         let pendingCount = count(coverage, reasons: [.pending, .inProgress, .notIndexed])
+        let legacyCount = count(coverage, .legacyRecipe)
         let staleCount = count(coverage, .stale)
         let unsupportedCount = count(coverage, .unsupported)
         let failedCount = count(coverage, .failed)
         let coupleDNGCount = count(coverage, .coupleMemberWithoutOwnVector)
         let locale = Locale(identifier: "fr_FR")
         return [
+            (legacyCount, ContentSearchText.Details.legacyRecipe),
             (pendingCount, ContentSearchText.Details.pending),
             (staleCount, ContentSearchText.Details.stale),
             (unsupportedCount, ContentSearchText.Details.unsupported),
@@ -25,6 +27,7 @@ enum ContentSearchDetailsFormatting {
     /// Somme des raisons affichées + éligibles = entrées dans la vue.
     static func displayedIneligibleSum(coverage: CoverageReport) -> Int {
         count(coverage, reasons: [.pending, .inProgress, .notIndexed])
+            + count(coverage, .legacyRecipe)
             + count(coverage, .stale)
             + count(coverage, .unsupported)
             + count(coverage, .failed)
@@ -37,6 +40,16 @@ enum ContentSearchDetailsFormatting {
 
     private static func count(_ coverage: CoverageReport, _ reason: IneligibleReason) -> Int {
         coverage.ineligible[reason] ?? 0
+    }
+
+    static func legacyHeaderLines(coverage: CoverageReport) -> [String] {
+        let legacy = count(coverage, .legacyRecipe)
+        guard legacy > 0 else { return [] }
+        return [
+            ContentSearchText.Legacy.needsReanalysis,
+            ContentSearchText.Legacy.analyzedWithCurrentRecipe(coverage.eligible),
+            ContentSearchText.Legacy.stillOnPreviousRecipe(legacy),
+        ]
     }
 
     private static func count(_ coverage: CoverageReport, reasons: [IneligibleReason]) -> Int {

@@ -78,7 +78,7 @@ def load_text_manifest(root: Path) -> dict:
 
 
 def encode_images(paths_abs: list[Path], model_path: Path) -> np.ndarray:
-    from PIL import Image
+    from PIL import Image, ImageOps
     from transformers import SiglipImageProcessor
     import coremltools as ct
 
@@ -91,6 +91,7 @@ def encode_images(paths_abs: list[Path], model_path: Path) -> np.ndarray:
     embs: list[np.ndarray] = []
     for path in paths_abs:
         with Image.open(path) as photo:
+            photo = ImageOps.exif_transpose(photo)
             px = proc(images=[photo.convert("RGB")], return_tensors="np")["pixel_values"][0]
         out = model.predict({"pixel_values": np.ascontiguousarray(px.astype(np.float32)[None, ...])})
         vec = np.array(out["embedding"], dtype=np.float32).reshape(-1)

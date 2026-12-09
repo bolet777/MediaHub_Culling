@@ -23,6 +23,8 @@ public enum IneligibleReason: String, Sendable, Hashable, Codable, CaseIterable 
     case missingPhoto
     case hiddenLibrary
     case otherSpace
+    /// Vecteur valide de l’espace v1, sans vecteur valide v2.
+    case legacyRecipe
 }
 
 /// Bilan de couverture sur les entrées présentées avant coupe (FR-014).

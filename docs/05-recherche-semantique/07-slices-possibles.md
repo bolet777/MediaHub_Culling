@@ -12,7 +12,7 @@ Les étapes 0 à 3 de la [preuve de concept](06-preuve-de-concept.md) sont docum
 
 **Slice 042 — close avec réserves (2026-12-09).** Recherche par contenu dans l’interface (mode « Contenu », import local, analyse explicite, HEIC). [verification.md](../../specs/042-recherche-par-contenu/verification.md). Le modèle n’est pas embarqué ; l’essai manuel checklist n’a pas été fait.
 
-**Plan de match proposé** (non acquis) : **043** recette d’image v2 (orientation EXIF + décodage plus rapide + mesure en release — un nouvel espace, une seule réindexation) ; **044** pause/reprise, chaleur, batterie, débit ; **045** modèle embarqué dans le `.app` ; **046** « rien ne ressort » et plancher de score ; **047** qualité de requête.
+**Plan de match proposé** (non acquis) : **043** recette d’image v2 — **faite avec réserves (2026-12-09)** ([verification](../../specs/043-recette-image-v2/verification.md)) : espace v2, `thumb512-transform`, parallélisme ×4, réimport paquet ; essai manuel et Mac 8 Gio non clos ; **044** pause/reprise, chaleur, batterie, débit ; **045** modèle embarqué dans le `.app` ; **046** « rien ne ressort » et plancher de score ; **047** qualité de requête.
 
 ## 1. Slices
 

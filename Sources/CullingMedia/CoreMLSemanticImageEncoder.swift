@@ -16,9 +16,10 @@ public final class CoreMLSemanticImageEncoder: SemanticImageEncoding, @unchecked
     public let isSimulated = false
 
     private let bundle: SemanticModelBundle
-    private let preprocessor = MSigLIPImagePreprocessor()
+    /// Seule recette du chemin `encode` (production).
+    private let preprocessor = MSigLIPImagePreprocessorV2()
     private let model: MLModel
-    private let encodeQueue = DispatchQueue(label: "semantic.coreml.encode", qos: .userInitiated)
+    private let encodeQueue = DispatchQueue(label: "semantic.coreml.encode", qos: .utility)
 
     public init(bundle: SemanticModelBundle) throws {
         self.bundle = bundle
@@ -82,6 +83,28 @@ public final class CoreMLSemanticImageEncoder: SemanticImageEncoding, @unchecked
             throw MSigLIPPreprocessorError.sourceImage
         }
         let pixels = try preprocessor.pixelValuesNCHW(fileURL: sourceFileURL)
+        return try vectorData(from: pixels)
+    }
+
+    /// Référence historique `pillow-bicubic-v1`, pour les essais qui comparent à la référence Python v1.
+    /// `encode` (production) n’appelle pas cette méthode.
+    public func encodeHistoricalPillowV1(
+        photo: Photo,
+        sourceFileURL: URL,
+        fingerprint: SemanticSourceFingerprint
+    ) throws -> Data {
+        try encodeQueue.sync {
+            _ = photo
+            _ = fingerprint
+            guard FileManager.default.isReadableFile(atPath: sourceFileURL.path) else {
+                throw MSigLIPPreprocessorError.sourceImage
+            }
+            let pixels = try MSigLIPImagePreprocessor().pixelValuesNCHW(fileURL: sourceFileURL)
+            return try self.vectorData(from: pixels)
+        }
+    }
+
+    private func vectorData(from pixels: [Float]) throws -> Data {
         let input = try makePixelValuesMultiArray(pixels)
         let provider = try MLDictionaryFeatureProvider(dictionary: [
             bundle.manifest.inputFeatureName: MLFeatureValue(multiArray: input),

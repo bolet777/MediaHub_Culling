@@ -10,6 +10,11 @@ final class SemanticIndexerCancellationAttemptsTests: XCTestCase {
         store = try TestCatalog()
     }
 
+    override func setUp() async throws {
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_setMaxSlots(1)
+    }
+
     override func tearDown() async throws {
         await SemanticHeavyEncodingLimiter.shared.testing_setWaiterEnqueued(nil)
         await SemanticHeavyEncodingLimiter.shared.testing_reset()

@@ -6,6 +6,8 @@ public enum SemanticTextBundleError: Error, Equatable {
     case manifestMissing
     case manifestInvalid(String)
     case pairingMismatch
+    /// Le manifeste de texte est encore couplé à l’espace image v1.
+    case legacyImageRecipe
     case artifactMissing(String)
     case artifactHashMismatch(String)
     case compiledModelMissing
@@ -137,6 +139,10 @@ public struct SemanticTextBundle: Sendable {
         }
         guard decoded.weightPrecision.lowercased() == "fp16" else {
             throw SemanticTextBundleError.manifestInvalid("weightPrecision")
+        }
+        if decoded.pairedImageVectorSpaceID == SemanticVectorSpace.msiglipImageFP16V1.id,
+           pairedImageSpace.id == SemanticVectorSpace.msiglipImageFP16V2.id {
+            throw SemanticTextBundleError.legacyImageRecipe
         }
         guard decoded.matches(pairedSpace: pairedImageSpace) else {
             throw SemanticTextBundleError.pairingMismatch

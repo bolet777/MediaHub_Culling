@@ -12,6 +12,8 @@ public enum SemanticModelImportRefusal: Error, Equatable {
     case compiledModelSymlinkEscape(String)
     case vectorSpaceMismatch
     case pairingMismatch
+    /// Manifeste de texte encore couplé à l’espace image v1.
+    case legacyImageRecipe
     case insufficientDisk(requiredBytes: Int64)
     case selfCheckFailed
     case modelLoadFailed
@@ -70,7 +72,7 @@ public final class SemanticModelStore: @unchecked Sendable {
 
     public init(
         semanticModelDirectory: URL,
-        pairedImageSpace: SemanticVectorSpace = .msiglipImageFP16V1,
+        pairedImageSpace: SemanticVectorSpace = .msiglipImageFP16V2,
         trialLoader: SemanticTextModelTrialLoading = CoreMLSemanticTextModelTrialLoader(),
         diskSpace: SemanticModelDiskSpaceProviding = FileManagerSemanticModelDiskSpace()
     ) {
@@ -136,8 +138,8 @@ public final class SemanticModelStore: @unchecked Sendable {
         }
 
         do {
-            _ = try SemanticModelBundle.load(from: sourceRoot, expectedSpace: pairedImageSpace)
             let textBundle = try SemanticTextBundle.load(from: sourceRoot, pairedImageSpace: pairedImageSpace)
+            _ = try loadImageBundle(from: sourceRoot)
 
             if isCancelled() { return .failure(.cancelled) }
 
@@ -156,8 +158,8 @@ public final class SemanticModelStore: @unchecked Sendable {
 
             if isCancelled() { return .failure(.cancelled) }
 
-            _ = try SemanticModelBundle.load(from: staging, expectedSpace: pairedImageSpace)
             let stagedText = try SemanticTextBundle.load(from: staging, pairedImageSpace: pairedImageSpace)
+            _ = try loadImageBundle(from: staging)
             try trialLoader.verifyTrialLoad(textBundle: stagedText)
             onStep("Contrôle du texte…")
             try await SemanticTextSelfCheck.run(
@@ -195,6 +197,13 @@ public final class SemanticModelStore: @unchecked Sendable {
         }
     }
 
+    private func loadImageBundle(from root: URL) throws -> SemanticModelBundle {
+        if pairedImageSpace.id == SemanticVectorSpace.msiglipImageFP16V2.id {
+            return try SemanticModelBundle.loadProductionImageWeights(from: root)
+        }
+        return try SemanticModelBundle.load(from: root, expectedSpace: pairedImageSpace)
+    }
+
     private func mapImageError(_ error: SemanticModelBundleError) -> SemanticModelImportRefusal {
         switch error {
         case .manifestMissing: return .manifestMissing
@@ -216,6 +225,7 @@ public final class SemanticModelStore: @unchecked Sendable {
         case .manifestMissing: return .manifestMissing
         case .manifestInvalid(let field): return .manifestInvalid(field)
         case .pairingMismatch: return .pairingMismatch
+        case .legacyImageRecipe: return .legacyImageRecipe
         case .artifactMissing(let path): return .artifactMissing(path)
         case .artifactHashMismatch(let path): return .artifactHashMismatch(path)
         case .artifactPathNotConfined(let path): return .artifactPathNotConfined(path)

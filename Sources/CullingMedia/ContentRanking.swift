@@ -88,6 +88,15 @@ public enum ContentRanking {
         guard context.visibleLibraryIDs.contains(photo.libraryId) else { return .hiddenLibrary }
 
         guard let stored = try index.storedEmbedding(assetID: photo.id, vectorSpaceID: space.id) else {
+            if space.id == SemanticVectorSpace.msiglipImageFP16V2.id,
+               let legacy = try index.storedEmbedding(
+                   assetID: photo.id,
+                   vectorSpaceID: SemanticVectorSpace.msiglipImageFP16V1.id
+               ),
+               legacy.state == .valid
+            {
+                return .legacyRecipe
+            }
             return .notIndexed
         }
         if stored.vectorSpaceID != context.activeVectorSpaceID { return .otherSpace }

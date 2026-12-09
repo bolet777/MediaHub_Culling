@@ -41,7 +41,9 @@ final class SemanticRealModelOptInTests: XCTestCase {
                 state: .present
             )
             let fp = SemanticSourceFingerprint(byteSize: photo.byteSize, contentModificationTime: photo.modifiedAt.timeIntervalSince1970)
-            let vector = try encoder.encode(photo: photo, sourceFileURL: imageURL, fingerprint: fp)
+            // Seuil 0,99 inchangé : comparaison à la référence Python de la recette v1,
+            // via le prétraitement historique. Le chemin de production est la recette v2.
+            let vector = try encoder.encodeHistoricalPillowV1(photo: photo, sourceFileURL: imageURL, fingerprint: fp)
             try SemanticVectorFP16.validate(vector, space: bundle.vectorSpace)
             let cosine = try SemanticVectorFP16.cosineSimilarity(vector, reference.fp16Data, dimension: bundle.vectorSpace.dimension)
             XCTAssertGreaterThanOrEqual(cosine, Self.cosineThreshold, "image \(reference.imageId) cosine \(cosine)")

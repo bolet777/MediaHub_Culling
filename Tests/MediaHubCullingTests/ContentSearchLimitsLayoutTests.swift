@@ -1,3 +1,13 @@
+#if !DEBUG
+import XCTest
+
+final class ContentSearchLimitsLayoutTests: XCTestCase {
+    func testReleaseBuildPlaceholder() throws {
+        throw XCTSkip("Caractérisation DEBUG uniquement (debugContentSearchInlineLimitsExpanded).")
+    }
+}
+#else
+
 import AppKit
 import CullingCore
 import CullingMedia
@@ -209,3 +219,5 @@ private final class LimitsLayoutScene {
         return found
     }
 }
+
+#endif

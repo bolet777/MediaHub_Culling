@@ -143,10 +143,8 @@ final class AppModelSemanticIndexingTests: XCTestCase {
         try await host.open(photoCount: 2)
         try host.assertLibraryReadyForSemanticIndexing(expectedPhotoCount: 2)
         host.model.startSemanticIndexing()
-        try await host.waitUntil {
-            if case .encoding = host.model.semanticIndexingStatus.phase { return true }
-            return false
-        }
+        // Avec plusieurs workers le statut publié est « dernier écrit gagne » : on attend la barrière elle-même.
+        try await host.waitUntil { barrier.isFirstEncodeBlocked }
         try await host.addSecondLibrary(photoCount: 1)
         barrier.releaseBarrier()
         try await host.waitUntilIndexingFinished()
@@ -279,12 +277,12 @@ private final class SemanticAppTestHost {
         UserDefaults().removePersistentDomain(forName: preferencesName)
     }
 
-    func waitUntil(_ condition: @MainActor () -> Bool, timeout: TimeInterval = 8) async throws {
+    func waitUntil(timeout: TimeInterval = 8, line: UInt = #line, _ condition: @MainActor () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertTrue(condition())
+        XCTAssertTrue(condition(), "waitUntil timeout", line: line)
     }
 
     private func makeModel() -> AppModel {

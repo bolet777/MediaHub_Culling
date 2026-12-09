@@ -40,7 +40,11 @@ public struct SemanticIndexingServices: Sendable {
     public func refreshedReadiness() -> SemanticModelReadiness {
         guard let root = configuration.bundleRootURL else { return .unconfigured }
         do {
-            _ = try SemanticModelBundle.load(from: root, expectedSpace: configuration.activeVectorSpace)
+            if configuration.activeVectorSpace.id == SemanticVectorSpace.msiglipImageFP16V2.id {
+                _ = try SemanticModelBundle.loadProductionImageWeights(from: root)
+            } else {
+                _ = try SemanticModelBundle.load(from: root, expectedSpace: configuration.activeVectorSpace)
+            }
             return .ready
         } catch {
             return .unavailable(message: String(describing: error))
@@ -49,14 +53,14 @@ public struct SemanticIndexingServices: Sendable {
 
   /// Configuration après import ou relance (racine du paquet copié ou de développement).
   public static func configured(bundleRoot: URL?) -> SemanticIndexingServices {
-    let space = SemanticVectorSpace.msiglipImageFP16V1
+    let space = SemanticVectorSpace.msiglipImageFP16V2
     guard let bundleRoot else { return productionUnconfigured() }
     let root = bundleRoot
     return SemanticIndexingServices(
       configuration: SemanticIndexingConfiguration(bundleRootURL: root, activeVectorSpace: space),
       makeIndexer: { SemanticIndexer() },
       makeEncoder: { _ in
-        let bundle = try SemanticModelBundle.load(from: root, expectedSpace: space)
+        let bundle = try SemanticModelBundle.loadProductionImageWeights(from: root)
         return try CoreMLSemanticImageEncoder(bundle: bundle)
       }
     )

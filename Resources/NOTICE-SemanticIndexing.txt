@@ -1,7 +1,9 @@
 Semantic indexing — third-party acknowledgements (documentation only).
 
 Pillow (MIT-CMU / HPND)
-- Reference for preprocess recipe "pillow-bicubic-v1".
+- Reference for preprocess recipe "pillow-bicubic-v1" and for the bicubic step of
+  image recipe v2 "exif-thumb512-bicubic-v2" (slice 043). The user-facing copy
+  says « recette », not the Pillow name.
 - Port: Sources/CullingMedia/PillowBicubicResize.swift (see Resources/PILLOW-BICUBIC-EMPRUNT.md).
 - Full license text: Resources/Pillow-LICENSE.txt (upstream python-pillow/Pillow; POC used Pillow 13.0.0).
 

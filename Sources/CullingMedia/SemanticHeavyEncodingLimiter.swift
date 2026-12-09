@@ -1,10 +1,10 @@
 import Foundation
 
-/// Un seul encodage Core ML lourd à la fois (hors MainActor). Annulation coopérative en attente.
+/// Encodages Core ML lourds concurrents (hors MainActor). Annulation coopérative en attente.
 public actor SemanticHeavyEncodingLimiter {
     public static let shared = SemanticHeavyEncodingLimiter()
 
-  public enum Slot: Sendable, Equatable {
+    public enum Slot: Sendable, Equatable {
         case acquired
         case cancelled
     }
@@ -14,7 +14,8 @@ public actor SemanticHeavyEncodingLimiter {
         let continuation: CheckedContinuation<Slot, Never>
     }
 
-    private var occupied = false
+    private var inUse = 0
+    private var maxSlots = SemanticEncodingConcurrency.productionWorkerCount()
     private var waiters: [Waiter] = []
 
     /// Essai : invoqué lorsqu'un encodeur est mis en file d'attente du slot.
@@ -22,8 +23,8 @@ public actor SemanticHeavyEncodingLimiter {
 
     public func acquire() async -> Slot {
         if Task.isCancelled { return .cancelled }
-        if !occupied {
-            occupied = true
+        if inUse < maxSlots {
+            inUse += 1
             return .acquired
         }
         let waiterID = UUID()
@@ -38,10 +39,10 @@ public actor SemanticHeavyEncodingLimiter {
     }
 
     public func release() {
-        if waiters.isEmpty {
-            occupied = false
-            return
-        }
+        if inUse > 0 { inUse -= 1 }
+        if waiters.isEmpty { return }
+        if inUse >= maxSlots { return }
+        inUse += 1
         let next = waiters.removeFirst()
         next.continuation.resume(returning: .acquired)
     }
@@ -56,9 +57,16 @@ public actor SemanticHeavyEncodingLimiter {
         testingWaiterEnqueued = hook
     }
 
-    /// Essais uniquement : vide le slot et annule les attentes (évite les fuites entre tests).
+    public func testing_setMaxSlots(_ value: Int) {
+        maxSlots = max(1, value)
+    }
+
+    public func testing_inUseCount() -> Int { inUse }
+
+    /// Essais uniquement : vide les slots et annule les attentes (évite les fuites entre tests).
     public func testing_reset() {
-        occupied = false
+        inUse = 0
+        maxSlots = SemanticEncodingConcurrency.productionWorkerCount()
         let pending = waiters
         waiters = []
         for waiter in pending {

@@ -242,4 +242,28 @@ final class SemanticIndexLifecycleTests: XCTestCase {
         try second.shutDown()
         XCTAssertEqual(SemanticIndexOpenHandleRegistry.shared.openCount(for: url), 0)
     }
+
+    func testOpenExistingV1FileWithActiveV2KeepsTheRow() throws {
+        let library = try store.addLibrary()
+        let photos = try store.insertPhotos(1, inLibrary: library.id)
+        let photo = photos[0]
+        let v1 = SemanticVectorSpace.msiglipImageFP16V1
+        let vector = try SemanticTestSupport.mockValidVector(space: v1, seed: 0x11)
+        let created = try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: v1)
+        try created.storeValid(photo: photo, vectorSpaceID: v1.id, vector: vector)
+        try created.shutDown()
+
+        let reopened = try SemanticIndex.openOrCreate(
+            catalog: store.catalog, activeVectorSpace: .msiglipImageFP16V2
+        )
+        defer { try? reopened.shutDown() }
+        let still = try reopened.storedEmbedding(assetID: photo.id, vectorSpaceID: v1.id)
+        XCTAssertEqual(still?.state, .valid)
+        XCTAssertEqual(still?.vector, vector)
+        XCTAssertEqual(try reopened.vectorSpaceDefinition(id: v1.id), v1)
+        XCTAssertEqual(
+            try reopened.vectorSpaceDefinition(id: SemanticVectorSpace.msiglipImageFP16V2.id)?.preprocessRecipe,
+            "exif-thumb512-bicubic-v2"
+        )
+    }
 }

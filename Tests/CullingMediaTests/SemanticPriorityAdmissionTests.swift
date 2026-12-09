@@ -4,6 +4,11 @@ import CullingTestSupport
 import XCTest
 
 final class SemanticPriorityAdmissionTests: XCTestCase {
+    override func setUp() async throws {
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_setMaxSlots(1)
+    }
+
     override func tearDown() {
         let semaphore = DispatchSemaphore(value: 0)
         Task {

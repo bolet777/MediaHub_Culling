@@ -49,22 +49,34 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         }
 
         var rng = SplitMix64RNG(seed: RealLibraryDiagnosticSeed.sampleSeed)
-        let sample = Array(eligible.shuffled(using: &rng).prefix(sampleCount))
+        let pilEligible = eligible.filter { Self.isPILComparableRaster(extension: $0.fileExtension) }
+        // Échantillon B2 : assez de JPEG/PNG pour cosinus / recouvrement Python (PIL ne lit pas le HEIC).
+        let sample: [Photo]
+        if pilEligible.count >= sampleCount {
+            sample = Array(pilEligible.shuffled(using: &rng).prefix(sampleCount))
+        } else {
+            sample = Array(eligible.shuffled(using: &rng).prefix(sampleCount))
+        }
 
-        let bundle = try SemanticModelBundle.load(from: packageRoot, expectedSpace: .msiglipImageFP16V1)
+        let bundle = try SemanticModelBundle.loadProductionImageWeights(from: packageRoot)
         let encoder = try CoreMLSemanticImageEncoder(bundle: bundle)
+        let vectorSpace = bundle.vectorSpace
 
         var indexer = SemanticIndexer()
         indexer.testingRetryPolicy = SemanticIndexingRetryPolicy(maxAttempts: 1, minBackoffSeconds: 0)
         let indexStart = CFAbsoluteTimeGetCurrent()
+        let makeEncoder: @Sendable () throws -> any SemanticImageEncoding = {
+            try CoreMLSemanticImageEncoder(bundle: bundle)
+        }
         let indexOutcome = await indexer.run(
             catalog: catalog,
             library: library,
             libraryRoot: libraryRoot,
-            vectorSpace: bundle.vectorSpace,
+            vectorSpace: vectorSpace,
             encoder: encoder,
             assetIDs: sample.map(\.id),
-            progress: { _, _ in }
+            progress: { _, _ in },
+            makeSupplementalEncoder: makeEncoder
         )
         let indexSeconds = CFAbsoluteTimeGetCurrent() - indexStart
         let encodedCount: Int = {
@@ -88,28 +100,31 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
             swiftVectors[photo.relativePath] = vector
         }
 
+        let pilComparable = sample.filter { Self.isPILComparableRaster(extension: $0.fileExtension) }
+        let heicInSample = sample.count - pilComparable.count
         let python = try runPythonReference(
             packageRoot: packageRoot,
             workRoot: workRoot,
-            sample: sample,
+            sample: pilComparable,
             libraryRoot: libraryRoot,
             queries: Self.queries
         )
 
+        let swiftForPython = swiftVectors.filter { pilComparable.map(\.relativePath).contains($0.key) }
         let cosineStats = cosineReport(
-            swift: swiftVectors,
+            swift: swiftForPython,
             python: python.embeddings,
-            dimension: bundle.vectorSpace.dimension,
+            dimension: vectorSpace.dimension,
             orientByRel: orientByRel
         )
 
-        let textBundle = try SemanticTextBundle.load(from: packageRoot, pairedImageSpace: bundle.vectorSpace)
+        let textBundle = try SemanticTextBundle.load(from: packageRoot, pairedImageSpace: vectorSpace)
         let textEncoder = try CoreMLSemanticTextEncoder(bundle: textBundle, clock: SteppingSemanticTextEncoderClock())
         let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
         let corpus = try buildCorpus(
             photos: sample,
             swiftVectors: swiftVectors,
-            space: bundle.vectorSpace,
+            space: vectorSpace,
             library: library
         )
         var swiftRankings: [String: [String]] = [:]
@@ -161,7 +176,8 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         var full = [String]()
         full.append("=== B1 ===")
         full.append("découverte : \(allPhotos.count) entrées, \(String(format: "%.2f", discoverySeconds)) s")
-        full.append("éligibles JPEG/PNG : \(eligible.count)")
+        full.append("éligibles formats : \(eligible.count)")
+        full.append("comparaison Python : JPEG/PNG seulement (\(pilComparable.count) photos ; HEIC/autres non comparables : \(heicInSample))")
         full.append("format : \(formatCounts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
         full.append("orientation EXIF ≠ 1 : \(nonDefaultOrientation)")
         full.append("indexées (échantillon \(sample.count)) : \(encodedCount) en \(String(format: "%.2f", indexSeconds)) s")
@@ -236,8 +252,9 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         var rngJpeg = SplitMix64RNG(seed: RealLibraryDiagnosticSeed.sampleSeed &+ 1)
         let jpegSample = Array(jpegPhotos.shuffled(using: &rngJpeg).prefix(min(32, jpegPhotos.count)))
 
-        let bundle = try SemanticModelBundle.load(from: packageRoot, expectedSpace: .msiglipImageFP16V1)
+        let bundle = try SemanticModelBundle.loadProductionImageWeights(from: packageRoot)
         let encoder = try CoreMLSemanticImageEncoder(bundle: bundle)
+        let vectorSpace = bundle.vectorSpace
         var indexer = SemanticIndexer()
         indexer.testingRetryPolicy = SemanticIndexingRetryPolicy(maxAttempts: 1, minBackoffSeconds: 0)
 
@@ -294,7 +311,8 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
                   let uprightURL = RealLibraryOrientedThumbnail.writeUprightPNG(source: url, in: orientedDir)
             else { continue }
             do {
-                let uprightVector = try encoder.encode(
+                // Comparaison à la référence Python v1 : prétraitement historique, seuil du rapport inchangé.
+                let uprightVector = try encoder.encodeHistoricalPillowV1(
                     photo: photo,
                     sourceFileURL: uprightURL,
                     fingerprint: stored.sourceBinding.fingerprint
@@ -341,7 +359,7 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         lines.append("=== orientation EXIF (échantillon) ===")
         lines.append("HEIC : \(heicOrientHist)")
         lines.append("JPEG (référence \(jpegSample.count)) : \(jpegOrientHist)")
-        lines.append("Réserve : le prétraitement production ignore l’orientation EXIF ; les photos tournées sont encodées telles que stockées.")
+        lines.append("Réserve : recette v2 applique l’orientation EXIF ; la référence Python utilise SiglipImageProcessor + exif_transpose (≠ thumb512-transform).")
         lines.append("cosinus brut vs redressé (test seulement, orientation ≠ 1) : \(orientStats)")
         lines.append("")
         lines.append("=== comparaison Python HEIC ===")
@@ -393,12 +411,19 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         var env = ProcessInfo.processInfo.environment
         env["MEDIAHUB_SEMANTIC_MODEL_ROOT"] = packageRoot.path
         process.environment = env
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
+        let outURL = workRoot.appendingPathComponent("python-output.json")
+        FileManager.default.createFile(atPath: outURL.path, contents: nil)
+        let outHandle = try FileHandle(forWritingTo: outURL)
+        let errURL = workRoot.appendingPathComponent("python-stderr.txt")
+        FileManager.default.createFile(atPath: errURL.path, contents: nil)
+        let errHandle = try FileHandle(forWritingTo: errURL)
+        process.standardOutput = outHandle
+        process.standardError = errHandle
         try process.run()
         process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        outHandle.closeFile()
+        errHandle.closeFile()
+        let data = try Data(contentsOf: outURL)
         guard process.terminationStatus == 0 else {
             let err = String(data: data, encoding: .utf8) ?? ""
             XCTFail("référence Python échouée (status \(process.terminationStatus)) : \(err)")
@@ -437,6 +462,34 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         }
     }
 
+    /// Référence Python : octets float32 bruts ; Swift index : FP16 stocké.
+    private func cosineSwiftVsPythonReference(_ swiftFP16: Data, pythonFP32: Data, dimension: Int) throws -> Double {
+        let swiftVec = try SemanticVectorFP16.decodeFloat32(swiftFP16)
+        let pythonVec: [Float]
+        let float32Bytes = dimension * MemoryLayout<Float32>.size
+        if pythonFP32.count == float32Bytes {
+            pythonVec = pythonFP32.withUnsafeBytes { raw in
+                let base = raw.bindMemory(to: Float32.self)
+                return (0..<dimension).map { Float(base[$0]) }
+            }
+        } else {
+            return try SemanticVectorFP16.cosineSimilarity(swiftFP16, pythonFP32, dimension: dimension)
+        }
+        guard swiftVec.count == dimension, pythonVec.count == dimension else {
+            throw SemanticVectorFP16Error.invalidByteCount(expected: dimension, actual: swiftVec.count)
+        }
+        var dot = 0.0, na = 0.0, nb = 0.0
+        for i in 0..<dimension {
+            let x = Double(swiftVec[i]), y = Double(pythonVec[i])
+            dot += x * y
+            na += x * x
+            nb += y * y
+        }
+        let denom = na.squareRoot() * nb.squareRoot()
+        guard denom > 1e-12 else { return 0 }
+        return dot / denom
+    }
+
     private struct CosineReport {
         var summary: String
         var orient1: CosineBucket
@@ -454,7 +507,9 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         var oOther = CosineBucket()
         for (rel, sw) in swift {
             guard let py = python[rel] else { continue }
-            guard let cosine = try? SemanticVectorFP16.cosineSimilarity(sw, py, dimension: dimension) else { continue }
+            guard let cosine = try? cosineSwiftVsPythonReference(sw, pythonFP32: py, dimension: dimension) else {
+                continue
+            }
             all.values.append(cosine)
             if orientByRel[rel] == 1 {
                 o1.values.append(cosine)
@@ -654,10 +709,17 @@ final class ContentSearchRealLibraryDiagnosticOptInTests: XCTestCase {
         let stats = cosineReport(
             swift: swiftVectors,
             python: pythonRef.embeddings,
-            dimension: SemanticVectorSpace.msiglipImageFP16V1.dimension,
+            dimension: SemanticVectorSpace.msiglipImageFP16V2.dimension,
             orientByRel: [:]
         )
-        return PythonHEICComparison(summary: "pillow_heif présent · \(stats.summary)")
+        return PythonHEICComparison(summary: "pillow_heif présent · \(stats.summary) (prétraitement PIL ≠ recette v2)")
+    }
+
+    private static func isPILComparableRaster(extension ext: String) -> Bool {
+        switch ext.lowercased() {
+        case "jpg", "jpeg", "png": return true
+        default: return false
+        }
     }
 
     private func makeWorkRoot() throws -> URL {

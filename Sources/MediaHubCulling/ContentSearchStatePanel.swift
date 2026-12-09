@@ -83,7 +83,11 @@ struct ContentSearchStatePanel: View {
         case .importing: return ""
         case let .importFailed(message): return message
         case .damaged: return ContentSearchText.Panel.damagedBody
-        case .analyzePlaceholder: return ContentSearchText.Panel.analyzeBody
+        case .analyzePlaceholder:
+            if let notice = model.contentSearchLegacyRecipeNotice {
+                return notice + " " + ContentSearchText.Panel.analyzeBody
+            }
+            return ContentSearchText.Panel.analyzeBody
         case .analysisRunning: return ContentSearchText.Panel.analysisRunningBody
         case .nothingInView: return ContentSearchText.Panel.nothingInViewBody
         case .tooLarge: return ContentSearchText.Panel.tooLargeBody

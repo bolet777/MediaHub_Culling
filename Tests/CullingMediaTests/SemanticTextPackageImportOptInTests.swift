@@ -7,7 +7,8 @@ import XCTest
 final class SemanticTextPackageImportOptInTests: XCTestCase {
     func testTextBundleAndSelfCheckOptIn() async throws {
         let root = try requirePackageRoot()
-        let paired = SemanticVectorSpace.msiglipImageFP16V1
+        let paired = SemanticVectorSpace.msiglipImageFP16V2
+        _ = try SemanticModelBundle.loadProductionImageWeights(from: root)
         let textBundle = try SemanticTextBundle.load(from: root, pairedImageSpace: paired)
         let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
         let encoder = try CoreMLSemanticTextEncoder(bundle: textBundle)
@@ -26,8 +27,8 @@ final class SemanticTextPackageImportOptInTests: XCTestCase {
         let staged = try stagePackageCopy(from: source)
         defer { try? FileManager.default.removeItem(at: staged) }
 
-        let paired = SemanticVectorSpace.msiglipImageFP16V1
-        _ = try SemanticModelBundle.load(from: staged, expectedSpace: paired)
+        let paired = SemanticVectorSpace.msiglipImageFP16V2
+        _ = try SemanticModelBundle.loadProductionImageWeights(from: staged)
         let textBundle = try SemanticTextBundle.load(from: staged, pairedImageSpace: paired)
         let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
         let coreEncoder = try CoreMLSemanticTextEncoder(bundle: textBundle)
@@ -52,7 +53,7 @@ final class SemanticTextPackageImportOptInTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: package.rootURL.path))
             XCTAssertEqual(try store.activePackage()?.packageID, package.packageID)
             XCTAssertFalse(stepLog.isEmpty)
-            _ = try SemanticModelBundle.load(from: package.rootURL, expectedSpace: paired)
+            _ = try SemanticModelBundle.load(from: package.rootURL, expectedSpace: .msiglipImageFP16V1)
             let importedText = try SemanticTextBundle.load(from: package.rootURL, pairedImageSpace: paired)
             let importedTokenizer = try await MSigLIPTokenizer.load(from: importedText)
             let importedEncoder = try CoreMLSemanticTextEncoder(bundle: importedText)
