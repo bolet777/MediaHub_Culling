@@ -1,0 +1,2637 @@
+{
+  "etape": 1,
+  "date": "2026-12-08",
+  "portee": "Crossmodal-3600, français et anglais, deux modèles float32. Pas de photothèque personnelle. Pas de Core ML.",
+  "protocole": {
+    "direction": "texte vers image",
+    "verite": "Chaque légende a été écrite pour une seule image, celle de sa ligne. Une image a plusieurs légendes. Aucune légende n'est annotée comme pertinente pour une autre image, même si la même chaîne décrit deux images.",
+    "rappel": "Part des légendes dont l'image source est dans les K premiers. Classement exact : cosinus décroissant, indice d'image croissant.",
+    "normalisation": "Vecteurs L2. Le rang par cosinus est le même que le rang par sigmoïde(exp(logit_scale) × cosinus + logit_bias), l'échelle étant un scalaire.",
+    "macro": "Rappel à 1 moyen des légendes d'une image, puis moyenne des images. Indicateur seulement.",
+    "premiere_legende": "Même calcul en ne gardant que la première légende de chaque image. C'est le découpage de CLIP_benchmark, pas la mesure principale.",
+    "intervalle": "10 000 rééchantillonnages des images. Toutes les légendes d'une image tirée suivent l'image.",
+    "decision": "Français d'abord, sur toutes les légendes. Un point de rappel et un intervalle à 95 % qui exclut zéro. Sinon l'anglais. Sinon la taille, puis la durée d'encodage, si l'écart relatif atteint 5 %. En dessous : égalité.",
+    "fumee": "128 premières images. Plancher de rappel à 1 à 0.2, contrôle de chaîne, pas une mesure publiée.",
+    "exif": "Le décodage de référence (CLIP_benchmark, big_vision) n'applique pas l'orientation EXIF. Ce script non plus."
+  },
+  "corpus": {
+    "commit": "ad44c380c86cb1240666361caabaf5684507d0ef",
+    "page": "https://google.github.io/crossmodal-3600/",
+    "article": "Thapliyal, Pont-Tuset, Chen, Soricut. EMNLP 2022. ACL Anthology 2022.emnlp-main.45.",
+    "licence_annotations": "CC BY 4.0, Google LLC, indiquée sur la page du corpus",
+    "licence_images": "CC BY 2.0 pour les 3600 images du fichier d'attributions",
+    "urls": {
+      "legendes": "https://raw.githubusercontent.com/google/crossmodal-3600/ad44c380c86cb1240666361caabaf5684507d0ef/web-data/captions.zip",
+      "images": "https://open-images-dataset.s3.amazonaws.com/crossmodal-3600/images.tgz",
+      "attributions": "https://raw.githubusercontent.com/google/crossmodal-3600/ad44c380c86cb1240666361caabaf5684507d0ef/web-data/image_attributions.csv"
+    },
+    "sha256_captions_jsonl": "3463cd7c7a7392fe50049fb21aee0705fbee304fc134168256aa41d8383f9fbc",
+    "sha256_attributions": "288de413d25e9c70dadfd42ee59256aa1082673e615d0eda02c3875fe2b36ecd",
+    "sha256_images_tgz": "ba57c58d7f7a35d95315157b609ca280d55ba10a107026f67d2e98371e221188",
+    "octets_captions_zip": 16778794,
+    "octets_images_tgz": 316290330,
+    "octets_images": 316234887,
+    "images_jpeg": 3600,
+    "lignes_legendes": 3600,
+    "manquantes": [],
+    "illisibles": [],
+    "orientations_exif": {
+      "1": 3600
+    },
+    "legendes_par_image": {
+      "en": {
+        "2": 3600
+      },
+      "fr": {
+        "2": 2253,
+        "3": 1332,
+        "4": 15
+      }
+    },
+    "chaines_identiques_sur_plusieurs_images": {
+      "en": 57,
+      "fr": 2
+    },
+    "exif": "Le décodage de référence (CLIP_benchmark, big_vision) n'applique pas l'orientation EXIF. Ce script non plus.",
+    "champ_legende": "caption, texte humain brut. Pas caption/tokenized.",
+    "nombre_ids": 3600
+  },
+  "images_evaluees": 3600,
+  "modeles": {
+    "siglip2": {
+      "parametres": {
+        "texte": 282303744,
+        "vision": 92930304,
+        "autres": 2,
+        "total": 375234050
+      },
+      "echelles_non_utilisees_pour_le_rang": {
+        "logit_scale": 4.726512908935547,
+        "logit_bias": -16.77180290222168
+      },
+      "memoire_courante_avant_octets": 223789056,
+      "memoire_courante_apres_octets": 1349894144,
+      "maxrss_octets": 1679065088
+    },
+    "msiglip": {
+      "parametres": {
+        "texte": 277695744,
+        "vision": 92930304,
+        "autres": 2,
+        "total": 370626050
+      },
+      "echelles_non_utilisees_pour_le_rang": {
+        "logit_scale": 4.709494113922119,
+        "logit_bias": -12.885268211364746
+      },
+      "memoire_courante_avant_octets": 1321582592,
+      "memoire_courante_apres_octets": 1155530752,
+      "maxrss_octets": 1679065088
+    }
+  },
+  "sondes": {
+    "siglip2": {
+      "jetons": {
+        "classe": "GemmaTokenizerFast",
+        "do_lower_case": false,
+        "padding_side": "right",
+        "eos_token_id": 1,
+        "pad_token_id": 0,
+        "bos_token_id": 2,
+        "minuscules_avant": true,
+        "minuscules_identiques": true,
+        "texte_long_termine_par_eos": true,
+        "exemples": {
+          "Une personne près d'un canoë rouge": {
+            "ids_avant_remplissage": [
+              2039,
+              30731,
+              27666,
+              499,
+              235303,
+              549,
+              76511,
+              235979,
+              20826
+            ],
+            "longueur_utile_avec_fin": 10,
+            "dernier": 1
+          },
+          "un vélo": {
+            "ids_avant_remplissage": [
+              549,
+              71249
+            ],
+            "longueur_utile_avec_fin": 3,
+            "dernier": 1
+          },
+          "BONJOUR": {
+            "ids_avant_remplissage": [
+              65827
+            ],
+            "longueur_utile_avec_fin": 2,
+            "dernier": 1
+          },
+          "bonjour": {
+            "ids_avant_remplissage": [
+              65827
+            ],
+            "longueur_utile_avec_fin": 2,
+            "dernier": 1
+          },
+          "d'un": {
+            "ids_avant_remplissage": [
+              235258,
+              235303,
+              549
+            ],
+            "longueur_utile_avec_fin": 4,
+            "dernier": 1
+          }
+        }
+      },
+      "image": {
+        "classe": "SiglipImageProcessor",
+        "resample": 2,
+        "resample_nom": "bilineaire",
+        "image_mean": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "image_std": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "do_rescale": true,
+        "do_normalize": true,
+        "do_resize": true,
+        "size": {
+          "height": 256,
+          "width": 256
+        },
+        "moyenne_blanc": 1.0,
+        "moyenne_noir": -1.0,
+        "forme": [
+          3,
+          3,
+          256,
+          256
+        ]
+      },
+      "moteur": {
+        "moteur": "mps",
+        "repli": false,
+        "ecart_absolu_max_image": 4.223547875881195e-07,
+        "ecart_absolu_max_texte": 2.2817403078079224e-07,
+        "precision": "float32",
+        "attention": "eager"
+      },
+      "strategie": {
+        "retenue": {
+          "eos_collant": true,
+          "passer_masque": false,
+          "minuscules_avant": true
+        },
+        "essais": [
+          {
+            "eos_collant": true,
+            "passer_masque": false,
+            "minuscules_avant": true,
+            "rappel_1": {
+              "fr": 0.928125,
+              "en": 0.8984375
+            }
+          }
+        ]
+      },
+      "appareil": "mps",
+      "couches_vision": 12,
+      "couches_texte": 12,
+      "vocabulaire": 256000,
+      "largeur": 768
+    },
+    "msiglip": {
+      "jetons": {
+        "classe": "SiglipTokenizer",
+        "do_lower_case": true,
+        "padding_side": "right",
+        "eos_token_id": 1,
+        "pad_token_id": 1,
+        "bos_token_id": null,
+        "minuscules_avant": false,
+        "minuscules_identiques": true,
+        "texte_long_termine_par_eos": true,
+        "exemples": {
+          "Une personne près d'un canoë rouge": {
+            "ids_avant_remplissage": [
+              1039,
+              25985,
+              259,
+              12124,
+              28805,
+              738,
+              268,
+              706,
+              48720
+            ],
+            "longueur_utile_avec_fin": 10,
+            "dernier": 1
+          },
+          "un vélo": {
+            "ids_avant_remplissage": [
+              335,
+              43355,
+              268
+            ],
+            "longueur_utile_avec_fin": 4,
+            "dernier": 1
+          },
+          "BONJOUR": {
+            "ids_avant_remplissage": [
+              330,
+              198068
+            ],
+            "longueur_utile_avec_fin": 3,
+            "dernier": 1
+          },
+          "bonjour": {
+            "ids_avant_remplissage": [
+              330,
+              198068
+            ],
+            "longueur_utile_avec_fin": 3,
+            "dernier": 1
+          },
+          "d'un": {
+            "ids_avant_remplissage": [
+              28805
+            ],
+            "longueur_utile_avec_fin": 2,
+            "dernier": 1
+          }
+        }
+      },
+      "image": {
+        "classe": "SiglipImageProcessor",
+        "resample": 3,
+        "resample_nom": "bicubique",
+        "image_mean": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "image_std": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "do_rescale": true,
+        "do_normalize": true,
+        "do_resize": true,
+        "size": {
+          "height": 256,
+          "width": 256
+        },
+        "moyenne_blanc": 1.0,
+        "moyenne_noir": -1.0,
+        "forme": [
+          3,
+          3,
+          256,
+          256
+        ]
+      },
+      "moteur": {
+        "moteur": "mps",
+        "repli": false,
+        "ecart_absolu_max_image": 2.775341272354126e-07,
+        "ecart_absolu_max_texte": 1.1920928955078125e-07,
+        "precision": "float32",
+        "attention": "eager"
+      },
+      "strategie": {
+        "retenue": {
+          "eos_collant": false,
+          "passer_masque": true,
+          "minuscules_avant": false
+        },
+        "essais": [
+          {
+            "eos_collant": false,
+            "passer_masque": true,
+            "minuscules_avant": false,
+            "rappel_1": {
+              "fr": 0.95,
+              "en": 0.89453125
+            }
+          }
+        ]
+      },
+      "appareil": "mps",
+      "couches_vision": 12,
+      "couches_texte": 12,
+      "vocabulaire": 250000,
+      "largeur": 768
+    }
+  },
+  "durees_s": {
+    "siglip2": {
+      "images": {
+        "lecture_s": 4.588757086545229,
+        "pretraitement_s": 4.5975062508368865,
+        "modele_s": 29.85758274816908,
+        "images": 3600,
+        "repris_depuis": 0,
+        "mur_s": 39.06647566705942,
+        "reprise_sans_recalcul": true
+      },
+      "textes": {
+        "fr": {
+          "pretraitement_s": 0.32229490811005235,
+          "modele_s": 16.022800242877565,
+          "textes": 8562,
+          "repris_depuis": 0,
+          "mur_s": 16.36322770791594
+        },
+        "en": {
+          "pretraitement_s": 0.26396684092469513,
+          "modele_s": 13.588647090131417,
+          "textes": 7200,
+          "repris_depuis": 0,
+          "mur_s": 13.871522833011113
+        }
+      }
+    },
+    "msiglip": {
+      "images": {
+        "lecture_s": 3.8867739640409127,
+        "pretraitement_s": 5.535820417688228,
+        "modele_s": 29.75860628124792,
+        "images": 3600,
+        "repris_depuis": 0,
+        "mur_s": 39.20549695799127,
+        "reprise_sans_recalcul": true
+      },
+      "textes": {
+        "fr": {
+          "pretraitement_s": 0.7569009971339256,
+          "modele_s": 16.020370123093016,
+          "textes": 8562,
+          "repris_depuis": 0,
+          "mur_s": 16.79767483402975
+        },
+        "en": {
+          "pretraitement_s": 0.5653720127884299,
+          "modele_s": 13.559207910206169,
+          "textes": 7200,
+          "repris_depuis": 0,
+          "mur_s": 14.143006333964877
+        }
+      }
+    }
+  },
+  "metriques": {
+    "siglip2": {
+      "fr": {
+        "requetes": 8562,
+        "images": 3600,
+        "rappel_1": 0.6127073113758468,
+        "rappel_5": 0.8491006774118197,
+        "rappel_10": 0.9036440084092502,
+        "rappel_1_premiere_legende": 0.6061111111111112,
+        "rappel_5_premiere_legende": 0.8419444444444445,
+        "rappel_10_premiere_legende": 0.9038888888888889,
+        "requetes_premiere_legende": 3600,
+        "rappel_1_macro_image": 0.6124074074074074
+      },
+      "en": {
+        "requetes": 7200,
+        "images": 3600,
+        "rappel_1": 0.5363888888888889,
+        "rappel_5": 0.7895833333333333,
+        "rappel_10": 0.8605555555555555,
+        "rappel_1_premiere_legende": 0.5005555555555555,
+        "rappel_5_premiere_legende": 0.7713888888888889,
+        "rappel_10_premiere_legende": 0.855,
+        "requetes_premiere_legende": 3600,
+        "rappel_1_macro_image": 0.5363888888888889
+      }
+    },
+    "msiglip": {
+      "fr": {
+        "requetes": 8562,
+        "images": 3600,
+        "rappel_1": 0.6416725064237327,
+        "rappel_5": 0.8631160943704742,
+        "rappel_10": 0.9181266059331932,
+        "rappel_1_premiere_legende": 0.6322222222222222,
+        "rappel_5_premiere_legende": 0.8583333333333333,
+        "rappel_10_premiere_legende": 0.9172222222222223,
+        "requetes_premiere_legende": 3600,
+        "rappel_1_macro_image": 0.6402777777777777
+      },
+      "en": {
+        "requetes": 7200,
+        "images": 3600,
+        "rappel_1": 0.5195833333333333,
+        "rappel_5": 0.7730555555555556,
+        "rappel_10": 0.8488888888888889,
+        "rappel_1_premiere_legende": 0.4905555555555556,
+        "rappel_5_premiere_legende": 0.7544444444444445,
+        "rappel_10_premiere_legende": 0.8347222222222223,
+        "requetes_premiere_legende": 3600,
+        "rappel_1_macro_image": 0.5195833333333333
+      }
+    }
+  },
+  "stabilite": {
+    "unite": "image, avec toutes ses légendes",
+    "rechantillonnages": 10000,
+    "graine": 20261208,
+    "quantile": "linéaire, percentiles 2,5 et 97,5",
+    "note": "La différence ponctuelle rapportée avec l'intervalle est la moyenne des différences rééchantillonnées. Le tableau principal donne la différence sur le corpus entier.",
+    "comparaisons": {
+      "k_1": {
+        "siglip2_fr_moins_msiglip_fr": {
+          "difference": -0.028962920052935392,
+          "intervalle_95": [
+            -0.04012097089962059,
+            -0.01785901889935165
+          ],
+          "part_positive": 0.0,
+          "part_negative": 1.0
+        },
+        "siglip2_en_moins_msiglip_en": {
+          "difference": 0.016695222222222226,
+          "intervalle_95": [
+            0.005694444444444446,
+            0.02791666666666659
+          ],
+          "part_positive": 0.9981,
+          "part_negative": 0.0016
+        },
+        "siglip2_fr_moins_en": {
+          "difference": 0.07632571619020728,
+          "intervalle_95": [
+            0.06165356151873552,
+            0.09055819292665496
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "msiglip_fr_moins_en": {
+          "difference": 0.12198385846536489,
+          "intervalle_95": [
+            0.10844677684323936,
+            0.13582579173546958
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "difference_observee_siglip2_fr_moins_en": 0.07631842248695786,
+        "difference_observee_msiglip_fr_moins_en": 0.12208917309039946
+      },
+      "k_5": {
+        "siglip2_fr_moins_msiglip_fr": {
+          "difference": -0.014015495018298595,
+          "intervalle_95": [
+            -0.02236498043501677,
+            -0.005813919694176054
+          ],
+          "part_positive": 0.0004,
+          "part_negative": 0.9996
+        },
+        "siglip2_en_moins_msiglip_en": {
+          "difference": 0.01650247222222222,
+          "intervalle_95": [
+            0.007500000000000062,
+            0.025555555555555554
+          ],
+          "part_positive": 0.9998,
+          "part_negative": 0.0001
+        },
+        "siglip2_fr_moins_en": {
+          "difference": 0.05957792406153466,
+          "intervalle_95": [
+            0.048355427491163956,
+            0.07090309362962069
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "msiglip_fr_moins_en": {
+          "difference": 0.09009589130205548,
+          "intervalle_95": [
+            0.0790102472250256,
+            0.1011040724317762
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "difference_observee_siglip2_fr_moins_en": 0.05951734407848641,
+        "difference_observee_msiglip_fr_moins_en": 0.0900605388149186
+      },
+      "k_10": {
+        "siglip2_fr_moins_msiglip_fr": {
+          "difference": -0.014500662067845877,
+          "intervalle_95": [
+            -0.021538316433719732,
+            -0.007456339991041215
+          ],
+          "part_positive": 0.0,
+          "part_negative": 0.9999
+        },
+        "siglip2_en_moins_msiglip_en": {
+          "difference": 0.011599541666666666,
+          "intervalle_95": [
+            0.0036111111111111205,
+            0.019722222222222197
+          ],
+          "part_positive": 0.9982,
+          "part_negative": 0.0016
+        },
+        "siglip2_fr_moins_en": {
+          "difference": 0.04311536036257352,
+          "intervalle_95": [
+            0.033558693339994096,
+            0.05281017065280103
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "msiglip_fr_moins_en": {
+          "difference": 0.06921556409708605,
+          "intervalle_95": [
+            0.0600109986959593,
+            0.07815796454226077
+          ],
+          "part_positive": 1.0,
+          "part_negative": 0.0
+        },
+        "difference_observee_siglip2_fr_moins_en": 0.04308845285369467,
+        "difference_observee_msiglip_fr_moins_en": 0.06923771704430426
+      }
+    },
+    "comparaisons_observees": {
+      "k_1": {
+        "siglip2_moins_msiglip_fr": -0.028965195047885972,
+        "siglip2_moins_msiglip_en": 0.01680555555555563
+      },
+      "k_5": {
+        "siglip2_moins_msiglip_fr": -0.014015416958654492,
+        "siglip2_moins_msiglip_en": 0.016527777777777697
+      },
+      "k_10": {
+        "siglip2_moins_msiglip_fr": -0.014482597523942986,
+        "siglip2_moins_msiglip_en": 0.011666666666666603
+      }
+    }
+  },
+  "decision": {
+    "issue": "candidat",
+    "candidat": "msiglip",
+    "motif": "Le rappel à 1 en français sépare les modèles : l'intervalle exclut 0 et l'écart atteint au moins un point."
+  },
+  "exploratoire": [
+    {
+      "famille": "objets-scenes",
+      "cle": "velo",
+      "langue": "fr",
+      "texte": "un vélo",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a562c6346ea9e8ad",
+            "cosinus": 0.11182698051348523
+          },
+          {
+            "rang": 2,
+            "image_id": "8b46fb83b7bfd6d7",
+            "cosinus": 0.10435741748636757
+          },
+          {
+            "rang": 3,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.10365938227643928
+          },
+          {
+            "rang": 4,
+            "image_id": "b5c3d9def77f4f68",
+            "cosinus": 0.09992704941845826
+          },
+          {
+            "rang": 5,
+            "image_id": "d7eba42baf784273",
+            "cosinus": 0.09987330916019388
+          },
+          {
+            "rang": 6,
+            "image_id": "c98e63308bb1faa0",
+            "cosinus": 0.09887751760549916
+          },
+          {
+            "rang": 7,
+            "image_id": "376bf47809f2fab2",
+            "cosinus": 0.09709934951692217
+          },
+          {
+            "rang": 8,
+            "image_id": "dffaf8a4d9fc6c82",
+            "cosinus": 0.0935792890141407
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "1554f6fd493281ec",
+            "cosinus": 0.10388683227331127
+          },
+          {
+            "rang": 2,
+            "image_id": "376bf47809f2fab2",
+            "cosinus": 0.09291154572154614
+          },
+          {
+            "rang": 3,
+            "image_id": "a562c6346ea9e8ad",
+            "cosinus": 0.09044448154867282
+          },
+          {
+            "rang": 4,
+            "image_id": "d7eba42baf784273",
+            "cosinus": 0.0859489275038334
+          },
+          {
+            "rang": 5,
+            "image_id": "03ac8b1dd6db728b",
+            "cosinus": 0.08179812275383422
+          },
+          {
+            "rang": 6,
+            "image_id": "b6d9ea6669fd1543",
+            "cosinus": 0.08058547842312927
+          },
+          {
+            "rang": 7,
+            "image_id": "c98e63308bb1faa0",
+            "cosinus": 0.08043166103624663
+          },
+          {
+            "rang": 8,
+            "image_id": "32750e1ab3a702d4",
+            "cosinus": 0.07940162525037901
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "velo",
+      "langue": "en",
+      "texte": "a bicycle",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a562c6346ea9e8ad",
+            "cosinus": 0.11168572174437055
+          },
+          {
+            "rang": 2,
+            "image_id": "c98e63308bb1faa0",
+            "cosinus": 0.11058885384074062
+          },
+          {
+            "rang": 3,
+            "image_id": "dffaf8a4d9fc6c82",
+            "cosinus": 0.1082845226466897
+          },
+          {
+            "rang": 4,
+            "image_id": "376bf47809f2fab2",
+            "cosinus": 0.10806821554884073
+          },
+          {
+            "rang": 5,
+            "image_id": "b6d9ea6669fd1543",
+            "cosinus": 0.1048015527261462
+          },
+          {
+            "rang": 6,
+            "image_id": "6fbfaa04f96fe365",
+            "cosinus": 0.09756489547849964
+          },
+          {
+            "rang": 7,
+            "image_id": "65d11302b2f7d6d1",
+            "cosinus": 0.0963001774690566
+          },
+          {
+            "rang": 8,
+            "image_id": "1554f6fd493281ec",
+            "cosinus": 0.09580889608945661
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "1554f6fd493281ec",
+            "cosinus": 0.09042100873200234
+          },
+          {
+            "rang": 2,
+            "image_id": "376bf47809f2fab2",
+            "cosinus": 0.08906264966802695
+          },
+          {
+            "rang": 3,
+            "image_id": "dffaf8a4d9fc6c82",
+            "cosinus": 0.08904940863570679
+          },
+          {
+            "rang": 4,
+            "image_id": "b6d9ea6669fd1543",
+            "cosinus": 0.08856351868150308
+          },
+          {
+            "rang": 5,
+            "image_id": "a562c6346ea9e8ad",
+            "cosinus": 0.08190823524540465
+          },
+          {
+            "rang": 6,
+            "image_id": "c98e63308bb1faa0",
+            "cosinus": 0.08024203444834851
+          },
+          {
+            "rang": 7,
+            "image_id": "03ac8b1dd6db728b",
+            "cosinus": 0.07949537745713836
+          },
+          {
+            "rang": 8,
+            "image_id": "32750e1ab3a702d4",
+            "cosinus": 0.0764836053467448
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "parapluie",
+      "langue": "fr",
+      "texte": "un parapluie",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "9b2fed86e4d06f57",
+            "cosinus": 0.10913527703478969
+          },
+          {
+            "rang": 2,
+            "image_id": "d47b012d4c05a812",
+            "cosinus": 0.10025855382126403
+          },
+          {
+            "rang": 3,
+            "image_id": "4ded985c48c6ceb2",
+            "cosinus": 0.09362594358221286
+          },
+          {
+            "rang": 4,
+            "image_id": "7e24001de2ee4dfc",
+            "cosinus": 0.09209905166555002
+          },
+          {
+            "rang": 5,
+            "image_id": "97a4c3128c33178a",
+            "cosinus": 0.09072704519459546
+          },
+          {
+            "rang": 6,
+            "image_id": "1d2651922a41ce31",
+            "cosinus": 0.09062903750817722
+          },
+          {
+            "rang": 7,
+            "image_id": "42cdf62be2cd206c",
+            "cosinus": 0.08984467192169801
+          },
+          {
+            "rang": 8,
+            "image_id": "cff5fd291afe1e07",
+            "cosinus": 0.0875414324815117
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "d47b012d4c05a812",
+            "cosinus": 0.08606445546288856
+          },
+          {
+            "rang": 2,
+            "image_id": "5399c9438e6d62be",
+            "cosinus": 0.06356358119247883
+          },
+          {
+            "rang": 3,
+            "image_id": "1d2651922a41ce31",
+            "cosinus": 0.06176501022078305
+          },
+          {
+            "rang": 4,
+            "image_id": "fc97138415a59f10",
+            "cosinus": 0.059425858313912665
+          },
+          {
+            "rang": 5,
+            "image_id": "de78f5595c073b17",
+            "cosinus": 0.058248375913083454
+          },
+          {
+            "rang": 6,
+            "image_id": "3fcfd2eecfd13213",
+            "cosinus": 0.05599189811398558
+          },
+          {
+            "rang": 7,
+            "image_id": "3de993090575e1e1",
+            "cosinus": 0.05513851025504514
+          },
+          {
+            "rang": 8,
+            "image_id": "f5f558396e8d3f91",
+            "cosinus": 0.051333465200068214
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "parapluie",
+      "langue": "en",
+      "texte": "an umbrella",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "d47b012d4c05a812",
+            "cosinus": 0.1063813764868134
+          },
+          {
+            "rang": 2,
+            "image_id": "d9651fff4f004f52",
+            "cosinus": 0.10354711937260778
+          },
+          {
+            "rang": 3,
+            "image_id": "97a4c3128c33178a",
+            "cosinus": 0.09962582068557867
+          },
+          {
+            "rang": 4,
+            "image_id": "1d2651922a41ce31",
+            "cosinus": 0.09577297874174497
+          },
+          {
+            "rang": 5,
+            "image_id": "b9262d9fd27bd982",
+            "cosinus": 0.08761767179920885
+          },
+          {
+            "rang": 6,
+            "image_id": "a422f788322d41b0",
+            "cosinus": 0.0866716653963378
+          },
+          {
+            "rang": 7,
+            "image_id": "e27c30dd0b9c2b79",
+            "cosinus": 0.08378960666634261
+          },
+          {
+            "rang": 8,
+            "image_id": "cff5fd291afe1e07",
+            "cosinus": 0.082299520610971
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "d47b012d4c05a812",
+            "cosinus": 0.09236208404157166
+          },
+          {
+            "rang": 2,
+            "image_id": "5399c9438e6d62be",
+            "cosinus": 0.07810731245416119
+          },
+          {
+            "rang": 3,
+            "image_id": "1d2651922a41ce31",
+            "cosinus": 0.0757821963919498
+          },
+          {
+            "rang": 4,
+            "image_id": "de78f5595c073b17",
+            "cosinus": 0.0675990101891141
+          },
+          {
+            "rang": 5,
+            "image_id": "3de993090575e1e1",
+            "cosinus": 0.06573918062477761
+          },
+          {
+            "rang": 6,
+            "image_id": "fc97138415a59f10",
+            "cosinus": 0.05813928547385076
+          },
+          {
+            "rang": 7,
+            "image_id": "3fcfd2eecfd13213",
+            "cosinus": 0.0578798945597061
+          },
+          {
+            "rang": 8,
+            "image_id": "e27c30dd0b9c2b79",
+            "cosinus": 0.057178727127039065
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "rue-hiver",
+      "langue": "fr",
+      "texte": "une rue en hiver",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "8b46fb83b7bfd6d7",
+            "cosinus": 0.10925245169614506
+          },
+          {
+            "rang": 2,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.10893620001426606
+          },
+          {
+            "rang": 3,
+            "image_id": "a12f3946160a6095",
+            "cosinus": 0.10112338238336306
+          },
+          {
+            "rang": 4,
+            "image_id": "e4471145e939362b",
+            "cosinus": 0.0994657693603898
+          },
+          {
+            "rang": 5,
+            "image_id": "842ae984331d1372",
+            "cosinus": 0.09497565004541808
+          },
+          {
+            "rang": 6,
+            "image_id": "82df4bfd56f5eb18",
+            "cosinus": 0.09062327795746732
+          },
+          {
+            "rang": 7,
+            "image_id": "d55305281107621d",
+            "cosinus": 0.08912894586878796
+          },
+          {
+            "rang": 8,
+            "image_id": "4a82af2f402f4b55",
+            "cosinus": 0.08903545651195927
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "e4973c82839a75da",
+            "cosinus": 0.10873410836673324
+          },
+          {
+            "rang": 2,
+            "image_id": "e4471145e939362b",
+            "cosinus": 0.09395222507377879
+          },
+          {
+            "rang": 3,
+            "image_id": "9cbf57274602cd5d",
+            "cosinus": 0.0885075024410156
+          },
+          {
+            "rang": 4,
+            "image_id": "7354a91ef1113d6c",
+            "cosinus": 0.08282455958624381
+          },
+          {
+            "rang": 5,
+            "image_id": "972e6712bd423527",
+            "cosinus": 0.08117117129925605
+          },
+          {
+            "rang": 6,
+            "image_id": "ce33844cf36e7711",
+            "cosinus": 0.08065764203093137
+          },
+          {
+            "rang": 7,
+            "image_id": "9b91794d298ab120",
+            "cosinus": 0.07878923614532703
+          },
+          {
+            "rang": 8,
+            "image_id": "c9f196017586f87f",
+            "cosinus": 0.07791971207153223
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "rue-hiver",
+      "langue": "en",
+      "texte": "a street in winter",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a12f3946160a6095",
+            "cosinus": 0.10705849372745502
+          },
+          {
+            "rang": 2,
+            "image_id": "e4471145e939362b",
+            "cosinus": 0.09437738387625585
+          },
+          {
+            "rang": 3,
+            "image_id": "7354a91ef1113d6c",
+            "cosinus": 0.09396570106777709
+          },
+          {
+            "rang": 4,
+            "image_id": "e4973c82839a75da",
+            "cosinus": 0.0882143049673135
+          },
+          {
+            "rang": 5,
+            "image_id": "9cbf57274602cd5d",
+            "cosinus": 0.08745693088945598
+          },
+          {
+            "rang": 6,
+            "image_id": "1447c76465ed795e",
+            "cosinus": 0.08710261798759764
+          },
+          {
+            "rang": 7,
+            "image_id": "5a65f6f83e486408",
+            "cosinus": 0.08630836345531719
+          },
+          {
+            "rang": 8,
+            "image_id": "d19a1a9f1475e67b",
+            "cosinus": 0.08582572818323943
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "e4973c82839a75da",
+            "cosinus": 0.10268375217987735
+          },
+          {
+            "rang": 2,
+            "image_id": "f6deac9477fd5d49",
+            "cosinus": 0.0897989366672211
+          },
+          {
+            "rang": 3,
+            "image_id": "9b91794d298ab120",
+            "cosinus": 0.08486103022130057
+          },
+          {
+            "rang": 4,
+            "image_id": "9062daf97a40e5ea",
+            "cosinus": 0.08428231528649913
+          },
+          {
+            "rang": 5,
+            "image_id": "c9f196017586f87f",
+            "cosinus": 0.0835875285947659
+          },
+          {
+            "rang": 6,
+            "image_id": "7354a91ef1113d6c",
+            "cosinus": 0.08236766729317227
+          },
+          {
+            "rang": 7,
+            "image_id": "b2a13e815f734ee5",
+            "cosinus": 0.08020994548514865
+          },
+          {
+            "rang": 8,
+            "image_id": "9cbf57274602cd5d",
+            "cosinus": 0.07985373911050629
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "montagnes-coucher",
+      "langue": "fr",
+      "texte": "des montagnes au coucher du soleil",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "87b29e948f48bd64",
+            "cosinus": 0.1051359526930745
+          },
+          {
+            "rang": 2,
+            "image_id": "4d34d21663f55fa8",
+            "cosinus": 0.08640980279217247
+          },
+          {
+            "rang": 3,
+            "image_id": "eb5775daf469d75c",
+            "cosinus": 0.08490907419045746
+          },
+          {
+            "rang": 4,
+            "image_id": "f4e42cc3e2196a58",
+            "cosinus": 0.08398148779604231
+          },
+          {
+            "rang": 5,
+            "image_id": "90c14c28d240e831",
+            "cosinus": 0.08306161686881906
+          },
+          {
+            "rang": 6,
+            "image_id": "e0ec5647b1ff6731",
+            "cosinus": 0.08040135122084073
+          },
+          {
+            "rang": 7,
+            "image_id": "9f69b5646009b1a5",
+            "cosinus": 0.0790865797632521
+          },
+          {
+            "rang": 8,
+            "image_id": "d9679f0ab8a03f7a",
+            "cosinus": 0.07714662952700317
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "87b29e948f48bd64",
+            "cosinus": 0.10236551132107008
+          },
+          {
+            "rang": 2,
+            "image_id": "919620f751c3bc4b",
+            "cosinus": 0.09986777823737264
+          },
+          {
+            "rang": 3,
+            "image_id": "f4e42cc3e2196a58",
+            "cosinus": 0.098915410084137
+          },
+          {
+            "rang": 4,
+            "image_id": "9f69b5646009b1a5",
+            "cosinus": 0.09006324094863677
+          },
+          {
+            "rang": 5,
+            "image_id": "59564d9ec0b3d601",
+            "cosinus": 0.08956985197528969
+          },
+          {
+            "rang": 6,
+            "image_id": "7caba0f744026a00",
+            "cosinus": 0.08548521845975157
+          },
+          {
+            "rang": 7,
+            "image_id": "f52e3f9a5bcd9cdb",
+            "cosinus": 0.0848104486224516
+          },
+          {
+            "rang": 8,
+            "image_id": "90c14c28d240e831",
+            "cosinus": 0.08463710353261085
+          }
+        ]
+      }
+    },
+    {
+      "famille": "objets-scenes",
+      "cle": "montagnes-coucher",
+      "langue": "en",
+      "texte": "mountains at sunset",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "87b29e948f48bd64",
+            "cosinus": 0.09756363550606992
+          },
+          {
+            "rang": 2,
+            "image_id": "4d34d21663f55fa8",
+            "cosinus": 0.0931669845889267
+          },
+          {
+            "rang": 3,
+            "image_id": "f4e42cc3e2196a58",
+            "cosinus": 0.09252246307566166
+          },
+          {
+            "rang": 4,
+            "image_id": "90c14c28d240e831",
+            "cosinus": 0.09113898303419359
+          },
+          {
+            "rang": 5,
+            "image_id": "7caba0f744026a00",
+            "cosinus": 0.0836305179175631
+          },
+          {
+            "rang": 6,
+            "image_id": "e0ec5647b1ff6731",
+            "cosinus": 0.08109835306687904
+          },
+          {
+            "rang": 7,
+            "image_id": "59564d9ec0b3d601",
+            "cosinus": 0.0802823649406473
+          },
+          {
+            "rang": 8,
+            "image_id": "f7b6575f68e1891b",
+            "cosinus": 0.07684325146697495
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "87b29e948f48bd64",
+            "cosinus": 0.10067598741963218
+          },
+          {
+            "rang": 2,
+            "image_id": "90c14c28d240e831",
+            "cosinus": 0.09774540389713071
+          },
+          {
+            "rang": 3,
+            "image_id": "f4e42cc3e2196a58",
+            "cosinus": 0.097386359277578
+          },
+          {
+            "rang": 4,
+            "image_id": "7caba0f744026a00",
+            "cosinus": 0.09052039374286958
+          },
+          {
+            "rang": 5,
+            "image_id": "919620f751c3bc4b",
+            "cosinus": 0.08968823820080693
+          },
+          {
+            "rang": 6,
+            "image_id": "59564d9ec0b3d601",
+            "cosinus": 0.08507909386534403
+          },
+          {
+            "rang": 7,
+            "image_id": "a6d856deeb8e39a3",
+            "cosinus": 0.08429016662170115
+          },
+          {
+            "rang": 8,
+            "image_id": "4d34d21663f55fa8",
+            "cosinus": 0.07999949569464865
+          }
+        ]
+      }
+    },
+    {
+      "famille": "attributs-couleurs",
+      "cle": "voiture-jaune",
+      "langue": "fr",
+      "texte": "une voiture jaune",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "96c2b5f45316a7b4",
+            "cosinus": 0.11577269945626811
+          },
+          {
+            "rang": 2,
+            "image_id": "61e38615a76d050c",
+            "cosinus": 0.10570900560044076
+          },
+          {
+            "rang": 3,
+            "image_id": "99694af6631b7742",
+            "cosinus": 0.10386775454092785
+          },
+          {
+            "rang": 4,
+            "image_id": "2817040c18931d8c",
+            "cosinus": 0.10308129189871687
+          },
+          {
+            "rang": 5,
+            "image_id": "d5a9c6de352d4e6c",
+            "cosinus": 0.09837128831574328
+          },
+          {
+            "rang": 6,
+            "image_id": "82df4bfd56f5eb18",
+            "cosinus": 0.09784426582130122
+          },
+          {
+            "rang": 7,
+            "image_id": "8b08690c2f1e57ac",
+            "cosinus": 0.09382240167978363
+          },
+          {
+            "rang": 8,
+            "image_id": "eeebfdcbce12a2d9",
+            "cosinus": 0.09358881352957898
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "96c2b5f45316a7b4",
+            "cosinus": 0.11660333490386363
+          },
+          {
+            "rang": 2,
+            "image_id": "d5a9c6de352d4e6c",
+            "cosinus": 0.09793382884448641
+          },
+          {
+            "rang": 3,
+            "image_id": "b55ac7de9e6e5b3b",
+            "cosinus": 0.09035508240698426
+          },
+          {
+            "rang": 4,
+            "image_id": "edeab1f42d0cb575",
+            "cosinus": 0.0893725545037331
+          },
+          {
+            "rang": 5,
+            "image_id": "d6f4b50a6e17f839",
+            "cosinus": 0.0878200630799921
+          },
+          {
+            "rang": 6,
+            "image_id": "99694af6631b7742",
+            "cosinus": 0.08754586234752622
+          },
+          {
+            "rang": 7,
+            "image_id": "cd7a6c3a3c58b0fd",
+            "cosinus": 0.08181261386098165
+          },
+          {
+            "rang": 8,
+            "image_id": "16af9a24ba435d23",
+            "cosinus": 0.0790463140259871
+          }
+        ]
+      }
+    },
+    {
+      "famille": "attributs-couleurs",
+      "cle": "voiture-jaune",
+      "langue": "en",
+      "texte": "a yellow car",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "99694af6631b7742",
+            "cosinus": 0.11825704331281772
+          },
+          {
+            "rang": 2,
+            "image_id": "96c2b5f45316a7b4",
+            "cosinus": 0.1037211758807933
+          },
+          {
+            "rang": 3,
+            "image_id": "28da05e683e2c667",
+            "cosinus": 0.10363280209168181
+          },
+          {
+            "rang": 4,
+            "image_id": "e71549d7b259cb6c",
+            "cosinus": 0.10152366913831273
+          },
+          {
+            "rang": 5,
+            "image_id": "48acf954097905f6",
+            "cosinus": 0.09439365311998973
+          },
+          {
+            "rang": 6,
+            "image_id": "cc518ed1457f8791",
+            "cosinus": 0.09356379580717768
+          },
+          {
+            "rang": 7,
+            "image_id": "cff79ec61ce09529",
+            "cosinus": 0.09340738747343201
+          },
+          {
+            "rang": 8,
+            "image_id": "58e4c8a04dcccd2a",
+            "cosinus": 0.08833415459084155
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "96c2b5f45316a7b4",
+            "cosinus": 0.11776501508513565
+          },
+          {
+            "rang": 2,
+            "image_id": "99694af6631b7742",
+            "cosinus": 0.10297831542724091
+          },
+          {
+            "rang": 3,
+            "image_id": "48acf954097905f6",
+            "cosinus": 0.09947450906270136
+          },
+          {
+            "rang": 4,
+            "image_id": "d5a9c6de352d4e6c",
+            "cosinus": 0.09858915443527207
+          },
+          {
+            "rang": 5,
+            "image_id": "b55ac7de9e6e5b3b",
+            "cosinus": 0.09537011751942329
+          },
+          {
+            "rang": 6,
+            "image_id": "ef73bfd516d8028f",
+            "cosinus": 0.0874995421233117
+          },
+          {
+            "rang": 7,
+            "image_id": "cd7a6c3a3c58b0fd",
+            "cosinus": 0.08509719044788407
+          },
+          {
+            "rang": 8,
+            "image_id": "cff79ec61ce09529",
+            "cosinus": 0.08230928982944141
+          }
+        ]
+      }
+    },
+    {
+      "famille": "attributs-couleurs",
+      "cle": "porte-bleue",
+      "langue": "fr",
+      "texte": "une porte bleue",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.1075992036518547
+          },
+          {
+            "rang": 2,
+            "image_id": "8c243e3bad2bf015",
+            "cosinus": 0.10448874534645408
+          },
+          {
+            "rang": 3,
+            "image_id": "28b29debf1f6dd9c",
+            "cosinus": 0.10337028529302195
+          },
+          {
+            "rang": 4,
+            "image_id": "8b46fb83b7bfd6d7",
+            "cosinus": 0.10061849280989464
+          },
+          {
+            "rang": 5,
+            "image_id": "3621b2f4352202cf",
+            "cosinus": 0.09899722212293721
+          },
+          {
+            "rang": 6,
+            "image_id": "97208b24b15f9b53",
+            "cosinus": 0.09564349027402907
+          },
+          {
+            "rang": 7,
+            "image_id": "f1bfb78936426273",
+            "cosinus": 0.0929836219053551
+          },
+          {
+            "rang": 8,
+            "image_id": "6946df09fdf50b9e",
+            "cosinus": 0.09194346398757337
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "97208b24b15f9b53",
+            "cosinus": 0.11088695169643711
+          },
+          {
+            "rang": 2,
+            "image_id": "28b29debf1f6dd9c",
+            "cosinus": 0.08945133275331607
+          },
+          {
+            "rang": 3,
+            "image_id": "c7162e25e9b598ad",
+            "cosinus": 0.08099676068830428
+          },
+          {
+            "rang": 4,
+            "image_id": "3621b2f4352202cf",
+            "cosinus": 0.07811154368992612
+          },
+          {
+            "rang": 5,
+            "image_id": "e733c8cbd160af9a",
+            "cosinus": 0.07393510610643306
+          },
+          {
+            "rang": 6,
+            "image_id": "f5eaac4253bb5b03",
+            "cosinus": 0.0713419064474059
+          },
+          {
+            "rang": 7,
+            "image_id": "dfe3a3db7782b5f8",
+            "cosinus": 0.0710549034422853
+          },
+          {
+            "rang": 8,
+            "image_id": "a025dd3f23d20c96",
+            "cosinus": 0.0690140797394525
+          }
+        ]
+      }
+    },
+    {
+      "famille": "attributs-couleurs",
+      "cle": "porte-bleue",
+      "langue": "en",
+      "texte": "a blue door",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "7ac1cc63318ac60c",
+            "cosinus": 0.11213030169272274
+          },
+          {
+            "rang": 2,
+            "image_id": "97208b24b15f9b53",
+            "cosinus": 0.1080219895428171
+          },
+          {
+            "rang": 3,
+            "image_id": "8c243e3bad2bf015",
+            "cosinus": 0.10539594483564542
+          },
+          {
+            "rang": 4,
+            "image_id": "95b4d844bcd395bc",
+            "cosinus": 0.10115145872352699
+          },
+          {
+            "rang": 5,
+            "image_id": "a3aa33436ae35a3d",
+            "cosinus": 0.09585392678720106
+          },
+          {
+            "rang": 6,
+            "image_id": "3621b2f4352202cf",
+            "cosinus": 0.09573642900151397
+          },
+          {
+            "rang": 7,
+            "image_id": "83d6c65462df4642",
+            "cosinus": 0.09261791192179057
+          },
+          {
+            "rang": 8,
+            "image_id": "e4471145e939362b",
+            "cosinus": 0.09244511975792917
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "97208b24b15f9b53",
+            "cosinus": 0.11561852643805363
+          },
+          {
+            "rang": 2,
+            "image_id": "dfe3a3db7782b5f8",
+            "cosinus": 0.08297825468625251
+          },
+          {
+            "rang": 3,
+            "image_id": "3621b2f4352202cf",
+            "cosinus": 0.0809638592778819
+          },
+          {
+            "rang": 4,
+            "image_id": "a025dd3f23d20c96",
+            "cosinus": 0.07604953051048158
+          },
+          {
+            "rang": 5,
+            "image_id": "e733c8cbd160af9a",
+            "cosinus": 0.07572655993861505
+          },
+          {
+            "rang": 6,
+            "image_id": "f9188d07b0a8d9ec",
+            "cosinus": 0.07476725846359875
+          },
+          {
+            "rang": 7,
+            "image_id": "28b29debf1f6dd9c",
+            "cosinus": 0.07255264491145691
+          },
+          {
+            "rang": 8,
+            "image_id": "a0873699942d9d95",
+            "cosinus": 0.07206564115315345
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "canoe-rouge",
+      "langue": "fr",
+      "texte": "une personne près d'un canoë rouge",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "fba4fe3bfb02bf04",
+            "cosinus": 0.11368509609676287
+          },
+          {
+            "rang": 2,
+            "image_id": "7f22a3fcaae9203f",
+            "cosinus": 0.11177266086507347
+          },
+          {
+            "rang": 3,
+            "image_id": "f046cc7da08bfc1a",
+            "cosinus": 0.11139664117210105
+          },
+          {
+            "rang": 4,
+            "image_id": "b5c89db55b6c4d21",
+            "cosinus": 0.11101859523251835
+          },
+          {
+            "rang": 5,
+            "image_id": "df2af1afbe874ed2",
+            "cosinus": 0.10349750790064645
+          },
+          {
+            "rang": 6,
+            "image_id": "8719d979f72d838c",
+            "cosinus": 0.10050510355627931
+          },
+          {
+            "rang": 7,
+            "image_id": "c42bba20d20533b3",
+            "cosinus": 0.0998725418777994
+          },
+          {
+            "rang": 8,
+            "image_id": "c581a7a0f3f985b4",
+            "cosinus": 0.09986497098635151
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "f046cc7da08bfc1a",
+            "cosinus": 0.08793858866239684
+          },
+          {
+            "rang": 2,
+            "image_id": "45ac5a72e5ec3f2e",
+            "cosinus": 0.07554572572818617
+          },
+          {
+            "rang": 3,
+            "image_id": "b5c89db55b6c4d21",
+            "cosinus": 0.07313444127576446
+          },
+          {
+            "rang": 4,
+            "image_id": "4fbbe82d1c5a0104",
+            "cosinus": 0.06787104099898374
+          },
+          {
+            "rang": 5,
+            "image_id": "8275eb9a41a81c5f",
+            "cosinus": 0.06782707112277092
+          },
+          {
+            "rang": 6,
+            "image_id": "f36e7dedc4c7c04e",
+            "cosinus": 0.06252380570269962
+          },
+          {
+            "rang": 7,
+            "image_id": "7f22a3fcaae9203f",
+            "cosinus": 0.06199499482689281
+          },
+          {
+            "rang": 8,
+            "image_id": "d5b67ca23ee43472",
+            "cosinus": 0.061728735233697686
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "canoe-rouge",
+      "langue": "en",
+      "texte": "a person near a red canoe",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "fba4fe3bfb02bf04",
+            "cosinus": 0.11515618141498349
+          },
+          {
+            "rang": 2,
+            "image_id": "f046cc7da08bfc1a",
+            "cosinus": 0.11449727944381571
+          },
+          {
+            "rang": 3,
+            "image_id": "b3869b419c52bdf3",
+            "cosinus": 0.10159330235512337
+          },
+          {
+            "rang": 4,
+            "image_id": "850956854598c5bd",
+            "cosinus": 0.1004084941425667
+          },
+          {
+            "rang": 5,
+            "image_id": "b5c89db55b6c4d21",
+            "cosinus": 0.09947538761031235
+          },
+          {
+            "rang": 6,
+            "image_id": "df2af1afbe874ed2",
+            "cosinus": 0.09688880913966595
+          },
+          {
+            "rang": 7,
+            "image_id": "c19664a228bb563f",
+            "cosinus": 0.09649366770280213
+          },
+          {
+            "rang": 8,
+            "image_id": "c42bba20d20533b3",
+            "cosinus": 0.0962054673156924
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "b5c89db55b6c4d21",
+            "cosinus": 0.0951427204204274
+          },
+          {
+            "rang": 2,
+            "image_id": "f046cc7da08bfc1a",
+            "cosinus": 0.08723850995108802
+          },
+          {
+            "rang": 3,
+            "image_id": "4fbbe82d1c5a0104",
+            "cosinus": 0.08352744422133127
+          },
+          {
+            "rang": 4,
+            "image_id": "b3869b419c52bdf3",
+            "cosinus": 0.0832336584065977
+          },
+          {
+            "rang": 5,
+            "image_id": "f36e7dedc4c7c04e",
+            "cosinus": 0.07578425308403475
+          },
+          {
+            "rang": 6,
+            "image_id": "7f22a3fcaae9203f",
+            "cosinus": 0.07552634045021245
+          },
+          {
+            "rang": 7,
+            "image_id": "45ac5a72e5ec3f2e",
+            "cosinus": 0.07511603258339032
+          },
+          {
+            "rang": 8,
+            "image_id": "8275eb9a41a81c5f",
+            "cosinus": 0.06891212130375776
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "chien-plage",
+      "langue": "fr",
+      "texte": "un chien qui court sur une plage",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "ee0f21b211f70907",
+            "cosinus": 0.0907030372358977
+          },
+          {
+            "rang": 2,
+            "image_id": "b58504383f3c9d57",
+            "cosinus": 0.08443646548535336
+          },
+          {
+            "rang": 3,
+            "image_id": "a31d2d3d61e77e9d",
+            "cosinus": 0.08273546312885055
+          },
+          {
+            "rang": 4,
+            "image_id": "1811e14afd9c17f7",
+            "cosinus": 0.08034162718048671
+          },
+          {
+            "rang": 5,
+            "image_id": "efdf9839e8200e7b",
+            "cosinus": 0.07924250457191358
+          },
+          {
+            "rang": 6,
+            "image_id": "52d57d0ad3897023",
+            "cosinus": 0.07670961181797993
+          },
+          {
+            "rang": 7,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.07554893971285784
+          },
+          {
+            "rang": 8,
+            "image_id": "f3bb8c25c3be4837",
+            "cosinus": 0.07520560669639006
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "551c13595d987201",
+            "cosinus": 0.06041332338560822
+          },
+          {
+            "rang": 2,
+            "image_id": "2ecf6d297ed1e22d",
+            "cosinus": 0.05513868044560005
+          },
+          {
+            "rang": 3,
+            "image_id": "ab03a583e1827cb5",
+            "cosinus": 0.05425564389681725
+          },
+          {
+            "rang": 4,
+            "image_id": "fc6b4baa58bddd67",
+            "cosinus": 0.05101159158001513
+          },
+          {
+            "rang": 5,
+            "image_id": "a31d2d3d61e77e9d",
+            "cosinus": 0.050756230274305446
+          },
+          {
+            "rang": 6,
+            "image_id": "de405bad4dfd09c9",
+            "cosinus": 0.045689242221201895
+          },
+          {
+            "rang": 7,
+            "image_id": "c9df50dda2d12fe7",
+            "cosinus": 0.045371772448218044
+          },
+          {
+            "rang": 8,
+            "image_id": "1811e14afd9c17f7",
+            "cosinus": 0.045099491127154764
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "chien-plage",
+      "langue": "en",
+      "texte": "a dog running on a beach",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "efdf9839e8200e7b",
+            "cosinus": 0.0851516955825095
+          },
+          {
+            "rang": 2,
+            "image_id": "fc6b4baa58bddd67",
+            "cosinus": 0.08110768021237642
+          },
+          {
+            "rang": 3,
+            "image_id": "ee0f21b211f70907",
+            "cosinus": 0.07907478056427976
+          },
+          {
+            "rang": 4,
+            "image_id": "b58504383f3c9d57",
+            "cosinus": 0.07577348038453692
+          },
+          {
+            "rang": 5,
+            "image_id": "a31d2d3d61e77e9d",
+            "cosinus": 0.07493048581762667
+          },
+          {
+            "rang": 6,
+            "image_id": "c3e70c6b44f16bff",
+            "cosinus": 0.07430695138188005
+          },
+          {
+            "rang": 7,
+            "image_id": "731ce2ec3c74ecd8",
+            "cosinus": 0.07359445244293186
+          },
+          {
+            "rang": 8,
+            "image_id": "2ecf6d297ed1e22d",
+            "cosinus": 0.0719419000403427
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "551c13595d987201",
+            "cosinus": 0.06160996973754815
+          },
+          {
+            "rang": 2,
+            "image_id": "fc6b4baa58bddd67",
+            "cosinus": 0.05441644962766244
+          },
+          {
+            "rang": 3,
+            "image_id": "ab03a583e1827cb5",
+            "cosinus": 0.04718975025608854
+          },
+          {
+            "rang": 4,
+            "image_id": "ccff879ec493e9f6",
+            "cosinus": 0.044787255039563385
+          },
+          {
+            "rang": 5,
+            "image_id": "2ecf6d297ed1e22d",
+            "cosinus": 0.04451736397158742
+          },
+          {
+            "rang": 6,
+            "image_id": "a31d2d3d61e77e9d",
+            "cosinus": 0.04370247821242898
+          },
+          {
+            "rang": 7,
+            "image_id": "a4875f01c278a7b9",
+            "cosinus": 0.042942492069112534
+          },
+          {
+            "rang": 8,
+            "image_id": "de405bad4dfd09c9",
+            "cosinus": 0.042663829716033094
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "enfant-chien",
+      "langue": "fr",
+      "texte": "un enfant à côté d'un chien",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.1123944744586857
+          },
+          {
+            "rang": 2,
+            "image_id": "dbe477ebfbfda777",
+            "cosinus": 0.10828170279010038
+          },
+          {
+            "rang": 3,
+            "image_id": "8b46fb83b7bfd6d7",
+            "cosinus": 0.1022681316803927
+          },
+          {
+            "rang": 4,
+            "image_id": "e9a34cfb615f1c75",
+            "cosinus": 0.10146944271374651
+          },
+          {
+            "rang": 5,
+            "image_id": "9e2181bb3ddc6a88",
+            "cosinus": 0.09969310630154923
+          },
+          {
+            "rang": 6,
+            "image_id": "a4d214962d7cff5d",
+            "cosinus": 0.09886994582030688
+          },
+          {
+            "rang": 7,
+            "image_id": "f9ab64522f4992b7",
+            "cosinus": 0.09848461418343944
+          },
+          {
+            "rang": 8,
+            "image_id": "f889a223bc577858",
+            "cosinus": 0.09840669205702485
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.07941521942385049
+          },
+          {
+            "rang": 2,
+            "image_id": "718904895cbeb466",
+            "cosinus": 0.07428902880783764
+          },
+          {
+            "rang": 3,
+            "image_id": "9c97158519400e3a",
+            "cosinus": 0.07211675942880232
+          },
+          {
+            "rang": 4,
+            "image_id": "2bc6a018199e415c",
+            "cosinus": 0.06447192031002141
+          },
+          {
+            "rang": 5,
+            "image_id": "f9ab64522f4992b7",
+            "cosinus": 0.06364368558815515
+          },
+          {
+            "rang": 6,
+            "image_id": "26a455a839899dc2",
+            "cosinus": 0.0625685171231764
+          },
+          {
+            "rang": 7,
+            "image_id": "95cb968fba4719b9",
+            "cosinus": 0.06242365424427967
+          },
+          {
+            "rang": 8,
+            "image_id": "aa1a5dd9ed64ce45",
+            "cosinus": 0.06230482055600786
+          }
+        ]
+      }
+    },
+    {
+      "famille": "relations-actions",
+      "cle": "enfant-chien",
+      "langue": "en",
+      "texte": "a child next to a dog",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "95cb968fba4719b9",
+            "cosinus": 0.10252713330272208
+          },
+          {
+            "rang": 2,
+            "image_id": "1c2a29feb56cfcb6",
+            "cosinus": 0.10073158161011142
+          },
+          {
+            "rang": 3,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.10022845865351973
+          },
+          {
+            "rang": 4,
+            "image_id": "89440549d94ebf98",
+            "cosinus": 0.08600465871207083
+          },
+          {
+            "rang": 5,
+            "image_id": "430696940d7ec90e",
+            "cosinus": 0.08523876706739071
+          },
+          {
+            "rang": 6,
+            "image_id": "f3bb8c25c3be4837",
+            "cosinus": 0.08441588581958313
+          },
+          {
+            "rang": 7,
+            "image_id": "9c97158519400e3a",
+            "cosinus": 0.08400139604777566
+          },
+          {
+            "rang": 8,
+            "image_id": "e9a34cfb615f1c75",
+            "cosinus": 0.08352316713147132
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "1c2a29feb56cfcb6",
+            "cosinus": 0.07197700543152674
+          },
+          {
+            "rang": 2,
+            "image_id": "9ea8cdaf4d7e3afc",
+            "cosinus": 0.06708316568027595
+          },
+          {
+            "rang": 3,
+            "image_id": "2bc6a018199e415c",
+            "cosinus": 0.06410831668189942
+          },
+          {
+            "rang": 4,
+            "image_id": "718904895cbeb466",
+            "cosinus": 0.06402717256351367
+          },
+          {
+            "rang": 5,
+            "image_id": "26a455a839899dc2",
+            "cosinus": 0.06376877832721604
+          },
+          {
+            "rang": 6,
+            "image_id": "fa5ffc16fda321bf",
+            "cosinus": 0.06196478089271482
+          },
+          {
+            "rang": 7,
+            "image_id": "aa1a5dd9ed64ce45",
+            "cosinus": 0.05611848470548288
+          },
+          {
+            "rang": 8,
+            "image_id": "a4d214962d7cff5d",
+            "cosinus": 0.05541394246871598
+          }
+        ]
+      }
+    },
+    {
+      "famille": "comptage-negation",
+      "cle": "trois-chiens",
+      "langue": "fr",
+      "texte": "trois chiens",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.10348445054774197
+          },
+          {
+            "rang": 2,
+            "image_id": "3d4b1de3236a2ae7",
+            "cosinus": 0.09789155838517798
+          },
+          {
+            "rang": 3,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.08916484143579277
+          },
+          {
+            "rang": 4,
+            "image_id": "49135f224973c24f",
+            "cosinus": 0.08470113476862198
+          },
+          {
+            "rang": 5,
+            "image_id": "678e97efa0dcb55d",
+            "cosinus": 0.08264360302322635
+          },
+          {
+            "rang": 6,
+            "image_id": "f3bb8c25c3be4837",
+            "cosinus": 0.08087683501226148
+          },
+          {
+            "rang": 7,
+            "image_id": "01f5c22d73bfed30",
+            "cosinus": 0.07716854517913056
+          },
+          {
+            "rang": 8,
+            "image_id": "75c0eaedfe8ab07b",
+            "cosinus": 0.07642727211399111
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "e36d9e91481be290",
+            "cosinus": 0.09153521290315561
+          },
+          {
+            "rang": 2,
+            "image_id": "678e97efa0dcb55d",
+            "cosinus": 0.08933702932106821
+          },
+          {
+            "rang": 3,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.0869792826200323
+          },
+          {
+            "rang": 4,
+            "image_id": "3d4b1de3236a2ae7",
+            "cosinus": 0.0838504851285863
+          },
+          {
+            "rang": 5,
+            "image_id": "75c0eaedfe8ab07b",
+            "cosinus": 0.08300238294697153
+          },
+          {
+            "rang": 6,
+            "image_id": "f889a223bc577858",
+            "cosinus": 0.07762551176826742
+          },
+          {
+            "rang": 7,
+            "image_id": "57f94f44dffb085a",
+            "cosinus": 0.07594985569650788
+          },
+          {
+            "rang": 8,
+            "image_id": "a36e11751b783026",
+            "cosinus": 0.07497936816125743
+          }
+        ]
+      }
+    },
+    {
+      "famille": "comptage-negation",
+      "cle": "trois-chiens",
+      "langue": "en",
+      "texte": "three dogs",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "3d4b1de3236a2ae7",
+            "cosinus": 0.1070369153482811
+          },
+          {
+            "rang": 2,
+            "image_id": "f3bb8c25c3be4837",
+            "cosinus": 0.09421347531489958
+          },
+          {
+            "rang": 3,
+            "image_id": "0d9536776a0f5e73",
+            "cosinus": 0.09366037426784575
+          },
+          {
+            "rang": 4,
+            "image_id": "678e97efa0dcb55d",
+            "cosinus": 0.09298370359959458
+          },
+          {
+            "rang": 5,
+            "image_id": "31b52995529349fa",
+            "cosinus": 0.09167239933686203
+          },
+          {
+            "rang": 6,
+            "image_id": "e36d9e91481be290",
+            "cosinus": 0.08907389591875939
+          },
+          {
+            "rang": 7,
+            "image_id": "f6db0f9883154a31",
+            "cosinus": 0.08901906832559936
+          },
+          {
+            "rang": 8,
+            "image_id": "a4875f01c278a7b9",
+            "cosinus": 0.08819669622115851
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "e36d9e91481be290",
+            "cosinus": 0.09892485139722458
+          },
+          {
+            "rang": 2,
+            "image_id": "3d4b1de3236a2ae7",
+            "cosinus": 0.0935527301425821
+          },
+          {
+            "rang": 3,
+            "image_id": "a4875f01c278a7b9",
+            "cosinus": 0.0905938913247207
+          },
+          {
+            "rang": 4,
+            "image_id": "678e97efa0dcb55d",
+            "cosinus": 0.09037082885584044
+          },
+          {
+            "rang": 5,
+            "image_id": "9ea8cdaf4d7e3afc",
+            "cosinus": 0.08382953935862476
+          },
+          {
+            "rang": 6,
+            "image_id": "75c0eaedfe8ab07b",
+            "cosinus": 0.07901536219450779
+          },
+          {
+            "rang": 7,
+            "image_id": "57f94f44dffb085a",
+            "cosinus": 0.0777018192340106
+          },
+          {
+            "rang": 8,
+            "image_id": "16207a8b9ad43c91",
+            "cosinus": 0.07361923892841993
+          }
+        ]
+      }
+    },
+    {
+      "famille": "comptage-negation",
+      "cle": "rue-sans-voitures",
+      "langue": "fr",
+      "texte": "une rue sans voitures",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a2e784b06b927501",
+            "cosinus": 0.12017155457438389
+          },
+          {
+            "rang": 2,
+            "image_id": "8b46fb83b7bfd6d7",
+            "cosinus": 0.11456507340389989
+          },
+          {
+            "rang": 3,
+            "image_id": "82df4bfd56f5eb18",
+            "cosinus": 0.112967926200828
+          },
+          {
+            "rang": 4,
+            "image_id": "a12f3946160a6095",
+            "cosinus": 0.10513977575051223
+          },
+          {
+            "rang": 5,
+            "image_id": "61e38615a76d050c",
+            "cosinus": 0.1045997420953959
+          },
+          {
+            "rang": 6,
+            "image_id": "9ae2cb825b1d780a",
+            "cosinus": 0.09938831207416134
+          },
+          {
+            "rang": 7,
+            "image_id": "42cdf62be2cd206c",
+            "cosinus": 0.09506221712139568
+          },
+          {
+            "rang": 8,
+            "image_id": "c3557b1822278879",
+            "cosinus": 0.09454072411023982
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "94f7b61adb3f5e32",
+            "cosinus": 0.12450675873095708
+          },
+          {
+            "rang": 2,
+            "image_id": "c02e29369e918d5a",
+            "cosinus": 0.10428998307498888
+          },
+          {
+            "rang": 3,
+            "image_id": "ce33844cf36e7711",
+            "cosinus": 0.1014377686476736
+          },
+          {
+            "rang": 4,
+            "image_id": "ddef7475ff3bf449",
+            "cosinus": 0.08993670459623906
+          },
+          {
+            "rang": 5,
+            "image_id": "b2a13e815f734ee5",
+            "cosinus": 0.08444192337577933
+          },
+          {
+            "rang": 6,
+            "image_id": "9b91794d298ab120",
+            "cosinus": 0.08290236977117625
+          },
+          {
+            "rang": 7,
+            "image_id": "9ae2cb825b1d780a",
+            "cosinus": 0.08050171710999564
+          },
+          {
+            "rang": 8,
+            "image_id": "103b912c7f055ab1",
+            "cosinus": 0.07963099262579519
+          }
+        ]
+      }
+    },
+    {
+      "famille": "comptage-negation",
+      "cle": "rue-sans-voitures",
+      "langue": "en",
+      "texte": "a street without cars",
+      "modeles": {
+        "siglip2": [
+          {
+            "rang": 1,
+            "image_id": "a12f3946160a6095",
+            "cosinus": 0.11876384807931474
+          },
+          {
+            "rang": 2,
+            "image_id": "b2a13e815f734ee5",
+            "cosinus": 0.11118041816008102
+          },
+          {
+            "rang": 3,
+            "image_id": "c02e29369e918d5a",
+            "cosinus": 0.10941383531873712
+          },
+          {
+            "rang": 4,
+            "image_id": "94f7b61adb3f5e32",
+            "cosinus": 0.10887166604627295
+          },
+          {
+            "rang": 5,
+            "image_id": "8f1ed34f28ca5cf5",
+            "cosinus": 0.10650034725416907
+          },
+          {
+            "rang": 6,
+            "image_id": "ce1dbace812d87f0",
+            "cosinus": 0.10616832257769716
+          },
+          {
+            "rang": 7,
+            "image_id": "7aba4907b1fdef1a",
+            "cosinus": 0.10301983809652658
+          },
+          {
+            "rang": 8,
+            "image_id": "cff79ec61ce09529",
+            "cosinus": 0.1002495378178301
+          }
+        ],
+        "msiglip": [
+          {
+            "rang": 1,
+            "image_id": "b2a13e815f734ee5",
+            "cosinus": 0.12134463955340868
+          },
+          {
+            "rang": 2,
+            "image_id": "94f7b61adb3f5e32",
+            "cosinus": 0.1185319032675049
+          },
+          {
+            "rang": 3,
+            "image_id": "c02e29369e918d5a",
+            "cosinus": 0.11389438204786512
+          },
+          {
+            "rang": 4,
+            "image_id": "ddef7475ff3bf449",
+            "cosinus": 0.10679333842862054
+          },
+          {
+            "rang": 5,
+            "image_id": "e2355f64b88b84ac",
+            "cosinus": 0.10400165759075858
+          },
+          {
+            "rang": 6,
+            "image_id": "f6deac9477fd5d49",
+            "cosinus": 0.1008681797939017
+          },
+          {
+            "rang": 7,
+            "image_id": "aa1a5dd9ed64ce45",
+            "cosinus": 0.09961347693240886
+          },
+          {
+            "rang": 8,
+            "image_id": "ce1dbace812d87f0",
+            "cosinus": 0.09877135562495604
+          }
+        ]
+      }
+    }
+  ],
+  "memoire": {
+    "debut_octets": 223789056,
+    "maxrss_debut": 223789056,
+    "maxrss_fin_octets": 1742454784,
+    "courante_fin_octets": 1741078528
+  },
+  "limites": [
+    "Mesures d'un script Python, pas de Core ML, pas de Swift, pas de MediaHub.",
+    "Les scores bruts des deux modèles ne se comparent pas entre eux.",
+    "Aucun seuil « aucun résultat » n'est fixé sur ce corpus.",
+    "Les requêtes exploratoires n'ont pas de jugement humain.",
+    "Les 34 autres langues ne sont pas mesurées.",
+    "La copie personnelle de photos n'a pas été constituée."
+  ]
+}

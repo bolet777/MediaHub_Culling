@@ -1,0 +1,709 @@
+{
+  "nb_images": 32,
+  "regle_indices": "indices = round(i * 3599 / 31), i = 0..31, sur l'ordre de corpus/ids.json (étape 1).",
+  "indices": [
+    0,
+    116,
+    232,
+    348,
+    464,
+    580,
+    697,
+    813,
+    929,
+    1045,
+    1161,
+    1277,
+    1393,
+    1509,
+    1625,
+    1741,
+    1858,
+    1974,
+    2090,
+    2206,
+    2322,
+    2438,
+    2554,
+    2670,
+    2786,
+    2902,
+    3019,
+    3135,
+    3251,
+    3367,
+    3483,
+    3599
+  ],
+  "image_ids": [
+    "000411001ff7dd4f",
+    "0d95de414d78b220",
+    "1c602d3445ab60a7",
+    "2a21ce7b99301cce",
+    "3437282ab6fe9012",
+    "3e2e0ae41f1cc626",
+    "47d5268603f008dd",
+    "50fd5892e0aaf524",
+    "5a4e303895582f91",
+    "6315939ca241d168",
+    "6b8b527a9b230af2",
+    "72e7c4f384c49ce4",
+    "7a749ef786ebf611",
+    "82e6d17112cdeda6",
+    "8b08690c2f1e57ac",
+    "93158bbb5991698c",
+    "995e6a43b6d68ad2",
+    "9fcfd3453c24acee",
+    "a74cb7d793d308b0",
+    "aef1a42597adc655",
+    "b5c3d9def77f4f68",
+    "bd7533e807bbdb69",
+    "c3e5581541520d9e",
+    "cb679cc695a7a105",
+    "d1a86bc70daa3d75",
+    "d8936121d7e7fd56",
+    "dfe7b65c3fddcfc7",
+    "e71de60d7025377e",
+    "edc0e2192e7a943e",
+    "f376d1eb0a1019a1",
+    "fa1d5d16b3c3323e",
+    "fff6a91a4de1c461"
+  ],
+  "revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+  "reference": "PyTorch float32, même SiglipImageProcessor et tenseurs pixel_values que Core ML",
+  "accord_torch_etape1": {
+    "cosinus_min": 0.9999999999935563,
+    "cosinus_moyen": 0.9999999999976652,
+    "ecart_absolu_max_vecteur": 4.3213367462158203e-07
+  },
+  "paquets": {
+    "fp16": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-image/image-fp16.mlpackage",
+    "fp32": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-image/diagnostic-fp16-fp32/image-fp32-diag.mlpackage"
+  },
+  "audit_constantes": {
+    "fp16": {
+      "statut": "audit_mil",
+      "elements_comptes": 276782834,
+      "non_finis_total": 0,
+      "operations_avec_non_finis": [],
+      "reserve": "Couvre les Var.val exposés dans le graphe MIL chargé. Ne couvre pas d'éventuels blobs non reliés à une Var, ni un encodage propriétaire non décodé."
+    },
+    "fp32": {
+      "statut": "audit_mil",
+      "elements_comptes": 276782834,
+      "non_finis_total": 0,
+      "operations_avec_non_finis": [],
+      "reserve": "Couvre les Var.val exposés dans le graphe MIL chargé. Ne couvre pas d'éventuels blobs non reliés à une Var, ni un encodage propriétaire non décodé."
+    },
+    "note_blob_brut": "Une lecture uniforme de weight.bin n'a pas été utilisée comme preuve. Réserve du diagnostic linear : cause numérique des avertissements de repli toujours inconnue."
+  },
+  "fp16": {
+    "paquet": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-image/image-fp16.mlpackage",
+    "duree_inference_s": 0.587306416942738,
+    "resume": {
+      "n": 32,
+      "cosinus_moyen": 0.9982770888200171,
+      "cosinus_median": 0.9984276752082144,
+      "cosinus_min": 0.996894191727505,
+      "cosinus_max": 0.9992585565085572,
+      "erreur_absolue_max_moyenne": 0.010423818370327353,
+      "erreur_absolue_max_mediane": 0.010184356942772865,
+      "erreur_absolue_max_pire": 0.01895643025636673,
+      "sorties_non_finies": 0,
+      "sous_seuil_0_99": 0,
+      "seuil": 0.99
+    },
+    "pires": [
+      {
+        "index": 2090,
+        "image_id": "a74cb7d793d308b0",
+        "cosinus": 0.996894191727505,
+        "erreur_absolue_max": 0.009317558258771896,
+        "sortie_finie": true
+      },
+      {
+        "index": 464,
+        "image_id": "3437282ab6fe9012",
+        "cosinus": 0.9969784329793484,
+        "erreur_absolue_max": 0.01895643025636673,
+        "sortie_finie": true
+      },
+      {
+        "index": 2786,
+        "image_id": "d1a86bc70daa3d75",
+        "cosinus": 0.9970104387160578,
+        "erreur_absolue_max": 0.013637244701385498,
+        "sortie_finie": true
+      },
+      {
+        "index": 1277,
+        "image_id": "72e7c4f384c49ce4",
+        "cosinus": 0.997391756239397,
+        "erreur_absolue_max": 0.010633543133735657,
+        "sortie_finie": true
+      },
+      {
+        "index": 813,
+        "image_id": "50fd5892e0aaf524",
+        "cosinus": 0.9976356173179636,
+        "erreur_absolue_max": 0.014450343325734138,
+        "sortie_finie": true
+      },
+      {
+        "index": 1741,
+        "image_id": "93158bbb5991698c",
+        "cosinus": 0.9977197311713403,
+        "erreur_absolue_max": 0.01343083567917347,
+        "sortie_finie": true
+      },
+      {
+        "index": 1393,
+        "image_id": "7a749ef786ebf611",
+        "cosinus": 0.9977354006662601,
+        "erreur_absolue_max": 0.009834885597229004,
+        "sortie_finie": true
+      },
+      {
+        "index": 116,
+        "image_id": "0d95de414d78b220",
+        "cosinus": 0.9979502914040022,
+        "erreur_absolue_max": 0.013475488871335983,
+        "sortie_finie": true
+      }
+    ],
+    "detail": [
+      {
+        "index": 0,
+        "image_id": "000411001ff7dd4f",
+        "cosinus": 0.9989412306730721,
+        "erreur_absolue_max": 0.008675023913383484,
+        "sortie_finie": true
+      },
+      {
+        "index": 116,
+        "image_id": "0d95de414d78b220",
+        "cosinus": 0.9979502914040022,
+        "erreur_absolue_max": 0.013475488871335983,
+        "sortie_finie": true
+      },
+      {
+        "index": 232,
+        "image_id": "1c602d3445ab60a7",
+        "cosinus": 0.9984429459100483,
+        "erreur_absolue_max": 0.010899089276790619,
+        "sortie_finie": true
+      },
+      {
+        "index": 348,
+        "image_id": "2a21ce7b99301cce",
+        "cosinus": 0.9986398882603421,
+        "erreur_absolue_max": 0.010310858488082886,
+        "sortie_finie": true
+      },
+      {
+        "index": 464,
+        "image_id": "3437282ab6fe9012",
+        "cosinus": 0.9969784329793484,
+        "erreur_absolue_max": 0.01895643025636673,
+        "sortie_finie": true
+      },
+      {
+        "index": 580,
+        "image_id": "3e2e0ae41f1cc626",
+        "cosinus": 0.9984124045063804,
+        "erreur_absolue_max": 0.01191934198141098,
+        "sortie_finie": true
+      },
+      {
+        "index": 697,
+        "image_id": "47d5268603f008dd",
+        "cosinus": 0.9990862506612804,
+        "erreur_absolue_max": 0.007373400032520294,
+        "sortie_finie": true
+      },
+      {
+        "index": 813,
+        "image_id": "50fd5892e0aaf524",
+        "cosinus": 0.9976356173179636,
+        "erreur_absolue_max": 0.014450343325734138,
+        "sortie_finie": true
+      },
+      {
+        "index": 929,
+        "image_id": "5a4e303895582f91",
+        "cosinus": 0.9981325828214648,
+        "erreur_absolue_max": 0.014109998941421509,
+        "sortie_finie": true
+      },
+      {
+        "index": 1045,
+        "image_id": "6315939ca241d168",
+        "cosinus": 0.9987434964676424,
+        "erreur_absolue_max": 0.007861807942390442,
+        "sortie_finie": true
+      },
+      {
+        "index": 1161,
+        "image_id": "6b8b527a9b230af2",
+        "cosinus": 0.998811742928426,
+        "erreur_absolue_max": 0.009418457746505737,
+        "sortie_finie": true
+      },
+      {
+        "index": 1277,
+        "image_id": "72e7c4f384c49ce4",
+        "cosinus": 0.997391756239397,
+        "erreur_absolue_max": 0.010633543133735657,
+        "sortie_finie": true
+      },
+      {
+        "index": 1393,
+        "image_id": "7a749ef786ebf611",
+        "cosinus": 0.9977354006662601,
+        "erreur_absolue_max": 0.009834885597229004,
+        "sortie_finie": true
+      },
+      {
+        "index": 1509,
+        "image_id": "82e6d17112cdeda6",
+        "cosinus": 0.9983317441460506,
+        "erreur_absolue_max": 0.008670076727867126,
+        "sortie_finie": true
+      },
+      {
+        "index": 1625,
+        "image_id": "8b08690c2f1e57ac",
+        "cosinus": 0.9979788326022744,
+        "erreur_absolue_max": 0.013560384511947632,
+        "sortie_finie": true
+      },
+      {
+        "index": 1741,
+        "image_id": "93158bbb5991698c",
+        "cosinus": 0.9977197311713403,
+        "erreur_absolue_max": 0.01343083567917347,
+        "sortie_finie": true
+      },
+      {
+        "index": 1858,
+        "image_id": "995e6a43b6d68ad2",
+        "cosinus": 0.9988970454438447,
+        "erreur_absolue_max": 0.006083071231842041,
+        "sortie_finie": true
+      },
+      {
+        "index": 1974,
+        "image_id": "9fcfd3453c24acee",
+        "cosinus": 0.9985869882564482,
+        "erreur_absolue_max": 0.01143488148227334,
+        "sortie_finie": true
+      },
+      {
+        "index": 2090,
+        "image_id": "a74cb7d793d308b0",
+        "cosinus": 0.996894191727505,
+        "erreur_absolue_max": 0.009317558258771896,
+        "sortie_finie": true
+      },
+      {
+        "index": 2206,
+        "image_id": "aef1a42597adc655",
+        "cosinus": 0.9986435442190396,
+        "erreur_absolue_max": 0.010154813528060913,
+        "sortie_finie": true
+      },
+      {
+        "index": 2322,
+        "image_id": "b5c3d9def77f4f68",
+        "cosinus": 0.9979924805912719,
+        "erreur_absolue_max": 0.010506749153137207,
+        "sortie_finie": true
+      },
+      {
+        "index": 2438,
+        "image_id": "bd7533e807bbdb69",
+        "cosinus": 0.9980052123179679,
+        "erreur_absolue_max": 0.015518050640821457,
+        "sortie_finie": true
+      },
+      {
+        "index": 2554,
+        "image_id": "c3e5581541520d9e",
+        "cosinus": 0.9985569741338075,
+        "erreur_absolue_max": 0.006194218993186951,
+        "sortie_finie": true
+      },
+      {
+        "index": 2670,
+        "image_id": "cb679cc695a7a105",
+        "cosinus": 0.9984984458630658,
+        "erreur_absolue_max": 0.008817356079816818,
+        "sortie_finie": true
+      },
+      {
+        "index": 2786,
+        "image_id": "d1a86bc70daa3d75",
+        "cosinus": 0.9970104387160578,
+        "erreur_absolue_max": 0.013637244701385498,
+        "sortie_finie": true
+      },
+      {
+        "index": 2902,
+        "image_id": "d8936121d7e7fd56",
+        "cosinus": 0.9992585565085572,
+        "erreur_absolue_max": 0.006447404623031616,
+        "sortie_finie": true
+      },
+      {
+        "index": 3019,
+        "image_id": "dfe7b65c3fddcfc7",
+        "cosinus": 0.9983882417599457,
+        "erreur_absolue_max": 0.010829538106918335,
+        "sortie_finie": true
+      },
+      {
+        "index": 3135,
+        "image_id": "e71de60d7025377e",
+        "cosinus": 0.9989878062104453,
+        "erreur_absolue_max": 0.0072495341300964355,
+        "sortie_finie": true
+      },
+      {
+        "index": 3251,
+        "image_id": "edc0e2192e7a943e",
+        "cosinus": 0.9984778905104155,
+        "erreur_absolue_max": 0.009224876761436462,
+        "sortie_finie": true
+      },
+      {
+        "index": 3367,
+        "image_id": "f376d1eb0a1019a1",
+        "cosinus": 0.9980877989242296,
+        "erreur_absolue_max": 0.010213900357484818,
+        "sortie_finie": true
+      },
+      {
+        "index": 3483,
+        "image_id": "fa1d5d16b3c3323e",
+        "cosinus": 0.9990021585233464,
+        "erreur_absolue_max": 0.006047697272151709,
+        "sortie_finie": true
+      },
+      {
+        "index": 3599,
+        "image_id": "fff6a91a4de1c461",
+        "cosinus": 0.9986467197793051,
+        "erreur_absolue_max": 0.008305326104164124,
+        "sortie_finie": true
+      }
+    ]
+  },
+  "fp32": {
+    "paquet": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-image/diagnostic-fp16-fp32/image-fp32-diag.mlpackage",
+    "duree_inference_s": 1.042716166935861,
+    "resume": {
+      "n": 32,
+      "cosinus_moyen": 0.9999999999981157,
+      "cosinus_median": 0.9999999999982115,
+      "cosinus_min": 0.9999999999948408,
+      "cosinus_max": 0.9999999999993596,
+      "erreur_absolue_max_moyenne": 2.7238274924457073e-07,
+      "erreur_absolue_max_mediane": 2.598389983177185e-07,
+      "erreur_absolue_max_pire": 4.6938657760620117e-07,
+      "sorties_non_finies": 0,
+      "sous_seuil_0_99": 0,
+      "seuil": 0.99
+    },
+    "pires": [
+      {
+        "index": 464,
+        "image_id": "3437282ab6fe9012",
+        "cosinus": 0.9999999999948408,
+        "erreur_absolue_max": 4.507601261138916e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3251,
+        "image_id": "edc0e2192e7a943e",
+        "cosinus": 0.9999999999958085,
+        "erreur_absolue_max": 4.6938657760620117e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2090,
+        "image_id": "a74cb7d793d308b0",
+        "cosinus": 0.9999999999967053,
+        "erreur_absolue_max": 3.7159770727157593e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2786,
+        "image_id": "d1a86bc70daa3d75",
+        "cosinus": 0.9999999999973079,
+        "erreur_absolue_max": 2.9709190130233765e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3367,
+        "image_id": "f376d1eb0a1019a1",
+        "cosinus": 0.9999999999974001,
+        "erreur_absolue_max": 2.919696271419525e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 813,
+        "image_id": "50fd5892e0aaf524",
+        "cosinus": 0.9999999999975648,
+        "erreur_absolue_max": 2.905726432800293e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1045,
+        "image_id": "6315939ca241d168",
+        "cosinus": 0.9999999999977152,
+        "erreur_absolue_max": 3.073364496231079e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2670,
+        "image_id": "cb679cc695a7a105",
+        "cosinus": 0.9999999999977682,
+        "erreur_absolue_max": 2.5331974029541016e-07,
+        "sortie_finie": true
+      }
+    ],
+    "detail": [
+      {
+        "index": 0,
+        "image_id": "000411001ff7dd4f",
+        "cosinus": 0.9999999999990186,
+        "erreur_absolue_max": 2.1979212760925293e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 116,
+        "image_id": "0d95de414d78b220",
+        "cosinus": 0.9999999999989306,
+        "erreur_absolue_max": 2.942979335784912e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 232,
+        "image_id": "1c602d3445ab60a7",
+        "cosinus": 0.999999999998598,
+        "erreur_absolue_max": 2.5890767574310303e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 348,
+        "image_id": "2a21ce7b99301cce",
+        "cosinus": 0.9999999999983451,
+        "erreur_absolue_max": 2.2351741790771484e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 464,
+        "image_id": "3437282ab6fe9012",
+        "cosinus": 0.9999999999948408,
+        "erreur_absolue_max": 4.507601261138916e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 580,
+        "image_id": "3e2e0ae41f1cc626",
+        "cosinus": 0.9999999999978287,
+        "erreur_absolue_max": 2.8312206268310547e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 697,
+        "image_id": "47d5268603f008dd",
+        "cosinus": 0.9999999999993596,
+        "erreur_absolue_max": 1.3364478945732117e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 813,
+        "image_id": "50fd5892e0aaf524",
+        "cosinus": 0.9999999999975648,
+        "erreur_absolue_max": 2.905726432800293e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 929,
+        "image_id": "5a4e303895582f91",
+        "cosinus": 0.999999999998542,
+        "erreur_absolue_max": 2.2724270820617676e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1045,
+        "image_id": "6315939ca241d168",
+        "cosinus": 0.9999999999977152,
+        "erreur_absolue_max": 3.073364496231079e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1161,
+        "image_id": "6b8b527a9b230af2",
+        "cosinus": 0.999999999998984,
+        "erreur_absolue_max": 2.3748725652694702e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1277,
+        "image_id": "72e7c4f384c49ce4",
+        "cosinus": 0.9999999999979895,
+        "erreur_absolue_max": 2.682209014892578e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1393,
+        "image_id": "7a749ef786ebf611",
+        "cosinus": 0.9999999999980802,
+        "erreur_absolue_max": 2.477318048477173e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1509,
+        "image_id": "82e6d17112cdeda6",
+        "cosinus": 0.9999999999990361,
+        "erreur_absolue_max": 1.7508864402770996e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1625,
+        "image_id": "8b08690c2f1e57ac",
+        "cosinus": 0.9999999999980408,
+        "erreur_absolue_max": 2.8312206268310547e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1741,
+        "image_id": "93158bbb5991698c",
+        "cosinus": 0.9999999999979425,
+        "erreur_absolue_max": 3.0174851417541504e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1858,
+        "image_id": "995e6a43b6d68ad2",
+        "cosinus": 0.9999999999983429,
+        "erreur_absolue_max": 2.253800630569458e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 1974,
+        "image_id": "9fcfd3453c24acee",
+        "cosinus": 0.9999999999989164,
+        "erreur_absolue_max": 1.9371509552001953e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2090,
+        "image_id": "a74cb7d793d308b0",
+        "cosinus": 0.9999999999967053,
+        "erreur_absolue_max": 3.7159770727157593e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2206,
+        "image_id": "aef1a42597adc655",
+        "cosinus": 0.9999999999979359,
+        "erreur_absolue_max": 3.3527612686157227e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2322,
+        "image_id": "b5c3d9def77f4f68",
+        "cosinus": 0.9999999999983733,
+        "erreur_absolue_max": 2.2165477275848389e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2438,
+        "image_id": "bd7533e807bbdb69",
+        "cosinus": 0.9999999999986712,
+        "erreur_absolue_max": 2.60770320892334e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2554,
+        "image_id": "c3e5581541520d9e",
+        "cosinus": 0.9999999999977713,
+        "erreur_absolue_max": 3.073364496231079e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2670,
+        "image_id": "cb679cc695a7a105",
+        "cosinus": 0.9999999999977682,
+        "erreur_absolue_max": 2.5331974029541016e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2786,
+        "image_id": "d1a86bc70daa3d75",
+        "cosinus": 0.9999999999973079,
+        "erreur_absolue_max": 2.9709190130233765e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 2902,
+        "image_id": "d8936121d7e7fd56",
+        "cosinus": 0.9999999999990633,
+        "erreur_absolue_max": 2.477318048477173e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3019,
+        "image_id": "dfe7b65c3fddcfc7",
+        "cosinus": 0.9999999999978254,
+        "erreur_absolue_max": 3.5762786865234375e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3135,
+        "image_id": "e71de60d7025377e",
+        "cosinus": 0.9999999999988163,
+        "erreur_absolue_max": 2.4866312742233276e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3251,
+        "image_id": "edc0e2192e7a943e",
+        "cosinus": 0.9999999999958085,
+        "erreur_absolue_max": 4.6938657760620117e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3367,
+        "image_id": "f376d1eb0a1019a1",
+        "cosinus": 0.9999999999974001,
+        "erreur_absolue_max": 2.919696271419525e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3483,
+        "image_id": "fa1d5d16b3c3323e",
+        "cosinus": 0.9999999999990924,
+        "erreur_absolue_max": 2.384185791015625e-07,
+        "sortie_finie": true
+      },
+      {
+        "index": 3599,
+        "image_id": "fff6a91a4de1c461",
+        "cosinus": 0.9999999999990877,
+        "erreur_absolue_max": 1.9371509552001953e-07,
+        "sortie_finie": true
+      }
+    ]
+  },
+  "pytorch_reference": {
+    "n": 32,
+    "note": "Référence = sortie PyTorch normalisée sur les tenseurs préparés (mêmes entités pixel_values)."
+  },
+  "recommandation_provisoire": "Provisoire : préférer compute_precision=FLOAT32 pour l'encodeur image sur ce lot (cosinus min 0.999999999995 vs 0.996894, moyenne 0.999999999998 vs 0.998277, sous 0,99 : 0 vs 0 images). FP16 tient le seuil ici mais avec écart vectoriel net (~0,01 en abs max typique). Coût taille/latence non mesuré. Ne valide pas MediaHub ni le corpus complet.",
+  "conversion_validee": false,
+  "note": "Lot de 32 images seulement ; seuil 0,99 non requalifié."
+}

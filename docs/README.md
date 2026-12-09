@@ -47,6 +47,7 @@ Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes,
 | [01-etude-existant.md](01-etude-existant.md) | Ce qui existe réellement dans MediaHub, MediaHub_Timeline et Facet, et ce que digiKam peut écrire dans les fichiers : architecture, données, identifiants, mots-clés, personnes, licences, avec références au code |
 | [02-architecture.md](02-architecture.md) | Architecture recommandée : place dans la suite, lecture de MediaHub sans écriture, barre latérale, catalogue, identité des photos, mots-clés, personnes, collections, moteur Facet, contrats, limites |
 | [03-plan.md](03-plan.md) | Premier parcours utile, étapes, performance, tests temporaires, vérifications à faire plus tard, estimation, licences, décisions, synthèse |
+| [05-recherche-semantique/](05-recherche-semantique/README.md) | Étude 2026-12-08 (étapes 0–1) + **état au 2026-12-09** : étapes 2–3 (conversion Core ML, contrôles Swift natifs) documentées dans le dépôt ; **[slice 041](../../specs/041-indexation-semantique-locale-persistante/spec.md)** = indexation persistante locale (**sans** UI de recherche ni modèle embarqué). Voir [README étude](05-recherche-semantique/README.md#état-actuel-2026-12-09) |
 
 Lecture rapide : la synthèse est à la fin de [03-plan.md](03-plan.md). La référence visuelle validée est `Maquette/maquette2.png` ; les ajustements proposés, établis d'abord d'après `Maquette/maquette1.png`, sont dans [02-architecture.md](02-architecture.md), section 5.
 

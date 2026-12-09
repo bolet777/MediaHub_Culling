@@ -1,0 +1,2949 @@
+{
+  "revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+  "sha256_poids": "00df88d823790b34a4d2d0047803ffabd47497ae724fd6659b1533dd793255be",
+  "seuil": 0.99,
+  "phrase_controle": "Ça, c'est l'été ; non ?",
+  "environnements": {
+    "jetonisation": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-1/venv/bin/python",
+    "conversion_inference": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/venv/bin/python",
+    "protobuf": "AutoProcessor refusé en étape 2 ; jetons préparés en étape 1"
+  },
+  "entree_modele": "input_ids seul (attention_mask enregistré à côté, non transmis — comme étape 1)",
+  "controle_phrase_fp32": {
+    "texte": "Ça, c'est l'été ; non ?",
+    "input_ids_shape": [
+      64
+    ],
+    "attention_mask_shape": [
+      64
+    ],
+    "note": "inférence PyTorch/Core ML : input_ids seul, aligné étape 1",
+    "avant_normalisation": {
+      "dimension_reference": 768,
+      "dimension_coreml": 768,
+      "dimensions_egales": true,
+      "finis_reference": true,
+      "finis_coreml": true,
+      "erreur_absolue_max": 4.76837158203125e-06,
+      "erreur_absolue_moyenne": 6.289143736163775e-07,
+      "cosinus": 0.9999999999994691,
+      "seuil": 0.99,
+      "sous_seuil": false
+    },
+    "apres_normalisation": {
+      "dimension_reference": 768,
+      "dimension_coreml": 768,
+      "dimensions_egales": true,
+      "finis_reference": true,
+      "finis_coreml": true,
+      "erreur_absolue_max": 2.980232238769531e-07,
+      "erreur_absolue_moyenne": 2.8969812622866204e-08,
+      "cosinus": 0.9999999999994591,
+      "seuil": 0.99,
+      "sous_seuil": false
+    }
+  },
+  "phrase_fp32_ok": true,
+  "conversion_fp32": {
+    "paquet": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-texte/texte-fp32.mlpackage",
+    "precision": "fp32",
+    "conversion_s": 6.256241166964173,
+    "avertissements": [
+      "TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!",
+      "ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/Volumes/Photos/_DevTools/_poc-recherche-semantique/tmp/tmp8tk02oau'>"
+    ],
+    "journal_lignes": 709
+  },
+  "lot_32": {
+    "regle": {
+      "phrase_unique": "Ça, c'est l'été ; non ?",
+      "sondes": 12,
+      "corpus_fr": "10 indices uniformes sur 8562 requêtes fr",
+      "corpus_en": "10 indices uniformes sur 7200 requêtes en",
+      "indices_fr": [
+        0,
+        951,
+        1902,
+        2854,
+        3805,
+        4756,
+        5707,
+        6659,
+        7610,
+        8561
+      ],
+      "indices_en": [
+        0,
+        800,
+        1600,
+        2400,
+        3200,
+        3999,
+        4799,
+        5599,
+        6399,
+        7199
+      ]
+    },
+    "empreintes_fichiers": {
+      "input_ids": "4287300d28b6172b7956198c316bce43118c4a2e6386cef99cb765a72b7dabc0"
+    },
+    "fp32": {
+      "resume": {
+        "n": 32,
+        "cosinus_moyen": 0.9999999999993623,
+        "cosinus_median": 0.9999999999993568,
+        "cosinus_min": 0.9999999999988923,
+        "cosinus_max": 0.9999999999997048,
+        "erreur_absolue_max_avant_moyenne": 4.359520971775055e-06,
+        "erreur_absolue_max_avant_mediane": 4.0531158447265625e-06,
+        "erreur_absolue_max_avant_pire": 8.58306884765625e-06,
+        "erreur_absolue_max_apres_moyenne": 2.026790753006935e-07,
+        "erreur_absolue_max_apres_mediane": 1.7881393432617188e-07,
+        "erreur_absolue_max_apres_pire": 4.470348358154297e-07,
+        "sorties_non_finies": 0,
+        "sous_seuil_0_99": 0,
+        "echecs": [],
+        "seuil": 0.99
+      },
+      "conversion": {
+        "paquet": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-texte/texte-fp32.mlpackage",
+        "precision": "fp32",
+        "conversion_s": 6.256241166964173,
+        "avertissements": [
+          "TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!",
+          "ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/Volumes/Photos/_DevTools/_poc-recherche-semantique/tmp/tmp8tk02oau'>"
+        ],
+        "journal_lignes": 709
+      },
+      "detail": [
+        {
+          "cle": "sonde-0",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "Une personne près d'un canoë rouge",
+          "ref_etape1": null,
+          "position": 0,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4287300d28b6172b7956198c316bce43118c4a2e6386cef99cb765a72b7dabc0",
+          "sha256_attention_mask": "06954b88070580740a6d4c8554eecf3075b425a517af5e1b7d1e91b07215acb7",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.291534423828125e-06,
+            "erreur_absolue_moyenne": 6.450572982430458e-07,
+            "cosinus": 0.9999999999991697,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.086162567138672e-07,
+            "erreur_absolue_moyenne": 3.617057823627571e-08,
+            "cosinus": 0.9999999999991687,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-1",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "un vélo",
+          "ref_etape1": null,
+          "position": 1,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eed327aabdf7b8d205dc3df5e3968f16191f5357ca0d42c7ee5932a890c68a9",
+          "sha256_attention_mask": "e707c093f98a0cc3f663aea0e4e8a064bb17834b38c20f04e0f6fc2a671e61ff",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.86102294921875e-06,
+            "erreur_absolue_moyenne": 5.397644902889928e-07,
+            "cosinus": 0.9999999999997069,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.1920928955078125e-07,
+            "erreur_absolue_moyenne": 2.182219797456734e-08,
+            "cosinus": 0.9999999999997048,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-2",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "un vélo.",
+          "ref_etape1": null,
+          "position": 2,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eed327aabdf7b8d205dc3df5e3968f16191f5357ca0d42c7ee5932a890c68a9",
+          "sha256_attention_mask": "e707c093f98a0cc3f663aea0e4e8a064bb17834b38c20f04e0f6fc2a671e61ff",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.86102294921875e-06,
+            "erreur_absolue_moyenne": 5.397644902889928e-07,
+            "cosinus": 0.9999999999997069,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.1920928955078125e-07,
+            "erreur_absolue_moyenne": 2.182219797456734e-08,
+            "cosinus": 0.9999999999997048,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-3",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "BONJOUR",
+          "ref_etape1": null,
+          "position": 3,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "888521b9f495c49c800a81b0d46e80974083354c4c54e9eb7d47266db5a2e71e",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.7220458984375e-06,
+            "erreur_absolue_moyenne": 6.131219076147924e-07,
+            "cosinus": 0.9999999999996445,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.980232238769531e-07,
+            "erreur_absolue_moyenne": 2.2718291840343834e-08,
+            "cosinus": 0.9999999999996514,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-4",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "bonjour",
+          "ref_etape1": null,
+          "position": 4,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "888521b9f495c49c800a81b0d46e80974083354c4c54e9eb7d47266db5a2e71e",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.7220458984375e-06,
+            "erreur_absolue_moyenne": 6.131219076147924e-07,
+            "cosinus": 0.9999999999996445,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.980232238769531e-07,
+            "erreur_absolue_moyenne": 2.2718291840343834e-08,
+            "cosinus": 0.9999999999996514,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-5",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "d'un",
+          "ref_etape1": null,
+          "position": 5,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "54989b6cfd6aa31bab267f1e62e86211b21a907f0807a2c1d612c7541e0d028b",
+          "sha256_attention_mask": "3fc4a77487f8e29121e5964feccda845b2471db1ee756e2ba2b9070031670ad9",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 7.62939453125e-06,
+            "erreur_absolue_moyenne": 9.406588408940783e-07,
+            "cosinus": 0.9999999999989689,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.384185791015625e-07,
+            "erreur_absolue_moyenne": 4.113303949300947e-08,
+            "cosinus": 0.9999999999989655,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-6",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "L'été, à Paris.",
+          "ref_etape1": null,
+          "position": 6,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ab45cfc148f0fcc826fc121dbeb675be062d4b763267845c774230597a25c386",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.86102294921875e-06,
+            "erreur_absolue_moyenne": 5.887874673741559e-07,
+            "cosinus": 0.9999999999995288,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.1920928955078125e-07,
+            "erreur_absolue_moyenne": 2.761217861764938e-08,
+            "cosinus": 0.999999999999531,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-7",
+          "categorie": "sonde",
+          "langue": "en",
+          "texte": "Hello, world!",
+          "ref_etape1": null,
+          "position": 7,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d4d4d1ff53d17ec927c02a41568fc6ca438ac7afcc3616de44d57ebdd9ec1696",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 8.58306884765625e-06,
+            "erreur_absolue_moyenne": 5.455021891975775e-07,
+            "cosinus": 0.9999999999996119,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.5762786865234375e-07,
+            "erreur_absolue_moyenne": 2.368129337071423e-08,
+            "cosinus": 0.9999999999996054,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-8",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "!!!",
+          "ref_etape1": null,
+          "position": 8,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "08f4ad0becbfb03678a5490aa1184de746485136619fdc83e208096666bd8a35",
+          "sha256_attention_mask": "d577b6dfa736657f93c3223b466c256c988d5eb5f02cc27ad47f92c1406f7dd2",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.814697265625e-06,
+            "erreur_absolue_moyenne": 8.860855208088955e-07,
+            "cosinus": 0.999999999999367,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7881393432617188e-07,
+            "erreur_absolue_moyenne": 3.21981161732765e-08,
+            "cosinus": 0.9999999999993665,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-9",
+          "categorie": "sonde",
+          "langue": "en",
+          "texte": "a",
+          "ref_etape1": null,
+          "position": 9,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d1f73ef81ed0b3d1bb064d2ee0ee9f334874d8f0a042ce93553c10a18366b09c",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.7220458984375e-06,
+            "erreur_absolue_moyenne": 7.387704196541259e-07,
+            "cosinus": 0.9999999999995484,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.2665987014770508e-07,
+            "erreur_absolue_moyenne": 2.7259465203618067e-08,
+            "cosinus": 0.9999999999995501,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-10",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot ",
+          "ref_etape1": null,
+          "position": 10,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "1cc0580fdb9e518be6b729fd3d961e7bd7f8c2e5b09eac68c749e2f2dcecc96a",
+          "sha256_attention_mask": "08f4ad0becbfb03678a5490aa1184de746485136619fdc83e208096666bd8a35",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.3974647521972656e-06,
+            "erreur_absolue_moyenne": 7.84413714427501e-07,
+            "cosinus": 0.999999999999317,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.4528632164001465e-07,
+            "erreur_absolue_moyenne": 3.354375148016212e-08,
+            "cosinus": 0.9999999999993163,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-11",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "Ça, c'est l'été ; non ?",
+          "ref_etape1": null,
+          "position": 11,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "7113d9f08b3e0f07e466391da9fb71818e991a869f1028db1e71c56f8d6f49df",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.76837158203125e-06,
+            "erreur_absolue_moyenne": 6.289143736163775e-07,
+            "cosinus": 0.9999999999994691,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.980232238769531e-07,
+            "erreur_absolue_moyenne": 2.8969812622866204e-08,
+            "cosinus": 0.9999999999994591,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "corpus-fr-0",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une poule et un coq dans les bois",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 0
+          },
+          "position": 12,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "16189d05f186ed47311ec2aaa845b428589392853abe199e43de66142a8c9343",
+          "sha256_attention_mask": "52d661891a1d795f4b66da12e9be6d963cf585de8bb1bcbc8675984bd442ac17",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.7220458984375e-06,
+            "erreur_absolue_moyenne": 6.219812955047624e-07,
+            "cosinus": 0.9999999999992945,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.086162567138672e-07,
+            "erreur_absolue_moyenne": 3.358835935311314e-08,
+            "cosinus": 0.9999999999992972,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.999999971690403
+        },
+        {
+          "cle": "corpus-fr-1",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Gros plan d'une fleur de cosmos orange sur fond de verdure",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 951
+          },
+          "position": 13,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "99f216ead5f56df9937cc6718338471fc6e295727bd90c35c131db1d89aefc13",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.291534423828125e-06,
+            "erreur_absolue_moyenne": 7.53379329883804e-07,
+            "cosinus": 0.9999999999990274,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7881393432617188e-07,
+            "erreur_absolue_moyenne": 4.071462929762978e-08,
+            "cosinus": 0.9999999999990223,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999150491692
+        },
+        {
+          "cle": "corpus-fr-2",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Un grand bâtiment de type architectural avec des formes ondulées et une statue composé de billes de métal",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 1902
+          },
+          "position": 14,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "2604982cfb5b98fbe0a14f0ff8efb537cc222b5458369de45af755c4e010256e",
+          "sha256_attention_mask": "bd76a4a9673cde0a5fe60659c77296fa2fe8260c7bdc8d0e80e21a212d6f66d4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.245208740234375e-06,
+            "erreur_absolue_moyenne": 5.891245867436131e-07,
+            "cosinus": 0.9999999999993147,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.086162567138672e-07,
+            "erreur_absolue_moyenne": 3.327275758617058e-08,
+            "cosinus": 0.9999999999993203,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999553864971
+        },
+        {
+          "cle": "corpus-fr-3",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Fond en gros plan de macarons français de multi couleurs",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 2854
+          },
+          "position": 15,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eca6a4e5b28b80a35dbb46a753dd4f93d433930515b09894773319f692c8d3b",
+          "sha256_attention_mask": "24fc748add6b1f4b4a93f5dfe8e7e4e9e87235afc653292a36b0cec98cc40ae0",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.4437904357910156e-06,
+            "erreur_absolue_moyenne": 5.926255350156376e-07,
+            "cosinus": 0.9999999999995335,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7881393432617188e-07,
+            "erreur_absolue_moyenne": 2.7531986764491496e-08,
+            "cosinus": 0.9999999999995328,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999998917054038
+        },
+        {
+          "cle": "corpus-fr-4",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une plage tropicale avec des récifs couvert de verdure",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 3805
+          },
+          "position": 16,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d29e80c26eb729b4b269d044aa7243b3e8b413e9e883471114e3143341274246",
+          "sha256_attention_mask": "b0afe01f80a1042c142dc53b94b3a0dfd942b19677633baf2a90061bb7c38043",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.291534423828125e-06,
+            "erreur_absolue_moyenne": 6.097761797718704e-07,
+            "cosinus": 0.9999999999993253,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.4901161193847656e-07,
+            "erreur_absolue_moyenne": 3.300301424739397e-08,
+            "cosinus": 0.9999999999993241,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000101011466
+        },
+        {
+          "cle": "corpus-fr-5",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Ruines et vestiges de temples d'Asie du sud est.",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 4756
+          },
+          "position": 17,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "00626134a2a7cbcb34eb36cf64f5424ed9b72343862002a64318b9ef18b8cc2f",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 5.7220458984375e-06,
+            "erreur_absolue_moyenne": 5.911642801947892e-07,
+            "cosinus": 0.9999999999994206,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.4528632164001465e-07,
+            "erreur_absolue_moyenne": 3.0029885541201416e-08,
+            "cosinus": 0.9999999999994267,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000001210087768
+        },
+        {
+          "cle": "corpus-fr-6",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une peinture ancienne d'un homme d'église sur son cheval tiré par un paysan dans les bois",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 5707
+          },
+          "position": 18,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "9c57d809e5765eed2c2d137d1a618554cfcb14e13d6e47167a0f57b25e04d46a",
+          "sha256_attention_mask": "020f8cfb483ca52e739f513b35f93f1353a4ce327b6e46c4e76dbc9929e0dc9b",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.9206275939941406e-06,
+            "erreur_absolue_moyenne": 6.987283995840698e-07,
+            "cosinus": 0.9999999999988923,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7881393432617188e-07,
+            "erreur_absolue_moyenne": 4.2978986887950064e-08,
+            "cosinus": 0.9999999999988923,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000729972118
+        },
+        {
+          "cle": "corpus-fr-7",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Jeune femme assise souriante à côté d'un homme debout tenant un cable de plusieurs couleurs",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 6659
+          },
+          "position": 19,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ef4cb3dd58c442e36139d2936f28e772c0e071f44701fac7d24de1bff4481e69",
+          "sha256_attention_mask": "feca2f24f7e6b0643ff4c0eb9359253e68b38af5bc9585a82ace5591283c81cc",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.2186508178710938e-06,
+            "erreur_absolue_moyenne": 6.365935405483469e-07,
+            "cosinus": 0.9999999999990664,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.9371509552001953e-07,
+            "erreur_absolue_moyenne": 3.916869673048495e-08,
+            "cosinus": 0.9999999999990632,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999869251865
+        },
+        {
+          "cle": "corpus-fr-8",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Groupe de personne au loin sur le sommet d'une montagne sous un ciel bleu nuageux donnant sur d'autres sommets",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 7610
+          },
+          "position": 20,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "c6471ceb6ee381468e76754316db10052f96ec0c99c17d4a64ec8d5f633223bb",
+          "sha256_attention_mask": "2c876252a4104b23750af8997e167e9240dae19c56f9583bc4676d97589b4638",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.7418136596679688e-06,
+            "erreur_absolue_moyenne": 6.399034949329992e-07,
+            "cosinus": 0.9999999999990294,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7136335372924805e-07,
+            "erreur_absolue_moyenne": 3.9744103711806624e-08,
+            "cosinus": 0.999999999999028,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999679189304
+        },
+        {
+          "cle": "corpus-fr-9",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Un homme est assis a un étallage de fruits colorés",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 8561
+          },
+          "position": 21,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "3fbfa767d9063ae9459f210298fab143dc46eab68281c9f954745008815770fc",
+          "sha256_attention_mask": "b0afe01f80a1042c142dc53b94b3a0dfd942b19677633baf2a90061bb7c38043",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.3245811462402344e-06,
+            "erreur_absolue_moyenne": 5.780869590428969e-07,
+            "cosinus": 0.999999999999349,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.30385160446167e-07,
+            "erreur_absolue_moyenne": 3.291617171422937e-08,
+            "cosinus": 0.9999999999993472,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999412556407
+        },
+        {
+          "cle": "corpus-en-0",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A rooster and hens surrounded by green leaves.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 0
+          },
+          "position": 22,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ed4009352fb1866e3e8556d3686fe6691348a8dab08b0b7935f43f973c75a216",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.76837158203125e-06,
+            "erreur_absolue_moyenne": 5.570861200491587e-07,
+            "cosinus": 0.9999999999993078,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.682209014892578e-07,
+            "erreur_absolue_moyenne": 3.3086555125313076e-08,
+            "cosinus": 0.9999999999992983,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999060439705
+        },
+        {
+          "cle": "corpus-en-1",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A closeup of view of a small boy playing piano in a room.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 800
+          },
+          "position": 23,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "cdf2266909dd02897754893c140072c88afaeba49c9a23faea31f41698e5ca8b",
+          "sha256_attention_mask": "bfd801fb6ec451a0f8704cc40043cfac267340b7ffaaf4bc5470c3cb24738dd9",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.9206275939941406e-06,
+            "erreur_absolue_moyenne": 6.076224963180721e-07,
+            "cosinus": 0.9999999999993129,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.6391277313232422e-07,
+            "erreur_absolue_moyenne": 3.375811511811359e-08,
+            "cosinus": 0.9999999999993123,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999945136531
+        },
+        {
+          "cle": "corpus-en-2",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A beautiful view of the cathedral surrounded by trees and buildings under the sky.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 1600
+          },
+          "position": 24,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d189d631367ce70e1cf6c38435a6d255a98d533e9d8297fc4b19653c9786e96b",
+          "sha256_attention_mask": "4685e1f82e9400df3ec58fef42faaf1b4710e1610e2096fb72c72fc0e96d0a2a",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.115964889526367e-06,
+            "erreur_absolue_moyenne": 5.275420941567669e-07,
+            "cosinus": 0.9999999999994811,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.1920928955078125e-07,
+            "erreur_absolue_moyenne": 2.9447609980100726e-08,
+            "cosinus": 0.9999999999994789,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.000000005111422
+        },
+        {
+          "cle": "corpus-en-3",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "The h symbol on the red wooden in the dark background.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 2400
+          },
+          "position": 25,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "5c234bca3478d9c9a1365a5572122b83e2cfc74ad5d506860475c8074f9559e4",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.337860107421875e-06,
+            "erreur_absolue_moyenne": 6.679850533449402e-07,
+            "cosinus": 0.9999999999992206,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.4901161193847656e-07,
+            "erreur_absolue_moyenne": 3.6055837426829385e-08,
+            "cosinus": 0.9999999999992222,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000655670793
+        },
+        {
+          "cle": "corpus-en-4",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "The written information in a white plate.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 3200
+          },
+          "position": 26,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ffb77877fdb0429516f124604a4b0ef5271e0b3d9adf24991303cdf23c64d81f",
+          "sha256_attention_mask": "06954b88070580740a6d4c8554eecf3075b425a517af5e1b7d1e91b07215acb7",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.9802322387695312e-06,
+            "erreur_absolue_moyenne": 6.540794856846333e-07,
+            "cosinus": 0.9999999999992863,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.6391277313232422e-07,
+            "erreur_absolue_moyenne": 3.4623610645212466e-08,
+            "cosinus": 0.9999999999992862,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999433251976
+        },
+        {
+          "cle": "corpus-en-5",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "Office area with the sofa and plants in it.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 3999
+          },
+          "position": 27,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "565b472157ababf749495559872e30eb607684ba28502cd74c2e662eb13abefe",
+          "sha256_attention_mask": "52d661891a1d795f4b66da12e9be6d963cf585de8bb1bcbc8675984bd442ac17",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 6.67572021484375e-06,
+            "erreur_absolue_moyenne": 5.505692873460551e-07,
+            "cosinus": 0.9999999999994493,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.682209014892578e-07,
+            "erreur_absolue_moyenne": 2.924240701437005e-08,
+            "cosinus": 0.9999999999994491,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000718182387
+        },
+        {
+          "cle": "corpus-en-6",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A macro shot of sorted meat in a shop.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 4799
+          },
+          "position": 28,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "f4df2ecea808ee65fe3687920a303583a974e0ec789862d21e667f205bf0a45d",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.814697265625e-06,
+            "erreur_absolue_moyenne": 5.711481207981706e-07,
+            "cosinus": 0.999999999999468,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.682209014892578e-07,
+            "erreur_absolue_moyenne": 2.792848678249508e-08,
+            "cosinus": 0.9999999999994711,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999037913707
+        },
+        {
+          "cle": "corpus-en-7",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A man giving a certificate to a woman.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 5599
+          },
+          "position": 29,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "e99a5b0936523dd2fbd08a9f2d42d6d581561266440817b7ac3deb9270e6e9a2",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 3.814697265625e-06,
+            "erreur_absolue_moyenne": 5.635411071125418e-07,
+            "cosinus": 0.9999999999994923,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 2.086162567138672e-07,
+            "erreur_absolue_moyenne": 2.841989044100046e-08,
+            "cosinus": 0.9999999999994891,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.000000036433469
+        },
+        {
+          "cle": "corpus-en-8",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "Young women using hair spray.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 6399
+          },
+          "position": 30,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ddf5c4b2ebd898012e9aac6211be9d7ac012204b609b5fc1ada7603ba2b76a6f",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.76837158203125e-06,
+            "erreur_absolue_moyenne": 4.854185438792532e-07,
+            "cosinus": 0.9999999999996227,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 1.7881393432617188e-07,
+            "erreur_absolue_moyenne": 2.4266379720453795e-08,
+            "cosinus": 0.9999999999996225,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999026261741
+        },
+        {
+          "cle": "corpus-en-9",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A shopkeeper standing in a fruit stall with piles of fruit in rows.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 7199
+          },
+          "position": 31,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "b4dc6f86745de9a779fc283fde404c39a809280876263b2317f31c23e469924d",
+          "sha256_attention_mask": "f26976a0da3703134475e610c4cd15fe9bf5e55f080bad336ba3d5933f25962c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 7.152557373046875e-06,
+            "erreur_absolue_moyenne": 6.005211616866291e-07,
+            "cosinus": 0.9999999999990349,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 4.470348358154297e-07,
+            "erreur_absolue_moyenne": 3.701555802611741e-08,
+            "cosinus": 0.9999999999990314,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999699770131
+        }
+      ]
+    },
+    "fp16": {
+      "resume": {
+        "n": 32,
+        "cosinus_moyen": 0.9999702341189359,
+        "cosinus_median": 0.9999712079176556,
+        "cosinus_min": 0.9999462175011707,
+        "cosinus_max": 0.9999872677689512,
+        "erreur_absolue_max_avant_moyenne": 0.04594255774281919,
+        "erreur_absolue_max_avant_mediane": 0.03204941749572754,
+        "erreur_absolue_max_avant_pire": 0.1365528106689453,
+        "erreur_absolue_max_apres_moyenne": 0.0018157531367251067,
+        "erreur_absolue_max_apres_mediane": 0.0014094673097133636,
+        "erreur_absolue_max_apres_pire": 0.004567921161651611,
+        "sorties_non_finies": 0,
+        "sous_seuil_0_99": 0,
+        "echecs": [],
+        "seuil": 0.99
+      },
+      "conversion": {
+        "paquet": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-texte/texte-fp16.mlpackage",
+        "precision": "fp16",
+        "conversion_s": 6.121423167060129,
+        "avertissements": [
+          "TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!",
+          "ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/Volumes/Photos/_DevTools/_poc-recherche-semantique/tmp/tmpp_pb75g7'>"
+        ],
+        "journal_lignes": 1964
+      },
+      "detail": [
+        {
+          "cle": "sonde-0",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "Une personne près d'un canoë rouge",
+          "ref_etape1": null,
+          "position": 0,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4287300d28b6172b7956198c316bce43118c4a2e6386cef99cb765a72b7dabc0",
+          "sha256_attention_mask": "06954b88070580740a6d4c8554eecf3075b425a517af5e1b7d1e91b07215acb7",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.021450236439704895,
+            "erreur_absolue_moyenne": 0.0043886098768174025,
+            "cosinus": 0.9999645993438449,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0011883911211043596,
+            "erreur_absolue_moyenne": 0.00024268376148010398,
+            "cosinus": 0.9999646793784905,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-1",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "un vélo",
+          "ref_etape1": null,
+          "position": 1,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eed327aabdf7b8d205dc3df5e3968f16191f5357ca0d42c7ee5932a890c68a9",
+          "sha256_attention_mask": "e707c093f98a0cc3f663aea0e4e8a064bb17834b38c20f04e0f6fc2a671e61ff",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.035750389099121094,
+            "erreur_absolue_moyenne": 0.0033877728565130383,
+            "cosinus": 0.9999869499151453,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0011982321739196777,
+            "erreur_absolue_moyenne": 0.0001377623182274116,
+            "cosinus": 0.9999872677689512,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-2",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "un vélo.",
+          "ref_etape1": null,
+          "position": 2,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eed327aabdf7b8d205dc3df5e3968f16191f5357ca0d42c7ee5932a890c68a9",
+          "sha256_attention_mask": "e707c093f98a0cc3f663aea0e4e8a064bb17834b38c20f04e0f6fc2a671e61ff",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.035750389099121094,
+            "erreur_absolue_moyenne": 0.0033877728565130383,
+            "cosinus": 0.9999869499151453,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0011982321739196777,
+            "erreur_absolue_moyenne": 0.0001377623182274116,
+            "cosinus": 0.9999872677689512,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-3",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "BONJOUR",
+          "ref_etape1": null,
+          "position": 3,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "888521b9f495c49c800a81b0d46e80974083354c4c54e9eb7d47266db5a2e71e",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.13004684448242188,
+            "erreur_absolue_moyenne": 0.004340727641344226,
+            "cosinus": 0.9999673769744626,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.004567921161651611,
+            "erreur_absolue_moyenne": 0.0001636706754008325,
+            "cosinus": 0.999967462018034,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-4",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "bonjour",
+          "ref_etape1": null,
+          "position": 4,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "888521b9f495c49c800a81b0d46e80974083354c4c54e9eb7d47266db5a2e71e",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.13004684448242188,
+            "erreur_absolue_moyenne": 0.004340727641344226,
+            "cosinus": 0.9999673769744626,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.004567921161651611,
+            "erreur_absolue_moyenne": 0.0001636706754008325,
+            "cosinus": 0.999967462018034,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-5",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "d'un",
+          "ref_etape1": null,
+          "position": 5,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "54989b6cfd6aa31bab267f1e62e86211b21a907f0807a2c1d612c7541e0d028b",
+          "sha256_attention_mask": "3fc4a77487f8e29121e5964feccda845b2471db1ee756e2ba2b9070031670ad9",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0888051986694336,
+            "erreur_absolue_moyenne": 0.0059677429077661754,
+            "cosinus": 0.9999549854492383,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0031946897506713867,
+            "erreur_absolue_moyenne": 0.00026286523177058524,
+            "cosinus": 0.9999546824433437,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-6",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "L'été, à Paris.",
+          "ref_etape1": null,
+          "position": 6,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ab45cfc148f0fcc826fc121dbeb675be062d4b763267845c774230597a25c386",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.018884994089603424,
+            "erreur_absolue_moyenne": 0.004049162797552223,
+            "cosinus": 0.9999783937059746,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0008867767464835197,
+            "erreur_absolue_moyenne": 0.0001898939417005844,
+            "cosinus": 0.9999784578738508,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-7",
+          "categorie": "sonde",
+          "langue": "en",
+          "texte": "Hello, world!",
+          "ref_etape1": null,
+          "position": 7,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d4d4d1ff53d17ec927c02a41568fc6ca438ac7afcc3616de44d57ebdd9ec1696",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.06321334838867188,
+            "erreur_absolue_moyenne": 0.003978862628476539,
+            "cosinus": 0.9999799294540191,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0018471479415893555,
+            "erreur_absolue_moyenne": 0.00017869386999613823,
+            "cosinus": 0.9999799057820129,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-8",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "!!!",
+          "ref_etape1": null,
+          "position": 8,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "08f4ad0becbfb03678a5490aa1184de746485136619fdc83e208096666bd8a35",
+          "sha256_attention_mask": "d577b6dfa736657f93c3223b466c256c988d5eb5f02cc27ad47f92c1406f7dd2",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.1365528106689453,
+            "erreur_absolue_moyenne": 0.004512192890009222,
+            "cosinus": 0.9999742403788052,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0038369297981262207,
+            "erreur_absolue_moyenne": 0.0001715533838340851,
+            "cosinus": 0.99997289515656,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-9",
+          "categorie": "sonde",
+          "langue": "en",
+          "texte": "a",
+          "ref_etape1": null,
+          "position": 9,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d1f73ef81ed0b3d1bb064d2ee0ee9f334874d8f0a042ce93553c10a18366b09c",
+          "sha256_attention_mask": "6a1a716bc6fbe563ec57c5eb673c55d69ddae800f242fc81e4d5699d68b4d146",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.08111381530761719,
+            "erreur_absolue_moyenne": 0.00427214441151591,
+            "cosinus": 0.9999816429342202,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.002147853374481201,
+            "erreur_absolue_moyenne": 0.0001599518725707109,
+            "cosinus": 0.9999820185380023,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-10",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot ",
+          "ref_etape1": null,
+          "position": 10,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "1cc0580fdb9e518be6b729fd3d961e7bd7f8c2e5b09eac68c749e2f2dcecc96a",
+          "sha256_attention_mask": "08f4ad0becbfb03678a5490aa1184de746485136619fdc83e208096666bd8a35",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.05381965637207031,
+            "erreur_absolue_moyenne": 0.0062108828557635816,
+            "cosinus": 0.9999560051847732,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0018215775489807129,
+            "erreur_absolue_moyenne": 0.0002670724604172392,
+            "cosinus": 0.9999561392062267,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "sonde-11",
+          "categorie": "sonde",
+          "langue": "fr",
+          "texte": "Ça, c'est l'été ; non ?",
+          "ref_etape1": null,
+          "position": 11,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "7113d9f08b3e0f07e466391da9fb71818e991a869f1028db1e71c56f8d6f49df",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.07015514373779297,
+            "erreur_absolue_moyenne": 0.004323716086219065,
+            "cosinus": 0.9999746193045536,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0022052526473999023,
+            "erreur_absolue_moyenne": 0.00020125141319127238,
+            "cosinus": 0.9999744439091155,
+            "seuil": 0.99,
+            "sous_seuil": false
+          }
+        },
+        {
+          "cle": "corpus-fr-0",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une poule et un coq dans les bois",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 0
+          },
+          "position": 12,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "16189d05f186ed47311ec2aaa845b428589392853abe199e43de66142a8c9343",
+          "sha256_attention_mask": "52d661891a1d795f4b66da12e9be6d963cf585de8bb1bcbc8675984bd442ac17",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.06554126739501953,
+            "erreur_absolue_moyenne": 0.0038465018960778252,
+            "cosinus": 0.9999692863128332,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0029030144214630127,
+            "erreur_absolue_moyenne": 0.00020883589598952312,
+            "cosinus": 0.9999694041127536,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.999999971690403
+        },
+        {
+          "cle": "corpus-fr-1",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Gros plan d'une fleur de cosmos orange sur fond de verdure",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 951
+          },
+          "position": 13,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "99f216ead5f56df9937cc6718338471fc6e295727bd90c35c131db1d89aefc13",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.029571533203125,
+            "erreur_absolue_moyenne": 0.004954187347417853,
+            "cosinus": 0.9999562338046509,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0014447569847106934,
+            "erreur_absolue_moyenne": 0.0002632167569534734,
+            "cosinus": 0.9999561074535702,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999150491692
+        },
+        {
+          "cle": "corpus-fr-2",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Un grand bâtiment de type architectural avec des formes ondulées et une statue composé de billes de métal",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 1902
+          },
+          "position": 14,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "2604982cfb5b98fbe0a14f0ff8efb537cc222b5458369de45af755c4e010256e",
+          "sha256_attention_mask": "bd76a4a9673cde0a5fe60659c77296fa2fe8260c7bdc8d0e80e21a212d6f66d4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.029979705810546875,
+            "erreur_absolue_moyenne": 0.004242792550940067,
+            "cosinus": 0.9999646919834022,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0013652145862579346,
+            "erreur_absolue_moyenne": 0.00023945695170131862,
+            "cosinus": 0.9999649634027116,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999553864971
+        },
+        {
+          "cle": "corpus-fr-3",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Fond en gros plan de macarons français de multi couleurs",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 2854
+          },
+          "position": 15,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "4eca6a4e5b28b80a35dbb46a753dd4f93d433930515b09894773319f692c8d3b",
+          "sha256_attention_mask": "24fc748add6b1f4b4a93f5dfe8e7e4e9e87235afc653292a36b0cec98cc40ae0",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.018174946308135986,
+            "erreur_absolue_moyenne": 0.003921877791678223,
+            "cosinus": 0.9999785592460074,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0009064674377441406,
+            "erreur_absolue_moyenne": 0.00018627200200664143,
+            "cosinus": 0.9999785292306193,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999998917054038
+        },
+        {
+          "cle": "corpus-fr-4",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une plage tropicale avec des récifs couvert de verdure",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 3805
+          },
+          "position": 16,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d29e80c26eb729b4b269d044aa7243b3e8b413e9e883471114e3143341274246",
+          "sha256_attention_mask": "b0afe01f80a1042c142dc53b94b3a0dfd942b19677633baf2a90061bb7c38043",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.022718071937561035,
+            "erreur_absolue_moyenne": 0.004121897868268813,
+            "cosinus": 0.9999687828918606,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0012372732162475586,
+            "erreur_absolue_moyenne": 0.00022297789627145903,
+            "cosinus": 0.9999687872579902,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000101011466
+        },
+        {
+          "cle": "corpus-fr-5",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Ruines et vestiges de temples d'Asie du sud est.",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 4756
+          },
+          "position": 17,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "00626134a2a7cbcb34eb36cf64f5424ed9b72343862002a64318b9ef18b8cc2f",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.055884361267089844,
+            "erreur_absolue_moyenne": 0.003725972967610384,
+            "cosinus": 0.9999764734859439,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0021702051162719727,
+            "erreur_absolue_moyenne": 0.00019023695454241837,
+            "cosinus": 0.9999757970862724,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000001210087768
+        },
+        {
+          "cle": "corpus-fr-6",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Une peinture ancienne d'un homme d'église sur son cheval tiré par un paysan dans les bois",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 5707
+          },
+          "position": 18,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "9c57d809e5765eed2c2d137d1a618554cfcb14e13d6e47167a0f57b25e04d46a",
+          "sha256_attention_mask": "020f8cfb483ca52e739f513b35f93f1353a4ce327b6e46c4e76dbc9929e0dc9b",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.040818214416503906,
+            "erreur_absolue_moyenne": 0.004840181147301337,
+            "cosinus": 0.9999462081753736,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0020546317100524902,
+            "erreur_absolue_moyenne": 0.0002968769208753959,
+            "cosinus": 0.9999462175011707,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000729972118
+        },
+        {
+          "cle": "corpus-fr-7",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Jeune femme assise souriante à côté d'un homme debout tenant un cable de plusieurs couleurs",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 6659
+          },
+          "position": 19,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ef4cb3dd58c442e36139d2936f28e772c0e071f44701fac7d24de1bff4481e69",
+          "sha256_attention_mask": "feca2f24f7e6b0643ff4c0eb9359253e68b38af5bc9585a82ace5591283c81cc",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.01754295825958252,
+            "erreur_absolue_moyenne": 0.00405545159628673,
+            "cosinus": 0.999962182578687,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0010872911661863327,
+            "erreur_absolue_moyenne": 0.00024845102783880674,
+            "cosinus": 0.9999620753966937,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999869251865
+        },
+        {
+          "cle": "corpus-fr-8",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Groupe de personne au loin sur le sommet d'une montagne sous un ciel bleu nuageux donnant sur d'autres sommets",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 7610
+          },
+          "position": 20,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "c6471ceb6ee381468e76754316db10052f96ec0c99c17d4a64ec8d5f633223bb",
+          "sha256_attention_mask": "2c876252a4104b23750af8997e167e9240dae19c56f9583bc4676d97589b4638",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.022221684455871582,
+            "erreur_absolue_moyenne": 0.004200655306703993,
+            "cosinus": 0.9999579109687771,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.001374177634716034,
+            "erreur_absolue_moyenne": 0.0002608029319238388,
+            "cosinus": 0.9999577321212496,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999679189304
+        },
+        {
+          "cle": "corpus-fr-9",
+          "categorie": "corpus",
+          "langue": "fr",
+          "texte": "Un homme est assis a un étallage de fruits colorés",
+          "ref_etape1": {
+            "langue": "fr",
+            "index": 8561
+          },
+          "position": 21,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "3fbfa767d9063ae9459f210298fab143dc46eab68281c9f954745008815770fc",
+          "sha256_attention_mask": "b0afe01f80a1042c142dc53b94b3a0dfd942b19677633baf2a90061bb7c38043",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.01561802625656128,
+            "erreur_absolue_moyenne": 0.003806405067734886,
+            "cosinus": 0.9999716671462515,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0008896999061107635,
+            "erreur_absolue_moyenne": 0.0002162703098539017,
+            "cosinus": 0.9999716688916181,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999412556407
+        },
+        {
+          "cle": "corpus-en-0",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A rooster and hens surrounded by green leaves.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 0
+          },
+          "position": 22,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ed4009352fb1866e3e8556d3686fe6691348a8dab08b0b7935f43f973c75a216",
+          "sha256_attention_mask": "91374f04da440b26005c5868daba303ee97b3804e98957a0d005f146516e3341",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.017552852630615234,
+            "erreur_absolue_moyenne": 0.0034830103589532277,
+            "cosinus": 0.9999740720665657,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.001228034496307373,
+            "erreur_absolue_moyenne": 0.00020624982419311286,
+            "cosinus": 0.9999739686704726,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999060439705
+        },
+        {
+          "cle": "corpus-en-1",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A closeup of view of a small boy playing piano in a room.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 800
+          },
+          "position": 23,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "cdf2266909dd02897754893c140072c88afaeba49c9a23faea31f41698e5ca8b",
+          "sha256_attention_mask": "bfd801fb6ec451a0f8704cc40043cfac267340b7ffaaf4bc5470c3cb24738dd9",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.01918172836303711,
+            "erreur_absolue_moyenne": 0.004154568108788226,
+            "cosinus": 0.9999682992071248,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0009567869710735977,
+            "erreur_absolue_moyenne": 0.0002312115531329558,
+            "cosinus": 0.9999682846448013,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999945136531
+        },
+        {
+          "cle": "corpus-en-2",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A beautiful view of the cathedral surrounded by trees and buildings under the sky.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 1600
+          },
+          "position": 24,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "d189d631367ce70e1cf6c38435a6d255a98d533e9d8297fc4b19653c9786e96b",
+          "sha256_attention_mask": "4685e1f82e9400df3ec58fef42faaf1b4710e1610e2096fb72c72fc0e96d0a2a",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.025993824005126953,
+            "erreur_absolue_moyenne": 0.0036197705436885976,
+            "cosinus": 0.9999743639548772,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0010779500007629395,
+            "erreur_absolue_moyenne": 0.00020087304367658967,
+            "cosinus": 0.9999743226291772,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.000000005111422
+        },
+        {
+          "cle": "corpus-en-3",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "The h symbol on the red wooden in the dark background.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 2400
+          },
+          "position": 25,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "5c234bca3478d9c9a1365a5572122b83e2cfc74ad5d506860475c8074f9559e4",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.025379657745361328,
+            "erreur_absolue_moyenne": 0.0041330007794992225,
+            "cosinus": 0.9999689334205608,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0012097656726837158,
+            "erreur_absolue_moyenne": 0.00022286997572488568,
+            "cosinus": 0.9999690335702085,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000655670793
+        },
+        {
+          "cle": "corpus-en-4",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "The written information in a white plate.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 3200
+          },
+          "position": 26,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ffb77877fdb0429516f124604a4b0ef5271e0b3d9adf24991303cdf23c64d81f",
+          "sha256_attention_mask": "06954b88070580740a6d4c8554eecf3075b425a517af5e1b7d1e91b07215acb7",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.03343534469604492,
+            "erreur_absolue_moyenne": 0.005036848594803208,
+            "cosinus": 0.9999550747825287,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0014453530311584473,
+            "erreur_absolue_moyenne": 0.0002678336363620322,
+            "cosinus": 0.9999551477095219,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999433251976
+        },
+        {
+          "cle": "corpus-en-5",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "Office area with the sofa and plants in it.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 3999
+          },
+          "position": 27,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "565b472157ababf749495559872e30eb607684ba28502cd74c2e662eb13abefe",
+          "sha256_attention_mask": "52d661891a1d795f4b66da12e9be6d963cf585de8bb1bcbc8675984bd442ac17",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.02979564666748047,
+            "erreur_absolue_moyenne": 0.0034598089502348253,
+            "cosinus": 0.9999793533385734,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0010555386543273926,
+            "erreur_absolue_moyenne": 0.00018063027198067516,
+            "cosinus": 0.9999792681140114,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.0000000718182387
+        },
+        {
+          "cle": "corpus-en-6",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A macro shot of sorted meat in a shop.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 4799
+          },
+          "position": 28,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "f4df2ecea808ee65fe3687920a303583a974e0ec789862d21e667f205bf0a45d",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.04836463928222656,
+            "erreur_absolue_moyenne": 0.0035358522145543247,
+            "cosinus": 0.9999785286737304,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.002439558506011963,
+            "erreur_absolue_moyenne": 0.0001798792608571631,
+            "cosinus": 0.999978356395931,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999037913707
+        },
+        {
+          "cle": "corpus-en-7",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A man giving a certificate to a woman.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 5599
+          },
+          "position": 29,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "e99a5b0936523dd2fbd08a9f2d42d6d581561266440817b7ac3deb9270e6e9a2",
+          "sha256_attention_mask": "06657735ca6f0bfad8b995a51bd8b0e49f9e0300e3fa0687a15c507658516d7c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.040116310119628906,
+            "erreur_absolue_moyenne": 0.00380163097603751,
+            "cosinus": 0.9999746064591596,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.002070784568786621,
+            "erreur_absolue_moyenne": 0.00019214951139664058,
+            "cosinus": 0.9999744667981586,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 1.000000036433469
+        },
+        {
+          "cle": "corpus-en-8",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "Young women using hair spray.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 6399
+          },
+          "position": 30,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "ddf5c4b2ebd898012e9aac6211be9d7ac012204b609b5fc1ada7603ba2b76a6f",
+          "sha256_attention_mask": "8ff880bbba82b62b37e0e2650a58115188619d72d18dc03887ae13e3b77f97f4",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.030663490295410156,
+            "erreur_absolue_moyenne": 0.003468735152030907,
+            "cosinus": 0.9999799240296323,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.001593947410583496,
+            "erreur_absolue_moyenne": 0.00017217218198576725,
+            "cosinus": 0.9999799320137518,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999026261741
+        },
+        {
+          "cle": "corpus-en-9",
+          "categorie": "corpus",
+          "langue": "en",
+          "texte": "A shopkeeper standing in a fruit stall with piles of fruit in rows.",
+          "ref_etape1": {
+            "langue": "en",
+            "index": 7199
+          },
+          "position": 31,
+          "shape_ids": [
+            64
+          ],
+          "shape_masque": [
+            64
+          ],
+          "sha256_input_ids": "b4dc6f86745de9a779fc283fde404c39a809280876263b2317f31c23e469924d",
+          "sha256_attention_mask": "f26976a0da3703134475e610c4cd15fe9bf5e55f080bad336ba3d5933f25962c",
+          "masque_transmis_au_modele_etape1": false,
+          "avant_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.016017913818359375,
+            "erreur_absolue_moyenne": 0.00349921801534947,
+            "cosinus": 0.9999708086205836,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "apres_normalisation": {
+            "dimension_reference": 768,
+            "dimension_coreml": 768,
+            "dimensions_egales": true,
+            "finis_reference": true,
+            "finis_coreml": true,
+            "erreur_absolue_max": 0.0009327232837677002,
+            "erreur_absolue_moyenne": 0.0002156453982316009,
+            "cosinus": 0.999970746943693,
+            "seuil": 0.99,
+            "sous_seuil": false
+          },
+          "cosinus_torch_avec_vecteur_etape1": 0.9999999699770131
+        }
+      ]
+    },
+    "recommandation_provisoire": "Provisoire : FP16 acceptable sur ce lot (tous ≥ 0,99), FP32 reste la référence numérique."
+  },
+  "conversion_validee": false,
+  "limites": [
+    "Une phrase + 32 textes seulement",
+    "Pas d'intégration Swift ni corpus complet",
+    "Masque HF stocké mais non consommé par le graphe (fidélité vecteurs étape 1)"
+  ],
+  "paquets": {
+    "fp32": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-texte/texte-fp32.mlpackage",
+    "fp16": "/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/controle-texte/texte-fp16.mlpackage"
+  }
+}

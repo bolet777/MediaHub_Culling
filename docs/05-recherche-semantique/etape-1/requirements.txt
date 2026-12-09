@@ -1,0 +1,13 @@
+# Environnement de l'étape 1, hors de l'application.
+# Transformers 4.56.2 : processeur d'image PIL qui lit `resample` dans la
+# configuration du modèle. Les versions plus récentes basculent vers
+# Torchvision. Torch est celui résolu par pip sur cette machine ; les
+# versions réellement installées sont dans environnement.txt.
+transformers==4.56.2
+torch
+pillow
+numpy
+huggingface_hub>=0.34,<1
+sentencepiece
+protobuf
+safetensors

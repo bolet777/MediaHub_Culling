@@ -1,0 +1,13 @@
+# Environnement isolé de l'étape 2. Ne pas l'installer dans le venv de l'étape 1.
+# Torch 2.7.0 : dernière version essayée par coremltools 9.0.
+# Transformers 4.56.2 et tokenizers 0.22.2 : mêmes versions que l'étape 1.
+torch==2.7.0
+transformers==4.56.2
+tokenizers==0.22.2
+coremltools==9.0
+numpy==2.2.6
+pillow==13.0.0
+safetensors==0.8.0
+sentencepiece==0.2.3
+protobuf==5.29.6
+huggingface_hub==0.36.2
