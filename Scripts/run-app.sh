@@ -165,6 +165,12 @@ install_bundle() {
     parent=$(dirname "$dest")
     backup="$parent/$(basename "$dest").previous"
     assert_under_build "$root" "$backup"
+    if [ ! -d "$parent" ]; then
+        mkdir -p "$parent" || {
+            echo "run-app.sh : le dossier de destination n'a pas pu être créé." >&2
+            return 1
+        }
+    fi
     rm -rf "$backup"
     if [ -d "$dest" ]; then
         mv "$dest" "$backup"

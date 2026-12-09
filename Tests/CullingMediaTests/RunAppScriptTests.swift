@@ -66,6 +66,13 @@ final class RunAppScriptTests: XCTestCase {
             exit 1
         fi
         kill -0 "$stub"
+        stage="$root/.build/stage.probe/MediaHubCulling.app"
+        dest="$root/.build/app/MediaHubCulling.app"
+        mkdir -p "$stage"
+        printf 'probe\n' > "$stage/marker"
+        install_bundle "$root" "$stage" "$dest"
+        [ -f "$dest/marker" ]
+        [ ! -e "$stage" ]
         """
         let checked = try runBash(probe, arguments: [script.path], limit: 20)
         XCTAssertEqual(checked.status, 0, checked.output)
