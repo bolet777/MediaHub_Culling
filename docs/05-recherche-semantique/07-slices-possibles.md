@@ -1,8 +1,8 @@
 # Découpage possible en futures slices
 
-Découpage rédigé le 2026-12-08. **Mise à jour : 2026-12-09.**
+Découpage rédigé le 2026-12-08. **Mise à jour : 2026-12-10.**
 
-## État au 2026-12-09
+## État au 2026-12-10
 
 La [slice 041](../../specs/041-indexation-semantique-locale-persistante/spec.md) (indexation sémantique locale persistante) est **close avec réserves** le 2026-12-09. Détail : [verification.md](../../specs/041-indexation-semantique-locale-persistante/verification.md). Passe de clôture : **2009** tests exécutés, **62** ignorés, **0** échec.
 
@@ -12,7 +12,9 @@ Les étapes 0 à 3 de la [preuve de concept](06-preuve-de-concept.md) sont docum
 
 **Slice 042 — close avec réserves (2026-12-09).** Recherche par contenu dans l’interface (mode « Contenu », import local, analyse explicite, HEIC). [verification.md](../../specs/042-recherche-par-contenu/verification.md). Le modèle n’est pas embarqué ; l’essai manuel checklist n’a pas été fait.
 
-**Plan de match proposé** (non acquis) : **043** recette d’image v2 — **faite avec réserves (2026-12-09)** ([verification](../../specs/043-recette-image-v2/verification.md)) : espace v2, `thumb512-transform`, parallélisme ×4, réimport paquet ; essai manuel et Mac 8 Gio non clos ; **044** pause/reprise, chaleur, batterie, débit ; **045** modèle embarqué dans le `.app` ; **046** « rien ne ressort » et plancher de score ; **047** qualité de requête.
+**Slice 045 — faite avec réserves (2026-12-10).** Le modèle v2 est copié dans le `.app` au build, vérifié par empreintes (cache au lancement suivant) et résolu sans import : embarqué, ou remplacement explicite. [verification.md](../../specs/045-modele-embarque/verification.md). **Réserve de licence** : BLOQUANT-L1 et BLOQUANT-L2 ne sont pas clos (redistribution non validée juridiquement ; pas de diffusion publique). **044**, **046** et **047** restent inchangées, non ouvertes.
+
+**Plan de match proposé** (non acquis) : **043** recette d’image v2 — **faite avec réserves (2026-12-09)** ([verification](../../specs/043-recette-image-v2/verification.md)) : espace v2, `thumb512-transform`, parallélisme ×4, réimport paquet ; essai manuel et Mac 8 Gio non clos ; **044** pause/reprise, chaleur, batterie, débit (inchangée) ; **045** modèle embarqué dans le `.app` — **faite avec réserves (2026-12-10)**, licences L1/L2 non closes ; **046** « rien ne ressort » et plancher de score (inchangée) ; **047** qualité de requête (inchangée).
 
 ## 1. Slices
 
@@ -40,7 +42,7 @@ La 041 a déjà fixé le stockage, la portée, les essais et la reprise. Le tabl
 | Question | Proposition de l'étude | État au 2026-12-09 |
 |---|---|---|
 | Où ranger les vecteurs | Fichier SQLite séparé du catalogue, sans migration de `catalog.sqlite`. | **Tranché pour les vecteurs** : fichier `ai_`. L’identité d’instance est, elle, dans `cull_catalog_meta` du catalogue (041, T003). |
-| Comment fournir le modèle | Import explicite d'un paquet, empreinte vérifiée. | Contrat écrit. Le paquet n’est pas dans l’application : opt-in de test (`MEDIAHUB_SEMANTIC_MODEL_COMPILE`). L’import visible reste à livrer avec la recherche, ou juste avant. |
+| Comment fournir le modèle | Import explicite d'un paquet, empreinte vérifiée. | **Tranché pour l’usage local par la 045** : le modèle v2 est embarqué au build. « Remplacer le modèle… » garde l’import 042. **Réserve de licence** : L1/L2 non clos, pas de diffusion publique. |
 | Portée de l'analyse | La bibliothèque affichée. | **Tranché par la 041.** |
 | Coupe | Les 200 plus proches. | À trancher dans la spec de la recherche UI. |
 | Score affiché | Aucun sur la grille. | À trancher dans la spec de la recherche UI. |

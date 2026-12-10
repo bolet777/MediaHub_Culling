@@ -7,17 +7,34 @@ Pillow (MIT-CMU / HPND)
 - Port: Sources/CullingMedia/PillowBicubicResize.swift (see Resources/PILLOW-BICUBIC-EMPRUNT.md).
 - Full license text: Resources/Pillow-LICENSE.txt (upstream python-pillow/Pillow; POC used Pillow 13.0.0).
 
-mSigLIP / SigLIP 2 — model weights and license terms per the Hugging Face model card
-for revision 8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6. Weights are NOT vendored in this repository.
+mSigLIP — model weights (slice 045 embeds them in the built application)
+- Source checkpoint: google/siglip-base-patch16-256-multilingual,
+  revision 8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6.
+- A release or run-app build copies the image encoder, the text encoder and the
+  tokenizer into the application at Contents/Resources/SemanticModelBundle/.
+  Those weights are redistributed inside the built .app.
+- They are still NOT committed to this Git repository. The build reads a local
+  source directory (see specs/045-modele-embarque/quickstart.md).
+- Image recipe shipped with that package: exif-thumb512-bicubic-v2.
+  Vector space id: msiglip-8952a4e-exif-thumb-bicubic-v2-fp16-768.
+- Conversion to Core ML FP16 is a modification of the original checkpoint.
+  Tokenizer artefacts travel inside the embedded package, not in Git.
 
-Text tower (slice 042) — same mSigLIP revision as the image encoder above. The
-application expects a user-imported model package that includes a text Core ML
-encoder and a Hugging Face–format tokenizer (`tokenizer.json`). Tokenizer
-artefacts travel with that import; they are not committed to this repository.
+Licence — BLOQUANT-L1 / BLOQUANT-L2 (not legally cleared)
+- The Hugging Face model card for this revision is labeled Apache-2.0.
+  This repository does not contain a copy of that license text: the study
+  records the label, and notes that the card does not ship a LICENSE file
+  whose wording was reviewed here.
+- No legal review has validated redistribution of these weights in a
+  distributable product. Do not describe a build that embeds the model as
+  cleared for public or commercial distribution.
+- Slice 042 expected a user-imported package and did not itself redistribute
+  weights. That statement no longer applies to a build that embeds the package.
 
 If the slice falls back to Hugging Face swift-transformers (Tokenizers product,
 Apache-2.0, pinned release), its transitive packages are used only to decode
-`tokenizer.json` offline; no Hub download runs in the app.
+tokenizer.json offline; no Hub download runs in the app. The current tokenizer
+path is the in-repo Swift decoder; swift-transformers is not the embedded model.
 
 Core ML encoders — Apple SDK, subject to Apple platform license.
 

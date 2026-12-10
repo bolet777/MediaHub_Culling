@@ -453,6 +453,11 @@ PLIST
         exit 1
     fi
 
+    if ! "$root/Scripts/embed-semantic-model.sh" "$stage_app" "$reference" "$dest_app"; then
+        echo "install-app.sh : l'embarquement du modèle sémantique a échoué. Rien n'a été quitté ni remplacé." >&2
+        exit 1
+    fi
+
     dev_app="$root/.build/app/$APP_NAME.app"
     if [ -d "$dest_app" ]; then
         reference_app="$dest_app"

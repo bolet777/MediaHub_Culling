@@ -18,6 +18,10 @@ struct ContentSearchStatePanel: View {
             Text(bodyText)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
+            if case .verifying = presentation {
+                ProgressView()
+                    .accessibilityLabel(ContentSearchText.Panel.verifyingAccessibility)
+            }
             if case let .importing(step, progress) = presentation {
                 if let progress {
                     ProgressView(value: progress)
@@ -41,6 +45,15 @@ struct ContentSearchStatePanel: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
         .background(LayoutMarker(name: "content-search-state-panel", label: title))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(panelAccessibilityLabel)
+    }
+
+    private var panelAccessibilityLabel: String {
+        if case .verifying = presentation {
+            return ContentSearchText.Panel.verifyingAccessibility
+        }
+        if bodyText.isEmpty { return title }
+        return "\(title). \(bodyText)"
     }
 
     @ViewBuilder
@@ -48,6 +61,7 @@ struct ContentSearchStatePanel: View {
         let label = Button(spec.title, action: spec.action)
             .disabled(spec.disabled)
             .frame(minHeight: 28)
+            .accessibilityLabel(spec.accessibilityLabel)
         if spec.primary {
             label.buttonStyle(PeachButtonStyle())
         } else {
@@ -60,14 +74,22 @@ struct ContentSearchStatePanel: View {
         var action: () -> Void
         var primary: Bool
         var disabled: Bool
+        var accessibilityLabel: String
     }
 
     private var title: String {
         switch presentation {
         case .noModel: return ContentSearchText.Panel.noModelTitle
+        case .verifying: return ContentSearchText.Panel.verifyingTitle
         case .importing: return ContentSearchText.Panel.importingTitle
         case .importFailed: return ContentSearchText.Panel.importFailedTitle
-        case .damaged: return ContentSearchText.Panel.damagedTitle
+        case .damaged:
+            if case let .invalid(message) = model.contentSearchModelAvailability,
+               message.contains("Réinstallez")
+            {
+                return ContentSearchText.Panel.embeddedDamagedTitle
+            }
+            return ContentSearchText.Panel.damagedTitle
         case .analyzePlaceholder: return ContentSearchText.Panel.analyzeTitle
         case let .analysisRunning(done, total):
             return ContentSearchText.Panel.analysisRunningTitle(done: done, total: total)
@@ -80,9 +102,14 @@ struct ContentSearchStatePanel: View {
     private var bodyText: String {
         switch presentation {
         case .noModel: return ContentSearchText.Panel.noModelBody
+        case .verifying: return ContentSearchText.Panel.verifyingBody
         case .importing: return ""
         case let .importFailed(message): return message
-        case .damaged: return ContentSearchText.Panel.damagedBody
+        case .damaged:
+            if case let .invalid(message) = model.contentSearchModelAvailability, !message.isEmpty {
+                return message
+            }
+            return ContentSearchText.Panel.damagedBody
         case .analyzePlaceholder:
             if let notice = model.contentSearchLegacyRecipeNotice {
                 return notice + " " + ContentSearchText.Panel.analyzeBody
@@ -97,24 +124,23 @@ struct ContentSearchStatePanel: View {
 
     private var buttons: [ButtonSpec] {
         switch presentation {
-        case .noModel:
-            return [ButtonSpec(title: ContentSearchText.Panel.importButton, action: { model.beginSemanticModelImport() }, primary: true, disabled: false)]
+        case .noModel, .verifying, .damaged:
+            return []
         case .importing:
-            return [ButtonSpec(title: ContentSearchText.Panel.cancelImport, action: { model.cancelSemanticModelImport() }, primary: false, disabled: false)]
+            return [ButtonSpec(title: ContentSearchText.Panel.cancelImport, action: { model.cancelSemanticModelImport() }, primary: false, disabled: false, accessibilityLabel: ContentSearchText.Panel.cancelImport)]
         case .importFailed:
             return [
-                ButtonSpec(title: ContentSearchText.Panel.retry, action: { model.dismissContentSearchImportFailure(); model.beginSemanticModelImport() }, primary: true, disabled: false),
-                ButtonSpec(title: ContentSearchText.Panel.close, action: { model.dismissContentSearchImportFailure() }, primary: false, disabled: false),
+                ButtonSpec(title: ContentSearchText.Panel.retry, action: { model.dismissContentSearchImportFailure(); model.beginSemanticModelImport() }, primary: true, disabled: false, accessibilityLabel: ContentSearchText.Panel.retry),
+                ButtonSpec(title: ContentSearchText.Panel.close, action: { model.dismissContentSearchImportFailure() }, primary: false, disabled: false, accessibilityLabel: ContentSearchText.Panel.close),
             ]
-        case .damaged:
-            return [ButtonSpec(title: ContentSearchText.Panel.importButton, action: { model.beginSemanticModelImport() }, primary: true, disabled: false)]
         case .analyzePlaceholder:
             return [
                 ButtonSpec(
                     title: ContentSearchText.Panel.analyzeLibraryButton,
                     action: { model.beginContentSearchLibraryAnalysis() },
                     primary: true,
-                    disabled: false
+                    disabled: false,
+                    accessibilityLabel: ContentSearchText.Panel.analyzeLibraryButton
                 ),
             ]
         case .analysisRunning:
@@ -123,7 +149,8 @@ struct ContentSearchStatePanel: View {
                     title: ContentSearchText.Panel.cancelAnalysis,
                     action: { model.cancelContentSearchLibraryAnalysis() },
                     primary: false,
-                    disabled: false
+                    disabled: false,
+                    accessibilityLabel: ContentSearchText.Panel.cancelAnalysis
                 ),
             ]
         case .nothingInView:
@@ -136,11 +163,12 @@ struct ContentSearchStatePanel: View {
                     title: ContentSearchText.Panel.analyzeShort,
                     action: { model.beginContentSearchLibraryAnalysis() },
                     primary: true,
-                    disabled: running
+                    disabled: running,
+                    accessibilityLabel: ContentSearchText.Panel.analyzeShort
                 ),
             ]
         case .tooLarge, .offline:
-            return [ButtonSpec(title: ContentSearchText.Panel.close, action: { model.dismissContentSearchBlockingPanel() }, primary: false, disabled: false)]
+            return [ButtonSpec(title: ContentSearchText.Panel.close, action: { model.dismissContentSearchBlockingPanel() }, primary: false, disabled: false, accessibilityLabel: ContentSearchText.Panel.close)]
         }
     }
 }

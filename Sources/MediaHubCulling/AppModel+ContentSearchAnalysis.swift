@@ -21,7 +21,7 @@ extension AppModel {
             if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
             switch contentSearchModelAvailability {
             case .ready: return .ready
-            case .absent: return .unconfigured
+            case .absent, .verifying: return .unconfigured
             case let .invalid(message): return .unavailable(message: message)
             case .importing: return semanticModelReadiness
             }

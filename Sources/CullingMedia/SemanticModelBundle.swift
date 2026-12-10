@@ -248,8 +248,10 @@ public struct SemanticModelBundle: Sendable {
     }
 }
 
-/// Racine du bundle injectée par configuration / tests (aucun chemin dev codé en production).
+/// Racine du paquet : override dev, import explicite ou ressources du `.app`.
 public enum SemanticModelBundleLocator {
+    public static let embeddedResourceName = "SemanticModelBundle"
+
     public static func bundleRootFromEnvironment() -> URL? {
         guard let path = ProcessInfo.processInfo.environment["MEDIAHUB_SEMANTIC_MODEL_ROOT"],
               !path.isEmpty
@@ -262,5 +264,14 @@ public enum SemanticModelBundleLocator {
               !path.isEmpty
         else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// `Contents/Resources/SemanticModelBundle/` du bundle principal, si présent.
+    public static func embeddedBundleRootURL(bundle: Bundle = .main) -> URL? {
+        guard let resources = bundle.resourceURL else { return nil }
+        let root = resources.appendingPathComponent(embeddedResourceName, isDirectory: true)
+        let textManifest = root.appendingPathComponent(SemanticTextBundle.manifestFileName)
+        guard FileManager.default.fileExists(atPath: textManifest.path) else { return nil }
+        return root
     }
 }

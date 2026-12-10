@@ -1,3 +1,4 @@
+import CullingCore
 import CullingMedia
 import Foundation
 
@@ -18,7 +19,7 @@ enum ContentSearchText {
     static let smartCollectionBlocked = "La recherche par contenu ne s'enregistre pas comme collection intelligente."
     static let inspectorJPEGProvenance = "Proximité calculée sur le JPEG"
     static let modelRemoveConfirmation =
-        "Les photos analysées sont conservées. La recherche cessera de fonctionner jusqu'à un nouvel import."
+        "La copie importée sera retirée de cet ordinateur. Le modèle fourni avec l'application sera utilisé. Les photos déjà analysées sont conservées : elles ne sont pas effacées."
 
     enum Mode {
         static let namePlaceholder = "Rechercher un fichier…"
@@ -43,17 +44,22 @@ enum ContentSearchText {
     }
 
     enum Panel {
-        static let noModelTitle = "Chercher par ce que montre la photo"
+        static let noModelTitle = "Le modèle n'est pas disponible"
         static let noModelBody =
-            "Décrivez une photo avec des mots, en français ou en anglais. La recherche se fait entièrement sur cet ordinateur : rien n'est envoyé. Il faut d'abord importer un modèle (environ 750 Mo)."
-        static let importButton = "Importer un modèle…"
+            "Cette installation ne contient pas le modèle de recherche par contenu. Réinstallez l'application."
+        static let verifyingTitle = "Vérification du modèle"
+        static let verifyingBody =
+            "L'application vérifie le modèle fourni. Au premier lancement, cela prend moins d'une seconde."
+        static let verifyingAccessibility = "Vérification du modèle en cours"
+        static let embeddedDamagedTitle = "Le modèle fourni avec l'application est inutilisable"
         static let importingTitle = "Import du modèle"
         static let cancelImport = "Annuler"
         static let importFailedTitle = "Le modèle n'a pas été importé"
         static let retry = "Réessayer"
         static let close = "Fermer"
-        static let damagedTitle = "Le modèle importé est endommagé"
-        static let damagedBody = "Importez-le de nouveau. Vos photos analysées sont conservées."
+        static let damagedTitle = "Le modèle remplaçant est inutilisable"
+        static let damagedBody =
+            "Ouvrez Réglages pour le remplacer. Vos photos déjà analysées sont conservées."
         static let analyzeTitle = "Analyser vos photos"
         static let analyzeBody =
             "Pour chercher, l'application doit d'abord regarder vos photos. Cela peut durer longtemps sur une grande bibliothèque et se fait sur cet ordinateur. Vous pouvez chercher dès les premières photos analysées."
@@ -128,8 +134,40 @@ enum ContentSearchText {
     }
 
     enum Settings {
-        static let lineImported = "Recherche par contenu : modèle importé"
-        static let removeModel = "retirer"
+        static let advancedTitle = "Avancé"
+        static let embedded = "Modèle fourni avec l'application"
+        static let replacement = "Modèle remplaçant (importé)"
+        static let replaceButton = "Remplacer le modèle…"
+        static let replaceAccessibility = "Remplacer le modèle"
+        static let restoreButton = "Rétablir le modèle fourni avec l'application"
+        static let restoreAccessibility = "Rétablir le modèle fourni avec l'application"
+        static let removeDuplicate = "Retirer la copie en double"
+        static let removeDuplicateAccessibility = "Retirer la copie en double du modèle"
+        static let removePrevious = "Retirer l'ancien modèle importé"
+        static let removePreviousAccessibility = "Retirer l'ancien modèle importé"
+        static let replaceConfirmationTitle = "Remplacer le modèle ?"
+        static let replaceConfirmation =
+            "Le modèle choisi sera utilisé à la place de celui fourni avec l'application. Les photos déjà analysées sont conservées : elles ne sont pas effacées. Une nouvelle analyse peut être nécessaire si le modèle n'est pas le même."
+        static let restoreConfirmationTitle = "Rétablir le modèle fourni avec l'application ?"
+        static let restoreConfirmation =
+            "La copie importée sera retirée de cet ordinateur. Le modèle fourni avec l'application sera utilisé. Les photos déjà analysées sont conservées : elles ne sont pas effacées."
+        static let redundantNotice =
+            "Une copie du même modèle est encore sur cet ordinateur. Vous pouvez la retirer. Les photos déjà analysées sont conservées."
+        static let differentPackageNotice =
+            "Un ancien modèle importé est encore sur cet ordinateur. La recherche utilise le modèle fourni avec l'application. Les photos déjà analysées sont conservées."
+        static let removeCopyConfirmation =
+            "Retirer cette copie de cet ordinateur ? Les photos déjà analysées sont conservées : elles ne sont pas effacées."
+    }
+
+    static func migrationNotice(_ notice: EmbeddedSemanticMigration.Notice) -> String {
+        switch notice {
+        case .redundantImport:
+            return Settings.redundantNotice
+        case .importedPackageLeftInPlace:
+            return Settings.differentPackageNotice
+        case .reimportRequired:
+            return SemanticModelLaunch.reimportUserMessage
+        }
     }
 
     enum Import {
@@ -142,15 +180,15 @@ enum ContentSearchText {
     static func importRefusalMessage(_ refusal: SemanticModelImportRefusal) -> String {
         switch refusal {
         case .manifestMissing:
-            return "Ce dossier ne contient pas un paquet de modèle complet."
+            return "Ce dossier ne contient pas un modèle complet."
         case .manifestInvalid:
-            return "Ce dossier ne contient pas un paquet de modèle complet."
+            return "Ce dossier ne contient pas un modèle complet."
         case .artifactMissing, .compiledModelTreeIncomplete:
             return "Il manque un fichier du modèle."
         case .artifactHashMismatch:
             return "Un fichier du modèle ne correspond pas à son empreinte. Il est peut-être endommagé."
         case .artifactPathNotConfined, .compiledModelSymlinkEscape:
-            return "Le paquet contient un chemin qui sort du dossier. Il n'est pas importé."
+            return "Le dossier du modèle contient un chemin qui sort du dossier. Il n'est pas importé."
         case .vectorSpaceMismatch, .pairingMismatch:
             return "Ce modèle ne correspond pas à l'analyse déjà faite sur vos photos."
         case .legacyImageRecipe:
@@ -179,7 +217,8 @@ enum ContentSearchText {
             inspectorJPEGProvenance, modelRemoveConfirmation,
             Mode.namePlaceholder, Mode.contentPlaceholder, Mode.name, Mode.content,
             Mode.accessibilityLabel(mode: Mode.name), Mode.accessibilityLabel(mode: Mode.content),
-            Panel.noModelTitle, Panel.noModelBody, Panel.importButton, Panel.importingTitle,
+            Panel.noModelTitle, Panel.noModelBody, Panel.verifyingTitle, Panel.verifyingBody,
+            Panel.verifyingAccessibility, Panel.embeddedDamagedTitle, Panel.importingTitle,
             Panel.cancelImport, Panel.importFailedTitle, Panel.retry, Panel.close,
             Panel.damagedTitle, Panel.damagedBody, Panel.analyzeTitle, Panel.analyzeBody,
             Panel.analyzeLibraryButton, Panel.analysisRunningBody, Panel.cancelAnalysis,
@@ -193,7 +232,16 @@ enum ContentSearchText {
             Legacy.stillOnPreviousRecipe(2),
             Limits.approximate, Limits.noCounting, Limits.negation, Limits.names,
             Limits.textInImage, Limits.metadata,
-            Sort.proximity,             Settings.lineImported, Settings.removeModel,
+            Sort.proximity,
+            Settings.advancedTitle, Settings.embedded, Settings.replacement,
+            Settings.replaceButton, Settings.replaceAccessibility,
+            Settings.restoreButton, Settings.restoreAccessibility,
+            Settings.removeDuplicate, Settings.removeDuplicateAccessibility,
+            Settings.removePrevious, Settings.removePreviousAccessibility,
+            Settings.replaceConfirmationTitle, Settings.replaceConfirmation,
+            Settings.restoreConfirmationTitle, Settings.restoreConfirmation,
+            Settings.redundantNotice, Settings.differentPackageNotice, Settings.removeCopyConfirmation,
+            migrationNotice(.redundantImport), migrationNotice(.reimportRequired),
             Import.verify, Import.copy, Import.textCheck,
             importRefusalMessage(.manifestMissing),
             importRefusalMessage(.legacyImageRecipe),

@@ -401,6 +401,18 @@ private struct LibraryContent: View {
             if let panel = model.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
+            if model.filterSearchMode == .content, let notice = model.contentSearchMigrationNotice {
+                Text(ContentSearchText.migrationNotice(notice))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel(ContentSearchText.migrationNotice(notice))
+                    .background(
+                        LayoutMarker(
+                            name: "content-search-migration-banner",
+                            label: ContentSearchText.migrationNotice(notice)
+                        )
+                    )
+            }
             if !model.filters.isEmpty || model.isContentSearchActive {
                 FilterChips(model: model)
             }

@@ -4,39 +4,204 @@ struct ContentSearchSettingsRow: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if model.contentSearchModelAvailability == .ready {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(ContentSearchText.Settings.lineImported)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Theme.textPrimary)
-                    Button(ContentSearchText.Settings.removeModel) {
-                        model.requestSemanticModelRemoval()
-                    }
-                    .buttonStyle(QuietButtonStyle())
+        VStack(alignment: .leading, spacing: 8) {
+            Text(ContentSearchText.Settings.advancedTitle)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            if !sourceLine.isEmpty {
+                Text(sourceLine)
                     .font(.system(size: 12.5))
-                }
-            } else {
-                Button(ContentSearchText.Panel.importButton) {
-                    model.beginSemanticModelImport()
-                }
-                .buttonStyle(QuietButtonStyle())
-                .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityLabel(sourceLine)
+                    .background(LayoutMarker(name: "content-search-model-source", label: sourceLine))
+            }
+            if let notice = model.contentSearchMigrationNotice {
+                Text(ContentSearchText.migrationNotice(notice))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel(ContentSearchText.migrationNotice(notice))
+                    .background(
+                        LayoutMarker(
+                            name: "content-search-migration-notice",
+                            label: ContentSearchText.migrationNotice(notice)
+                        )
+                    )
+            }
+            replaceButton
+            if model.contentSearchModelSource == .userReplacement {
+                restoreButton
+            }
+            if showsDuplicateRemoval {
+                removeDuplicateButton
+            } else if showsPreviousRemoval {
+                removePreviousButton
             }
         }
         .background(LayoutMarker(name: "content-search-settings"))
+        .accessibilityElement(children: .contain)
         .confirmationDialog(
-            "Retirer le modèle ?",
+            ContentSearchText.Settings.replaceConfirmationTitle,
             isPresented: Binding(
-                get: { model.pendingSemanticModelRemoval },
-                set: { if !$0 { model.cancelSemanticModelRemoval() } }
+                get: { model.pendingSemanticModelReplacement },
+                set: { if !$0 { model.cancelSemanticModelReplacement() } }
             ),
             titleVisibility: .visible
         ) {
-            Button("Retirer", role: .destructive) { model.confirmSemanticModelRemoval() }
-            Button("Annuler", role: .cancel) { model.cancelSemanticModelRemoval() }
+            Button(ContentSearchText.Settings.replaceButton) { model.confirmSemanticModelReplacement() }
+                .accessibilityLabel(ContentSearchText.Settings.replaceAccessibility)
+            Button("Annuler", role: .cancel) { model.cancelSemanticModelReplacement() }
         } message: {
-            Text(ContentSearchText.modelRemoveConfirmation)
+            Text(ContentSearchText.Settings.replaceConfirmation)
+        }
+        .confirmationDialog(
+            ContentSearchText.Settings.restoreConfirmationTitle,
+            isPresented: Binding(
+                get: { model.pendingSemanticModelRestore },
+                set: { if !$0 { model.cancelSemanticModelRestore() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(ContentSearchText.Settings.restoreButton, role: .destructive) {
+                model.confirmSemanticModelRestore()
+            }
+            .accessibilityLabel(ContentSearchText.Settings.restoreAccessibility)
+            Button("Annuler", role: .cancel) { model.cancelSemanticModelRestore() }
+        } message: {
+            Text(ContentSearchText.Settings.restoreConfirmation)
+        }
+        .confirmationDialog(
+            showsDuplicateRemoval
+                ? ContentSearchText.Settings.removeDuplicate
+                : ContentSearchText.Settings.removePrevious,
+            isPresented: Binding(
+                get: { model.pendingRedundantImportRemoval },
+                set: { if !$0 { model.cancelRedundantImportRemoval() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(
+                showsDuplicateRemoval
+                    ? ContentSearchText.Settings.removeDuplicate
+                    : ContentSearchText.Settings.removePrevious,
+                role: .destructive
+            ) {
+                model.confirmRedundantImportRemoval()
+            }
+            .accessibilityLabel(
+                showsDuplicateRemoval
+                    ? ContentSearchText.Settings.removeDuplicateAccessibility
+                    : ContentSearchText.Settings.removePreviousAccessibility
+            )
+            Button("Annuler", role: .cancel) { model.cancelRedundantImportRemoval() }
+        } message: {
+            Text(ContentSearchText.Settings.removeCopyConfirmation)
+        }
+    }
+
+    private var replaceButton: some View {
+        Button(action: { model.requestSemanticModelReplacement() }) {
+            Text(ContentSearchText.Settings.replaceButton)
+                .font(.system(size: 12.5))
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .disabled(model.contentSearchModelAvailability == .verifying || isImporting)
+        .accessibilityLabel(ContentSearchText.Settings.replaceAccessibility)
+        .background(
+            LayoutMarker(
+                name: "content-search-replace-model",
+                label: ContentSearchText.Settings.replaceAccessibility
+            )
+        )
+    }
+
+    private var restoreButton: some View {
+        Button(action: { model.requestSemanticModelRestore() }) {
+            Text(ContentSearchText.Settings.restoreButton)
+                .font(.system(size: 12.5))
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .accessibilityLabel(ContentSearchText.Settings.restoreAccessibility)
+        .background(
+            LayoutMarker(
+                name: "content-search-restore-embedded-model",
+                label: ContentSearchText.Settings.restoreAccessibility
+            )
+        )
+    }
+
+    private var removeDuplicateButton: some View {
+        Button(action: { model.requestRedundantImportRemoval() }) {
+            Text(ContentSearchText.Settings.removeDuplicate)
+                .font(.system(size: 12.5))
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .accessibilityLabel(ContentSearchText.Settings.removeDuplicateAccessibility)
+        .background(
+            LayoutMarker(
+                name: "content-search-remove-duplicate-model",
+                label: ContentSearchText.Settings.removeDuplicateAccessibility
+            )
+        )
+    }
+
+    private var removePreviousButton: some View {
+        Button(action: { model.requestRedundantImportRemoval() }) {
+            Text(ContentSearchText.Settings.removePrevious)
+                .font(.system(size: 12.5))
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .accessibilityLabel(ContentSearchText.Settings.removePreviousAccessibility)
+        .background(
+            LayoutMarker(
+                name: "content-search-remove-previous-model",
+                label: ContentSearchText.Settings.removePreviousAccessibility
+            )
+        )
+    }
+
+    private var sourceLine: String {
+        switch model.contentSearchModelAvailability {
+        case .verifying:
+            return ContentSearchText.Panel.verifyingTitle
+        case let .invalid(message):
+            return message
+        case .absent:
+            return ContentSearchText.Panel.noModelTitle
+        case let .importing(step):
+            return step
+        case .ready:
+            switch model.contentSearchModelSource {
+            case .embedded:
+                return ContentSearchText.Settings.embedded
+            case .userReplacement:
+                return ContentSearchText.Settings.replacement
+            case .developmentOverride, .none:
+                return ""
+            }
+        }
+    }
+
+    private var isImporting: Bool {
+        if case .importing = model.contentSearchModelAvailability { return true }
+        return false
+    }
+
+    private var showsDuplicateRemoval: Bool {
+        model.contentSearchModelSource == .embedded && model.contentSearchMigrationNotice == .redundantImport
+    }
+
+    private var showsPreviousRemoval: Bool {
+        guard model.contentSearchModelSource == .embedded else { return false }
+        switch model.contentSearchMigrationNotice {
+        case .importedPackageLeftInPlace, .reimportRequired:
+            return true
+        case .redundantImport, .none:
+            return false
         }
     }
 }

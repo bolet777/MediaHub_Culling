@@ -8,8 +8,8 @@ enum SemanticModelFolderPicker {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.prompt = "Importer"
-        panel.message = "Choisissez le dossier du paquet de modèle (image et texte)."
+        panel.prompt = "Remplacer"
+        panel.message = "Choisissez le dossier du modèle de remplacement (image et texte)."
         return panel.runModal() == .OK ? panel.url : nil
     }
 }

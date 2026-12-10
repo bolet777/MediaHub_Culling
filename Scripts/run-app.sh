@@ -272,6 +272,16 @@ main() {
 </plist>
 PLIST
 
+    if [ "$isolated" -eq 1 ]; then
+        export CULLING_SKIP_EMBED_SEMANTIC_MODEL=1
+    else
+        unset CULLING_SKIP_EMBED_SEMANTIC_MODEL
+    fi
+    if ! "$root/Scripts/embed-semantic-model.sh" "$stage_app" "$reference" "$app_dir"; then
+        echo "run-app.sh : l'embarquement du modèle sémantique a échoué. Rien n'a été quitté ni remplacé." >&2
+        exit 1
+    fi
+
     identity="$(signing_identity "$app_dir")"
     codesign --force --sign "$identity" \
         --entitlements "$root/Config/MediaHubCulling.entitlements" \

@@ -69,6 +69,15 @@ public final class SemanticModelStore: @unchecked Sendable {
     private let diskSpace: SemanticModelDiskSpaceProviding
 
     public static let subdirectoryName = "SemanticModel"
+    public static let userReplacementMarkerFileName = "user-replacement-active.json"
+
+    public struct UserReplacementMarker: Sendable, Equatable, Codable {
+        public var packageID: String
+
+        public init(packageID: String) {
+            self.packageID = packageID
+        }
+    }
 
     public init(
         semanticModelDirectory: URL,
@@ -98,6 +107,34 @@ public final class SemanticModelStore: @unchecked Sendable {
         }
     }
 
+    /// Paquet importé seulement après une action explicite « Remplacer le modèle… » (045).
+    public func activeUserReplacementPackage() throws -> SemanticModelStoredPackage? {
+        guard let marker = try loadUserReplacementMarker() else { return nil }
+        guard let active = try activePackage(), active.packageID == marker.packageID else { return nil }
+        return active
+    }
+
+    public func markUserReplacementActive(packageID: String) throws {
+        try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
+        let url = semanticModelDirectory.appendingPathComponent(Self.userReplacementMarkerFileName)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(UserReplacementMarker(packageID: packageID)).write(to: url, options: .atomic)
+    }
+
+    public func clearUserReplacementMarker() throws {
+        let url = semanticModelDirectory.appendingPathComponent(Self.userReplacementMarkerFileName)
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func loadUserReplacementMarker() throws -> UserReplacementMarker? {
+        let url = semanticModelDirectory.appendingPathComponent(Self.userReplacementMarkerFileName)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try JSONDecoder().decode(UserReplacementMarker.self, from: Data(contentsOf: url))
+    }
+
     public func activePackage() throws -> SemanticModelStoredPackage? {
         try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
         let contents = try FileManager.default.contentsOfDirectory(
@@ -105,10 +142,16 @@ public final class SemanticModelStore: @unchecked Sendable {
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         )
-        let packages = contents.filter {
-            !$0.lastPathComponent.hasPrefix(".") && !$0.lastPathComponent.hasPrefix(".staging-")
+        let packages = contents.filter { url in
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+                return false
+            }
+            let name = url.lastPathComponent
+            return !name.hasPrefix(".") && !name.hasPrefix(".staging-")
         }
-        guard let first = packages.first else { return nil }
+        guard let first = packages.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }).first else {
+            return nil
+        }
         let textManifest = first.appendingPathComponent(SemanticTextBundle.manifestFileName)
         guard FileManager.default.fileExists(atPath: textManifest.path) else { return nil }
         let data = try Data(contentsOf: textManifest)

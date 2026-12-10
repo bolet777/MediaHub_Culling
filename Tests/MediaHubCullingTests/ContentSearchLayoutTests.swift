@@ -50,6 +50,7 @@ final class ContentSearchLayoutTests: XCTestCase {
 
         let cases: [(ContentSearchModelAvailability, String?, ContentSearchPanelPresentation?)] = [
             (.absent, nil, .noModel),
+            (.verifying, nil, .verifying),
             (.invalid(message: SemanticModelLaunch.damagedUserMessage), nil, .damaged),
             (.importing(step: ContentSearchText.Import.copy), nil, .importing(step: ContentSearchText.Import.copy, progress: nil)),
         ]

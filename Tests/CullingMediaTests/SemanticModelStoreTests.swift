@@ -164,7 +164,15 @@ final class SemanticModelStoreTests: XCTestCase {
             pairedImageSpace: .msiglipImageFP16V2,
             trialLoader: trial
         )
-        let outcome = try SemanticModelLaunch.refresh(store: store)
+        let applicationSupport = storeDirectory.deletingLastPathComponent()
+        let activeID = try XCTUnwrap(try store.activePackage()?.packageID)
+        try store.markUserReplacementActive(packageID: activeID)
+        let outcome = try SemanticModelLaunch.refresh(
+            store: store,
+            applicationSupport: applicationSupport,
+            bundle: Bundle(for: SemanticModelStoreTests.self),
+            developmentRoot: nil
+        )
         XCTAssertEqual(outcome, .reimportRequired(message: SemanticModelLaunch.reimportUserMessage))
         XCTAssertEqual(try Data(contentsOf: photo), bytes)
         XCTAssertEqual(trial.calls, 0)
@@ -172,6 +180,119 @@ final class SemanticModelStoreTests: XCTestCase {
         for word in ["probabilité", "confiance", "certitude", "reconnu", "identifié", "correspond", "score"] {
             XCTAssertFalse(lowered.contains(word), word)
         }
+    }
+
+    func testSamePackageImportWithoutMarkerKeepsEmbeddedAndLeavesTheCopy() throws {
+        let fixture = try EmbeddedSemanticPackageFixtures.writeVerifiedMiniPackage()
+        defer {
+            try? FileManager.default.removeItem(at: fixture.packageRoot)
+            try? FileManager.default.removeItem(at: fixture.applicationSupport)
+        }
+        let store = SemanticModelStore(semanticModelDirectory: storeDirectory, pairedImageSpace: .msiglipImageFP16V2)
+        let copy = storeDirectory.appendingPathComponent(fixture.marker.packageID, isDirectory: true)
+        try FileManager.default.copyItem(at: fixture.packageRoot, to: copy)
+        let outcome = try SemanticModelLaunch.refresh(
+            store: store,
+            applicationSupport: storeDirectory.deletingLastPathComponent(),
+            bundle: Bundle(for: SemanticModelStoreTests.self),
+            developmentRoot: nil,
+            embeddedRootOverride: fixture.packageRoot,
+            trustInjectedEmbeddedRoot: true
+        )
+        guard case let .ready(root, source, migration) = outcome else {
+            return XCTFail("résolution inattendue \(outcome)")
+        }
+        XCTAssertEqual(source, .embedded)
+        XCTAssertEqual(migration, .redundantImport)
+        XCTAssertEqual(root.standardizedFileURL.path, fixture.packageRoot.standardizedFileURL.path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertNil(try store.activeUserReplacementPackage())
+    }
+
+    func testImportThenRestoreActivatesEmbeddedSource() async throws {
+        let fixture = try EmbeddedSemanticPackageFixtures.writeVerifiedMiniPackage()
+        defer {
+            try? FileManager.default.removeItem(at: fixture.packageRoot)
+            try? FileManager.default.removeItem(at: fixture.applicationSupport)
+        }
+        let store = SemanticModelStore(
+            semanticModelDirectory: storeDirectory,
+            pairedImageSpace: builtPackage.imageSpace,
+            trialLoader: NoOpTrialLoader(),
+            diskSpace: FixedDiskSpace(bytes: 1_000_000_000)
+        )
+        let imported = await store.importPackage(
+            from: builtPackage.root,
+            textEncoder: MockSemanticTextEncoder(),
+            tokenize: { _ in Array(repeating: Int32(1), count: 64) }
+        )
+        guard case .success(let package) = imported else {
+            return XCTFail("import attendu \(imported)")
+        }
+        try store.markUserReplacementActive(packageID: package.packageID)
+        let replaced = try SemanticModelLaunch.refresh(
+            store: store,
+            applicationSupport: storeDirectory.deletingLastPathComponent(),
+            bundle: Bundle(for: SemanticModelStoreTests.self),
+            developmentRoot: nil,
+            embeddedRootOverride: fixture.packageRoot,
+            trustInjectedEmbeddedRoot: true
+        )
+        guard case let .ready(replacedRoot, replacedSource, _) = replaced else {
+            return XCTFail("remplacement attendu \(replaced)")
+        }
+        XCTAssertEqual(replacedSource, .userReplacement)
+        XCTAssertEqual(replacedRoot.standardizedFileURL.path, package.rootURL.standardizedFileURL.path)
+
+        try store.clearUserReplacementMarker()
+        try store.removeActivePackage()
+        let restored = try SemanticModelLaunch.refresh(
+            store: store,
+            applicationSupport: storeDirectory.deletingLastPathComponent(),
+            bundle: Bundle(for: SemanticModelStoreTests.self),
+            developmentRoot: nil,
+            embeddedRootOverride: fixture.packageRoot,
+            trustInjectedEmbeddedRoot: true
+        )
+        guard case let .ready(restoredRoot, restoredSource, migration) = restored else {
+            return XCTFail("rétablissement attendu \(restored)")
+        }
+        XCTAssertEqual(restoredSource, .embedded)
+        XCTAssertNil(migration)
+        XCTAssertEqual(restoredRoot.standardizedFileURL.path, fixture.packageRoot.standardizedFileURL.path)
+        XCTAssertNil(try store.activePackage())
+    }
+
+    func testLegacyReplacementUsesEmbeddedAndKeepsReimportNotice() throws {
+        let fixture = try EmbeddedSemanticPackageFixtures.writeVerifiedMiniPackage()
+        defer {
+            try? FileManager.default.removeItem(at: fixture.packageRoot)
+            try? FileManager.default.removeItem(at: fixture.applicationSupport)
+        }
+        let fragment = try SemanticTextPackageFixtures.writeTextOnlyFragment(paired: .msiglipImageFP16V1)
+        let installed = storeDirectory.appendingPathComponent("installed-v1-embedded", isDirectory: true)
+        try FileManager.default.moveItem(at: fragment, to: installed)
+        let store = SemanticModelStore(
+            semanticModelDirectory: storeDirectory,
+            pairedImageSpace: .msiglipImageFP16V2
+        )
+        let activeID = try XCTUnwrap(try store.activePackage()?.packageID)
+        try store.markUserReplacementActive(packageID: activeID)
+        let outcome = try SemanticModelLaunch.refresh(
+            store: store,
+            applicationSupport: storeDirectory.deletingLastPathComponent(),
+            bundle: Bundle(for: SemanticModelStoreTests.self),
+            developmentRoot: nil,
+            embeddedRootOverride: fixture.packageRoot,
+            trustInjectedEmbeddedRoot: true
+        )
+        guard case let .ready(root, source, migration) = outcome else {
+            return XCTFail("embarqué attendu \(outcome)")
+        }
+        XCTAssertEqual(source, .embedded)
+        XCTAssertEqual(migration, .reimportRequired)
+        XCTAssertEqual(root.standardizedFileURL.path, fixture.packageRoot.standardizedFileURL.path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: installed.path))
     }
 }
 

@@ -57,5 +57,10 @@ let package = Package(
             dependencies: ["CullingCore", .product(name: "GRDB", package: "GRDB.swift")],
             path: "Tests/SemanticIndexCrashProbe"
         ),
+        .executableTarget(
+            name: "SemanticPackageTool",
+            dependencies: ["CullingMedia", "CullingCore"],
+            path: "Sources/SemanticPackageTool"
+        ),
     ]
 )

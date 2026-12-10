@@ -20,6 +20,7 @@ import XCTest
 final class ContentSearchChromeTests: XCTestCase {
     private static let presentations: [ContentSearchPanelPresentation] = [
         .noModel,
+        .verifying,
         .damaged,
         .importing(step: ContentSearchText.Import.copy, progress: nil),
         .importing(step: ContentSearchText.Import.copy, progress: 0.4),

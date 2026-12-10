@@ -58,7 +58,7 @@ struct InspectorFooter: View {
             ContentSearchSettingsRow(model: model)
         }
         .padding(14)
-        .frame(width: 280, alignment: .leading)
+        .frame(width: 320, alignment: .leading)
         .onExitCommand { settingsOpen = false }
         .accessibilityIdentifier("inspector-settings-sheet")
     }

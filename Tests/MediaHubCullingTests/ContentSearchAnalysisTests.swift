@@ -98,6 +98,14 @@ final class ContentSearchAnalysisTests: XCTestCase {
         }
         XCTAssertEqual(model.semanticIndexingStatus.phase, .idle)
         XCTAssertEqual(tracker.encodeCallCount, 0)
+        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        model.setFilterSearchMode(.content)
+        model.refreshContentSearchPanelPresentation()
+        XCTAssertNotEqual(
+            model.contentSearchPanelPresentation,
+            .noModel,
+            "le démarrage ne propose pas d'importer un modèle"
+        )
     }
 
     func testSearchPossibleWhileIndexingBlocked() async throws {

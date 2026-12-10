@@ -507,12 +507,23 @@ final class AppModel: ObservableObject {
     @Published private(set) var semanticIndexingStatus = SemanticIndexingStatus(phase: .idle)
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
     @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
+    @Published var contentSearchModelSource: SemanticModelActiveSource = .none
+    @Published var contentSearchMigrationNotice: EmbeddedSemanticMigration.Notice?
     @Published var semanticModelImportProgress: Double?
     @Published var contentSearchImportFailure: String?
     /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
     @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
     var contentSearchPanelRefreshGeneration = 0
-    @Published var pendingSemanticModelRemoval = false
+    @Published var pendingSemanticModelReplacement = false
+    @Published var pendingSemanticModelRestore = false
+    @Published var pendingRedundantImportRemoval = false
+    /// Racine embarquée injectée par les tests. Le chemin réel lit le bundle.
+    var testingEmbeddedSemanticRoot: URL?
+    /// Accepte une racine de test sans l'empreinte du modèle de production.
+    var testingTrustInjectedEmbeddedRoot = false
+    /// Ignore `MEDIAHUB_SEMANTIC_MODEL_ROOT` le temps d'un test.
+    var testingIgnoreDevelopmentSemanticRoot = false
+    var contentSearchAvailabilityTrace: [ContentSearchModelAvailability] = []
     var semanticModelStore: SemanticModelStore?
     var semanticModelImportScope: WorkScope?
     var semanticModelImportCancelFlag: SemanticModelImportCancelFlag?
@@ -1396,9 +1407,13 @@ final class AppModel: ObservableObject {
         if let support = try? Catalog.defaultDirectory().deletingLastPathComponent() {
             configureSemanticModelStoreIfNeeded(applicationSupport: support)
         }
+        let resolvesEmbeddedIntegrity = !semanticServices.configuration.activeVectorSpace.isSimulated
+            && contentSearchModelNeedsFullEmbeddedVerification()
         if semanticServices.configuration.activeVectorSpace.isSimulated {
             applyContentSearchModelAvailability(.ready)
             installContentSearchController()
+        } else if resolvesEmbeddedIntegrity {
+            applyContentSearchModelAvailability(.verifying)
         } else {
             refreshContentSearchModelAvailability()
             if contentSearchModelAvailability != .ready {
@@ -1410,6 +1425,9 @@ final class AppModel: ObservableObject {
         let known = (try? catalog.libraries()) ?? []
         libraries = known
         return Task {
+            if resolvesEmbeddedIntegrity {
+                await resolveContentSearchModelForLaunch()
+            }
             let restored = await LaunchRestore.restore(libraries: known, access: access)
             sessions = restored
             isRestoring = false
@@ -5556,7 +5574,7 @@ final class AppModel: ObservableObject {
             if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
             switch contentSearchModelAvailability {
             case .ready: return .ready
-            case .absent: return .unconfigured
+            case .absent, .verifying: return .unconfigured
             case let .invalid(message): return .unavailable(message: message)
             case .importing: return semanticModelReadiness
             }
@@ -5693,7 +5711,7 @@ final class AppModel: ObservableObject {
             if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
             switch contentSearchModelAvailability {
             case .ready: return .ready
-            case .absent: return .unconfigured
+            case .absent, .verifying: return .unconfigured
             case let .invalid(message): return .unavailable(message: message)
             case .importing: return semanticModelReadiness
             }
