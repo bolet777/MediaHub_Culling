@@ -4,9 +4,21 @@ import Foundation
 
 extension AppModel {
     func beginContentSearchLibraryAnalysis() {
-        guard case .ready = contentSearchModelAvailability else { return }
-        guard selectedLibrary?.state == .online else { return }
+        guard case .ready = contentSearchModelAvailability else {
+            publishContentSearchAnalysisStartBlocked(ContentSearchText.Analysis.modelUnavailable)
+            return
+        }
+        guard selectedLibrary?.state == .online else {
+            publishContentSearchAnalysisStartBlocked(ContentSearchText.Analysis.libraryOffline)
+            return
+        }
         startSemanticIndexing()
+    }
+
+    func publishContentSearchAnalysisStartBlocked(_ message: String) {
+        guard !message.isEmpty else { return }
+        contentSearchAnalysisStartBlockedMessage = message
+        refreshContentSearchPanelPresentation()
     }
 
     func cancelContentSearchLibraryAnalysis() {

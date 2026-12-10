@@ -8,6 +8,7 @@ enum ContentSearchPanelPresentation: Equatable {
     case importFailed(String)
     case damaged
     case analyzePlaceholder
+    case analysisWaitingForExploration(photosFound: String)
     case analysisRunning(done: String, total: String)
     case nothingInView
     case tooLarge

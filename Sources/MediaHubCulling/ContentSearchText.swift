@@ -66,6 +66,16 @@ enum ContentSearchText {
         static let analyzeTitle = "Analyser vos photos"
         static let analyzeBody =
             "Pour chercher, l'application doit d'abord regarder vos photos. Cela peut durer longtemps sur une grande bibliothèque et se fait sur cet ordinateur. Vous pouvez chercher dès les premières photos analysées."
+        static let analysisWaitingForExplorationTitle = "Analyse en attente"
+        static let analysisWaitingForExplorationBody =
+            "L'analyse du contenu démarrera dès que l'exploration de la bibliothèque sera terminée."
+        static func explorationPhotosFound(_ count: Int) -> String {
+            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            if count > 1 { return "\(number) photos trouvées" }
+            return "\(number) photo trouvée"
+        }
+        static let analysisWaitingForExplorationAccessibility =
+            "Analyse du contenu en attente de la fin de l'exploration de la bibliothèque"
         static let analyzeLibraryButton = "Analyser le contenu des photos de cette bibliothèque"
         static func analysisRunningTitle(done: String, total: String) -> String {
             "Analyse en cours : \(done) sur \(total)"
@@ -106,6 +116,10 @@ enum ContentSearchText {
     enum Analysis {
         static let modelUnavailable = "Modèle de recherche non prêt."
         static let modelUnavailableAccessibility = "Modèle de recherche non prêt"
+        static let catalogUnavailable = "Le catalogue photo n'est pas disponible."
+        static let catalogUnavailableAccessibility = "Catalogue photo indisponible"
+        static let libraryAccessLost = "Le dossier de la bibliothèque n'a pas pu être ouvert."
+        static let libraryAccessLostAccessibility = "Impossible d'ouvrir le dossier de la bibliothèque"
         static let libraryOffline = "Bibliothèque indisponible — analyse impossible."
         static let libraryOfflineAccessibility = "Bibliothèque indisponible, analyse impossible"
         static let autoStartScheduled = "Démarrage automatique prévu"
@@ -264,6 +278,8 @@ enum ContentSearchText {
 
     enum Legacy {
         static let needsReanalysis = "Analyse sur l’ancienne recette — à refaire"
+        static let needsReanalysisExplanation =
+            "Ces photos ne serviront pas à la recherche par contenu tant qu’elles n’auront pas été réanalysées avec la recette actuelle."
         static func analyzedWithCurrentRecipe(_ count: Int) -> String {
             "\(count) photos analysées avec la recette actuelle"
         }
@@ -385,13 +401,16 @@ enum ContentSearchText {
             Panel.verifyingAccessibility, Panel.embeddedDamagedTitle, Panel.importingTitle,
             Panel.cancelImport, Panel.importFailedTitle, Panel.retry, Panel.close,
             Panel.damagedTitle, Panel.damagedBody, Panel.analyzeTitle, Panel.analyzeBody,
+            Panel.analysisWaitingForExplorationTitle, Panel.analysisWaitingForExplorationBody,
+            Panel.analysisWaitingForExplorationAccessibility,
+            Panel.explorationPhotosFound(12_329),
             Panel.analyzeLibraryButton, Panel.analysisRunningBody, Panel.cancelAnalysis,
             Panel.nothingInViewTitle, Panel.nothingInViewBody, Panel.analyzeShort,
             Panel.tooLargeTitle, Panel.tooLargeBody, Panel.offlineTitle, Panel.offlineBody,
             Header.notAnalyzed(1), Header.detailsButton, Header.refreshButton,
             Details.pending, Details.stale, Details.unsupported, Details.failed, Details.coupleDNG,
             Details.legacyRecipe,
-            Legacy.needsReanalysis,
+            Legacy.needsReanalysis, Legacy.needsReanalysisExplanation,
             Legacy.analyzedWithCurrentRecipe(3),
             Legacy.stillOnPreviousRecipe(2),
             Limits.approximate, Limits.noCounting, Limits.negation, Limits.names,
@@ -423,6 +442,8 @@ enum ContentSearchText {
             Analysis.runningProgress(done: 1, total: 9, eta: .seconds(600)),
             Analysis.modelUnavailable,
             Analysis.modelUnavailableAccessibility,
+            Analysis.catalogUnavailable, Analysis.catalogUnavailableAccessibility,
+            Analysis.libraryAccessLost, Analysis.libraryAccessLostAccessibility,
             Analysis.libraryOffline,
             Analysis.libraryOfflineAccessibility,
             Analysis.autoStartScheduled,

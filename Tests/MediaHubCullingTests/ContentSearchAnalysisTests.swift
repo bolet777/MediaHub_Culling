@@ -88,6 +88,22 @@ final class ContentSearchAnalysisTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(entered.encodeCallCount, 1)
     }
 
+    func testStartBlockedMessagesArePublishedInFrench() async throws {
+        let (model, library, support, _) = try await makeHost(photoCount: 1, attachContentSearch: false)
+        defer {
+            model.shutDown()
+            library.remove()
+            try? FileManager.default.removeItem(at: support)
+        }
+        model.setFilterSearchMode(.content)
+        model.applyContentSearchModelAvailability(.absent)
+        model.beginContentSearchLibraryAnalysis()
+        XCTAssertEqual(model.contentSearchAnalysisStartBlockedMessage, ContentSearchText.Analysis.modelUnavailable)
+        model.applyContentSearchModelAvailability(.ready)
+        model.beginContentSearchLibraryAnalysis()
+        XCTAssertNil(model.contentSearchAnalysisStartBlockedMessage)
+    }
+
     func testValidateDoesNotAutoStartIndexing() async throws {
         let tracker = EncodeInvocationTracker()
         let (model, library, support, _) = try await makeHost(photoCount: 2) { _ in

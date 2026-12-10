@@ -446,6 +446,12 @@ extension AppModel {
         if contentSearchCorpusExceedsLimit {
             return contentSearchBlockingPanelDismissed ? nil : .tooLarge
         }
+        if contentSearchDiscoveryRunning, semanticRunToken != nil {
+            let found = contentSearchDiscoveryPhotosFound
+            return .analysisWaitingForExploration(
+                photosFound: ContentSearchText.Panel.explorationPhotosFound(found)
+            )
+        }
         if semanticIndexingStatus.phase.isRunning && !contentSearchLibraryHasAnyValidEmbedding {
             let done = semanticIndexingStatus.phase.completedCount
             let total = max(semanticIndexingStatus.phase.totalCount, 1)
@@ -461,6 +467,16 @@ extension AppModel {
             return .nothingInView
         }
         return nil
+    }
+
+    private var contentSearchDiscoveryRunning: Bool {
+        if case .running = discovery { return true }
+        return false
+    }
+
+    private var contentSearchDiscoveryPhotosFound: Int {
+        if case let .running(found) = discovery { return max(found, photos.count) }
+        return photos.count
     }
 
     private var contentSearchLibraryHasAnyValidEmbedding: Bool {
@@ -523,8 +539,10 @@ extension AppModel {
 
 private extension SemanticIndexingStatus.Phase {
     var isRunning: Bool {
-        if case .running = self { return true }
-        return false
+        switch self {
+        case .running, .encoding: return true
+        case .idle: return false
+        }
     }
 
     var completedCount: Int {

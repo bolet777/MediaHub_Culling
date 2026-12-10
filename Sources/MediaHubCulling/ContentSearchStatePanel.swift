@@ -15,9 +15,7 @@ struct ContentSearchStatePanel: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            Text(bodyText)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.textSecondary)
+            panelBody
             if case .verifying = presentation {
                 ProgressView()
                     .accessibilityLabel(ContentSearchText.Panel.verifyingAccessibility)
@@ -52,8 +50,78 @@ struct ContentSearchStatePanel: View {
         if case .verifying = presentation {
             return ContentSearchText.Panel.verifyingAccessibility
         }
-        if bodyText.isEmpty { return title }
-        return "\(title). \(bodyText)"
+        if case .analysisWaitingForExploration = presentation {
+            return ContentSearchText.Panel.analysisWaitingForExplorationAccessibility
+        }
+        let parts = accessibilityBodyParts
+        if parts.isEmpty { return title }
+        return ([title] + parts).joined(separator: ". ")
+    }
+
+    private var accessibilityBodyParts: [String] {
+        switch presentation {
+        case .analyzePlaceholder:
+            var parts: [String] = []
+            if model.contentSearchLegacyRecipeNotice != nil {
+                parts.append(ContentSearchText.Legacy.needsReanalysis)
+                parts.append(ContentSearchText.Legacy.needsReanalysisExplanation)
+            }
+            if let blocked = model.contentSearchAnalysisStartBlockedMessage { parts.append(blocked) }
+            parts.append(ContentSearchText.Panel.analyzeBody)
+            return parts
+        case let .analysisWaitingForExploration(photosFound):
+            return [
+                ContentSearchText.Panel.analysisWaitingForExplorationBody,
+                photosFound,
+            ]
+        default:
+            let text = plainBodyText
+            return text.isEmpty ? [] : [text]
+        }
+    }
+
+    @ViewBuilder
+    private var panelBody: some View {
+        switch presentation {
+        case .analyzePlaceholder:
+            VStack(alignment: .leading, spacing: 8) {
+                if let notice = model.contentSearchLegacyRecipeNotice {
+                    Text(notice)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(notice)
+                    Text(ContentSearchText.Legacy.needsReanalysisExplanation)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(ContentSearchText.Legacy.needsReanalysisExplanation)
+                }
+                if let blocked = model.contentSearchAnalysisStartBlockedMessage {
+                    Text(blocked)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(blocked)
+                }
+                Text(ContentSearchText.Panel.analyzeBody)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        case let .analysisWaitingForExploration(photosFound):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(ContentSearchText.Panel.analysisWaitingForExplorationBody)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(photosFound)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel(photosFound)
+            }
+        default:
+            if !plainBodyText.isEmpty {
+                Text(plainBodyText)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
     }
 
     @ViewBuilder
@@ -91,6 +159,7 @@ struct ContentSearchStatePanel: View {
             }
             return ContentSearchText.Panel.damagedTitle
         case .analyzePlaceholder: return ContentSearchText.Panel.analyzeTitle
+        case .analysisWaitingForExploration: return ContentSearchText.Panel.analysisWaitingForExplorationTitle
         case let .analysisRunning(done, total):
             return ContentSearchText.Panel.analysisRunningTitle(done: done, total: total)
         case .nothingInView: return ContentSearchText.Panel.nothingInViewTitle
@@ -99,7 +168,7 @@ struct ContentSearchStatePanel: View {
         }
     }
 
-    private var bodyText: String {
+    private var plainBodyText: String {
         switch presentation {
         case .noModel: return ContentSearchText.Panel.noModelBody
         case .verifying: return ContentSearchText.Panel.verifyingBody
@@ -110,11 +179,7 @@ struct ContentSearchStatePanel: View {
                 return message
             }
             return ContentSearchText.Panel.damagedBody
-        case .analyzePlaceholder:
-            if let notice = model.contentSearchLegacyRecipeNotice {
-                return notice + " " + ContentSearchText.Panel.analyzeBody
-            }
-            return ContentSearchText.Panel.analyzeBody
+        case .analyzePlaceholder, .analysisWaitingForExploration: return ""
         case .analysisRunning: return ContentSearchText.Panel.analysisRunningBody
         case .nothingInView: return ContentSearchText.Panel.nothingInViewBody
         case .tooLarge: return ContentSearchText.Panel.tooLargeBody
@@ -123,6 +188,13 @@ struct ContentSearchStatePanel: View {
     }
 
     private var buttons: [ButtonSpec] {
+        let cancelAnalysis = ButtonSpec(
+            title: ContentSearchText.Panel.cancelAnalysis,
+            action: { model.cancelContentSearchLibraryAnalysis() },
+            primary: false,
+            disabled: false,
+            accessibilityLabel: ContentSearchText.Panel.cancelAnalysis
+        )
         switch presentation {
         case .noModel, .verifying, .damaged:
             return []
@@ -143,6 +215,8 @@ struct ContentSearchStatePanel: View {
                     accessibilityLabel: ContentSearchText.Panel.analyzeLibraryButton
                 ),
             ]
+        case .analysisWaitingForExploration:
+            return [cancelAnalysis]
         case .analysisRunning:
             return [
                 ButtonSpec(
@@ -152,18 +226,13 @@ struct ContentSearchStatePanel: View {
                     disabled: model.loadSemanticAnalysisPolicy().userPaused,
                     accessibilityLabel: ContentSearchText.Analysis.pauseButtonAccessibility
                 ),
-                ButtonSpec(
-                    title: ContentSearchText.Panel.cancelAnalysis,
-                    action: { model.cancelContentSearchLibraryAnalysis() },
-                    primary: false,
-                    disabled: false,
-                    accessibilityLabel: ContentSearchText.Panel.cancelAnalysis
-                ),
+                cancelAnalysis,
             ]
         case .nothingInView:
             let running: Bool = {
                 if case .running = model.semanticIndexingStatus.phase { return true }
-                return false
+                if case .encoding = model.semanticIndexingStatus.phase { return true }
+                return model.semanticRunToken != nil
             }()
             return [
                 ButtonSpec(

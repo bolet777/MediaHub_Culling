@@ -26,6 +26,7 @@ final class ContentSearchChromeTests: XCTestCase {
         .importing(step: ContentSearchText.Import.copy, progress: 0.4),
         .importFailed(ContentSearchText.importRefusalMessage(.pairingMismatch)),
         .analyzePlaceholder,
+        .analysisWaitingForExploration(photosFound: "12 329 photos trouvées"),
         .analysisRunning(done: "1 200", total: "12 345"),
         .nothingInView,
         .tooLarge,

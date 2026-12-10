@@ -9,26 +9,33 @@ private struct SemanticServedReadResult: Sendable {
 
 extension AppModel {
   /// Démarre l'indexation pour la bibliothèque indiquée ou la bibliothèque affichée. Aucun démarrage automatique.
-  func startSemanticIndexing(libraryID: Int64? = nil, clearingUserPause: Bool = true) {
-    testingSemanticIndexingStartCount += 1
-    cancelSemanticAutoStartSchedule()
-    cancelSemanticSystemAutoResume()
-    let policyAtStart = loadSemanticAnalysisPolicy()
-    if !clearingUserPause, policyAtStart.userPaused { return }
-    if clearingUserPause, policyAtStart.userPaused {
-      var policy = policyAtStart
-      policy.userPaused = false
-      policy.userPausedAt = nil
-      saveSemanticAnalysisPolicy(policy)
-    }
-    semanticSystemPauseReason = nil
-    if !semanticForceResumeDespiteSystem {
-      SemanticForceResumeHolder.shared.set(false)
-    }
-    guard fatalError == nil, let catalog, let libraryAccess = access else { return }
-    guard let targetID = libraryID ?? selectedLibraryID else { return }
-    guard libraries.contains(where: { $0.id == targetID }) else { return }
-    guard let library = try? catalog.library(id: targetID), library.state == .online else { return }
+    func startSemanticIndexing(libraryID: Int64? = nil, clearingUserPause: Bool = true) {
+        testingSemanticIndexingStartCount += 1
+        cancelSemanticAutoStartSchedule()
+        cancelSemanticSystemAutoResume()
+        let policyAtStart = loadSemanticAnalysisPolicy()
+        if !clearingUserPause, policyAtStart.userPaused { return }
+        if clearingUserPause, policyAtStart.userPaused {
+            var policy = policyAtStart
+            policy.userPaused = false
+            policy.userPausedAt = nil
+            saveSemanticAnalysisPolicy(policy)
+        }
+        semanticSystemPauseReason = nil
+        if !semanticForceResumeDespiteSystem {
+            SemanticForceResumeHolder.shared.set(false)
+        }
+        guard fatalError == nil, let catalog, let libraryAccess = access else {
+            publishContentSearchAnalysisStartBlocked(ContentSearchText.Analysis.catalogUnavailable)
+            return
+        }
+        guard let targetID = libraryID ?? selectedLibraryID else { return }
+        guard libraries.contains(where: { $0.id == targetID }) else { return }
+        guard let library = try? catalog.library(id: targetID), library.state == .online else {
+            publishContentSearchAnalysisStartBlocked(ContentSearchText.Analysis.libraryOffline)
+            return
+        }
+        contentSearchAnalysisStartBlockedMessage = nil
 
     if semanticServices.configuration.activeVectorSpace.isSimulated {
       applySemanticModelReadiness(.ready)
@@ -45,6 +52,7 @@ extension AppModel {
     semanticScope = runScope
     semanticRunLibraryID = targetID
     applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 0, total: 0)))
+    refreshContentSearchPanelPresentation()
 
     let services = semanticIndexingServicesWithPolicy(semanticServices)
     let callbacks = makeSemanticIndexingCallbacks(
@@ -126,6 +134,12 @@ extension AppModel {
       applyFinished: { [weak self] outcome in
         await MainActor.run { [weak self] in
           self?.semanticIndexingFinished(libraryID: libraryID, token: token, scope: scope, outcome: outcome)
+        }
+      },
+      applyStartBlocked: { [weak self] message in
+        await MainActor.run { [weak self] in
+          guard let model = self, model.semanticRunToken == token, model.semanticScope === scope else { return }
+          model.publishContentSearchAnalysisStartBlocked(message)
         }
       },
       currentSession: { [weak self] id in

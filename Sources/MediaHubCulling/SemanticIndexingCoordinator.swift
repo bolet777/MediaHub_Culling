@@ -9,6 +9,7 @@ enum SemanticIndexingCoordinator {
         var applyStatus: @Sendable (SemanticIndexingStatus) async -> Void
         var applyProgress: @Sendable (Int, Int) async -> Void
         var applyFinished: @Sendable (SemanticIndexOutcome) async -> Void
+        var applyStartBlocked: @Sendable (String) async -> Void
         var currentSession: @Sendable (Int64) async -> FolderSession?
         var storeSession: @Sendable (FolderSession, Int64) async -> Void
     }
@@ -28,11 +29,19 @@ enum SemanticIndexingCoordinator {
         }
         await callbacks.applyReadiness(readiness)
         guard case .ready = readiness else {
+            await callbacks.applyStartBlocked(ContentSearchText.Analysis.modelUnavailable)
             await callbacks.applyStatus(SemanticIndexingStatus(phase: .idle))
             return
         }
 
+        await BackgroundWorkAdmission.shared.waitForHigherPriorityWork { Task.isCancelled }
+        guard !Task.isCancelled else {
+            await callbacks.applyFinished(.cancelled(encoded: 0, skipped: 0))
+            return
+        }
+
         guard let library = try? catalog.library(id: libraryID) else {
+            await callbacks.applyStartBlocked(ContentSearchText.Analysis.libraryOffline)
             await callbacks.applyStatus(SemanticIndexingStatus(phase: .idle))
             return
         }
@@ -45,6 +54,9 @@ enum SemanticIndexingCoordinator {
             }
         }
         guard let session, !Task.isCancelled else {
+            if !Task.isCancelled {
+                await callbacks.applyStartBlocked(ContentSearchText.Analysis.libraryAccessLost)
+            }
             await callbacks.applyStatus(SemanticIndexingStatus(phase: .idle))
             return
         }

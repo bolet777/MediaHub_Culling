@@ -514,6 +514,7 @@ final class AppModel: ObservableObject {
     @Published var contentSearchImportFailure: String?
     /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
     @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
+    @Published var contentSearchAnalysisStartBlockedMessage: String?
     var contentSearchPanelRefreshGeneration = 0
     @Published var pendingSemanticModelReplacement = false
     @Published var pendingSemanticModelRestore = false
@@ -545,11 +546,21 @@ final class AppModel: ObservableObject {
     private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
     var contentSearchFrozenTokenCaptureGeneration: UInt64 = 0
 
+    func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
+        discovery = status
+        if filterSearchMode == .content, semanticRunToken != nil {
+            refreshContentSearchPanelPresentation()
+        }
+    }
+
     func applySemanticIndexingStatus(_ status: SemanticIndexingStatus) {
         semanticIndexingStatus = status
         switch status.phase {
         case let .running(done, total), let .encoding(_, done, total):
             semanticIndexingProgressSnapshot = (done, total)
+            if total > 0 {
+                contentSearchAnalysisStartBlockedMessage = nil
+            }
         case .idle:
             break
         }
@@ -4870,6 +4881,9 @@ final class AppModel: ObservableObject {
     private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
         discovery = .running(found: found)
+        if filterSearchMode == .content, semanticRunToken != nil {
+            refreshContentSearchPanelPresentation()
+        }
     }
 
     /// `outcome` vaut nil quand le dossier n'a pas pu être ouvert : rien n'a été comparé ni relu.
