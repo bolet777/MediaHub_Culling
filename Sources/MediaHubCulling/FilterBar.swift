@@ -651,11 +651,34 @@ struct ContentSearchResultHeader: View {
                 if let coverage = model.contentSearchController?.lastCoverage, coverage.entriesInView > 0 {
                     coverageLine(coverage)
                 }
+                if let notice = model.contentSearchLowShareNotice {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(notice)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityLabel(notice)
+                        if model.contentSearchOffersAnalysis {
+                            ContentSearchAnalyzeButton(model: model)
+                        }
+                    }
+                }
+                if let analysis = model.contentSearchAnalysisStatusText {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(analysis)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityLabel(model.contentSearchAnalysisAccessibilityLabel)
+                        ContentSearchAnalysisControlButtons(model: model)
+                        if model.contentSearchOffersAnalysis {
+                            ContentSearchAnalyzeButton(model: model)
+                        }
+                    }
+                    .background(LayoutMarker(name: "content-search-analysis", label: analysis))
+                }
                 limitsDisclosure
             }
             .font(.system(size: 12.5))
             .foregroundStyle(Theme.textSecondary)
-            .opacity(model.contentSearchGridIsAttenuated ? 0.55 : 1)
             .background(LayoutMarker(name: "content-search-header", label: model.contentSearchHeaderAccessibilityLabel()))
             .accessibilityElement(children: .combine)
             .accessibilityLabel(model.contentSearchHeaderAccessibilityLabel())
@@ -671,12 +694,27 @@ struct ContentSearchResultHeader: View {
     @ViewBuilder private var statusLine: some View {
         switch model.contentSearch {
         case .preparing:
-            Text(ContentSearchText.preparingModel)
-                .foregroundStyle(Theme.peach)
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.7)
+                    .frame(width: 14, height: 14)
+                Text(ContentSearchText.preparingModel)
+                    .foregroundStyle(Theme.peach)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(ContentSearchText.preparingModel)
         case .searching:
-            Text(ContentSearchText.searching)
-                .foregroundStyle(Theme.peach)
-                .accessibilityLabel(ContentSearchText.searchInProgressAccessibility)
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.7)
+                    .frame(width: 14, height: 14)
+                Text(model.contentSearchGridExplanation ?? ContentSearchText.rankingInProgress)
+                    .foregroundStyle(Theme.peach)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(model.contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
         case .result(let query, _, _):
             if query.truncated {
                 Text(ContentSearchText.truncatedDescription)
@@ -720,9 +758,6 @@ struct ContentSearchResultHeader: View {
                         .foregroundStyle(Theme.peach)
                         .frame(minWidth: 28, minHeight: 28)
                         .background(LayoutMarker(name: "content-search-details", label: ContentSearchText.Header.detailsButton))
-                }
-                if let progress = model.contentSearchAnalysisProgressSuffix {
-                    Text(progress)
                 }
                 if let refresh = model.contentSearchNewlyAnalyzedPresentation {
                     Button(refresh.label) { model.refreshContentSearchFromCorpus() }
@@ -813,6 +848,69 @@ private struct ContentSearchLimitsSheet: View {
     }
 }
 
+private struct ContentSearchAnalysisControlButtons: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if model.contentSearchShowsPauseButton {
+                Button(ContentSearchText.Analysis.pauseButton) { model.pauseSemanticAnalysis() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .frame(minHeight: 28)
+                    .accessibilityLabel(ContentSearchText.Analysis.pauseButtonAccessibility)
+            }
+            if model.contentSearchShowsResumeButton {
+                Button(ContentSearchText.Analysis.resumeButton) { model.resumeSemanticAnalysis() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .frame(minHeight: 28)
+                    .accessibilityLabel(ContentSearchText.Analysis.resumeButtonAccessibility)
+            }
+            if model.contentSearchShowsResumeDespiteSystemButton {
+                Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
+                    model.requestResumeSemanticAnalysisDespiteSystemConditions()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .frame(minHeight: 28)
+                .accessibilityLabel(ContentSearchText.Analysis.resumeDespiteSystemAccessibility)
+            }
+        }
+        .confirmationDialog(
+            ContentSearchText.Analysis.resumeDespiteSystemButton,
+            isPresented: Binding(
+                get: { model.isSemanticResumeDespiteSystemConfirmationPresented },
+                set: { if !$0 { model.cancelResumeDespiteSystemConfirmation() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
+                model.confirmResumeSemanticAnalysisDespiteSystemConditions()
+            }
+            Button("Annuler", role: .cancel) { model.cancelResumeDespiteSystemConfirmation() }
+        } message: {
+            Text(ContentSearchText.Analysis.resumeDespiteSystemWarning)
+        }
+    }
+}
+
+private struct ContentSearchAnalyzeButton: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button(ContentSearchText.analyzeButton) { model.startSemanticIndexing() }
+            .buttonStyle(.plain)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Theme.peach)
+            .frame(minWidth: 28, minHeight: 28)
+            .accessibilityLabel(ContentSearchText.analyzeButtonAccessibility)
+    }
+}
+
 private struct ContentSearchDetailsSheet: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -821,6 +919,20 @@ private struct ContentSearchDetailsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(ContentSearchText.Header.detailsButton)
                 .font(.headline)
+            if let analysis = model.contentSearchAnalysisStatusText {
+                Text(analysis)
+                    .font(.system(size: 13))
+                    .accessibilityLabel(model.contentSearchAnalysisAccessibilityLabel)
+                ContentSearchAnalysisControlButtons(model: model)
+                if model.contentSearchOffersAnalysis {
+                    ContentSearchAnalyzeButton(model: model)
+                }
+            }
+            if let notice = model.contentSearchLowShareNotice {
+                Text(notice)
+                    .font(.system(size: 13))
+                    .accessibilityLabel(notice)
+            }
             if let coverage = model.contentSearchController?.lastCoverage {
                 ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
                     Text("\(row.1) : \(row.0)")
@@ -846,7 +958,92 @@ extension AppModel {
         guard case let .running(done, total) = semanticIndexingStatus.phase, total > 0 else { return nil }
         let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
         let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
-        return ContentSearchText.Header.analysisProgress(done: doneText, total: totalText)
+        return ContentSearchText.Analysis.running(done: doneText, total: totalText)
+    }
+
+    /// États d'analyse affichés dans la ligne d'état et dans Détails.
+    var contentSearchAnalysisStatusText: String? {
+        guard isContentSearchActive else { return nil }
+        if loadSemanticAnalysisPolicy().userPaused {
+            return contentSearchUserPausedStatusText
+        }
+        if let reason = semanticSystemPauseReason {
+            return ContentSearchText.Analysis.message(for: reason)
+        }
+        switch semanticIndexingStatus.phase {
+        case let .running(done, total), let .encoding(_, done, total):
+            if semanticSystemThrottleReason != nil {
+                return ContentSearchText.Analysis.throttled
+            }
+            guard total > 0 else { return ContentSearchText.Analysis.runningUnknownTotal }
+            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return ContentSearchText.Analysis.running(done: doneText, total: totalText)
+        case .idle:
+            guard let unanalyzed = contentSearchUnanalyzedInView else { return nil }
+            if unanalyzed > 0 { return ContentSearchText.Analysis.notStarted(count: unanalyzed) }
+            return ContentSearchText.Analysis.finished
+        }
+    }
+
+    var contentSearchAnalysisAccessibilityLabel: String {
+        contentSearchAnalysisStatusText ?? ""
+    }
+
+    private var contentSearchUserPausedStatusText: String {
+        if let snap = semanticIndexingProgressSnapshot, snap.total > 0 {
+            let doneText = snap.done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = snap.total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return ContentSearchText.Analysis.pausedProgress(done: doneText, total: totalText)
+        }
+        return ContentSearchText.Analysis.paused
+    }
+
+    var contentSearchSemanticAnalysisIsRunning: Bool {
+        switch semanticIndexingStatus.phase {
+        case .running, .encoding: return true
+        case .idle: return false
+        }
+    }
+
+    var contentSearchShowsPauseButton: Bool {
+        isContentSearchActive
+            && contentSearchSemanticAnalysisIsRunning
+            && !loadSemanticAnalysisPolicy().userPaused
+    }
+
+    var contentSearchShowsResumeButton: Bool {
+        guard isContentSearchActive else { return false }
+        return loadSemanticAnalysisPolicy().userPaused
+    }
+
+    var contentSearchShowsResumeDespiteSystemButton: Bool {
+        guard isContentSearchActive else { return false }
+        guard !loadSemanticAnalysisPolicy().userPaused else { return false }
+        return semanticSystemPauseReason != nil
+    }
+
+    var contentSearchLowShareNotice: String? {
+        guard isContentSearchActive, let coverage = contentSearchController?.lastCoverage else { return nil }
+        guard let percent = ContentSearchText.lowSharePercent(
+            eligible: coverage.eligible, inView: coverage.entriesInView
+        ) else { return nil }
+        return ContentSearchText.lowShareMessage(percent: percent)
+    }
+
+    var contentSearchOffersAnalysis: Bool {
+        guard isContentSearchActive else { return false }
+        if loadSemanticAnalysisPolicy().userPaused { return false }
+        if semanticSystemPauseReason != nil { return false }
+        if case .running = semanticIndexingStatus.phase { return false }
+        if case .encoding = semanticIndexingStatus.phase { return false }
+        return contentSearchLowShareNotice != nil
+            || (contentSearchUnanalyzedInView ?? 0) > 0
+    }
+
+    private var contentSearchUnanalyzedInView: Int? {
+        guard let coverage = contentSearchController?.lastCoverage, coverage.entriesInView > 0 else { return nil }
+        return max(0, coverage.entriesInView - coverage.eligible)
     }
 
     struct ContentSearchRefreshPresentation {
@@ -902,7 +1099,7 @@ extension AppModel {
         case .preparing:
             parts.append(ContentSearchText.preparingModel)
         case .searching:
-            parts.append(ContentSearchText.searchInProgressAccessibility)
+            parts.append(contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
         case .result(let query, let coverage, _):
             if query.truncated { parts.append(ContentSearchText.truncatedDescription) }
             let unit = contentSearchCoverageUnit
@@ -929,7 +1126,9 @@ extension AppModel {
         default:
             break
         }
-        if let progress = contentSearchAnalysisProgressSuffix { parts.append(progress) }
+        if let analysis = contentSearchAnalysisStatusText { parts.append(analysis) }
+        if let notice = contentSearchLowShareNotice { parts.append(notice) }
+        if contentSearchOffersAnalysis { parts.append(ContentSearchText.analyzeButtonAccessibility) }
         if let refresh = contentSearchNewlyAnalyzedPresentation { parts.append(refresh.label) }
         return parts.joined(separator: " ")
     }

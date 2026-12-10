@@ -103,5 +103,6 @@ extension AppModel {
         contentSearchCorpusTokenPollTask?.cancel()
         contentSearchCorpusTokenPollTask = nil
         contentSearchLastCorpusTokenPoll = 0
+        contentSearchRankedEntryIDs = nil
     }
 }

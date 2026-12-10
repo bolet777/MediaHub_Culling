@@ -3,13 +3,87 @@ import XCTest
 @testable import MediaHubCulling
 
 final class ContentSearchTextTests: XCTestCase {
+    func testActivityLabelsAreDistinctAndDoNotSayRecherche() {
+        let exploring = LibraryActivityText.exploring(found: 81_102)
+        XCTAssertTrue(exploring.hasPrefix("Exploration de la bibliothèque…"))
+        XCTAssertTrue(exploring.hasSuffix("photos trouvées"))
+        XCTAssertEqual(LibraryActivityText.exploring(found: 1), "Exploration de la bibliothèque… 1 photo trouvée")
+        XCTAssertEqual(LibraryActivityText.exploringTitle, "Exploration de la bibliothèque…")
+        XCTAssertEqual(
+            LibraryActivityText.exploringPartialCounts,
+            "Exploration de la bibliothèque en cours · nombres partiels"
+        )
+        XCTAssertEqual(ContentSearchText.rankingInProgress, "Classement des photos analysées…")
+        XCTAssertEqual(
+            ContentSearchText.rankingInProgressAccessibility,
+            "Classement des photos analysées en cours"
+        )
+        XCTAssertEqual(
+            ContentSearchText.waitingForExploration,
+            "En attente de l'exploration de la bibliothèque"
+        )
+        XCTAssertEqual(
+            ContentSearchText.gridStatus(isRanking: true, explorationRunning: true, photosLoaded: false),
+            ContentSearchText.waitingForExploration
+        )
+        XCTAssertEqual(
+            ContentSearchText.gridStatus(isRanking: true, explorationRunning: true, photosLoaded: true),
+            ContentSearchText.rankingInProgress
+        )
+        XCTAssertNil(ContentSearchText.gridStatus(isRanking: false, explorationRunning: true, photosLoaded: false))
+        XCTAssertEqual(
+            ContentSearchText.Analysis.running(done: "5 248", total: "81 102"),
+            "Analyse en cours : 5 248 sur 81 102"
+        )
+        XCTAssertEqual(ContentSearchText.Analysis.finished, "Analyse terminée")
+        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 75_854).hasPrefix("Analyse non lancée — "))
+        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 75_854).hasSuffix("photos non analysées"))
+        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 1).hasSuffix("photo non analysée"))
+        XCTAssertEqual(ContentSearchText.lowSharePercent(eligible: 5_248, inView: 81_102), 6)
+        XCTAssertEqual(ContentSearchText.lowSharePercent(eligible: 19, inView: 100), 19)
+        XCTAssertNil(ContentSearchText.lowSharePercent(eligible: 20, inView: 100))
+        XCTAssertEqual(
+            ContentSearchText.lowShareMessage(percent: 6),
+            "Seulement 6 % de vos photos sont analysées : la plupart ne peuvent pas apparaître."
+        )
+        XCTAssertEqual(ContentSearchText.analyzeButton, "Analyser")
+        XCTAssertEqual(
+            ContentSearchText.analyzeButtonAccessibility,
+            "Analyser les photos qui ne le sont pas encore"
+        )
+        let labels = [
+            exploring,
+            LibraryActivityText.exploringTitle,
+            LibraryActivityText.exploringPartialCounts,
+            ContentSearchText.rankingInProgress,
+            ContentSearchText.rankingInProgressAccessibility,
+            ContentSearchText.waitingForExploration,
+            ContentSearchText.Analysis.running(done: "1", total: "2"),
+            ContentSearchText.Analysis.runningUnknownTotal,
+            ContentSearchText.Analysis.notStarted(count: 4),
+            ContentSearchText.Analysis.finished,
+            ContentSearchText.lowShareMessage(percent: 6),
+            ContentSearchText.analyzeButtonAccessibility,
+        ]
+        for label in labels {
+            XCTAssertFalse(
+                label.localizedCaseInsensitiveContains("recherche"),
+                "le mot Recherche reste dans « \(label) »"
+            )
+        }
+    }
+
     func testForbiddenWordsAbsent() {
         let lowered = ContentSearchText.allUserFacingStrings.map { $0.lowercased() }
-        for word in ContentSearchText.forbiddenWords {
+        let percentSentence = ContentSearchText.lowShareMessage(percent: 6).lowercased()
+        for word in ContentSearchText.forbiddenWords where word != "%" {
             XCTAssertFalse(
                 lowered.contains { $0.contains(word.lowercased()) },
                 "mot interdit « \(word) » trouvé"
             )
+        }
+        for text in lowered where text != percentSentence {
+            XCTAssertFalse(text.contains("%"), "pourcentage hors part analysée : \(text)")
         }
     }
 
@@ -35,7 +109,7 @@ final class ContentSearchTextTests: XCTestCase {
             ContentSearchText.Panel.tooLargeTitle,
             ContentSearchText.Panel.offlineTitle,
             ContentSearchText.preparingModel,
-            ContentSearchText.searching,
+            ContentSearchText.rankingInProgress,
         ]
         XCTAssertEqual(Set(titles).count, titles.count)
     }

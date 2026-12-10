@@ -84,7 +84,7 @@ final class ContentSearchController: ObservableObject {
         let scope = WorkScope()
         workScope = scope
         let deps = dependencies
-        scope.launch(priority: .userInitiated) { [weak self] in
+        scope.launch(priority: .high) { [weak self] in
             do {
                 let prepStart = ContentSearchDebugTrace.begin("prepareTextEncoder")
                 try await deps.prepareTextEncoder()
@@ -143,7 +143,7 @@ final class ContentSearchController: ObservableObject {
         let deps = dependencies
         let scope = WorkScope()
         workScope = scope
-        scope.launch(priority: .userInitiated) { [weak self] in
+        scope.launch(priority: .high) { [weak self] in
             do {
                 let output = try await deps.rank(
                     ContentSearchRankingInput(queryVector: vector, generation: generation)
@@ -176,7 +176,7 @@ final class ContentSearchController: ObservableObject {
         let deps = dependencies
         let scope = WorkScope()
         workScope = scope
-        scope.launch(priority: .userInitiated) { [weak self] in
+        scope.launch(priority: .high) { [weak self] in
             do {
                 let output = try await deps.rank(
                     ContentSearchRankingInput(queryVector: vector, generation: generation)

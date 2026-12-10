@@ -53,7 +53,7 @@ enum KeywordFilterText {
             let head = total > 0 ? "Lecture des mots-clés : \(done) sur \(total)" : "Lecture des mots-clés en cours"
             return "\(head) · nombres partiels"
         }
-        if case .running = discovery { return "Recherche des photos en cours · nombres partiels" }
+        if case .running = discovery { return LibraryActivityText.exploringPartialCounts }
         return nil
     }
 

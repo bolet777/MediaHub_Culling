@@ -11,8 +11,11 @@ enum ContentSearchText {
 
     static let encodeFailure = "La description n'a pas pu être préparée."
     static let preparingModel = "Préparation du modèle…"
-    static let searching = "Recherche…"
-    static let searchInProgressAccessibility = "Recherche en cours"
+    static let rankingInProgress = "Classement des photos analysées…"
+    static let rankingInProgressAccessibility = "Classement des photos analysées en cours"
+    static let waitingForExploration = "En attente de l'exploration de la bibliothèque"
+    static let analyzeButton = "Analyser"
+    static let analyzeButtonAccessibility = "Analyser les photos qui ne le sont pas encore"
     static let truncatedDescription = "Description raccourcie à la longueur que le modèle accepte."
     static let limitsButton = "Limites"
     static let limitsTitle = "Ce que la recherche par contenu ne fait pas"
@@ -94,10 +97,76 @@ enum ContentSearchText {
         static func notAnalyzed(_ count: Int) -> String { "· \(count) non analysées" }
         static let detailsButton = "Détails"
         static func analysisProgress(done: String, total: String) -> String {
-            "· analyse en cours : \(done) sur \(total)"
+            ContentSearchText.Analysis.running(done: done, total: total)
         }
         static func newlyAnalyzed(_ count: Int) -> String { "\(count) photos analysées depuis · Actualiser" }
         static let refreshButton = "Actualiser"
+    }
+
+    enum Analysis {
+        static func running(done: String, total: String) -> String {
+            "Analyse en cours : \(done) sur \(total)"
+        }
+        static let runningUnknownTotal = "Analyse en cours…"
+        static func notStarted(count: Int) -> String {
+            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            if count > 1 {
+                return "Analyse non lancée — \(number) photos non analysées"
+            }
+            return "Analyse non lancée — \(number) photo non analysée"
+        }
+        static let finished = "Analyse terminée"
+        static let paused = "Analyse en pause"
+        static let pausedAccessibility = "Analyse en pause"
+        static let runningAccessibility = "Analyse en cours"
+        static let throttled = "L'analyse est ralentie : l'ordinateur chauffe."
+        static let throttledAccessibility = "Analyse ralentie : l'ordinateur chauffe"
+        static let pausedBatteryLow = "L'analyse est en pause : batterie faible."
+        static let pausedThermal = "L'analyse est en pause : l'ordinateur chauffe."
+        static let pausedBatteryPolicy = "L'analyse est en pause : sur batterie (réglage)."
+        static let pausedPowerSaving = "L'analyse est en pause : mode économie d'énergie."
+        static func pausedProgress(done: String, total: String) -> String {
+            "Analyse en pause — \(done) sur \(total)"
+        }
+        static let pauseButton = "Mettre en pause"
+        static let pauseButtonAccessibility = "Mettre l'analyse en pause"
+        static let resumeButton = "Reprendre"
+        static let resumeButtonAccessibility = "Reprendre l'analyse"
+        static let resumeDespiteSystemButton = "Reprendre quand même"
+        static let resumeDespiteSystemAccessibility = "Reprendre l'analyse malgré les conditions système"
+        static let resumeDespiteSystemWarning =
+            "L'analyse peut réchauffer l'ordinateur ou vider la batterie plus vite."
+
+        static func message(for reason: SystemThrottleReason) -> String {
+            switch reason {
+            case .thermalFair, .thermalSerious, .thermalCritical, .higherPriorityWork:
+                return pausedThermal
+            case .batteryLow:
+                return pausedBatteryLow
+            case .batteryPolicy:
+                return pausedBatteryPolicy
+            case .batteryPowerSaving:
+                return pausedPowerSaving
+            }
+        }
+    }
+
+    /// Part des photos analysées dans la vue, en dessous de 20 %. `nil` sinon.
+    static func lowSharePercent(eligible: Int, inView total: Int) -> Int? {
+        guard total > 0, eligible * 5 < total else { return nil }
+        if eligible == 0 { return 0 }
+        return max(1, Int((Double(eligible) / Double(total) * 100).rounded()))
+    }
+
+    static func lowShareMessage(percent: Int) -> String {
+        "Seulement \(percent) % de vos photos sont analysées : la plupart ne peuvent pas apparaître."
+    }
+
+    /// Texte posé sur la grille tant que le classement n'est pas affiché. `nil` une fois le résultat montré.
+    static func gridStatus(isRanking: Bool, explorationRunning: Bool, photosLoaded: Bool) -> String? {
+        guard isRanking else { return nil }
+        if explorationRunning, !photosLoaded { return waitingForExploration }
+        return rankingInProgress
     }
 
     enum Details {
@@ -157,6 +226,16 @@ enum ContentSearchText {
             "Un ancien modèle importé est encore sur cet ordinateur. La recherche utilise le modèle fourni avec l'application. Les photos déjà analysées sont conservées."
         static let removeCopyConfirmation =
             "Retirer cette copie de cet ordinateur ? Les photos déjà analysées sont conservées : elles ne sont pas effacées."
+        static let autoAnalyzeToggle = "Analyser automatiquement"
+        static let autoAnalyzeHelp =
+            "Après environ 45 secondes sans autre tâche en cours, l’analyse du contenu démarre pour la bibliothèque affichée. "
+            + "Vous pouvez toujours lancer ou interrompre l’analyse manuellement."
+        static let autoAnalyzeAccessibility =
+            "Analyser automatiquement le contenu des photos de la bibliothèque affichée après un court délai"
+        static let skipOnBatteryToggle = "Ne pas analyser sur batterie"
+        static let skipOnBatteryHelp =
+            "Sur batterie, l'analyse ne démarre pas et s'arrête si vous débranchez l'ordinateur. Branché sur secteur, seule la chaleur peut ralentir ou interrompre l'analyse."
+        static let skipOnBatteryAccessibility = "Ne pas analyser le contenu des photos sur batterie"
     }
 
     static func migrationNotice(_ notice: EmbeddedSemanticMigration.Notice) -> String {
@@ -212,7 +291,8 @@ enum ContentSearchText {
     /// Tous les textes exposés à l'interface ou à l'accessibilité (contrôle V-21).
     static var allUserFacingStrings: [String] {
         let strings: [String] = [
-            encodeFailure, preparingModel, searching, searchInProgressAccessibility,
+            encodeFailure, preparingModel, rankingInProgress, rankingInProgressAccessibility,
+            waitingForExploration, analyzeButton, analyzeButtonAccessibility,
             truncatedDescription, limitsButton, limitsTitle, smartCollectionBlocked,
             inspectorJPEGProvenance, modelRemoveConfirmation,
             Mode.namePlaceholder, Mode.contentPlaceholder, Mode.name, Mode.content,
@@ -250,6 +330,28 @@ enum ContentSearchText {
             Chip.title(description: "exemple"),
             Chip.accessibilityLabel(fullDescription: "exemple"),
             Panel.analysisRunningTitle(done: "1", total: "2"),
+            Analysis.running(done: "1", total: "9"),
+            Analysis.runningUnknownTotal,
+            Analysis.notStarted(count: 1),
+            Analysis.notStarted(count: 75_854),
+            Analysis.finished,
+            Analysis.paused,
+            Analysis.pausedAccessibility,
+            Analysis.throttled,
+            Analysis.throttledAccessibility,
+            Analysis.pausedBatteryLow,
+            Analysis.pausedThermal,
+            Analysis.pauseButton,
+            Analysis.pauseButtonAccessibility,
+            Analysis.resumeButton,
+            Analysis.resumeButtonAccessibility,
+            Analysis.resumeDespiteSystemButton,
+            Analysis.resumeDespiteSystemAccessibility,
+            Analysis.resumeDespiteSystemWarning,
+            Settings.skipOnBatteryToggle,
+            Settings.skipOnBatteryHelp,
+            Settings.skipOnBatteryAccessibility,
+            lowShareMessage(percent: 6),
             Header.truncated(showing: 200, eligible: 300, total: 400, unit: "photos"),
             Header.allRanked(eligible: 3, total: 3, unit: "photos"),
             Header.allRanked(eligible: 2, total: 5, unit: "prises de vue"),

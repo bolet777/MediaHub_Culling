@@ -505,6 +505,7 @@ final class AppModel: ObservableObject {
     /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
     @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
     @Published private(set) var semanticIndexingStatus = SemanticIndexingStatus(phase: .idle)
+    @Published var isSemanticResumeDespiteSystemConfirmationPresented = false
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
     @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
     @Published var contentSearchModelSource: SemanticModelActiveSource = .none
@@ -535,6 +536,10 @@ final class AppModel: ObservableObject {
     let contentSearchCorpusCache = ContentSearchCorpusCache()
     /// Dernière lecture du jeton d’invalidation (hors fil principal).
     var contentSearchLatestCorpusToken: SemanticIndex.CorpusInvalidationToken?
+    /// Entrées déjà classées. Une republication identique ne relance pas le classement.
+    var contentSearchRankedEntryIDs: Set<Int64>?
+    /// Au-dessus de ce nombre, le reclassement part hors du fil principal. Les tests peuvent l'abaisser.
+    var contentSearchSynchronousRankEntryBudget = 12_000
     var contentSearchCorpusTokenPollTask: Task<Void, Never>?
     var contentSearchLastCorpusTokenPoll: CFAbsoluteTime = 0
     private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
@@ -542,6 +547,12 @@ final class AppModel: ObservableObject {
 
     func applySemanticIndexingStatus(_ status: SemanticIndexingStatus) {
         semanticIndexingStatus = status
+        switch status.phase {
+        case let .running(done, total), let .encoding(_, done, total):
+            semanticIndexingProgressSnapshot = (done, total)
+        case .idle:
+            break
+        }
         contentSearchNoteCorpusAfterIndexingProgress()
         let now = CFAbsoluteTimeGetCurrent()
         if now - contentSearchPanelLastRefresh >= 0.5 {
@@ -654,11 +665,27 @@ final class AppModel: ObservableObject {
     let chooseSemanticModelRemovalConfirmation: @MainActor () -> Bool
     private(set) var catalog: Catalog?
     private(set) var access: LibraryAccess?
-    private let preferences: UserDefaults
+    let preferences: UserDefaults
     var scope: WorkScope?
     var semanticScope: WorkScope?
     var semanticRunToken: UUID?
     var semanticRunLibraryID: Int64?
+    var semanticAutoStartTask: Task<Void, Never>?
+    var semanticAutoStartScheduleToken: UUID?
+    var testingSemanticAutoStartClock: AutoStartClock?
+    var testingSemanticAutoStartDelay: TimeInterval?
+    var testingSemanticAutoStartDidFire = false
+    var testingSemanticIndexingStartCount = 0
+    var testingSemanticSystemAutoResumeDelay: TimeInterval?
+    var semanticSystemConditionMonitoring = SystemConditionMonitoring()
+    var semanticSystemThrottleReason: SystemThrottleReason?
+    var semanticSystemPauseReason: SystemThrottleReason?
+    var semanticForceResumeDespiteSystem = false
+    var semanticSystemAutoResumeTask: Task<Void, Never>?
+    var semanticSystemMonitorTask: Task<Void, Never>?
+    var semanticLastWorkerCapDecision: SemanticWorkerCapDecision?
+    var semanticCooperativePauseRequestedByUser = false
+    var semanticIndexingProgressSnapshot: (done: Int, total: Int)?
     var semanticServices: SemanticIndexingServices
     var contentSearchController: ContentSearchController?
     private var contentSearchStateSink: AnyCancellable?
@@ -1404,6 +1431,7 @@ final class AppModel: ObservableObject {
     func start() -> Task<Void, Never>? {
         guard !started, let catalog, let access else { return nil }
         started = true
+        startSemanticSystemConditionMonitoring()
         if let support = try? Catalog.defaultDirectory().deletingLastPathComponent() {
             configureSemanticModelStoreIfNeeded(applicationSupport: support)
         }
@@ -1640,6 +1668,7 @@ final class AppModel: ObservableObject {
         // Historique des rapprochements et photos mises à part de CETTE bibliothèque (slice 008).
         startRelocationSubscription(libraryID: libraryID)
         refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: retryUnreadable, kind: .opening)
+        scheduleSemanticAutoStartIfNeeded()
     }
 
     // MARK: - Actualisation
@@ -2719,15 +2748,32 @@ final class AppModel: ObservableObject {
         return sortDirection == .ascending ? "Croissant" : "Décroissant"
     }
 
-    /// Vrai quand un résultat classé est affiché pendant un nouveau calcul (atténuation).
+    /// Vrai tant que le classement n'est pas affiché : la grille est atténuée et un texte l'explique.
     var contentSearchGridIsAttenuated: Bool {
-        guard isContentSearchActive else { return false }
+        contentSearchGridExplanation != nil
+    }
+
+    /// Phrase affichée sur la grille, et lue par VoiceOver, pendant le classement.
+    var contentSearchGridExplanation: String? {
+        guard isContentSearchActive else { return nil }
         switch contentSearch {
-        case .preparing, .searching:
-            return !(contentSearchController?.rankedEntries.isEmpty ?? true)
+        case .preparing:
+            if discoveryIsRunning, !photosLoaded { return ContentSearchText.waitingForExploration }
+            return ContentSearchText.preparingModel
+        case .searching:
+            return ContentSearchText.gridStatus(
+                isRanking: true,
+                explorationRunning: discoveryIsRunning,
+                photosLoaded: photosLoaded
+            )
         default:
-            return false
+            return nil
         }
+    }
+
+    private var discoveryIsRunning: Bool {
+        if case .running = discovery { return true }
+        return false
     }
 
     /// Les formats présents dans la bibliothèque, dans l'ordre fixe : « Plus de filtres » n'offre que ce qui existe.
@@ -4715,6 +4761,7 @@ final class AppModel: ObservableObject {
         refreshReport = nil
         relocationNotice = nil
         discovery = .running(found: 0)
+        cancelSemanticAutoStartSchedule()
         let observer = fileObserver
         let bypassSuspectGuard = bypassSuspectGuardOnce
         bypassSuspectGuardOnce = false
@@ -4796,6 +4843,7 @@ final class AppModel: ObservableObject {
             // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
             keywordFreshness = .stale(.readStopped(read: 0))
         }
+        semanticAutoStartNoteDiscoveryOrKeywordsEnded()
     }
 
     /// Fin de la tâche de lecture de cette portée, quelle que soit la sortie
@@ -4840,6 +4888,7 @@ final class AppModel: ObservableObject {
         case .cancelled:
             break
         }
+        semanticAutoStartNoteDiscoveryOrKeywordsEnded()
     }
 
     // MARK: - Sélection multiple
@@ -5636,6 +5685,7 @@ final class AppModel: ObservableObject {
             context: context
         )
         ContentSearchDebugTrace.end("rank", started: rankStart)
+        contentSearchRankedEntryIDs = Set(snapshot.entries.map(\.identity))
         return output
     }
 
@@ -5669,13 +5719,23 @@ final class AppModel: ObservableObject {
         }.value
     }
 
-    private static let contentSearchSynchronousRankEntryBudget = 12_000
-
     private func syncContentSearchRanking(for entries: [BrowseEntry]) {
         guard let controller = contentSearchController,
               let vector = controller.cachedQueryVector,
               controller.isActive else { return }
         if contentSearchCorpusIsStaleForFrozenResult() { return }
+        switch controller.state {
+        case .preparing, .searching:
+            return
+        case .result:
+            let identities = Set(entries.map(\.identity))
+            if let previous = contentSearchRankedEntryIDs {
+                if previous == identities { return }
+                if discoveryIsRunning, previous.isSubset(of: identities) { return }
+            }
+        default:
+            break
+        }
         guard let catalog, let libraryID = selectedLibraryID else { return }
         let space = semanticServices.configuration.activeVectorSpace
         guard let token = contentSearchLatestCorpusToken,
@@ -5694,7 +5754,7 @@ final class AppModel: ObservableObject {
             scheduleAsyncContentSearchRerank()
             return
         }
-        if entries.count > Self.contentSearchSynchronousRankEntryBudget {
+        if entries.count > contentSearchSynchronousRankEntryBudget {
             scheduleAsyncContentSearchRerank()
             return
         }
@@ -5702,6 +5762,7 @@ final class AppModel: ObservableObject {
             scheduleAsyncContentSearchRerank()
             return
         }
+        contentSearchRankedEntryIDs = Set(entries.map(\.identity))
         controller.applySynchronousRanking(output)
     }
 

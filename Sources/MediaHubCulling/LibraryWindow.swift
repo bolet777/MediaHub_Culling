@@ -436,7 +436,8 @@ private struct LibraryContent: View {
                     .controlSize(.small)
                     .scaleEffect(0.7)
                     .frame(width: 14, height: 14)
-                Text("Recherche des photos… \(Format.photoCount(max(found, model.photos.count))) trouvées")
+                Text(LibraryActivityText.exploring(found: max(found, model.photos.count)))
+                    .accessibilityLabel(LibraryActivityText.exploring(found: max(found, model.photos.count)))
                     .lineLimit(1)
             }
             .font(.system(size: 12.5))
@@ -540,7 +541,7 @@ private struct LibraryContent: View {
         } else if model.photos.isEmpty {
             if library.state == .online {
                 if case .running = model.discovery {
-                    MessageView(symbol: "magnifyingglass", title: "Recherche des photos…", detail: nil, showsProgress: true)
+                    MessageView(symbol: "magnifyingglass", title: LibraryActivityText.exploringTitle, detail: nil, showsProgress: true)
                 } else {
                     MessageView(
                         symbol: "photo.on.rectangle", title: "Aucune photo prise en charge",
@@ -681,6 +682,11 @@ struct PhotoArea: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .opacity(model.contentSearchGridIsAttenuated ? 0.55 : 1)
+            .overlay(alignment: .center) {
+                if let explanation = model.contentSearchGridExplanation {
+                    ContentSearchGridStatus(text: explanation)
+                }
+            }
             }
         }
     }
@@ -709,6 +715,29 @@ private struct WelcomeView: View {
                 .padding(.top, 4)
         }
         .padding(40)
+    }
+}
+
+struct ContentSearchGridStatus: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.copper.opacity(0.5), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(.updatesFrequently)
+        .background(LayoutMarker(name: "content-search-grid-status", label: text))
     }
 }
 
