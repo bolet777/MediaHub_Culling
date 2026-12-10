@@ -2,6 +2,16 @@ import Accelerate
 import CullingCore
 import Foundation
 
+@_silgen_name("culling_exact_scan_sgemv")
+private func cullingExactScanSgemv(
+    _ blockCount: Int32,
+    _ dimension: Int32,
+    _ matrixRowMajor: UnsafePointer<Float>,
+    _ matrixLeadingDimension: Int32,
+    _ query: UnsafePointer<Float>,
+    _ scores: UnsafeMutablePointer<Float>
+)
+
 public struct ExactScanResult: Sendable, Equatable {
     public var row: Int
     public var assetID: Int64
@@ -62,14 +72,13 @@ public enum ExactScan {
                 query.withUnsafeBufferPointer { q in
                     blockScores.withUnsafeMutableBufferPointer { scores in
                         floatBlock.withUnsafeBufferPointer { rows in
-                            cblas_sgemv(
-                                CblasRowMajor, CblasNoTrans,
-                                Int32(blockCount), Int32(corpus.dimension),
-                                1,
-                                rows.baseAddress, Int32(corpus.dimension),
-                                q.baseAddress, 1,
-                                0,
-                                scores.baseAddress, 1
+                            cullingExactScanSgemv(
+                                Int32(blockCount),
+                                Int32(corpus.dimension),
+                                rows.baseAddress!,
+                                Int32(corpus.dimension),
+                                q.baseAddress!,
+                                scores.baseAddress!
                             )
                         }
                     }

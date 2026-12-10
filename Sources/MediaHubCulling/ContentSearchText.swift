@@ -211,7 +211,7 @@ enum ContentSearchText {
 
     /// Tous les textes exposés à l'interface ou à l'accessibilité (contrôle V-21).
     static var allUserFacingStrings: [String] {
-        var strings: [String] = [
+        let strings: [String] = [
             encodeFailure, preparingModel, searching, searchInProgressAccessibility,
             truncatedDescription, limitsButton, limitsTitle, smartCollectionBlocked,
             inspectorJPEGProvenance, modelRemoveConfirmation,

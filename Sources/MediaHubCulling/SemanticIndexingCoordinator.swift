@@ -53,7 +53,7 @@ enum SemanticIndexingCoordinator {
         do {
             if let index = try? SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: vectorSpace) {
                 defer { try? index.shutDown() }
-                try SemanticIndexingRecovery.recoverAbandonedInProgress(index: index, vectorSpaceID: vectorSpace.id)
+                _ = try SemanticIndexingRecovery.recoverAbandonedInProgress(index: index, vectorSpaceID: vectorSpace.id)
             }
         } catch {}
 
@@ -78,7 +78,7 @@ enum SemanticIndexingCoordinator {
         }
 
         let outcome: SemanticIndexOutcome
-        if var parallelIndexer = indexer as? SemanticIndexer {
+        if let parallelIndexer = indexer as? SemanticIndexer {
             let supplemental: (@Sendable () throws -> any SemanticImageEncoding)?
             if encoder.isSimulated {
                 supplemental = nil

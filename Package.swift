@@ -19,11 +19,19 @@ let package = Package(
             name: "CullingCore",
             dependencies: [.product(name: "GRDB", package: "GRDB.swift")]
         ),
+        // Shim C : cblas_sgemv pour ExactScan (SwiftPM ne mélange pas Swift et C dans une cible).
+        .target(
+            name: "CullingMediaBlas",
+            path: "Sources/CullingMediaBlas",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedFramework("Accelerate")]
+        ),
         // Découverte, vignettes, aperçus. Aucune dépendance au-delà de ImageIO.
         .target(
             name: "CullingMedia",
             dependencies: [
                 "CullingCore",
+                "CullingMediaBlas",
                 .product(name: "Tokenizers", package: "swift-transformers"),
                 .product(name: "Hub", package: "swift-transformers"),
             ]

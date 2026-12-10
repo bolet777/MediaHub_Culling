@@ -337,7 +337,7 @@ public final class ImageRecipeV2CoreMLEngine: @unchecked Sendable {
 
     public init(bundle: SemanticModelBundle) throws {
         self.bundle = bundle
-        var configuration = MLModelConfiguration()
+        let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuOnly
         guard let loaded = try? MLModel(contentsOf: bundle.compiledModelURL, configuration: configuration) else {
             throw CoreMLSemanticImageEncoderError.modelLoadFailed

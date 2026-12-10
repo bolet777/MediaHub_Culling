@@ -24,7 +24,7 @@ public final class CoreMLSemanticImageEncoder: SemanticImageEncoding, @unchecked
     public init(bundle: SemanticModelBundle) throws {
         self.bundle = bundle
         self.space = bundle.vectorSpace
-        var configuration = MLModelConfiguration()
+        let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuOnly
         guard let loaded = try? MLModel(contentsOf: bundle.compiledModelURL, configuration: configuration) else {
             throw CoreMLSemanticImageEncoderError.modelLoadFailed

@@ -270,8 +270,8 @@ extension AppModel {
                         try tokenizer.encode(text).ids
                     },
                     isCancelled: { cancelFlag.isCancelled() },
-                    onStep: { step in
-                        Task { @MainActor [weak self] in
+                    onStep: { [weak self] step in
+                        Task { @MainActor in
                             self?.applyContentSearchModelAvailability(.importing(step: step))
                         }
                     }
@@ -285,24 +285,24 @@ extension AppModel {
             } catch {
                 result = .failure(.modelLoadFailed)
             }
-            await MainActor.run {
-                guard let self else { return }
-                self.semanticModelImportScope = nil
-                self.semanticModelImportCancelFlag = nil
+            await MainActor.run { [weak self] in
+                guard let model = self else { return }
+                model.semanticModelImportScope = nil
+                model.semanticModelImportCancelFlag = nil
                 switch result {
                 case .success(let package):
                     do {
-                        try self.finishSemanticModelReplacement(package)
+                        try model.finishSemanticModelReplacement(package)
                     } catch {
-                        self.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.manifestInvalid(""))
-                        self.reconcileContentSearchModelAfterFailedImport()
+                        model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.manifestInvalid(""))
+                        model.reconcileContentSearchModelAfterFailedImport()
                     }
                 case .failure(let refusal):
                     if refusal == .cancelled {
-                        self.reconcileContentSearchModelAfterFailedImport()
+                        model.reconcileContentSearchModelAfterFailedImport()
                     } else {
-                        self.contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
-                        self.reconcileContentSearchModelAfterFailedImport()
+                        model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
+                        model.reconcileContentSearchModelAfterFailedImport()
                     }
                 }
             }
@@ -469,7 +469,7 @@ extension AppModel {
 
     private var contentSearchCurrentViewHasEligibleEmbedding: Bool {
         guard contentSearchLibraryHasAnyValidEmbedding else { return false }
-        guard let catalog, let libraryID = selectedLibraryID else { return false }
+        guard let catalog, selectedLibraryID != nil else { return false }
         let entries = (try? buildBrowseSnapshotForContentSearch().entries) ?? []
         guard !entries.isEmpty else { return false }
         let space = semanticServices.configuration.activeVectorSpace

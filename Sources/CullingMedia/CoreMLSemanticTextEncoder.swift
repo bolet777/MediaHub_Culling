@@ -109,7 +109,7 @@ public final class CoreMLSemanticTextEncoder: SemanticTextEncoding, @unchecked S
 
     private func loadModelIfNeeded() throws {
         if model != nil { return }
-        var configuration = MLModelConfiguration()
+        let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuOnly
         guard let loaded = try? MLModel(contentsOf: bundle.compiledModelURL, configuration: configuration) else {
             throw CoreMLSemanticTextEncoderError.modelLoadFailed

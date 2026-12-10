@@ -88,34 +88,34 @@ extension AppModel {
   ) -> SemanticIndexingCoordinator.Callbacks {
     SemanticIndexingCoordinator.Callbacks(
       applyReadiness: { [weak self] readiness in
-        await MainActor.run {
-          guard let self, self.semanticRunToken == token, self.semanticScope === scope else { return }
-          self.applySemanticModelReadiness(readiness)
+        await MainActor.run { [weak self] in
+          guard let model = self, model.semanticRunToken == token, model.semanticScope === scope else { return }
+          model.applySemanticModelReadiness(readiness)
           if case .ready = readiness {} else {
-            self.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .idle))
+            model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .idle))
           }
         }
       },
       applyStatus: { [weak self] status in
-        await MainActor.run {
+        await MainActor.run { [weak self] in
           self?.semanticIndexingPublish(status, libraryID: libraryID, token: token, scope: scope)
         }
       },
       applyProgress: { [weak self] done, total in
-        await MainActor.run {
+        await MainActor.run { [weak self] in
           self?.semanticIndexingProgress(done: done, total: total, libraryID: libraryID, token: token, scope: scope)
         }
       },
       applyFinished: { [weak self] outcome in
-        await MainActor.run {
+        await MainActor.run { [weak self] in
           self?.semanticIndexingFinished(libraryID: libraryID, token: token, scope: scope, outcome: outcome)
         }
       },
       currentSession: { [weak self] id in
-        await MainActor.run { self?.sessions[id] }
+        await MainActor.run { [weak self] in self?.sessions[id] }
       },
       storeSession: { [weak self] session, id in
-        await MainActor.run {
+        await MainActor.run { [weak self] in
           self?.sessions[id]?.stop()
           self?.sessions[id] = session
         }
