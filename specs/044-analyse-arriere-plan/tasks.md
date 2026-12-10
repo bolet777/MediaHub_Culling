@@ -64,35 +64,35 @@
 
 **Goal** : [contracts/etat-analyse.md](contracts/etat-analyse.md)
 
-- [ ] **T020** [US4] `ContentSearchAnalysisPresentation` + mapping — FR-007
-- [ ] **T021** [US4] Refactor `FilterBar` / panneaux : retirer redondances (`contentSearchLowShareNotice`, etc.) — FR-007
-- [ ] **T022** [US4] Textes `ContentSearchText` + accessibilité — SC-005 — `ContentSearchAnalysisPresentationTests`
-- [ ] **T023** [US4] ETA dans libellé S3 — D-06 / BQ-044-3
+- [x] **T020** [US4] `ContentSearchAnalysisPresentation` + mapping — FR-007
+- [x] **T021** [US4] Refactor `FilterBar` / panneaux : retirer redondances (`contentSearchLowShareNotice`, etc.) — FR-007
+- [x] **T022** [US4] Textes `ContentSearchText` + accessibilité — SC-005 — `ContentSearchAnalysisPresentationTests`
+- [x] **T023** [US4] ETA dans libellé S3 — D-06 / BQ-044-3
 
 ---
 
 ## Phase 7 : US5 — Reprise robuste (P1)
 
-- [ ] **T024** [US5] Changement bibliothèque : cancel + état présentation — FR-008 — V-44-11
-- [ ] **T025** [US5] Hors ligne / retour online : replanifier auto-start — FR-008
-- [ ] **T026** [US5] Étendre tests recovery si gap — SC-004 — V-44-10
+- [x] **T024** [US5] Changement bibliothèque : cancel + état présentation — FR-008 — V-44-11
+- [x] **T025** [US5] Hors ligne / retour online : replanifier auto-start — FR-008
+- [x] **T026** [US5] Étendre tests recovery si gap — SC-004 — V-44-10
 
 ---
 
 ## Phase 8 : US6 + validation 042 (P2)
 
-- [ ] **T027** [US6] Extension `IndexingResponsivenessTests` ou opt-in scroll sous indexation — SC-002 — V-44-15
-- [ ] **T028** Adapter `ContentSearchAnalysisTests` pour V-44-13 (auto conditionnel + scénario sans auto) — FR-013
-- [ ] **T029** [P] `verification.md` + matrice [contracts/validation.md](contracts/validation.md)
-- [ ] **T030** [P] Mettre à jour `tests/README.md` — suites 044
+- [x] **T027** [US6] Extension `IndexingResponsivenessTests` ou opt-in scroll sous indexation — SC-002 — V-44-15
+- [x] **T028** Adapter `ContentSearchAnalysisTests` pour V-44-13 (auto conditionnel + scénario sans auto) — FR-013
+- [x] **T029** [P] `verification.md` + matrice [contracts/validation.md](contracts/validation.md)
+- [x] **T030** [P] Mettre à jour `tests/README.md` — suites 044
 
 ---
 
 ## Phase 9 : Polish
 
-- [ ] **T031** [P] NOTICE / aide utilisateur si libellés visibles hors Contenu — FR-001
+- [x] **T031** [P] NOTICE / aide utilisateur si libellés visibles hors Contenu — FR-001 (réglages + indicateur global)
 - [ ] **T032** Essai manuel [checklists/essai-manuel.md](checklists/essai-manuel.md) — utilisateur
-- [ ] **T033** [P] Mettre à jour [07-slices-possibles.md](../../docs/05-recherche-semantique/07-slices-possibles.md) statut **implémentée** à la clôture
+- [x] **T033** [P] Mettre à jour [07-slices-possibles.md](../../docs/05-recherche-semantique/07-slices-possibles.md) statut **implémentée** à la clôture (sauf T032)
 
 ---
 

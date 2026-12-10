@@ -56,6 +56,8 @@ extension AppModel {
         semanticAutoStartScheduleToken = token
         let delay = testingSemanticAutoStartDelay ?? Self.semanticAutoStartDelaySeconds
         let clock = testingSemanticAutoStartClock ?? LiveAutoStartClock()
+        let fireDate = clock.now().addingTimeInterval(delay)
+        beginSemanticAutoStartCountdownUI(fireDate: fireDate, clock: clock)
 
         semanticAutoStartTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -73,6 +75,7 @@ extension AppModel {
         semanticAutoStartTask?.cancel()
         semanticAutoStartTask = nil
         semanticAutoStartScheduleToken = nil
+        clearSemanticAutoStartCountdownUI()
     }
 
     private func isSemanticModelReadyForIndexing() -> Bool {

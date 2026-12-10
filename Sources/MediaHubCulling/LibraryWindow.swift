@@ -328,6 +328,50 @@ private struct TreeLabel: ViewModifier {
     }
 }
 
+// MARK: - Analyse de contenu (hors mode Contenu)
+
+private struct SemanticAnalysisGlobalIndicatorLine: View {
+    @ObservedObject var model: AppModel
+    let indicator: LibrarySemanticAnalysisGlobalIndicator
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Button {
+                model.setFilterSearchMode(.content)
+            } label: {
+                Text(indicator.label)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .lineLimit(1)
+            }
+            .buttonStyle(.plain)
+            .frame(minHeight: 24)
+            .background(LayoutMarker(name: "semantic-analysis-global", label: indicator.label))
+            .accessibilityLabel(indicator.accessibility)
+            if indicator.showsPauseButton {
+                Button(ContentSearchText.Analysis.pauseButton) { model.pauseSemanticAnalysis() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .accessibilityLabel(ContentSearchText.Analysis.pauseButtonAccessibility)
+            }
+            if indicator.showsResumeDespiteSystemButton {
+                Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
+                    model.requestResumeSemanticAnalysisDespiteSystemConditions()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .accessibilityLabel(ContentSearchText.Analysis.resumeDespiteSystemAccessibility)
+            }
+        }
+        .font(.system(size: 12.5))
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 4)
+    }
+}
+
 // MARK: - Centre
 
 private struct LibraryContent: View {
@@ -347,6 +391,9 @@ private struct LibraryContent: View {
             RelocationProposalBanner(model: model)
             if model.photosLoaded, !model.photos.isEmpty {
                 KeywordRefreshStatusLine(model: model)
+                if let indicator = model.librarySemanticAnalysisGlobalIndicator {
+                    SemanticAnalysisGlobalIndicatorLine(model: model, indicator: indicator)
+                }
                 if !model.isViewerOpen {
                     KeywordFilterBar(model: model)
                 }

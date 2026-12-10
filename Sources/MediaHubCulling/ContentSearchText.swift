@@ -104,27 +104,120 @@ enum ContentSearchText {
     }
 
     enum Analysis {
+        static let modelUnavailable = "Modèle de recherche non prêt."
+        static let modelUnavailableAccessibility = "Modèle de recherche non prêt"
+        static let libraryOffline = "Bibliothèque indisponible — analyse impossible."
+        static let libraryOfflineAccessibility = "Bibliothèque indisponible, analyse impossible"
+        static let autoStartScheduled = "Démarrage automatique prévu"
+        static let autoStartAccessibility = "Démarrage automatique de l'analyse du contenu prévu"
+        static func autoStartCountdown(seconds: Int) -> String {
+            "L'analyse démarre dans \(seconds) s"
+        }
+        static let autoStartCancel = "Annuler"
+        static let autoStartCancelAccessibility = "Annuler le démarrage automatique de l'analyse"
+        static let etaUnavailable = "estimation indisponible"
+        static let etaBeyond24Hours = "plus de 24 h"
+        static let completeInView = "Analyse terminée — toutes les photos de cette vue sont prêtes."
+        static let completeAccessibility = "Analyse terminée pour toutes les photos de cette vue"
+        static let notStartedAccessibility = "Analyse non lancée"
+
         static func running(done: String, total: String) -> String {
-            "Analyse en cours : \(done) sur \(total)"
+            "Analyse en cours — \(done) sur \(total)"
         }
         static let runningUnknownTotal = "Analyse en cours…"
         static func notStarted(count: Int) -> String {
-            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            if count > 1 {
-                return "Analyse non lancée — \(number) photos non analysées"
+            notStarted(remaining: count)
+        }
+        static func notStarted(remaining: Int) -> String {
+            let number = remaining.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let noun = remaining > 1 ? "photos restantes" : "photo restante"
+            return "Analyse non lancée — \(number) \(noun)"
+        }
+        static func runningProgress(done: Int, total: Int, eta: ContentSearchAnalysisETA) -> String {
+            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let etaPart = eta.phrase
+            if case .unavailable = eta {
+                return "Analyse en cours — \(doneText) sur \(totalText). Estimation indisponible."
             }
-            return "Analyse non lancée — \(number) photo non analysée"
+            if case .cappedBeyond24Hours = eta {
+                return "Analyse en cours — \(doneText) sur \(totalText). Plus de 24 h restantes."
+            }
+            return "Analyse en cours — \(doneText) sur \(totalText). Environ \(etaPart) restantes."
+        }
+        static func pausedByUser(done: Int, total: Int) -> String {
+            if total > 0 {
+                let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+                let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+                return "Analyse en pause — \(doneText) sur \(totalText)"
+            }
+            return paused
+        }
+        static func etaPhrase(seconds: TimeInterval) -> String {
+            let rounded = humanRoundedETA(seconds: seconds)
+            if rounded.hours > 0 {
+                if rounded.minutes > 0 {
+                    return "\(rounded.hours) h \(String(format: "%02d", rounded.minutes))"
+                }
+                return "\(rounded.hours) h"
+            }
+            if rounded.minutes > 0 { return "\(rounded.minutes) min" }
+            return "\(max(1, rounded.minutes)) min"
+        }
+        private static func humanRoundedETA(seconds: TimeInterval) -> (hours: Int, minutes: Int) {
+            let totalMinutes: Int
+            if seconds > 600 {
+                totalMinutes = Int(ceil(seconds / 60))
+            } else {
+                totalMinutes = max(1, Int(ceil(seconds / 60)))
+            }
+            return (totalMinutes / 60, totalMinutes % 60)
+        }
+        static func systemPaused(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
+            let base = "Analyse en pause — \(shortReason(reason))"
+            guard let done, let total, total > 0 else { return base }
+            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return "\(base) — \(doneText) sur \(totalText)"
+        }
+        static func throttledWithReason(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
+            let base = "Analyse ralentie — \(shortReason(reason))"
+            guard let done, let total, total > 0 else { return base }
+            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return "\(base) — \(doneText) sur \(totalText)"
+        }
+        static func systemPausedAccessibility(reason: SystemThrottleReason) -> String {
+            "Analyse en pause : \(shortReason(reason))"
+        }
+        static func libraryWideProgress(percent: Int) -> String {
+            "Analyse du contenu : \(percent) %"
+        }
+        static func libraryWideProgressAccessibility(percent: Int) -> String {
+            "Analyse du contenu, \(percent) pour cent"
+        }
+        private static func shortReason(_ reason: SystemThrottleReason) -> String {
+            switch reason {
+            case .thermalFair, .thermalSerious, .thermalCritical, .higherPriorityWork:
+                return "l'ordinateur chauffe"
+            case .batteryLow:
+                return "batterie faible"
+            case .batteryPolicy:
+                return "sur batterie (réglage)"
+            case .batteryPowerSaving:
+                return "mode économie d'énergie"
+            }
         }
         static let finished = "Analyse terminée"
         static let paused = "Analyse en pause"
         static let pausedAccessibility = "Analyse en pause"
         static let runningAccessibility = "Analyse en cours"
-        static let throttled = "L'analyse est ralentie : l'ordinateur chauffe."
+        static let throttled = "Analyse ralentie — l'ordinateur chauffe"
         static let throttledAccessibility = "Analyse ralentie : l'ordinateur chauffe"
-        static let pausedBatteryLow = "L'analyse est en pause : batterie faible."
-        static let pausedThermal = "L'analyse est en pause : l'ordinateur chauffe."
-        static let pausedBatteryPolicy = "L'analyse est en pause : sur batterie (réglage)."
-        static let pausedPowerSaving = "L'analyse est en pause : mode économie d'énergie."
+        static let pausedBatteryLow = "Analyse en pause — batterie faible"
+        static let pausedThermal = "Analyse en pause — l'ordinateur chauffe"
+        static let pausedBatteryPolicy = "Analyse en pause — sur batterie (réglage)"
+        static let pausedPowerSaving = "Analyse en pause — mode économie d'énergie"
         static func pausedProgress(done: String, total: String) -> String {
             "Analyse en pause — \(done) sur \(total)"
         }
@@ -138,16 +231,7 @@ enum ContentSearchText {
             "L'analyse peut réchauffer l'ordinateur ou vider la batterie plus vite."
 
         static func message(for reason: SystemThrottleReason) -> String {
-            switch reason {
-            case .thermalFair, .thermalSerious, .thermalCritical, .higherPriorityWork:
-                return pausedThermal
-            case .batteryLow:
-                return pausedBatteryLow
-            case .batteryPolicy:
-                return pausedBatteryPolicy
-            case .batteryPowerSaving:
-                return pausedPowerSaving
-            }
+            systemPaused(reason: reason, done: nil, total: nil)
         }
     }
 
@@ -334,6 +418,26 @@ enum ContentSearchText {
             Analysis.runningUnknownTotal,
             Analysis.notStarted(count: 1),
             Analysis.notStarted(count: 75_854),
+            Analysis.notStarted(remaining: 3),
+            Analysis.runningProgress(done: 2, total: 10, eta: .unavailable),
+            Analysis.runningProgress(done: 1, total: 9, eta: .seconds(600)),
+            Analysis.modelUnavailable,
+            Analysis.modelUnavailableAccessibility,
+            Analysis.libraryOffline,
+            Analysis.libraryOfflineAccessibility,
+            Analysis.autoStartScheduled,
+            Analysis.autoStartCountdown(seconds: 30),
+            Analysis.autoStartCancel,
+            Analysis.autoStartCancelAccessibility,
+            Analysis.autoStartAccessibility,
+            Analysis.completeInView,
+            Analysis.completeAccessibility,
+            Analysis.etaUnavailable,
+            Analysis.etaBeyond24Hours,
+            Analysis.libraryWideProgress(percent: 12),
+            Analysis.libraryWideProgressAccessibility(percent: 12),
+            Analysis.systemPaused(reason: .batteryLow, done: 1, total: 9),
+            Analysis.throttledWithReason(reason: .thermalFair, done: 2, total: 40),
             Analysis.finished,
             Analysis.paused,
             Analysis.pausedAccessibility,

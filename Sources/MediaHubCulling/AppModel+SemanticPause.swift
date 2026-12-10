@@ -12,6 +12,7 @@ extension AppModel {
         saveSemanticAnalysisPolicy(policy)
         cancelSemanticAutoStartSchedule()
         cancelSemanticSystemAutoResume()
+        pauseSemanticThroughputTracking()
         guard semanticRunToken != nil else { return }
         semanticCooperativePauseRequestedByUser = true
         Task { await SemanticIndexingCooperativePause.shared.requestPause() }
@@ -148,12 +149,14 @@ extension AppModel {
     func semanticIndexingDidFinishCancelled() {
         if semanticCooperativePauseRequestedByUser {
             semanticCooperativePauseRequestedByUser = false
+            pauseSemanticThroughputTracking()
             return
         }
         if let reason = semanticLastWorkerCapDecision?.throttleReason,
            semanticLastWorkerCapDecision?.shouldPause == true
         {
             semanticSystemPauseReason = reason
+            pauseSemanticThroughputTracking()
             scheduleSemanticSystemAutoResumeIfNeeded()
         }
     }

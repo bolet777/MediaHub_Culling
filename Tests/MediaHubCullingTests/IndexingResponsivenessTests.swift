@@ -244,4 +244,39 @@ final class IndexingResponsivenessTests: XCTestCase {
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertEqual(try metaRows(catalog, library: libraryID), 40, "la lecture par lots n'est pas arrêtée par un échec de décision")
     }
+
+    /// V-44-15 : décision possible pendant une indexation sémantique (barrière encodeur).
+    func testDecisionDuringSemanticIndexingIsNotRefused() async throws {
+        let barrier = SignallingBarrierSemanticImageEncoder()
+        let entered = EncodeInvocationTracker()
+        barrier.onEncodeEntered { entered.recordEncode() }
+        let preferences = UserDefaults(suiteName: preferencesName)!
+        let services: SemanticIndexingServices = .testMock(encoder: { _ in barrier })
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(),
+            preferences: preferences,
+            keywordIndexer: { _ in IdleKeywordIndexer() },
+            semanticServices: services,
+            chooseFolder: { nil }
+        )
+        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+            thermal: FakeThermalStateProvider(thermalState: .nominal),
+            power: FakePowerStateProvider()
+        )
+        models.append(model)
+        await model.start()?.value
+        let library = try folder(photos: 4)
+        await model.add(folder: library.root)
+        try await PerfModel.wait("photos chargées", timeout: 30) { model.photos.count == 4 }
+        model.applySemanticModelReadiness(.ready)
+        model.startSemanticIndexing()
+        try await PerfModel.wait("encodeur bloqué", timeout: 15) { entered.encodeCallCount >= 1 }
+        model.selectedPhotoID = model.photos[0].id
+        model.decide(.keep)
+        XCTAssertNil(model.decisionError)
+        try await PerfModel.wait("décision publiée", timeout: 10) { model.decisions[model.photos[0].id] == .keep }
+        barrier.releaseBarrier()
+    }
 }

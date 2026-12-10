@@ -77,8 +77,8 @@ _Objectif comparatif : M6 043 ≈ 19,5 photos/s sur 100 photos — **proche** (�
 
 | Essai | Métrique | Résultat | Budget |
 |-------|----------|----------|--------|
-| Défilement grille (hors écran) | écart max fil principal (ms) | _essai manuel_ | ≤ 16 ms (cible 012/043) |
-| Recherche Contenu (mock) | temps première réponse (ms) | _essai manuel_ | non bloquant |
+| Défilement grille (hors écran) | écart max fil principal (ms) | **à faire par l’utilisateur** (Release, analyse en cours) | ≤ 16 ms (cible 012/043) |
+| Recherche Contenu | temps première réponse / blocage perçu | **à faire par l’utilisateur** pendant analyse | non bloquant |
 
 _Pas de sonde grille automatique sous charge indexation dans ce test opt-in — voir checklist essai manuel._
 

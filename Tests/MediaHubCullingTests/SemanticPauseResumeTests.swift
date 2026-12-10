@@ -97,7 +97,10 @@ final class SemanticPauseResumeTests: XCTestCase {
         host.model.semanticSystemConditionMonitoring = SystemConditionMonitoring(thermal: thermal, power: power)
         host.model.tickSemanticSystemConditions()
         XCTAssertEqual(host.model.semanticSystemPauseReason, .batteryLow)
-        XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.pausedBatteryLow)
+        XCTAssertEqual(
+          host.model.contentSearchAnalysisStatusText,
+          ContentSearchText.Analysis.systemPaused(reason: .batteryLow, done: nil, total: nil)
+        )
     }
 
     func testThrottledMessageWhileFairThermal() async throws {
@@ -111,7 +114,10 @@ final class SemanticPauseResumeTests: XCTestCase {
         try await activateContentSearch(on: host.model)
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 2, total: 40)))
         host.model.semanticSystemThrottleReason = .thermalFair
-        XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.throttled)
+        XCTAssertEqual(
+          host.model.contentSearchAnalysisStatusText,
+          ContentSearchText.Analysis.throttledWithReason(reason: .thermalFair, done: 2, total: 40)
+        )
     }
 
     private func activateContentSearch(on model: AppModel) async throws {

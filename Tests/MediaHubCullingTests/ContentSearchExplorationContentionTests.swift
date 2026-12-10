@@ -363,9 +363,9 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         XCTAssertFalse(host.model.contentSearchGridIsAttenuated)
         XCTAssertEqual(host.model.contentSearchController?.latestGeneration, generation)
         XCTAssertEqual(ranks.count, 1)
-        XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.finished)
+        XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.completeInView)
         XCTAssertEqual(
-            host.model.contentSearchHeaderAccessibilityLabel().contains(ContentSearchText.Analysis.finished),
+            host.model.contentSearchHeaderAccessibilityLabel().contains(ContentSearchText.Analysis.completeInView),
             true
         )
     }

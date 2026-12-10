@@ -2,6 +2,8 @@
 
 **Requirements quality** : parcours utilisateur décrit dans [spec.md](../spec.md) et [quickstart.md](../quickstart.md).
 
+**Pré-requis** : build Release (`./Scripts/run-app.sh --build` sans remplacer l’app en cours), bibliothèque test en ligne, modèle prêt.
+
 ## Démarrage automatique
 
 - [ ] Réglage « Analyser automatiquement » visible Réglages › Avancé avec texte d’aide compréhensible

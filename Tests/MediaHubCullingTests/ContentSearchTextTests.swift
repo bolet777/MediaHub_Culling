@@ -33,12 +33,12 @@ final class ContentSearchTextTests: XCTestCase {
         XCTAssertNil(ContentSearchText.gridStatus(isRanking: false, explorationRunning: true, photosLoaded: false))
         XCTAssertEqual(
             ContentSearchText.Analysis.running(done: "5 248", total: "81 102"),
-            "Analyse en cours : 5 248 sur 81 102"
+            "Analyse en cours — 5 248 sur 81 102"
         )
         XCTAssertEqual(ContentSearchText.Analysis.finished, "Analyse terminée")
         XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 75_854).hasPrefix("Analyse non lancée — "))
-        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 75_854).hasSuffix("photos non analysées"))
-        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 1).hasSuffix("photo non analysée"))
+        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 75_854).hasSuffix("photos restantes"))
+        XCTAssertTrue(ContentSearchText.Analysis.notStarted(count: 1).hasSuffix("photo restante"))
         XCTAssertEqual(ContentSearchText.lowSharePercent(eligible: 5_248, inView: 81_102), 6)
         XCTAssertEqual(ContentSearchText.lowSharePercent(eligible: 19, inView: 100), 19)
         XCTAssertNil(ContentSearchText.lowSharePercent(eligible: 20, inView: 100))
@@ -75,14 +75,17 @@ final class ContentSearchTextTests: XCTestCase {
 
     func testForbiddenWordsAbsent() {
         let lowered = ContentSearchText.allUserFacingStrings.map { $0.lowercased() }
-        let percentSentence = ContentSearchText.lowShareMessage(percent: 6).lowercased()
+        let percentAllowed: Set<String> = [
+            ContentSearchText.lowShareMessage(percent: 6).lowercased(),
+            ContentSearchText.Analysis.libraryWideProgress(percent: 12).lowercased(),
+        ]
         for word in ContentSearchText.forbiddenWords where word != "%" {
             XCTAssertFalse(
                 lowered.contains { $0.contains(word.lowercased()) },
                 "mot interdit « \(word) » trouvé"
             )
         }
-        for text in lowered where text != percentSentence {
+        for text in lowered where !percentAllowed.contains(text) {
             XCTAssertFalse(text.contains("%"), "pourcentage hors part analysée : \(text)")
         }
     }

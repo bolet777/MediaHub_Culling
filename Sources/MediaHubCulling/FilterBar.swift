@@ -651,29 +651,8 @@ struct ContentSearchResultHeader: View {
                 if let coverage = model.contentSearchController?.lastCoverage, coverage.entriesInView > 0 {
                     coverageLine(coverage)
                 }
-                if let notice = model.contentSearchLowShareNotice {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(notice)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                            .accessibilityLabel(notice)
-                        if model.contentSearchOffersAnalysis {
-                            ContentSearchAnalyzeButton(model: model)
-                        }
-                    }
-                }
-                if let analysis = model.contentSearchAnalysisStatusText {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(analysis)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .accessibilityLabel(model.contentSearchAnalysisAccessibilityLabel)
-                        ContentSearchAnalysisControlButtons(model: model)
-                        if model.contentSearchOffersAnalysis {
-                            ContentSearchAnalyzeButton(model: model)
-                        }
-                    }
-                    .background(LayoutMarker(name: "content-search-analysis", label: analysis))
+                if let presentation = model.contentSearchAnalysisPresentation {
+                    ContentSearchAnalysisStatusRow(model: model, presentation: presentation)
                 }
                 limitsDisclosure
             }
@@ -750,8 +729,15 @@ struct ContentSearchResultHeader: View {
                     .multilineTextAlignment(.leading)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if notIndexed > 0 {
+                if notIndexed > 0, model.contentSearchAnalysisPresentation?.suppressesLowShareAndNotAnalyzedLines != true {
                     Text(ContentSearchText.Header.notAnalyzed(notIndexed))
+                    Button(ContentSearchText.Header.detailsButton) { model.isContentSearchDetailsPresented = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.peach)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background(LayoutMarker(name: "content-search-details", label: ContentSearchText.Header.detailsButton))
+                } else if model.contentSearchAnalysisPresentation != nil {
                     Button(ContentSearchText.Header.detailsButton) { model.isContentSearchDetailsPresented = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 12.5, weight: .medium))
@@ -848,12 +834,41 @@ private struct ContentSearchLimitsSheet: View {
     }
 }
 
+private struct ContentSearchAnalysisStatusRow: View {
+    @ObservedObject var model: AppModel
+    let presentation: ContentSearchAnalysisPresentation
+
+    var body: some View {
+        let analysis = presentation.primaryStatusText
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(analysis)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .accessibilityLabel(presentation.accessibilityLabel)
+            ContentSearchAnalysisControlButtons(model: model, presentation: presentation)
+            if presentation.showsAnalyzeButton {
+                ContentSearchAnalyzeButton(model: model)
+            }
+        }
+        .background(LayoutMarker(name: "content-search-analysis", label: analysis))
+    }
+}
+
 private struct ContentSearchAnalysisControlButtons: View {
     @ObservedObject var model: AppModel
+    var presentation: ContentSearchAnalysisPresentation?
 
     var body: some View {
         HStack(spacing: 8) {
-            if model.contentSearchShowsPauseButton {
+            if presentation?.showsAutoStartCancelButton == true {
+                Button(ContentSearchText.Analysis.autoStartCancel) { model.cancelSemanticAutoStartFromUser() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .frame(minHeight: 28)
+                    .accessibilityLabel(ContentSearchText.Analysis.autoStartCancelAccessibility)
+            }
+            if presentation?.showsPauseButton == true {
                 Button(ContentSearchText.Analysis.pauseButton) { model.pauseSemanticAnalysis() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12.5, weight: .medium))
@@ -861,7 +876,7 @@ private struct ContentSearchAnalysisControlButtons: View {
                     .frame(minHeight: 28)
                     .accessibilityLabel(ContentSearchText.Analysis.pauseButtonAccessibility)
             }
-            if model.contentSearchShowsResumeButton {
+            if presentation?.showsResumeButton == true {
                 Button(ContentSearchText.Analysis.resumeButton) { model.resumeSemanticAnalysis() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12.5, weight: .medium))
@@ -869,14 +884,14 @@ private struct ContentSearchAnalysisControlButtons: View {
                     .frame(minHeight: 28)
                     .accessibilityLabel(ContentSearchText.Analysis.resumeButtonAccessibility)
             }
-            if model.contentSearchShowsResumeDespiteSystemButton {
+            if presentation?.showsResumeDespiteSystemButton == true {
                 Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
                     model.requestResumeSemanticAnalysisDespiteSystemConditions()
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.peach)
-                .frame(minHeight: 28)
+                    .frame(minHeight: 28)
                 .accessibilityLabel(ContentSearchText.Analysis.resumeDespiteSystemAccessibility)
             }
         }
@@ -919,19 +934,14 @@ private struct ContentSearchDetailsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(ContentSearchText.Header.detailsButton)
                 .font(.headline)
-            if let analysis = model.contentSearchAnalysisStatusText {
-                Text(analysis)
+            if let presentation = model.contentSearchAnalysisPresentation {
+                Text(presentation.primaryStatusText)
                     .font(.system(size: 13))
-                    .accessibilityLabel(model.contentSearchAnalysisAccessibilityLabel)
-                ContentSearchAnalysisControlButtons(model: model)
-                if model.contentSearchOffersAnalysis {
+                    .accessibilityLabel(presentation.accessibilityLabel)
+                ContentSearchAnalysisControlButtons(model: model, presentation: presentation)
+                if presentation.showsAnalyzeButton {
                     ContentSearchAnalyzeButton(model: model)
                 }
-            }
-            if let notice = model.contentSearchLowShareNotice {
-                Text(notice)
-                    .font(.system(size: 13))
-                    .accessibilityLabel(notice)
             }
             if let coverage = model.contentSearchController?.lastCoverage {
                 ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
@@ -961,89 +971,12 @@ extension AppModel {
         return ContentSearchText.Analysis.running(done: doneText, total: totalText)
     }
 
-    /// États d'analyse affichés dans la ligne d'état et dans Détails.
     var contentSearchAnalysisStatusText: String? {
-        guard isContentSearchActive else { return nil }
-        if loadSemanticAnalysisPolicy().userPaused {
-            return contentSearchUserPausedStatusText
-        }
-        if let reason = semanticSystemPauseReason {
-            return ContentSearchText.Analysis.message(for: reason)
-        }
-        switch semanticIndexingStatus.phase {
-        case let .running(done, total), let .encoding(_, done, total):
-            if semanticSystemThrottleReason != nil {
-                return ContentSearchText.Analysis.throttled
-            }
-            guard total > 0 else { return ContentSearchText.Analysis.runningUnknownTotal }
-            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            return ContentSearchText.Analysis.running(done: doneText, total: totalText)
-        case .idle:
-            guard let unanalyzed = contentSearchUnanalyzedInView else { return nil }
-            if unanalyzed > 0 { return ContentSearchText.Analysis.notStarted(count: unanalyzed) }
-            return ContentSearchText.Analysis.finished
-        }
+        contentSearchAnalysisPresentation?.primaryStatusText
     }
 
     var contentSearchAnalysisAccessibilityLabel: String {
-        contentSearchAnalysisStatusText ?? ""
-    }
-
-    private var contentSearchUserPausedStatusText: String {
-        if let snap = semanticIndexingProgressSnapshot, snap.total > 0 {
-            let doneText = snap.done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = snap.total.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            return ContentSearchText.Analysis.pausedProgress(done: doneText, total: totalText)
-        }
-        return ContentSearchText.Analysis.paused
-    }
-
-    var contentSearchSemanticAnalysisIsRunning: Bool {
-        switch semanticIndexingStatus.phase {
-        case .running, .encoding: return true
-        case .idle: return false
-        }
-    }
-
-    var contentSearchShowsPauseButton: Bool {
-        isContentSearchActive
-            && contentSearchSemanticAnalysisIsRunning
-            && !loadSemanticAnalysisPolicy().userPaused
-    }
-
-    var contentSearchShowsResumeButton: Bool {
-        guard isContentSearchActive else { return false }
-        return loadSemanticAnalysisPolicy().userPaused
-    }
-
-    var contentSearchShowsResumeDespiteSystemButton: Bool {
-        guard isContentSearchActive else { return false }
-        guard !loadSemanticAnalysisPolicy().userPaused else { return false }
-        return semanticSystemPauseReason != nil
-    }
-
-    var contentSearchLowShareNotice: String? {
-        guard isContentSearchActive, let coverage = contentSearchController?.lastCoverage else { return nil }
-        guard let percent = ContentSearchText.lowSharePercent(
-            eligible: coverage.eligible, inView: coverage.entriesInView
-        ) else { return nil }
-        return ContentSearchText.lowShareMessage(percent: percent)
-    }
-
-    var contentSearchOffersAnalysis: Bool {
-        guard isContentSearchActive else { return false }
-        if loadSemanticAnalysisPolicy().userPaused { return false }
-        if semanticSystemPauseReason != nil { return false }
-        if case .running = semanticIndexingStatus.phase { return false }
-        if case .encoding = semanticIndexingStatus.phase { return false }
-        return contentSearchLowShareNotice != nil
-            || (contentSearchUnanalyzedInView ?? 0) > 0
-    }
-
-    private var contentSearchUnanalyzedInView: Int? {
-        guard let coverage = contentSearchController?.lastCoverage, coverage.entriesInView > 0 else { return nil }
-        return max(0, coverage.entriesInView - coverage.eligible)
+        contentSearchAnalysisPresentation?.accessibilityLabel ?? ""
     }
 
     struct ContentSearchRefreshPresentation {
@@ -1126,9 +1059,10 @@ extension AppModel {
         default:
             break
         }
-        if let analysis = contentSearchAnalysisStatusText { parts.append(analysis) }
-        if let notice = contentSearchLowShareNotice { parts.append(notice) }
-        if contentSearchOffersAnalysis { parts.append(ContentSearchText.analyzeButtonAccessibility) }
+        if let presentation = contentSearchAnalysisPresentation {
+            parts.append(presentation.primaryStatusText)
+            if presentation.showsAnalyzeButton { parts.append(ContentSearchText.analyzeButtonAccessibility) }
+        }
         if let refresh = contentSearchNewlyAnalyzedPresentation { parts.append(refresh.label) }
         return parts.joined(separator: " ")
     }

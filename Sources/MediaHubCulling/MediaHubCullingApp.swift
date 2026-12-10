@@ -686,6 +686,13 @@ final class AppModel: ObservableObject {
     var semanticLastWorkerCapDecision: SemanticWorkerCapDecision?
     var semanticCooperativePauseRequestedByUser = false
     var semanticIndexingProgressSnapshot: (done: Int, total: Int)?
+    let semanticThroughputTracker = SemanticThroughputTracker()
+    var semanticThroughputLastRecordedDone = 0
+    var semanticThroughputCachedETA: ContentSearchAnalysisETA = .unavailable
+    var semanticThroughputTrackTask: Task<Void, Never>?
+    var semanticAutoStartScheduledFireDate: Date?
+    var semanticAutoStartCountdownTask: Task<Void, Never>?
+    var semanticAutoStartCountdownTick = 0
     var semanticServices: SemanticIndexingServices
     var contentSearchController: ContentSearchController?
     private var contentSearchStateSink: AnyCancellable?
@@ -4878,6 +4885,8 @@ final class AppModel: ObservableObject {
             keywordFreshness = .stale(.libraryUnavailable(state == .online ? .missing : state))
         case let .unavailable(state):
             keywordFreshness = .stale(.libraryUnavailable(state))
+            cancelSemanticIndexing(keepingModelReadiness: true)
+            cancelSemanticAutoStartSchedule()
         case let .failed(message):
             keywordFreshness = .stale(.discoveryFailed(message))
             notice = "La découverte des photos a échoué : \(message)"

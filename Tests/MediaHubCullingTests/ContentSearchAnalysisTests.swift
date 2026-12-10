@@ -6,8 +6,19 @@ import XCTest
 
 @MainActor
 final class ContentSearchAnalysisTests: XCTestCase {
+    override func tearDown() {
+        let semaphore = DispatchSemaphore(value: 0)
+        Task {
+            await BackgroundWorkAdmission.shared.testing_reset()
+            await SemanticHeavyEncodingLimiter.shared.testing_reset()
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 2)
+    }
+
     private func makeHost(
         photoCount: Int,
+        attachContentSearch: Bool = true,
         encoder: @escaping @Sendable (Catalog) throws -> any SemanticImageEncoding = { _ in
             DeterministicSemanticImageEncoder()
         }
@@ -20,7 +31,7 @@ final class ContentSearchAnalysisTests: XCTestCase {
         let services: SemanticIndexingServices = .testMock(encoder: { catalog in
             try encoder(catalog)
         })
-        let model = AppModel(
+        let         model = AppModel(
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(),
@@ -30,6 +41,11 @@ final class ContentSearchAnalysisTests: XCTestCase {
             chooseFolder: { nil },
             chooseWriteFolder: { nil }
         )
+        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+            thermal: FakeThermalStateProvider(thermalState: .nominal),
+            power: FakePowerStateProvider()
+        )
+        model.testingSemanticAutoStartClock = FakeAutoStartClock()
         await model.start()?.value
         for index in 0..<photoCount {
             try library.addImage("2024/01/p-\(index).jpg", format: .jpeg, shade: Double(index) / 9)
@@ -38,7 +54,9 @@ final class ContentSearchAnalysisTests: XCTestCase {
         try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
         model.applySemanticModelReadiness(.ready)
         model.applyContentSearchModelAvailability(.ready)
-        ContentSearchTestSupport.attachDeterministicContentSearch(to: model)
+        if attachContentSearch {
+            ContentSearchTestSupport.attachDeterministicContentSearch(to: model)
+        }
         return (model, library, support, tracker)
     }
 
@@ -86,7 +104,8 @@ final class ContentSearchAnalysisTests: XCTestCase {
         XCTAssertEqual(model.semanticIndexingStatus.phase, .idle)
     }
 
-    func testLaunchDoesNotAutoStartIndexing() async throws {
+    /// V-44-13 / amendement V-24 : pas de départ immédiat à l’ouverture du mode Contenu ; le départ auto conditionnel est dans `SemanticAutoStartTests`.
+    func testLaunchDoesNotAutoStartIndexingImmediately() async throws {
         let tracker = EncodeInvocationTracker()
         let (model, library, support, _) = try await makeHost(photoCount: 1) { _ in
             TrackingSemanticImageEncoder(tracker: tracker)

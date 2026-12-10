@@ -37,6 +37,7 @@ extension AppModel {
     }
 
     cancelSemanticIndexing(keepingModelReadiness: true)
+    resetSemanticThroughputTracking()
 
     let token = UUID()
     semanticRunToken = token
@@ -67,6 +68,7 @@ extension AppModel {
     semanticScope = nil
     semanticRunToken = nil
     semanticRunLibraryID = nil
+    pauseSemanticThroughputTracking()
     applySemanticIndexingStatus(SemanticIndexingStatus(phase: .idle))
     if !keepingModelReadiness, semanticServices.configuration.bundleRootURL == nil {
       applySemanticModelReadiness(.unconfigured)
@@ -158,6 +160,7 @@ extension AppModel {
   ) {
     guard semanticIndexingApplies(libraryID: libraryID, token: token, scope: scope) else { return }
     applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: done, total: total)))
+    noteSemanticThroughputProgress(done: done, total: total)
   }
 
   private func semanticIndexingFinished(

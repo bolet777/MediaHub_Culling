@@ -286,7 +286,7 @@ private final class SemanticAppTestHost {
     }
 
     private func makeModel() -> AppModel {
-        return AppModel(
+        let model = AppModel(
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(),
@@ -299,5 +299,11 @@ private final class SemanticAppTestHost {
             chooseDecisionsActivation: { _ in true },
             chooseKeywordsActivation: { _ in true }
         )
+        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+            thermal: FakeThermalStateProvider(thermalState: .nominal),
+            power: FakePowerStateProvider()
+        )
+        model.testingSemanticAutoStartClock = FakeAutoStartClock()
+        return model
     }
 }
