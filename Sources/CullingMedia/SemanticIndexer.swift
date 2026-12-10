@@ -28,6 +28,14 @@ public struct SemanticIndexer: SemanticIndexing {
     public var testingRetryPolicy = SemanticIndexingRetryPolicy(maxAttempts: 3, minBackoffSeconds: 60)
     /// Essai uniquement : force le nombre de workers (sinon politique production ou 1 si simulateur sans fabrique).
     public var testingWorkerCount: Int?
+    /// Essai opt-in : décomposition des phases pipeline (slice 044 M7).
+    public var pipelineMeasureCollector: SemanticIndexerPipelineMeasureCollector?
+    /// Plafond workers dynamique (slice 044). Nil : pas de surveillance (tests déterministes).
+    public var workerCapMonitoring: SystemConditionMonitoring?
+    public var workerCapSkipAnalysisOnBattery = false
+    /// Notification des décisions thermique / batterie (UI, pause coopérative).
+    public var onWorkerCapDecision: (@Sendable (SemanticWorkerCapDecision) -> Void)?
+    public var workerCapIgnoresSystemPause = false
 
     public init() {
         Self.wireSemanticIndexCoordinationIfNeeded()
@@ -138,6 +146,13 @@ public struct SemanticIndexer: SemanticIndexing {
         }
 
         let runState = SemanticIndexingRunState(total: assetOrder.count)
+        await SemanticIndexingCooperativePause.shared.register { [runState] in
+            await runState.signalCancel()
+        }
+        defer {
+            Task { await SemanticIndexingCooperativePause.shared.unregister() }
+        }
+
         publish(.init(phase: .running(completed: 0, total: assetOrder.count)))
         progress(0, assetOrder.count)
 
@@ -151,8 +166,35 @@ public struct SemanticIndexer: SemanticIndexing {
             sessionID: sessionID,
             index: index,
             encoders: encoders,
-            retryPolicy: retryPolicy
+            retryPolicy: retryPolicy,
+            pipelineMeasureCollector: pipelineMeasureCollector
         )
+
+        await SemanticIndexingWorkerCapGate.shared.testing_reset(to: workerCount)
+        let capMonitorTask: Task<Void, Never>?
+        if let monitoring = workerCapMonitoring {
+            let skipOnBattery = workerCapSkipAnalysisOnBattery
+            let capDecisionHandler = onWorkerCapDecision
+            capMonitorTask = Task {
+                while !Task.isCancelled {
+                    let snap = monitoring.snapshot()
+                    let decision = SemanticWorkerCapPolicy.evaluate(
+                        snapshot: snap,
+                        skipAnalysisOnBattery: skipOnBattery,
+                        baseCap: workerCount
+                    )
+                    capDecisionHandler?(decision)
+                    await SemanticIndexingWorkerCapGate.shared.applyTarget(decision.maxWorkers)
+                    if decision.shouldPause, !workerCapIgnoresSystemPause {
+                        await runState.signalCancel()
+                    }
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+            }
+        } else {
+            capMonitorTask = nil
+        }
+        defer { capMonitorTask?.cancel() }
 
         await withTaskGroup(of: SemanticIndexingWorkerExit.self) { group in
             for workerIndex in 0..<workerCount {

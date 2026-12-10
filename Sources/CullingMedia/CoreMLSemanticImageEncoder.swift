@@ -20,6 +20,10 @@ public final class CoreMLSemanticImageEncoder: SemanticImageEncoding, @unchecked
     private let preprocessor = MSigLIPImagePreprocessorV2()
     private let model: MLModel
     private let encodeQueue = DispatchQueue(label: "semantic.coreml.encode", qos: .utility)
+    /// Essai opt-in slice 044 : (prétraitement ms, Core ML ms).
+    public var encodePhaseTimingHandler: (@Sendable (Double, Double) -> Void)?
+    /// Essai opt-in slice 044 étape 0 : décomposition prétraitement v2.
+    public var encodePreprocessBreakdownHandler: (@Sendable (MSigLIPPreprocessorV2PhaseTimings) -> Void)?
 
     public init(bundle: SemanticModelBundle) throws {
         self.bundle = bundle
@@ -82,8 +86,17 @@ public final class CoreMLSemanticImageEncoder: SemanticImageEncoding, @unchecked
         guard FileManager.default.isReadableFile(atPath: sourceFileURL.path) else {
             throw MSigLIPPreprocessorError.sourceImage
         }
-        let pixels = try preprocessor.pixelValuesNCHW(fileURL: sourceFileURL)
-        return try vectorData(from: pixels)
+        let breakdownHandler = encodePreprocessBreakdownHandler
+        let preprocessStart = CFAbsoluteTimeGetCurrent()
+        let pixels = try preprocessor.pixelValuesNCHW(fileURL: sourceFileURL) { breakdown in
+            breakdownHandler?(breakdown)
+        }
+        let preprocessMs = (CFAbsoluteTimeGetCurrent() - preprocessStart) * 1000
+        let coreMLStart = CFAbsoluteTimeGetCurrent()
+        let data = try vectorData(from: pixels)
+        let coreMLMs = (CFAbsoluteTimeGetCurrent() - coreMLStart) * 1000
+        encodePhaseTimingHandler?(preprocessMs, coreMLMs)
+        return data
     }
 
     /// Référence historique `pillow-bicubic-v1`, pour les essais qui comparent à la référence Python v1.

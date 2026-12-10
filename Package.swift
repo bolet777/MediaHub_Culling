@@ -34,7 +34,8 @@ let package = Package(
                 "CullingMediaBlas",
                 .product(name: "Tokenizers", package: "swift-transformers"),
                 .product(name: "Hub", package: "swift-transformers"),
-            ]
+            ],
+            linkerSettings: [.linkedFramework("IOKit")]
         ),
         // Application : SwiftUI pour la structure, AppKit pour la grille.
         .executableTarget(

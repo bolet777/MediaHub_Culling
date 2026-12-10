@@ -68,13 +68,20 @@ enum SemanticIndexingCoordinator {
         }
 
         let assetIDs = SemanticAnalysisUnitResolver.encodingPhotoIDs(orderedPhotos: photos, pairs: pairs)
-        let indexer = services.makeIndexer()
+        var indexer = services.makeIndexer()
         let encoder: any SemanticImageEncoding
         do {
             encoder = try services.makeEncoder(catalog)
         } catch {
             await callbacks.applyStatus(SemanticIndexingStatus(phase: .idle))
             return
+        }
+        if var parallelIndexer = indexer as? SemanticIndexer, !encoder.isSimulated {
+            parallelIndexer.workerCapMonitoring = services.makeWorkerCapMonitoring()
+            parallelIndexer.workerCapSkipAnalysisOnBattery = services.skipAnalysisOnBatteryForWorkerCap()
+            parallelIndexer.onWorkerCapDecision = services.onWorkerCapDecision
+            parallelIndexer.workerCapIgnoresSystemPause = SemanticForceResumeHolder.shared.get()
+            indexer = parallelIndexer
         }
 
         let outcome: SemanticIndexOutcome

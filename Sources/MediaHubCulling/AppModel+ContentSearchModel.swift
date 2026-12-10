@@ -145,6 +145,7 @@ extension AppModel {
         }
         contentSearchBlockingPanelDismissed = false
         refreshContentSearchPanelPresentation()
+        semanticAutoStartNoteModelReadinessChanged()
     }
 
     func beginSemanticModelImport() {
@@ -318,7 +319,7 @@ extension AppModel {
     }
 
     func applyReadySemanticPackage(root: URL, source: SemanticModelActiveSource) {
-        semanticServices = SemanticIndexingServices.configured(bundleRoot: root)
+        semanticServices = semanticIndexingServicesWithPolicy(.configured(bundleRoot: root))
         contentSearchModelSource = source
         applyContentSearchModelAvailability(.ready)
         if testingTrustInjectedEmbeddedRoot { return }

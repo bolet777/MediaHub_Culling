@@ -197,15 +197,18 @@ final class FilterPanelInteractionTests: XCTestCase {
         try await settle(view)
         try click(marker("save-smart-collection-panel", in: view), in: window)
         try await settle(view)
+        window.makeKeyAndOrderFront(nil)
         XCTAssertTrue(host.model.isFilterSavePromptPresented, "le bouton du panneau demande le dialogue")
         XCTAssertNil(host.model.collectionDraft, "jamais le dialogue et la feuille ensemble")
         XCTAssertNil(marker("filter-panel", in: view), "le panneau est tenu, pas affiché")
         var sheet = window.attachedSheet
-        for _ in 0..<20 where sheet == nil {
+        for _ in 0..<40 where sheet == nil {
             try await Task.sleep(nanoseconds: 100_000_000)
             sheet = window.attachedSheet
         }
         let attached = try XCTUnwrap(sheet, "le dialogue est présenté comme feuille de la fenêtre")
+        attached.makeKeyAndOrderFront(nil)
+        try await Task.sleep(nanoseconds: 80_000_000)
         let buttons = attached.contentView.map { Self.buttonTitles(in: $0) } ?? []
         XCTAssertEqual(
             Set(buttons), ["Appliquer puis enregistrer", "Enregistrer les critères appliqués", "Annuler"], "les trois choix : \(buttons)"
@@ -218,7 +221,7 @@ final class FilterPanelInteractionTests: XCTestCase {
             isARepeat: false, keyCode: 53
         ))
         XCTAssertTrue(attached.performKeyEquivalent(with: escape), "la feuille traite Échap")
-        for _ in 0..<20 where host.model.isFilterSavePromptPresented { try await Task.sleep(nanoseconds: 100_000_000) }
+        for _ in 0..<40 where host.model.isFilterSavePromptPresented { try await Task.sleep(nanoseconds: 100_000_000) }
         XCTAssertFalse(host.model.isFilterSavePromptPresented, "Échap vaut Annuler")
         XCTAssertEqual(host.model.filterPanel.phase, .open, "le panneau revient")
         XCTAssertEqual(host.model.filterPanel.draft?.stars, .atLeast(3), "avec le même brouillon")

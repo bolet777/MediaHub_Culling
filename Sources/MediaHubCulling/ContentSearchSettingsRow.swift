@@ -37,6 +37,8 @@ struct ContentSearchSettingsRow: View {
             } else if showsPreviousRemoval {
                 removePreviousButton
             }
+            autoAnalyzeToggle
+            skipOnBatteryToggle
         }
         .background(LayoutMarker(name: "content-search-settings"))
         .accessibilityElement(children: .contain)
@@ -203,5 +205,45 @@ struct ContentSearchSettingsRow: View {
         case .redundantImport, .none:
             return false
         }
+    }
+
+    private var autoAnalyzeToggle: some View {
+        let binding = Binding(
+            get: { model.loadSemanticAnalysisPolicy().autoAnalyzeEnabled },
+            set: { model.setSemanticAutoAnalyzeEnabled($0) }
+        )
+        return VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: binding) {
+                Text(ContentSearchText.Settings.autoAnalyzeToggle)
+                    .font(.system(size: 12.5))
+            }
+            .toggleStyle(.switch)
+            .accessibilityLabel(ContentSearchText.Settings.autoAnalyzeAccessibility)
+            Text(ContentSearchText.Settings.autoAnalyzeHelp)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityLabel(ContentSearchText.Settings.autoAnalyzeHelp)
+        }
+        .background(LayoutMarker(name: "content-search-auto-analyze-toggle"))
+    }
+
+    private var skipOnBatteryToggle: some View {
+        let binding = Binding(
+            get: { model.loadSemanticAnalysisPolicy().skipAnalysisOnBattery },
+            set: { model.setSemanticSkipAnalysisOnBattery($0) }
+        )
+        return VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: binding) {
+                Text(ContentSearchText.Settings.skipOnBatteryToggle)
+                    .font(.system(size: 12.5))
+            }
+            .toggleStyle(.switch)
+            .accessibilityLabel(ContentSearchText.Settings.skipOnBatteryAccessibility)
+            Text(ContentSearchText.Settings.skipOnBatteryHelp)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityLabel(ContentSearchText.Settings.skipOnBatteryHelp)
+        }
+        .background(LayoutMarker(name: "content-search-skip-on-battery-toggle"))
     }
 }

@@ -16,6 +16,7 @@ struct SemanticIndexingWorkerContext: @unchecked Sendable {
     let index: SemanticIndex
     let encoders: [any SemanticImageEncoding]
     let retryPolicy: SemanticIndexingRetryPolicy
+    let pipelineMeasureCollector: SemanticIndexerPipelineMeasureCollector?
 
     func encoder(forWorker workerIndex: Int) -> any SemanticImageEncoding {
         encoders[workerIndex % encoders.count]
@@ -135,12 +136,30 @@ extension SemanticIndexer {
         progress: @Sendable (Int, Int) -> Void
     ) async -> SemanticIndexingWorkerExit {
         let encoder = context.encoder(forWorker: workerIndex)
-        while let claim = await runState.claimNextAsset(from: assetOrder) {
+        while true {
             if Task.isCancelled {
                 await runState.signalCancel()
                 return .normal
             }
-            await BackgroundWorkAdmission.shared.waitForHigherPriorityWork { Task.isCancelled }
+            await SemanticIndexingWorkerCapGate.shared.waitUntilActive(
+                workerIndex: workerIndex,
+                isCancelled: { Task.isCancelled }
+            )
+            guard let claim = await runState.claimNextAsset(from: assetOrder) else { break }
+            if Task.isCancelled {
+                await runState.signalCancel()
+                return .normal
+            }
+            let measurePhoto = context.pipelineMeasureCollector != nil
+            let photoWallStart = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
+            var admissionWaitMs = 0.0
+            if measurePhoto {
+                let admissionStart = CFAbsoluteTimeGetCurrent()
+                await BackgroundWorkAdmission.shared.waitForHigherPriorityWork { Task.isCancelled }
+                admissionWaitMs = (CFAbsoluteTimeGetCurrent() - admissionStart) * 1000
+            } else {
+                await BackgroundWorkAdmission.shared.waitForHigherPriorityWork { Task.isCancelled }
+            }
 
             enum Prepared: Sendable {
                 case skipAbsent
@@ -149,8 +168,20 @@ extension SemanticIndexer {
             }
 
             let prepared: Prepared
+            var prepFileWaitMs = 0.0
+            var indexPrepMs = 0.0
             do {
+                let prepSerializerOuter = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
                 prepared = try await FileActivitySerializer.shared.run {
+                    if measurePhoto {
+                        prepFileWaitMs = (CFAbsoluteTimeGetCurrent() - prepSerializerOuter) * 1000
+                    }
+                    let indexPrepStart = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
+                    defer {
+                        if measurePhoto {
+                            indexPrepMs += (CFAbsoluteTimeGetCurrent() - indexPrepStart) * 1000
+                        }
+                    }
                     guard let live = try context.catalog.photo(id: claim.assetID) else { return .skipAbsent }
                     guard live.state == .present, live.libraryId == context.library.id else { return .skipAbsent }
                     if !SemanticImageEncodingFormats.admits(extension: live.fileExtension) {
@@ -241,6 +272,11 @@ extension SemanticIndexer {
                     return .normal
                 }
 
+                var limiterWaitMs = 0.0
+                var decodePreprocessMs = 0.0
+                var decodeImageIOMs = 0.0
+                var bicubicPathMs = 0.0
+                var coreMLMs = 0.0
                 let vector: Data
                 do {
                     let fileURL = try SemanticIndexer.sourceFileURLOrThrow(
@@ -248,7 +284,9 @@ extension SemanticIndexer {
                         photo: photoForEncode,
                         requireReadable: !encoder.isSimulated
                     )
+                    let limiterOuter = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
                     let slot = await SemanticHeavyEncodingLimiter.shared.acquire()
+                    limiterWaitMs = measurePhoto ? (CFAbsoluteTimeGetCurrent() - limiterOuter) * 1000 : 0
                     guard slot == .acquired else {
                         _ = try? await FileActivitySerializer.shared.run {
                             _ = try context.index.revertEncodingToPending(capture: capture)
@@ -264,6 +302,30 @@ extension SemanticIndexer {
                         await runState.signalCancel()
                         return .normal
                     }
+                    final class EncodePhaseScratch: @unchecked Sendable {
+                        private let lock = NSLock()
+                        var preprocessMs = 0.0
+                        var coreMLMs = 0.0
+                        var decodeIOMs = 0.0
+                        var bicubicPathMs = 0.0
+                        func store(preprocess: Double, coreMLPhase: Double) {
+                            lock.lock()
+                            preprocessMs = preprocess
+                            coreMLMs = coreMLPhase
+                            lock.unlock()
+                        }
+                        func store(breakdown: MSigLIPPreprocessorV2PhaseTimings) {
+                            lock.lock()
+                            decodeIOMs = breakdown.decodeImageIOMs
+                            bicubicPathMs = breakdown.postDecodeMs
+                            lock.unlock()
+                        }
+                    }
+                    let encodeScratch = measurePhoto ? EncodePhaseScratch() : nil
+                    if measurePhoto, let coreML = encoder as? CoreMLSemanticImageEncoder, let encodeScratch {
+                        coreML.encodePhaseTimingHandler = { encodeScratch.store(preprocess: $0, coreMLPhase: $1) }
+                        coreML.encodePreprocessBreakdownHandler = { encodeScratch.store(breakdown: $0) }
+                    }
                     do {
                         vector = try await Task.detached(priority: .utility) {
                             try encoder.encode(
@@ -277,6 +339,20 @@ extension SemanticIndexer {
                         throw error
                     }
                     await SemanticHeavyEncodingLimiter.shared.release()
+                    if measurePhoto, let coreML = encoder as? CoreMLSemanticImageEncoder {
+                        coreML.encodePhaseTimingHandler = nil
+                        coreML.encodePreprocessBreakdownHandler = nil
+                    }
+                    if let encodeScratch {
+                        coreMLMs = encodeScratch.coreMLMs
+                        decodeImageIOMs = encodeScratch.decodeIOMs
+                        bicubicPathMs = encodeScratch.bicubicPathMs
+                        if decodeImageIOMs > 0 || bicubicPathMs > 0 {
+                            decodePreprocessMs = decodeImageIOMs + bicubicPathMs
+                        } else {
+                            decodePreprocessMs = encodeScratch.preprocessMs
+                        }
+                    }
                 } catch {
                     if error is CancellationError {
                         _ = try? await FileActivitySerializer.shared.run {
@@ -309,8 +385,20 @@ extension SemanticIndexer {
                 }
 
                 let outcome: SemanticEncodingCommitOutcome
+                var commitFileWaitMs = 0.0
+                var indexCommitMs = 0.0
                 do {
+                    let commitSerializerOuter = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
                     outcome = try await FileActivitySerializer.shared.run {
+                        if measurePhoto {
+                            commitFileWaitMs = (CFAbsoluteTimeGetCurrent() - commitSerializerOuter) * 1000
+                        }
+                        let commitStart = measurePhoto ? CFAbsoluteTimeGetCurrent() : 0
+                        defer {
+                            if measurePhoto {
+                                indexCommitMs = (CFAbsoluteTimeGetCurrent() - commitStart) * 1000
+                            }
+                        }
                         let currentPhoto = try? context.catalog.photo(id: photoForEncode.id)
                         return try context.index.commitValid(
                             capture: capture,
@@ -326,6 +414,22 @@ extension SemanticIndexer {
 
                 switch outcome {
                 case .committed:
+                    if let collector = context.pipelineMeasureCollector {
+                        let totalMs = (CFAbsoluteTimeGetCurrent() - photoWallStart) * 1000
+                        let sample = SemanticIndexerPipelinePhaseSample(
+                            admissionWaitMs: admissionWaitMs,
+                            fileSerializerWaitMs: prepFileWaitMs + commitFileWaitMs,
+                            indexWriteMs: indexPrepMs + indexCommitMs,
+                            limiterWaitMs: limiterWaitMs,
+                            decodePreprocessMs: decodePreprocessMs,
+                            decodeImageIOMs: decodeImageIOMs,
+                            bicubicPathMs: bicubicPathMs,
+                            coreMLMs: coreMLMs,
+                            totalMs: totalMs,
+                            imageFormat: Self.pipelineImageFormat(fileExtension: photoForEncode.fileExtension)
+                        )
+                        await collector.record(sample)
+                    }
                     let counts = await runState.recordEncoded(completedPosition: claim.position)
                     progress(counts.completed, assetOrder.count)
                     publish(.init(phase: .running(completed: counts.completed, total: assetOrder.count)))
@@ -341,5 +445,12 @@ extension SemanticIndexer {
             }
         }
         return .normal
+    }
+
+    static func pipelineImageFormat(fileExtension: String) -> SemanticIndexerPipelineImageFormat {
+        let ext = fileExtension.lowercased()
+        if ext == "heic" || ext == "heif" { return .heic }
+        if ext == "jpg" || ext == "jpeg" { return .jpeg }
+        return .other
     }
 }

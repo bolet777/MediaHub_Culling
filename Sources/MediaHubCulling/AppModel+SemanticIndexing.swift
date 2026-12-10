@@ -9,7 +9,22 @@ private struct SemanticServedReadResult: Sendable {
 
 extension AppModel {
   /// Démarre l'indexation pour la bibliothèque indiquée ou la bibliothèque affichée. Aucun démarrage automatique.
-  func startSemanticIndexing(libraryID: Int64? = nil) {
+  func startSemanticIndexing(libraryID: Int64? = nil, clearingUserPause: Bool = true) {
+    testingSemanticIndexingStartCount += 1
+    cancelSemanticAutoStartSchedule()
+    cancelSemanticSystemAutoResume()
+    let policyAtStart = loadSemanticAnalysisPolicy()
+    if !clearingUserPause, policyAtStart.userPaused { return }
+    if clearingUserPause, policyAtStart.userPaused {
+      var policy = policyAtStart
+      policy.userPaused = false
+      policy.userPausedAt = nil
+      saveSemanticAnalysisPolicy(policy)
+    }
+    semanticSystemPauseReason = nil
+    if !semanticForceResumeDespiteSystem {
+      SemanticForceResumeHolder.shared.set(false)
+    }
     guard fatalError == nil, let catalog, let libraryAccess = access else { return }
     guard let targetID = libraryID ?? selectedLibraryID else { return }
     guard libraries.contains(where: { $0.id == targetID }) else { return }
@@ -30,7 +45,7 @@ extension AppModel {
     semanticRunLibraryID = targetID
     applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 0, total: 0)))
 
-    let services = semanticServices
+    let services = semanticIndexingServicesWithPolicy(semanticServices)
     let callbacks = makeSemanticIndexingCallbacks(
       libraryID: targetID,
       token: token,
@@ -153,7 +168,17 @@ extension AppModel {
   ) {
     guard semanticIndexingApplies(libraryID: libraryID, token: token, scope: scope) else { return }
     applySemanticIndexingStatus(SemanticIndexingStatus(phase: .idle))
-    _ = outcome
+    switch outcome {
+    case .cancelled:
+      semanticIndexingDidFinishCancelled()
+    case .completed:
+      semanticSystemPauseReason = nil
+      semanticSystemThrottleReason = nil
+      semanticCooperativePauseRequestedByUser = false
+      scheduleSemanticAutoStartIfNeeded()
+    case .indexFailed:
+      semanticCooperativePauseRequestedByUser = false
+    }
     if semanticRunToken == token {
       semanticScope = nil
       semanticRunToken = nil
@@ -171,6 +196,7 @@ extension AppModel {
   }
 
   func semanticIndexingWillChangeDisplayedLibrary() {
+    cancelSemanticAutoStartSchedule()
     cancelSemanticIndexing(keepingModelReadiness: true)
   }
 

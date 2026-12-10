@@ -35,4 +35,8 @@ public actor BackgroundWorkAdmission {
         discoveryDepth = 0
         keywordDepth = 0
     }
+
+    public func hasHigherPriorityWork() -> Bool {
+        discoveryDepth > 0 || keywordDepth > 0
+    }
 }

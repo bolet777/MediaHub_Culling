@@ -5,15 +5,23 @@ public struct SemanticIndexingServices: Sendable {
     public var configuration: SemanticIndexingConfiguration
     public var makeIndexer: @Sendable () -> any SemanticIndexing
     public var makeEncoder: @Sendable (_ catalog: Catalog) throws -> any SemanticImageEncoding
-
+    public var skipAnalysisOnBatteryForWorkerCap: @Sendable () -> Bool
+    public var makeWorkerCapMonitoring: @Sendable () -> SystemConditionMonitoring?
+    public var onWorkerCapDecision: @Sendable (SemanticWorkerCapDecision) -> Void
     public init(
         configuration: SemanticIndexingConfiguration = .unconfigured,
         makeIndexer: @escaping @Sendable () -> any SemanticIndexing = { SemanticIndexer() },
-        makeEncoder: @escaping @Sendable (_ catalog: Catalog) throws -> any SemanticImageEncoding
+        makeEncoder: @escaping @Sendable (_ catalog: Catalog) throws -> any SemanticImageEncoding,
+        skipAnalysisOnBatteryForWorkerCap: @escaping @Sendable () -> Bool = { false },
+        makeWorkerCapMonitoring: @escaping @Sendable () -> SystemConditionMonitoring? = { nil },
+        onWorkerCapDecision: @escaping @Sendable (SemanticWorkerCapDecision) -> Void = { _ in }
     ) {
         self.configuration = configuration
         self.makeIndexer = makeIndexer
         self.makeEncoder = makeEncoder
+        self.skipAnalysisOnBatteryForWorkerCap = skipAnalysisOnBatteryForWorkerCap
+        self.makeWorkerCapMonitoring = makeWorkerCapMonitoring
+        self.onWorkerCapDecision = onWorkerCapDecision
     }
 
     public static func testMock(

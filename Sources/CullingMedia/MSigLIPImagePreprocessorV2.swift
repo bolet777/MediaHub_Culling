@@ -6,6 +6,16 @@ import ImageIO
 ///
 /// Absence d’EXIF, ou valeur d’orientation hors 1…8 : ImageIO n’applique pas de rotation
 /// (équivalent orientation 1). Un fichier illisible échoue pour cette photo seulement.
+/// Décomposition opt-in slice 044 (étape 0) — sans impact si non journalisée.
+public struct MSigLIPPreprocessorV2PhaseTimings: Sendable, Equatable {
+    public var decodeImageIOMs: Double
+    public var colorToRGBMs: Double
+    public var bicubicResizeMs: Double
+    public var normalizeMs: Double
+
+    public var postDecodeMs: Double { colorToRGBMs + bicubicResizeMs + normalizeMs }
+}
+
 public struct MSigLIPImagePreprocessorV2: Sendable {
     public static let thumbnailMaxPixelSize = 512
     public static let recipeID = "exif-thumb512-bicubic-v2"
@@ -13,10 +23,22 @@ public struct MSigLIPImagePreprocessorV2: Sendable {
     public init() {}
 
     public func pixelValuesNCHW(fileURL: URL) throws -> [Float] {
+        try pixelValuesNCHW(fileURL: fileURL, recordPhases: nil)
+    }
+
+    func pixelValuesNCHW(
+        fileURL: URL,
+        recordPhases: (@Sendable (MSigLIPPreprocessorV2PhaseTimings) -> Void)?
+    ) throws -> [Float] {
+        let decodeStart = CFAbsoluteTimeGetCurrent()
         let image = try thumbnail(url: fileURL)
+        let decodeMs = (CFAbsoluteTimeGetCurrent() - decodeStart) * 1000
         try MSigLIPImagePreprocessor.validateControlledDecodeSize(width: image.width, height: image.height)
+        let rgbStart = CFAbsoluteTimeGetCurrent()
         let rgb = try rgb8(image: image)
+        let rgbMs = (CFAbsoluteTimeGetCurrent() - rgbStart) * 1000
         let edge = MSigLIPImagePreprocessor.edgeSize
+        let resizeStart = CFAbsoluteTimeGetCurrent()
         let resized = try PillowBicubicResize.resize(
             rgb: rgb.buffer,
             inputWidth: rgb.width,
@@ -24,7 +46,17 @@ public struct MSigLIPImagePreprocessorV2: Sendable {
             outputWidth: edge,
             outputHeight: edge
         )
-        return normalizeNCHW(rgb: resized, width: edge, height: edge)
+        let resizeMs = (CFAbsoluteTimeGetCurrent() - resizeStart) * 1000
+        let normalizeStart = CFAbsoluteTimeGetCurrent()
+        let normalized = normalizeNCHW(rgb: resized, width: edge, height: edge)
+        let normalizeMs = (CFAbsoluteTimeGetCurrent() - normalizeStart) * 1000
+        recordPhases?(MSigLIPPreprocessorV2PhaseTimings(
+            decodeImageIOMs: decodeMs,
+            colorToRGBMs: rgbMs,
+            bicubicResizeMs: resizeMs,
+            normalizeMs: normalizeMs
+        ))
+        return normalized
     }
 
     private func thumbnail(url: URL) throws -> CGImage {

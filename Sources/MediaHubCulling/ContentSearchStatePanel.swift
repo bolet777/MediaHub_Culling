@@ -146,6 +146,13 @@ struct ContentSearchStatePanel: View {
         case .analysisRunning:
             return [
                 ButtonSpec(
+                    title: ContentSearchText.Analysis.pauseButton,
+                    action: { model.pauseSemanticAnalysis() },
+                    primary: false,
+                    disabled: model.loadSemanticAnalysisPolicy().userPaused,
+                    accessibilityLabel: ContentSearchText.Analysis.pauseButtonAccessibility
+                ),
+                ButtonSpec(
                     title: ContentSearchText.Panel.cancelAnalysis,
                     action: { model.cancelContentSearchLibraryAnalysis() },
                     primary: false,
