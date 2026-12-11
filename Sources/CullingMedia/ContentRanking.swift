@@ -10,7 +10,8 @@ public enum ContentRanking {
         pairs: [StoredCapturePair],
         queryVector: [Float],
         context: SemanticEmbeddingServeContext,
-        space: SemanticVectorSpace
+        space: SemanticVectorSpace,
+        scanEntryLimit: Int? = nil
     ) throws -> (ranked: [RankedEntry], coverage: CoverageReport) {
         precondition(queryVector.count == space.dimension)
 
@@ -50,7 +51,8 @@ public enum ContentRanking {
         guard shown > 0 else { return ([], coverage) }
 
         let allowedRows = Set(eligibleItems.map(\.row))
-        let scan = ExactScan.topK(corpus: corpus, query: queryVector, allowedRows: allowedRows, k: shown)
+        let scanK = min(eligibleCount, max(shown, scanEntryLimit ?? shown))
+        let scan = ExactScan.topK(corpus: corpus, query: queryVector, allowedRows: allowedRows, k: scanK)
         let entryByAsset = Dictionary(eligibleItems.map { ($0.entry.identity, $0.entry) }, uniquingKeysWith: { first, _ in first })
 
         let ranked: [RankedEntry] = scan.enumerated().map { offset, result in

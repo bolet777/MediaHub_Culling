@@ -1,5 +1,6 @@
 import AppKit
 import CullingCore
+import CullingMedia
 import SwiftUI
 
 // Slice 024 : filtres combinables (`specs/024-combinable-filters/spec.md`). Les critères se combinent par ET ;
@@ -648,6 +649,9 @@ struct ContentSearchResultHeader: View {
         if model.isContentSearchActive {
             VStack(alignment: .leading, spacing: 6) {
                 statusLine
+                if let weakMatch = model.contentSearchWeakMatchPresentation, weakMatch.bannerTitle != nil {
+                    weakMatchBanner(weakMatch)
+                }
                 if let coverage = model.contentSearchController?.lastCoverage, coverage.entriesInView > 0 {
                     coverageLine(coverage)
                 }
@@ -694,7 +698,7 @@ struct ContentSearchResultHeader: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(model.contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
-        case .result(let query, _, _):
+        case .result(let query, _, _, _, _):
             if query.truncated {
                 Text(ContentSearchText.truncatedDescription)
             }
@@ -704,6 +708,33 @@ struct ContentSearchResultHeader: View {
         default:
             EmptyView()
         }
+    }
+
+    private func weakMatchBanner(_ presentation: ContentSearchWeakMatchPresentation.Output) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(presentation.bannerTitle ?? "")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.peach)
+            if let subtitle = presentation.bannerSubtitle {
+                Text(subtitle)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            if presentation.showDespiteWeakMatchButton {
+                Button(ContentSearchText.WeakMatch.showDespiteButton) {
+                    model.setContentSearchShowDespiteWeakMatch()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .frame(minHeight: 28, alignment: .leading)
+                .accessibilityLabel(ContentSearchText.WeakMatch.showDespiteAccessibility)
+                .background(LayoutMarker(name: "content-search-show-despite", label: ContentSearchText.WeakMatch.showDespiteButton))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(ContentSearchText.WeakMatch.bannerAccessibility)
+        .background(LayoutMarker(name: "content-search-weak-banner", label: ContentSearchText.WeakMatch.bannerTitle))
     }
 
     private func coverageLine(_ coverage: CoverageReport) -> some View {
@@ -752,6 +783,15 @@ struct ContentSearchResultHeader: View {
                         .foregroundStyle(Theme.peach)
                         .frame(minWidth: 28, minHeight: 28)
                         .background(LayoutMarker(name: "content-search-refresh", label: ContentSearchText.Header.refreshButton))
+                }
+                if model.contentSearchDisplayWindowCanShowMore {
+                    Button(ContentSearchText.WeakMatch.showTwoHundredMore) { model.showMoreContentSearchResults() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.peach)
+                        .frame(minHeight: 28)
+                        .accessibilityLabel(ContentSearchText.WeakMatch.showTwoHundredMoreAccessibility)
+                        .background(LayoutMarker(name: "content-search-show-more", label: ContentSearchText.WeakMatch.showTwoHundredMore))
                 }
             }
         }
@@ -985,8 +1025,12 @@ extension AppModel {
 
     var contentSearchNewlyAnalyzedPresentation: ContentSearchRefreshPresentation? {
         guard isContentSearchActive else { return nil }
-        guard case let .result(_, _, count) = contentSearch, count > 0 else { return nil }
+        guard case let .result(_, _, _, count, _) = contentSearch, count > 0 else { return nil }
         return ContentSearchRefreshPresentation(label: ContentSearchText.Header.newlyAnalyzed(count))
+    }
+
+    var contentSearchDisplayWindowCanShowMore: Bool {
+        contentSearchController?.displayWindow.canShowMore == true
     }
 
     var sortMenuChoices: [PresentationChoice] {
@@ -1033,8 +1077,12 @@ extension AppModel {
             parts.append(ContentSearchText.preparingModel)
         case .searching:
             parts.append(contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
-        case .result(let query, let coverage, _):
+        case .result(let query, let coverage, _, _, _):
             if query.truncated { parts.append(ContentSearchText.truncatedDescription) }
+            if let weak = contentSearchWeakMatchPresentation, let title = weak.bannerTitle {
+                parts.append(title)
+                if let subtitle = weak.bannerSubtitle { parts.append(subtitle) }
+            }
             let unit = contentSearchCoverageUnit
             if coverage.shown < coverage.eligible {
                 parts.append(

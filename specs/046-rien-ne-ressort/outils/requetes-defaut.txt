@@ -1,0 +1,17 @@
+# Une requête par ligne — modifiable pour la planche d’étiquetage et les mesures opt-in.
+chien
+chat
+plage
+neige
+voiture
+bébé
+gâteau d'anniversaire
+montagne
+coucher de soleil
+repas au restaurant
+fleurs
+vélo
+éléphant
+hélicoptère
+pyramide
+astronaute

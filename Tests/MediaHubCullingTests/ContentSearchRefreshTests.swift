@@ -92,7 +92,7 @@ final class ContentSearchRefreshTests: XCTestCase {
         if let current = try await host.model.currentContentSearchCorpusToken() {
             host.model.contentSearchObserveCorpusChange(current: current)
         }
-        if case let .result(_, _, delta) = host.model.contentSearch {
+        if case let .result(_, _, _, delta, _) = host.model.contentSearch {
             XCTAssertEqual(delta, 2)
         } else {
             XCTFail("résultat attendu")
@@ -103,7 +103,7 @@ final class ContentSearchRefreshTests: XCTestCase {
             if case .result = host.model.contentSearch { return true }
             return false
         }
-        if case let .result(_, _, delta) = host.model.contentSearch {
+        if case let .result(_, _, _, delta, _) = host.model.contentSearch {
             XCTAssertEqual(delta, 0)
         }
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == selected.id })

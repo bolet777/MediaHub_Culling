@@ -2766,9 +2766,28 @@ final class AppModel: ObservableObject {
         return sortDirection == .ascending ? "Croissant" : "Décroissant"
     }
 
-    /// Vrai tant que le classement n'est pas affiché : la grille est atténuée et un texte l'explique.
+    /// Vrai pendant le calcul ou quand le résultat faible est atténué ([046](../specs/046-rien-ne-ressort/contracts/interface.md)).
     var contentSearchGridIsAttenuated: Bool {
-        contentSearchGridExplanation != nil
+        contentSearchGridExplanation != nil || contentSearchWeakMatchGridDimmed
+    }
+
+    var contentSearchWeakMatchPresentation: ContentSearchWeakMatchPresentation.Output? {
+        guard case let .result(_, coverage, strength, _, showDespite) = contentSearch else { return nil }
+        return ContentSearchWeakMatchPresentation.make(
+            matchStrength: strength,
+            coverage: coverage,
+            showDespiteWeakMatch: showDespite
+        )
+    }
+
+    private var contentSearchWeakMatchGridDimmed: Bool {
+        contentSearchWeakMatchPresentation?.gridDimmedForWeakMatch == true
+    }
+
+    var contentSearchGridAccessibilityHint: String? {
+        if contentSearchGridExplanation != nil { return contentSearchGridExplanation }
+        if contentSearchWeakMatchGridDimmed { return ContentSearchText.WeakMatch.gridAttenuatedAccessibility }
+        return nil
     }
 
     /// Phrase affichée sur la grille, et lue par VoiceOver, pendant le classement.
@@ -5655,6 +5674,33 @@ final class AppModel: ObservableObject {
         controller.validate(description: description, readiness: readiness, libraryOnline: online)
     }
 
+    func setContentSearchShowDespiteWeakMatch() {
+        contentSearchController?.setShowDespiteWeakMatch(true)
+        objectWillChange.send()
+        recomputeDisplayedPhotos()
+    }
+
+    func showMoreContentSearchResults() {
+        guard let controller = contentSearchController else { return }
+        guard controller.showTwoHundredMoreEntriesIfPossible() else { return }
+        if controller.rankedEntries.count >= controller.displayWindow.visibleCount {
+            recomputeDisplayedPhotos()
+            return
+        }
+        controller.preserveWeakMatchPresentationOnNextPublish = true
+        let readiness: SemanticModelReadiness = {
+            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
+            switch contentSearchModelAvailability {
+            case .ready: return .ready
+            case .absent, .verifying: return .unconfigured
+            case let .invalid(message): return .unavailable(message: message)
+            case .importing: return semanticModelReadiness
+            }
+        }()
+        let online = selectedLibrary?.state == .online
+        controller.refreshRanking(readiness: readiness, libraryOnline: online)
+    }
+
     func removeContentSearchChip() {
         contentSearchController?.removeActiveSearch()
         contentSearchSessionSort = nil
@@ -5695,6 +5741,7 @@ final class AppModel: ObservableObject {
             catalogInstanceID: catalogInstanceID
         )
         ContentSearchDebugTrace.end("corpus", started: corpusStart)
+        let scanLimit = contentSearchController?.scanEntryLimit ?? SearchCut.limit
         let rankStart = ContentSearchDebugTrace.begin("rank")
         let output = try await Self.rankContentSearchDetached(
             entries: snapshot.entries,
@@ -5705,7 +5752,8 @@ final class AppModel: ObservableObject {
             photoList: photoList,
             pairList: pairList,
             queryVector: input.queryVector,
-            context: context
+            context: context,
+            scanEntryLimit: scanLimit
         )
         ContentSearchDebugTrace.end("rank", started: rankStart)
         contentSearchRankedEntryIDs = Set(snapshot.entries.map(\.identity))
@@ -5721,7 +5769,8 @@ final class AppModel: ObservableObject {
         photoList: [Photo],
         pairList: [StoredCapturePair],
         queryVector: [Float],
-        context: SemanticEmbeddingServeContext
+        context: SemanticEmbeddingServeContext,
+        scanEntryLimit: Int
     ) async throws -> ContentSearchRankingOutput {
         try await Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
@@ -5736,7 +5785,8 @@ final class AppModel: ObservableObject {
                 pairs: pairList,
                 queryVector: queryVector,
                 context: context,
-                space: space
+                space: space,
+                scanEntryLimit: scanEntryLimit
             )
             return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
         }.value
@@ -5824,6 +5874,7 @@ final class AppModel: ObservableObject {
         let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
         defer { try? index.shutDown() }
         let photosByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        let scanLimit = contentSearchController?.scanEntryLimit ?? SearchCut.limit
         let (ranked, coverage) = try ContentRanking.rank(
             entries: entries,
             corpus: corpus,
@@ -5832,7 +5883,8 @@ final class AppModel: ObservableObject {
             pairs: capturePairs,
             queryVector: vector,
             context: context,
-            space: space
+            space: space,
+            scanEntryLimit: scanLimit
         )
         return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
     }
@@ -5876,7 +5928,8 @@ final class AppModel: ObservableObject {
               case .result = controller.state,
               !controller.rankedEntries.isEmpty
         else { return }
-        let order = controller.rankedEntries.map(\.entryIdentity)
+        let visible = controller.displayWindow.visibleCount
+        let order = controller.rankedEntries.prefix(visible).map(\.entryIdentity)
         let entryByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.identity, $0) })
         var rankedEntries = order.compactMap { entryByID[$0] }
         guard !rankedEntries.isEmpty else { return }

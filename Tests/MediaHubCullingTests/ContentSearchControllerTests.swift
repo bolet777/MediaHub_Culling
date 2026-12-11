@@ -87,7 +87,10 @@ final class ContentSearchControllerTests: XCTestCase {
         for index in 1...20 {
             ctl.validate(description: "q\(index)", readiness: .ready, libraryOnline: true)
         }
-        await waitUntil { if case let .result(query, _, _) = ctl.state { return query.generation == 20 } ; return false }
+        await waitUntil {
+            if case let .result(query, _, _, _, _) = ctl.state { return query.generation == 20 }
+            return false
+        }
         XCTAssertEqual(ctl.activeQueryText, "q20")
         XCTAssertEqual(ctl.rankedEntries.first?.entryIdentity, 20)
     }

@@ -302,6 +302,18 @@ enum ContentSearchText {
         static let proximity = "Proximité"
     }
 
+    enum WeakMatch {
+        static let bannerTitle = ContentSearchWeakMatchText.bannerTitle
+        static let bannerSubtitle = ContentSearchWeakMatchText.bannerSubtitle
+        static let showDespiteButton = ContentSearchWeakMatchText.showDespiteButton
+        static let showDespiteAccessibility = ContentSearchWeakMatchText.showDespiteAccessibility
+        static let gridAttenuatedAccessibility = ContentSearchWeakMatchText.gridAttenuatedAccessibility
+        static let showTwoHundredMore = ContentSearchWeakMatchText.showTwoHundredMore
+        static let showTwoHundredMoreAccessibility = ContentSearchWeakMatchText.showTwoHundredMoreAccessibility
+
+        static var bannerAccessibility: String { ContentSearchWeakMatchText.bannerAccessibility }
+    }
+
     enum Settings {
         static let advancedTitle = "Avancé"
         static let embedded = "Modèle fourni avec l'application"
@@ -482,6 +494,14 @@ enum ContentSearchText {
             Header.allRanked(eligible: 2, total: 5, unit: "prises de vue"),
             Header.analysisProgress(done: "1", total: "9"),
             Header.newlyAnalyzed(4),
+            WeakMatch.bannerTitle,
+            WeakMatch.bannerSubtitle,
+            WeakMatch.showDespiteButton,
+            WeakMatch.showDespiteAccessibility,
+            WeakMatch.gridAttenuatedAccessibility,
+            WeakMatch.showTwoHundredMore,
+            WeakMatch.showTwoHundredMoreAccessibility,
+            WeakMatch.bannerAccessibility,
         ]
         return strings
     }

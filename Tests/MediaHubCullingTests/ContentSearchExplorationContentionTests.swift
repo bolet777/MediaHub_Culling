@@ -360,7 +360,8 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
             return XCTFail("le classement est revenu en cours")
         }
         XCTAssertNil(host.model.contentSearchGridExplanation)
-        XCTAssertFalse(host.model.contentSearchGridIsAttenuated)
+        let weakDim = host.model.contentSearchWeakMatchPresentation?.gridDimmedForWeakMatch == true
+        XCTAssertEqual(host.model.contentSearchGridIsAttenuated, weakDim)
         XCTAssertEqual(host.model.contentSearchController?.latestGeneration, generation)
         XCTAssertEqual(ranks.count, 1)
         XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.completeInView)

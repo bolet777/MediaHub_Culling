@@ -42,8 +42,14 @@ final class SemanticSearchTypesTests: XCTestCase {
         let query = ContentQuery(text: "chien", truncated: false, generation: 1)
         let coverage = CoverageReport(entriesInView: 1, eligible: 1, shown: 1)
         XCTAssertEqual(
-            ContentSearchState.result(query: query, coverage: coverage, newlyAnalyzedSinceQuery: 0),
-            ContentSearchState.result(query: query, coverage: coverage, newlyAnalyzedSinceQuery: 0)
+            ContentSearchState.result(
+                query: query, coverage: coverage, matchStrength: .clear,
+                newlyAnalyzedSinceQuery: 0, showDespiteWeakMatch: false
+            ),
+            ContentSearchState.result(
+                query: query, coverage: coverage, matchStrength: .clear,
+                newlyAnalyzedSinceQuery: 0, showDespiteWeakMatch: false
+            )
         )
         XCTAssertNotEqual(
             ContentSearchState.preparing,

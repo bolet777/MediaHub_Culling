@@ -71,5 +71,10 @@ let package = Package(
             dependencies: ["CullingMedia", "CullingCore"],
             path: "Sources/SemanticPackageTool"
         ),
+        .executableTarget(
+            name: "Slice046EtiquetageTool",
+            dependencies: ["CullingMedia", "CullingCore", "CullingTestSupport"],
+            path: "Tests/Slice046EtiquetageTool"
+        ),
     ]
 )

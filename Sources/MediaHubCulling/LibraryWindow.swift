@@ -729,6 +729,7 @@ struct PhotoArea: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .opacity(model.contentSearchGridIsAttenuated ? 0.55 : 1)
+            .accessibilityLabel(model.contentSearchGridAccessibilityHint ?? "")
             .overlay(alignment: .center) {
                 if let explanation = model.contentSearchGridExplanation {
                     ContentSearchGridStatus(text: explanation)

@@ -39,7 +39,10 @@ final class ContentSearchController: ObservableObject {
   private(set) var publishedGeneration: UInt64 = 0
     private(set) var rankedEntries: [RankedEntry] = []
     private(set) var lastCoverage: CoverageReport?
+    private(set) var displayWindow = ContentSearchDisplayWindow(eligibleCount: 0, visibleCount: 0)
     private(set) var activeQueryTruncated = false
+    var scanEntryLimit: Int = SearchCut.limit
+    var preserveWeakMatchPresentationOnNextPublish = false
 
     var isActive: Bool { activeQueryText != nil }
 
@@ -79,6 +82,8 @@ final class ContentSearchController: ObservableObject {
         runToken = generation
         activeQueryText = trimmed
         activeQueryTruncated = false
+        scanEntryLimit = SearchCut.limit
+        displayWindow = ContentSearchDisplayWindow(eligibleCount: 0, visibleCount: SearchCut.limit)
         state = .preparing
 
         let scope = WorkScope()
@@ -128,8 +133,33 @@ final class ContentSearchController: ObservableObject {
 
     /// Met à jour le compteur « photos analysées depuis » sans modifier le classement figé.
     func setNewlyAnalyzedSinceQuery(_ count: Int) {
-        guard case let .result(query, coverage, _) = state else { return }
-        state = .result(query: query, coverage: coverage, newlyAnalyzedSinceQuery: max(0, count))
+        guard case let .result(query, coverage, strength, _, showDespite) = state else { return }
+        state = .result(
+            query: query,
+            coverage: coverage,
+            matchStrength: strength,
+            newlyAnalyzedSinceQuery: max(0, count),
+            showDespiteWeakMatch: showDespite
+        )
+    }
+
+    func setShowDespiteWeakMatch(_ value: Bool) {
+        guard case let .result(query, coverage, strength, newly, _) = state else { return }
+        state = .result(
+            query: query,
+            coverage: coverage,
+            matchStrength: strength,
+            newlyAnalyzedSinceQuery: newly,
+            showDespiteWeakMatch: value
+        )
+    }
+
+    func showTwoHundredMoreEntriesIfPossible() -> Bool {
+        guard case .result = state else { return false }
+        guard displayWindow.canShowMore else { return false }
+        displayWindow.showTwoHundredMore()
+        scanEntryLimit = max(scanEntryLimit, displayWindow.visibleCount)
+        return true
     }
 
     /// Reclasse après « Actualiser » : même vecteur, corpus reconstruit, compteur remis à zéro.
@@ -139,6 +169,8 @@ final class ContentSearchController: ObservableObject {
         latestGeneration &+= 1
         let generation = latestGeneration
         runToken = generation
+        scanEntryLimit = SearchCut.limit
+        displayWindow = ContentSearchDisplayWindow(eligibleCount: 0, visibleCount: SearchCut.limit)
         state = .searching
         let deps = dependencies
         let scope = WorkScope()
@@ -155,7 +187,8 @@ final class ContentSearchController: ObservableObject {
                     vector: vector,
                     output: output,
                     newlyAnalyzedSinceQuery: 0,
-                    freezeCorpusSnapshot: true
+                    freezeCorpusSnapshot: true,
+                    resetDespiteWeakMatch: true
                 )
             } catch is CancellationError {
                 await self?.discardStaleRun(generation: generation)
@@ -204,6 +237,8 @@ final class ContentSearchController: ObservableObject {
         cachedQueryVector = nil
         rankedEntries = []
         lastCoverage = nil
+        displayWindow = ContentSearchDisplayWindow(eligibleCount: 0, visibleCount: SearchCut.limit)
+        scanEntryLimit = SearchCut.limit
         state = .inactive
     }
 
@@ -231,7 +266,8 @@ final class ContentSearchController: ObservableObject {
         vector: [Float],
         output: ContentSearchRankingOutput,
         newlyAnalyzedSinceQuery: Int = 0,
-        freezeCorpusSnapshot: Bool = false
+        freezeCorpusSnapshot: Bool = false,
+        resetDespiteWeakMatch: Bool = true
     ) {
         guard generation == latestGeneration else { return }
         guard generation > publishedGeneration else { return }
@@ -241,10 +277,33 @@ final class ContentSearchController: ObservableObject {
         lastCoverage = output.coverage
         let query = ContentQuery(text: text, truncated: truncated, generation: generation)
         activeQueryTruncated = truncated
+        let preservePresentation = preserveWeakMatchPresentationOnNextPublish
+        preserveWeakMatchPresentationOnNextPublish = false
+        let preservedVisible = displayWindow.visibleCount
+        let preservedDespite: Bool = {
+            if case let .result(_, _, _, _, showDespite) = state { return showDespite }
+            return false
+        }()
+        let shouldResetDespite = resetDespiteWeakMatch && !preservePresentation
+        let scores = output.ranked.map { Double($0.score) }
+        let strength = ContentWeakMatchPolicy.evaluate(
+            scores: scores,
+            eligibleInView: output.coverage.eligible,
+            entriesInView: output.coverage.entriesInView
+        )
+        if shouldResetDespite {
+            displayWindow = ContentSearchDisplayWindow.initial(eligible: output.coverage.eligible)
+        } else {
+            var window = ContentSearchDisplayWindow.initial(eligible: output.coverage.eligible)
+            window.visibleCount = min(preservedVisible, output.coverage.eligible)
+            displayWindow = window
+        }
         state = .result(
             query: query,
             coverage: output.coverage,
-            newlyAnalyzedSinceQuery: newlyAnalyzedSinceQuery
+            matchStrength: strength,
+            newlyAnalyzedSinceQuery: newlyAnalyzedSinceQuery,
+            showDespiteWeakMatch: shouldResetDespite ? false : preservedDespite
         )
         if freezeCorpusSnapshot {
             onCorpusSnapshotPublished?()
@@ -257,7 +316,20 @@ final class ContentSearchController: ObservableObject {
         rankedEntries = output.ranked
         lastCoverage = output.coverage
         let query = ContentQuery(text: text, truncated: activeQueryTruncated, generation: latestGeneration)
-        state = .result(query: query, coverage: output.coverage, newlyAnalyzedSinceQuery: 0)
+        let scores = output.ranked.map { Double($0.score) }
+        let strength = ContentWeakMatchPolicy.evaluate(
+            scores: scores,
+            eligibleInView: output.coverage.eligible,
+            entriesInView: output.coverage.entriesInView
+        )
+        displayWindow = ContentSearchDisplayWindow.initial(eligible: output.coverage.eligible)
+        state = .result(
+            query: query,
+            coverage: output.coverage,
+            matchStrength: strength,
+            newlyAnalyzedSinceQuery: 0,
+            showDespiteWeakMatch: false
+        )
     }
 
     private func publishFailure(generation: UInt64, message: String) {

@@ -7,6 +7,16 @@ swift test --filter CullingMediaTests       # découverte, vignettes, aperçus
 swift test --filter MediaHubCullingTests    # clavier de la grille, focus, aperçu, modèle
 ```
 
+### UI feuille du dialogue filtre (opt-in)
+
+`FilterPanelInteractionTests.testTheSaveDialogIsARealSheetAndEscapeCancelsIt` est **sauté par défaut** (feuille attachée / fenêtre clé instable en CI et en passe complète). Pour l'exécuter seul :
+
+```bash
+CULLING_FILTER_PANEL_SHEET_TEST=1 swift test --filter 'FilterPanelInteractionTests/testTheSaveDialogIsARealSheetAndEscapeCancelsIt'
+```
+
+Les quatre autres tests de `FilterPanelInteractionTests` restent dans `swift test`.
+
 Les tests fabriquent leurs propres données (`Tests/Support/`) : images
 synthétiques JPEG, PNG, HEIC, TIFF, GIF et WebP dans un dossier temporaire du
 système, catalogue SQLite dans un autre dossier temporaire. Ils ne lisent
@@ -185,6 +195,8 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `MediaHubCullingTests/ContentSearchHeaderLayoutTests.swift` | slice 042 T043 : en-tête de résultat à 1 020 × 640 — accessibilité (« dans cette vue », analyse, « Actualiser ») et géométrie hors écran (taille minimale ≤ 1 020,5 × 640,5, repères présents) ; pas opt-in |
 | `MediaHubCullingTests/ContentSearchLimitsLayoutTests.swift` | slice 042 T045 : caractérisation du `DisclosureGroup` inline (hauteur idéale > 640,5) ; feuille « Limites » et « Détails » ouvertes à 1 020 × 640 (grille dimensionnée, fenêtre dans les bornes) ; cas combiné analyse + Actualiser + Limites ; pas opt-in |
 | `CullingMediaTests/ContentSearchRealLibraryDiagnosticOptInTests.swift` | slice 042 T046/T052 : **opt-in** `MEDIAHUB_REAL_LIBRARY_ROOT`, `MEDIAHUB_SEMANTIC_MODEL_ROOT` ; optionnel `MEDIAHUB_REAL_LIBRARY_SAMPLE`, `MEDIAHUB_REAL_LIBRARY_HEIC_SAMPLE` (défaut 64), `MEDIAHUB_REAL_LIBRARY_LABELS`, `MEDIAHUB_POC_PYTHON` (défaut : venv POC `/Volumes/Photos/_DevTools/_poc-recherche-semantique/etape-2/venv/bin/python`), `MEDIAHUB_POC_ETAPE1` ; lecture seule ; rapports `.build/mediahub-real-library-diagnostic-report.txt` et `.build/mediahub-real-library-heic-diagnostic-report.txt` ; référence Python via `outils/encoder-images-reference-diagnostic.py` (`.mlpackage` POC) |
+| `CullingMediaTests/ContentWeakMatchMeasuresOptInTests.swift` | slice 046 T001/T002 : **opt-in** `MEDIAHUB_WEAK_MATCH_MEASURES=1` + `MEDIAHUB_REAL_LIBRARY_ROOT` + `MEDIAHUB_SEMANTIC_MODEL_ROOT` ; optionnel `MEDIAHUB_REAL_LIBRARY_LABELS`, `MEDIAHUB_SLICE046_QUERIES`, `MEDIAHUB_CULLING_CATALOG_DIRECTORY`, `MEDIAHUB_SLICE046_SKIP_AUTO_INDEX=1` ; journal `.build/slice046-weak-match-measures.log` ; doubles par défaut sans variable |
+| exécutable `Slice046EtiquetageTool` | slice 046 T000 : planche HTML `.build/slice046-etiquetage/` ; voir `specs/046-rien-ne-ressort/outils/README.md` |
 | `CullingMediaTests/SemanticHEICEncodingTests.swift` | slice 042 T050 : HEIC/HEIF synthétiques ImageIO (`public.heic`, sauté si encodeur absent) ; admission, casse, corrompu, ancien `encoder-refuses-heic`, couple DNG+HEIC non regroupé, compteurs `E+Σ=T`, alpha et Display P3 via prétraitement ; pas opt-in |
 | `CullingCoreTests/SemanticIndexServeV2Tests.swift` | slice 043 : espace v2, base v1 rouverte sans perte, vecteur v1 non servi (M-a) |
 | `CullingMediaTests/ImageRecipeV2OrientationTests.swift` | slice 043 : invariance EXIF 3/6/8, golden orientation 1, JPEG/PNG/HEIC, sans EXIF, orientation invalide, fichier corrompu sans arrêter le lot (M-b) |

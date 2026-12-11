@@ -112,12 +112,24 @@ public struct RankedEntry: Sendable, Equatable {
     }
 }
 
+/// Verdict proximité en tête ([slice 046](../../specs/046-rien-ne-ressort/data-model.md)).
+public enum ContentMatchStrength: Equatable, Sendable {
+    case clear
+    case weak
+}
+
 /// État observable de la recherche par contenu (mémoire, non persisté).
 public enum ContentSearchState: Sendable, Equatable {
     case inactive
     case preparing
     case searching
-    case result(query: ContentQuery, coverage: CoverageReport, newlyAnalyzedSinceQuery: Int)
+    case result(
+        query: ContentQuery,
+        coverage: CoverageReport,
+        matchStrength: ContentMatchStrength,
+        newlyAnalyzedSinceQuery: Int,
+        showDespiteWeakMatch: Bool
+    )
     case refused(ContentSearchRefusal)
     case failed(String)
 }
