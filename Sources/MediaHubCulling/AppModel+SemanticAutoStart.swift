@@ -2,13 +2,28 @@ import CullingCore
 import CullingMedia
 import Foundation
 
+/// `UserDefaults` est thread-safe (Foundation) mais pas `Sendable`.
+/// La closure de plafond de workers est invoquée hors du MainActor.
+private struct SemanticBatteryPolicyReader: @unchecked Sendable {
+    private let defaults: UserDefaults
+
+    init(_ defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    func skipAnalysisOnBattery() -> Bool {
+        SemanticAnalysisPolicyStorage.load(from: defaults).skipAnalysisOnBattery
+    }
+}
+
 extension AppModel {
     static let semanticAutoStartDelaySeconds: TimeInterval = 45
 
     func semanticIndexingServicesWithPolicy(_ services: SemanticIndexingServices) -> SemanticIndexingServices {
         var configured = services
-        configured.skipAnalysisOnBatteryForWorkerCap = { [preferences] in
-            SemanticAnalysisPolicyStorage.load(from: preferences).skipAnalysisOnBattery
+        let batteryPolicy = SemanticBatteryPolicyReader(preferences)
+        configured.skipAnalysisOnBatteryForWorkerCap = { [batteryPolicy] in
+            batteryPolicy.skipAnalysisOnBattery()
         }
         configured.makeWorkerCapMonitoring = { [semanticSystemConditionMonitoring] in
             semanticSystemConditionMonitoring
