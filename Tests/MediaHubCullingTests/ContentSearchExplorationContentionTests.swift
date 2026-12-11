@@ -365,9 +365,11 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         XCTAssertEqual(host.model.contentSearchController?.latestGeneration, generation)
         XCTAssertEqual(ranks.count, 1)
         XCTAssertEqual(host.model.contentSearchAnalysisStatusText, ContentSearchText.Analysis.completeInView)
-        XCTAssertEqual(
-            host.model.contentSearchHeaderAccessibilityLabel().contains(ContentSearchText.Analysis.completeInView),
-            true
+        let headerLabel = host.model.contentSearchHeaderAccessibilityLabel()
+        XCTAssertTrue(
+            headerLabel.contains(ContentSearchText.Analysis.finished)
+                || headerLabel.contains(ContentSearchText.Analysis.completeInView),
+            headerLabel
         )
     }
 

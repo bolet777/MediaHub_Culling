@@ -15,10 +15,12 @@ enum ContentSearchText {
     static let rankingInProgressAccessibility = "Classement des photos analysées en cours"
     static let waitingForExploration = "En attente de l'exploration de la bibliothèque"
     static let analyzeButton = "Analyser"
-    static let analyzeButtonAccessibility = "Analyser les photos qui ne le sont pas encore"
-    static let truncatedDescription = "Description raccourcie à la longueur que le modèle accepte."
+    static let analyzeButtonAccessibility =
+        "Lancer l'analyse des photos pas encore analysées dans cette vue"
+    static let truncatedDescription = "Description raccourcie pour le modèle."
     static let limitsButton = "Limites"
     static let limitsTitle = "Ce que la recherche par contenu ne fait pas"
+    static let limitsFieldAccessibility = "Limites de la recherche par contenu"
     static let smartCollectionBlocked = "La recherche par contenu ne s'enregistre pas comme collection intelligente."
     static let inspectorJPEGProvenance = "Proximité calculée sur le JPEG"
     static let modelRemoveConfirmation =
@@ -94,18 +96,23 @@ enum ContentSearchText {
 
     enum Header {
         static func truncated(showing: Int, eligible: Int, total: Int, unit: String) -> String {
-            "\(showing) plus proches · \(eligible) \(unit) analysées sur \(total) dans cette vue"
+            let showingText = showing.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let eligibleText = eligible.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return "\(showingText) plus proches sur \(eligibleText)"
         }
 
         static func allRanked(eligible: Int, total: Int, unit: String) -> String {
             if eligible == total {
-                return "Toutes les \(total) \(unit) de cette vue sont classées par proximité"
+                return "Les \(total.formatted(.number.locale(Locale(identifier: "fr_FR")))) \(unit) de cette vue sont classées"
             }
-            return "\(eligible) classées par proximité · \(eligible) analysées sur \(total) dans cette vue"
+            let eligibleText = eligible.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            return "\(eligibleText) classées par proximité sur \(totalText)"
         }
 
         static func notAnalyzed(_ count: Int) -> String { "· \(count) non analysées" }
         static let detailsButton = "Détails"
+        static let detailsAccessibility = "Détails de l'analyse et de la couverture"
         static func analysisProgress(done: String, total: String) -> String {
             ContentSearchText.Analysis.running(done: done, total: total)
         }
@@ -146,6 +153,14 @@ enum ContentSearchText {
             let number = remaining.formatted(.number.locale(Locale(identifier: "fr_FR")))
             let noun = remaining > 1 ? "photos restantes" : "photo restante"
             return "Analyse non lancée — \(number) \(noun)"
+        }
+
+        static func pendingInView(count: Int) -> String {
+            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            if count > 1 {
+                return "Pas encore \(number) photos analysées dans cette vue"
+            }
+            return "Pas encore une photo analysée dans cette vue"
         }
         static func runningProgress(done: Int, total: Int, eta: ContentSearchAnalysisETA) -> String {
             let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
@@ -257,7 +272,18 @@ enum ContentSearchText {
     }
 
     static func lowShareMessage(percent: Int) -> String {
-        "Seulement \(percent) % de vos photos sont analysées : la plupart ne peuvent pas apparaître."
+        "Seulement \(percent) % des photos de cette vue sont analysées pour la recherche."
+    }
+
+    enum StatusLine {
+        static let detailsMenu = "Détails ▾"
+        static let clearContentSearch = "Tout effacer"
+        static let clearContentSearchAccessibility = "Tout effacer la recherche par contenu"
+        static let openSettings = "Ouvrir les réglages"
+        static let openSettingsAccessibility = "Ouvrir les réglages pour le modèle de recherche"
+        static let modelBlocked = "Le modèle de recherche n'est pas prêt."
+        static let retrySearch = "Réessayer"
+        static let retrySearchAccessibility = "Relancer la recherche par contenu"
     }
 
     /// Texte posé sur la grille tant que le classement n'est pas affiché. `nil` une fois le résultat montré.
@@ -268,12 +294,16 @@ enum ContentSearchText {
     }
 
     enum Details {
-        static let pending = "en attente d'analyse"
+        static let analyzed = "analysées"
+        static let pending = "pas encore analysées"
         static let stale = "à réanalyser (fichier modifié)"
         static let unsupported = "non pris en charge"
         static let failed = "échec d'analyse"
         static let coupleDNG = "pas de vecteur propre (DNG d'un couple)"
         static let legacyRecipe = "analyse ancienne (à refaire)"
+        static let limitsLink = "Limites de la recherche…"
+        static let analysisSettingsLink = "Réglages d'analyse…"
+        static let popoverTitle = "Détails de l'analyse et de la couverture"
     }
 
     enum Legacy {
@@ -405,7 +435,7 @@ enum ContentSearchText {
         let strings: [String] = [
             encodeFailure, preparingModel, rankingInProgress, rankingInProgressAccessibility,
             waitingForExploration, analyzeButton, analyzeButtonAccessibility,
-            truncatedDescription, limitsButton, limitsTitle, smartCollectionBlocked,
+            truncatedDescription, limitsButton, limitsTitle, limitsFieldAccessibility, smartCollectionBlocked,
             inspectorJPEGProvenance, modelRemoveConfirmation,
             Mode.namePlaceholder, Mode.contentPlaceholder, Mode.name, Mode.content,
             Mode.accessibilityLabel(mode: Mode.name), Mode.accessibilityLabel(mode: Mode.content),
@@ -419,9 +449,14 @@ enum ContentSearchText {
             Panel.analyzeLibraryButton, Panel.analysisRunningBody, Panel.cancelAnalysis,
             Panel.nothingInViewTitle, Panel.nothingInViewBody, Panel.analyzeShort,
             Panel.tooLargeTitle, Panel.tooLargeBody, Panel.offlineTitle, Panel.offlineBody,
-            Header.notAnalyzed(1), Header.detailsButton, Header.refreshButton,
-            Details.pending, Details.stale, Details.unsupported, Details.failed, Details.coupleDNG,
-            Details.legacyRecipe,
+            Header.notAnalyzed(1), Header.detailsButton, Header.detailsAccessibility, Header.refreshButton,
+            StatusLine.clearContentSearch, StatusLine.clearContentSearchAccessibility,
+            StatusLine.openSettings, StatusLine.openSettingsAccessibility, StatusLine.modelBlocked,
+            StatusLine.retrySearch, StatusLine.retrySearchAccessibility,
+            Analysis.pendingInView(count: 12), Analysis.pendingInView(count: 1),
+            Details.analyzed, Details.pending, Details.stale, Details.unsupported, Details.failed,
+            Details.coupleDNG, Details.legacyRecipe, Details.limitsLink, Details.analysisSettingsLink,
+            Details.popoverTitle, StatusLine.detailsMenu,
             Legacy.needsReanalysis, Legacy.needsReanalysisExplanation,
             Legacy.analyzedWithCurrentRecipe(3),
             Legacy.stillOnPreviousRecipe(2),

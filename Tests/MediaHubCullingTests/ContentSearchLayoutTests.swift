@@ -38,7 +38,33 @@ final class ContentSearchLayoutTests: XCTestCase {
         XCTAssertNotNil(marker("content-search-chip", in: view))
         let header = try XCTUnwrap(marker("content-search-header", in: view))
         XCTAssertFalse((header.accessibilityLabel() ?? "").isEmpty)
-        XCTAssertNotNil(marker("content-search-limits", in: view))
+        XCTAssertNotNil(marker("content-search-limits-field", in: view))
+        XCTAssertNil(marker("content-search-limits", in: view))
+        window.orderOut(nil)
+    }
+
+    func testV04723_LimitsFieldOnlyInContentMode() async throws {
+        let host = try SelectionTestHost()
+        await host.open()
+        defer { host.close() }
+        ContentSearchTestSupport.attachDeterministicContentSearch(to: host.model)
+        host.model.setFilterSearchMode(.content)
+        let size = NSSize(width: 1020, height: 640)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        let view = NSHostingView(
+            rootView: AnyView(LibraryWindow(model: host.model).frame(minWidth: 1020, minHeight: 640))
+        )
+        window.contentView = view
+        window.setContentSize(size)
+        try await settle(view)
+        XCTAssertNotNil(marker("content-search-limits-field", in: view))
+
+        host.model.setFilterSearchMode(.name)
+        try await settle(view)
+        XCTAssertNil(marker("content-search-limits-field", in: view))
         window.orderOut(nil)
     }
 

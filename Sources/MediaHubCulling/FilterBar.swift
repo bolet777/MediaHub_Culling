@@ -508,6 +508,17 @@ struct FilterSearchField: View {
                         ? "Rechercher un fichier par son nom"
                         : "Décrire ce que montre la photo pour une recherche par contenu"
                 )
+            if model.filterSearchMode == .content {
+                Button { model.isContentSearchLimitsPresented = true } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityLabel(ContentSearchText.limitsFieldAccessibility)
+                .background(LayoutMarker(name: "content-search-limits-field", label: ContentSearchText.limitsTitle))
+            }
             if showsClear {
                 Button { model.clearActiveSearchFieldDraft() } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -518,6 +529,9 @@ struct FilterSearchField: View {
                 .focusable(false)
                 .accessibilityLabel("Effacer le brouillon")
             }
+        }
+        .sheet(isPresented: $model.isContentSearchLimitsPresented) {
+            ContentSearchLimitsSheet()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -583,13 +597,17 @@ struct FilterChips: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             FlowLayout(spacing: 8, rowSpacing: 6) {
                 ForEach(model.filterChips, id: \.self) { chip in
                     chipView(chip)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: model.isContentSearchActive ? nil : .infinity, alignment: .leading)
+            if model.isContentSearchActive {
+                ContentSearchStatusLine(model: model, includeOuterBanner: false, includeNominalRow: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Button { model.clearAllFilters() } label: {
                 Text(FilterBarText.clearAll)
                     .font(.system(size: 12.5))
@@ -641,204 +659,20 @@ struct FilterChips: View {
 
 // MARK: - En-tête du résultat (recherche par contenu)
 
-/// Ligne sous les pastilles : couverture, état du calcul, limites.
+/// Bandeaux prioritaires sous la ligne pastille (047).
 struct ContentSearchResultHeader: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
         if model.isContentSearchActive {
-            VStack(alignment: .leading, spacing: 6) {
-                statusLine
-                if let weakMatch = model.contentSearchWeakMatchPresentation, weakMatch.bannerTitle != nil {
-                    weakMatchBanner(weakMatch)
-                }
-                if let coverage = model.contentSearchController?.lastCoverage, coverage.entriesInView > 0 {
-                    coverageLine(coverage)
-                }
-                if let presentation = model.contentSearchAnalysisPresentation {
-                    ContentSearchAnalysisStatusRow(model: model, presentation: presentation)
-                }
-                limitsDisclosure
-            }
-            .font(.system(size: 12.5))
-            .foregroundStyle(Theme.textSecondary)
-            .background(LayoutMarker(name: "content-search-header", label: model.contentSearchHeaderAccessibilityLabel()))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(model.contentSearchHeaderAccessibilityLabel())
-            .sheet(isPresented: $model.isContentSearchDetailsPresented) {
-                ContentSearchDetailsSheet(model: model)
-            }
-            .sheet(isPresented: $model.isContentSearchLimitsPresented) {
-                ContentSearchLimitsSheet()
-            }
+            ContentSearchStatusLine(model: model, includeOuterBanner: true, includeNominalRow: false)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textSecondary)
+                .background(LayoutMarker(name: "content-search-header", label: model.contentSearchHeaderAccessibilityLabel()))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(model.contentSearchHeaderAccessibilityLabel())
         }
     }
-
-    @ViewBuilder private var statusLine: some View {
-        switch model.contentSearch {
-        case .preparing:
-            HStack(spacing: 6) {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.7)
-                    .frame(width: 14, height: 14)
-                Text(ContentSearchText.preparingModel)
-                    .foregroundStyle(Theme.peach)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(ContentSearchText.preparingModel)
-        case .searching:
-            HStack(spacing: 6) {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.7)
-                    .frame(width: 14, height: 14)
-                Text(model.contentSearchGridExplanation ?? ContentSearchText.rankingInProgress)
-                    .foregroundStyle(Theme.peach)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(model.contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
-        case .result(let query, _, _, _, _):
-            if query.truncated {
-                Text(ContentSearchText.truncatedDescription)
-            }
-        case .failed(let message):
-            Text(message)
-                .foregroundStyle(Theme.peach)
-        default:
-            EmptyView()
-        }
-    }
-
-    private func weakMatchBanner(_ presentation: ContentSearchWeakMatchPresentation.Output) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(presentation.bannerTitle ?? "")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(Theme.peach)
-            if let subtitle = presentation.bannerSubtitle {
-                Text(subtitle)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            if presentation.showDespiteWeakMatchButton {
-                Button(ContentSearchText.WeakMatch.showDespiteButton) {
-                    model.setContentSearchShowDespiteWeakMatch()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.peach)
-                .frame(minHeight: 28, alignment: .leading)
-                .accessibilityLabel(ContentSearchText.WeakMatch.showDespiteAccessibility)
-                .background(LayoutMarker(name: "content-search-show-despite", label: ContentSearchText.WeakMatch.showDespiteButton))
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(ContentSearchText.WeakMatch.bannerAccessibility)
-        .background(LayoutMarker(name: "content-search-weak-banner", label: ContentSearchText.WeakMatch.bannerTitle))
-    }
-
-    private func coverageLine(_ coverage: CoverageReport) -> some View {
-        let unit = model.contentSearchCoverageUnit
-        let base: String = {
-            if coverage.shown < coverage.eligible {
-                return ContentSearchText.Header.truncated(
-                    showing: coverage.shown, eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
-                )
-            }
-            return ContentSearchText.Header.allRanked(
-                eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
-            )
-        }()
-        let notIndexed = coverage.entriesInView - coverage.eligible
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(base)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-            ForEach(ContentSearchDetailsFormatting.legacyHeaderLines(coverage: coverage), id: \.self) { line in
-                Text(line)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if notIndexed > 0, model.contentSearchAnalysisPresentation?.suppressesLowShareAndNotAnalyzedLines != true {
-                    Text(ContentSearchText.Header.notAnalyzed(notIndexed))
-                    Button(ContentSearchText.Header.detailsButton) { model.isContentSearchDetailsPresented = true }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.peach)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .background(LayoutMarker(name: "content-search-details", label: ContentSearchText.Header.detailsButton))
-                } else if model.contentSearchAnalysisPresentation != nil {
-                    Button(ContentSearchText.Header.detailsButton) { model.isContentSearchDetailsPresented = true }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.peach)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .background(LayoutMarker(name: "content-search-details", label: ContentSearchText.Header.detailsButton))
-                }
-                if let refresh = model.contentSearchNewlyAnalyzedPresentation {
-                    Button(refresh.label) { model.refreshContentSearchFromCorpus() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.peach)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .background(LayoutMarker(name: "content-search-refresh", label: ContentSearchText.Header.refreshButton))
-                }
-                if model.contentSearchDisplayWindowCanShowMore {
-                    Button(ContentSearchText.WeakMatch.showTwoHundredMore) { model.showMoreContentSearchResults() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.peach)
-                        .frame(minHeight: 28)
-                        .accessibilityLabel(ContentSearchText.WeakMatch.showTwoHundredMoreAccessibility)
-                        .background(LayoutMarker(name: "content-search-show-more", label: ContentSearchText.WeakMatch.showTwoHundredMore))
-                }
-            }
-        }
-    }
-
-    private var limitsDisclosure: some View {
-        Group {
-            #if DEBUG
-            if model.debugContentSearchInlineLimitsExpanded {
-                inlineLimitsDisclosure
-            } else {
-                limitsSheetButton
-            }
-            #else
-            limitsSheetButton
-            #endif
-        }
-    }
-
-    private var limitsSheetButton: some View {
-        Button { model.isContentSearchLimitsPresented = true } label: {
-            Text(ContentSearchText.limitsButton)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.peach)
-                .frame(minWidth: 28, minHeight: 28, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .background(LayoutMarker(name: "content-search-limits", label: ContentSearchText.limitsTitle))
-        .accessibilityLabel("\(ContentSearchText.limitsButton). \(ContentSearchText.limitsTitle)")
-    }
-
-    #if DEBUG
-    @State private var debugInlineLimitsExpanded = true
-
-    private var inlineLimitsDisclosure: some View {
-        DisclosureGroup(isExpanded: $debugInlineLimitsExpanded) {
-            contentSearchLimitsBody()
-        } label: {
-            Text(ContentSearchText.limitsButton)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.peach)
-                .frame(minWidth: 28, minHeight: 28, alignment: .leading)
-        }
-        .background(LayoutMarker(name: "content-search-limits", label: ContentSearchText.limitsTitle))
-    }
-    #endif
-
 }
 
 @ViewBuilder
@@ -856,7 +690,7 @@ private func contentSearchLimitsBody(fontSize: CGFloat = 12) -> some View {
     .padding(.top, fontSize <= 12 ? 4 : 0)
 }
 
-private struct ContentSearchLimitsSheet: View {
+struct ContentSearchLimitsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -966,37 +800,77 @@ private struct ContentSearchAnalyzeButton: View {
     }
 }
 
-private struct ContentSearchDetailsSheet: View {
+struct ContentSearchDetailsPopover: View {
     @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(ContentSearchText.Header.detailsButton)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(ContentSearchText.Details.popoverTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let coverage = model.contentSearchController?.lastCoverage {
+                if coverage.eligible > 0 {
+                    countedRow(
+                        label: ContentSearchText.Details.analyzed,
+                        count: coverage.eligible
+                    )
+                }
+                ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
+                    Text("\(row.1) : \(row.0)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(ContentSearchDetailsFormatting.legacyHeaderLines(coverage: coverage), id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.peach)
+                }
+            }
             if let presentation = model.contentSearchAnalysisPresentation {
                 Text(presentation.primaryStatusText)
                     .font(.system(size: 13))
+                    .foregroundStyle(Theme.textSecondary)
                     .accessibilityLabel(presentation.accessibilityLabel)
                 ContentSearchAnalysisControlButtons(model: model, presentation: presentation)
                 if presentation.showsAnalyzeButton {
                     ContentSearchAnalyzeButton(model: model)
                 }
             }
-            if let coverage = model.contentSearchController?.lastCoverage {
-                ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
-                    Text("\(row.1) : \(row.0)")
-                        .font(.system(size: 13))
-                }
+            Button(ContentSearchText.Details.limitsLink) {
+                model.isContentSearchDetailsPresented = false
+                model.isContentSearchLimitsPresented = true
             }
-            Spacer()
-            Button(ContentSearchText.Panel.close) { dismiss() }
+            .buttonStyle(.plain)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Theme.peach)
+            .frame(minHeight: 28, alignment: .leading)
+            .accessibilityLabel(ContentSearchText.limitsFieldAccessibility)
+            Button(ContentSearchText.Details.analysisSettingsLink) {
+                model.isContentSearchDetailsPresented = false
+                model.requestInspectorSettingsForContentSearchModel()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Theme.peach)
+            .frame(minHeight: 28, alignment: .leading)
+            .accessibilityLabel(ContentSearchText.Details.analysisSettingsLink)
+            Button(ContentSearchText.Panel.close) { model.isContentSearchDetailsPresented = false }
                 .buttonStyle(PeachButtonStyle())
         }
-        .padding(20)
-        .frame(width: 360)
+        .padding(16)
+        .frame(width: 360, alignment: .leading)
+        .onExitCommand { model.isContentSearchDetailsPresented = false }
+        .background(LayoutMarker(name: "content-search-details-popover", label: ContentSearchText.Details.popoverTitle))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ContentSearchText.Details.popoverTitle)
     }
 
+    private func countedRow(label: String, count: Int) -> some View {
+        Text("\(label) : \(count.formatted(.number.locale(Locale(identifier: "fr_FR"))))")
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.textSecondary)
+    }
 }
 
 extension AppModel {
@@ -1071,48 +945,10 @@ extension AppModel {
     }
 
     func contentSearchHeaderAccessibilityLabel() -> String {
-        var parts: [String] = []
-        switch contentSearch {
-        case .preparing:
-            parts.append(ContentSearchText.preparingModel)
-        case .searching:
-            parts.append(contentSearchGridExplanation ?? ContentSearchText.rankingInProgressAccessibility)
-        case .result(let query, let coverage, _, _, _):
-            if query.truncated { parts.append(ContentSearchText.truncatedDescription) }
-            if let weak = contentSearchWeakMatchPresentation, let title = weak.bannerTitle {
-                parts.append(title)
-                if let subtitle = weak.bannerSubtitle { parts.append(subtitle) }
-            }
-            let unit = contentSearchCoverageUnit
-            if coverage.shown < coverage.eligible {
-                parts.append(
-                    ContentSearchText.Header.truncated(
-                        showing: coverage.shown, eligible: coverage.eligible,
-                        total: coverage.entriesInView, unit: unit
-                    )
-                )
-            } else {
-                parts.append(
-                    ContentSearchText.Header.allRanked(
-                        eligible: coverage.eligible, total: coverage.entriesInView, unit: unit
-                    )
-                )
-            }
-            let notIndexed = coverage.entriesInView - coverage.eligible
-            if notIndexed > 0 {
-                parts.append(ContentSearchText.Header.notAnalyzed(notIndexed))
-            }
-        case .failed(let message):
-            parts.append(message)
-        default:
-            break
+        if let line = contentSearchStatusLineModel {
+            return line.accessibilitySummary
         }
-        if let presentation = contentSearchAnalysisPresentation {
-            parts.append(presentation.primaryStatusText)
-            if presentation.showsAnalyzeButton { parts.append(ContentSearchText.analyzeButtonAccessibility) }
-        }
-        if let refresh = contentSearchNewlyAnalyzedPresentation { parts.append(refresh.label) }
-        return parts.joined(separator: " ")
+        return ""
     }
 }
 

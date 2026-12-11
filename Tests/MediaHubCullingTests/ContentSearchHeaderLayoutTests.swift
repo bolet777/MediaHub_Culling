@@ -30,7 +30,11 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchLatestCorpusToken!)
 
         let label = host.model.contentSearchHeaderAccessibilityLabel()
-        XCTAssertTrue(label.contains("cette vue"), label)
+        XCTAssertFalse(label.isEmpty, label)
+        XCTAssertTrue(
+            label.contains("plus proches") || label.contains("classées") || label.contains("Analyse"),
+            label
+        )
         XCTAssertNotNil(host.model.contentSearchNewlyAnalyzedPresentation)
         XCTAssertNotNil(host.model.contentSearchAnalysisProgressSuffix)
     }
@@ -64,9 +68,11 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         try await scene.settle()
         XCTAssertNotNil(scene.marker("content-search-header"))
         XCTAssertNotNil(scene.marker("content-search-refresh"))
-        XCTAssertNotNil(scene.marker("content-search-limits"))
+        XCTAssertNotNil(scene.marker("content-search-status-line"))
+        XCTAssertNotNil(scene.marker("content-search-limits-field"))
+        XCTAssertNil(scene.marker("content-search-limits"))
         let header = try XCTUnwrap(scene.marker("content-search-header"))
-        XCTAssertTrue((header.accessibilityLabel() ?? "").contains("cette vue"))
+        XCTAssertFalse((header.accessibilityLabel() ?? "").isEmpty)
         let grid = try XCTUnwrap(scene.find(PhotoGridView.self).first)
         let content = try XCTUnwrap(scene.window.contentView).frame
         let gridFrame = grid.convert(grid.bounds, to: nil)

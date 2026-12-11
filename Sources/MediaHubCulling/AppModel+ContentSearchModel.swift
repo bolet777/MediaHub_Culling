@@ -535,6 +535,11 @@ extension AppModel {
         defer { try? index.shutDown() }
         return try index.corpusInvalidationToken(libraryID: libraryID, vectorSpaceID: space.id).validCount
     }
+
+    /// Indicateur discret sur Réglages tant que la migration 045 signale une copie redondante (047).
+    var contentSearchShowsRedundantModelIndicator: Bool {
+        contentSearchMigrationNotice == .redundantImport
+    }
 }
 
 private extension SemanticIndexingStatus.Phase {

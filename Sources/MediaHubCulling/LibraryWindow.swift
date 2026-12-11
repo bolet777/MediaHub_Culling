@@ -448,18 +448,6 @@ private struct LibraryContent: View {
             if let panel = model.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
-            if model.filterSearchMode == .content, let notice = model.contentSearchMigrationNotice {
-                Text(ContentSearchText.migrationNotice(notice))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityLabel(ContentSearchText.migrationNotice(notice))
-                    .background(
-                        LayoutMarker(
-                            name: "content-search-migration-banner",
-                            label: ContentSearchText.migrationNotice(notice)
-                        )
-                    )
-            }
             if !model.filters.isEmpty || model.isContentSearchActive {
                 FilterChips(model: model)
             }
@@ -735,7 +723,31 @@ struct PhotoArea: View {
                     ContentSearchGridStatus(text: explanation)
                 }
             }
+                ContentSearchGridFooter(model: model)
             }
+        }
+    }
+}
+
+/// Pagination recherche par contenu (047) : sous la grille, hors zone d'état.
+private struct ContentSearchGridFooter: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if model.isContentSearchActive, model.contentSearchDisplayWindowCanShowMore {
+            Button(ContentSearchText.WeakMatch.showTwoHundredMore) { model.showMoreContentSearchResults() }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .center)
+                .padding(.vertical, 6)
+                .accessibilityLabel(ContentSearchText.WeakMatch.showTwoHundredMoreAccessibility)
+                .background(
+                    LayoutMarker(
+                        name: "content-search-grid-show-more",
+                        label: ContentSearchText.WeakMatch.showTwoHundredMore
+                    )
+                )
         }
     }
 }

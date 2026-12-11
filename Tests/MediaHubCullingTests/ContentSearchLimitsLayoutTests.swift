@@ -20,30 +20,23 @@ import XCTest
 /// hauteur minimale exigée et vidait la fenêtre (même mécanisme que `KeywordLayoutTests`).
 @MainActor
 final class ContentSearchLimitsLayoutTests: XCTestCase {
-    func testInlineDisclosureCharacterizationRaisesWindowMinimumHeight() async throws {
+    func testLimitsFieldDoesNotExpandResultHeaderStack() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
         ContentSearchTestSupport.attachDeterministicContentSearch(to: host.model)
         try await prepareResultHeader(host: host)
-
-        host.model.debugContentSearchInlineLimitsExpanded = false
-        let baseline = LimitsLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
-        try await baseline.settle()
-        let beforeHeader = try baseline.headerHeight()
-        baseline.close()
-
-        host.model.debugContentSearchInlineLimitsExpanded = true
-        let inline = LimitsLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
-        defer { inline.close() }
-        try await inline.settle()
-        let afterHeader = try inline.headerHeight()
-        host.model.debugContentSearchInlineLimitsExpanded = false
-
-        XCTAssertGreaterThan(
-            afterHeader, beforeHeader + 60,
-            "preuve : dépliant inline grossit l'en-tête (\(beforeHeader) → \(afterHeader) pt)"
-        )
+        let scene = LimitsLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
+        defer { scene.close() }
+        try await scene.settle()
+        XCTAssertNotNil(scene.marker("content-search-limits-field"))
+        XCTAssertNil(scene.marker("content-search-limits"))
+        let before = try scene.headerHeight()
+        host.model.isContentSearchLimitsPresented = true
+        try await scene.settle()
+        host.model.isContentSearchLimitsPresented = false
+        try await scene.settle()
+        XCTAssertEqual(try scene.headerHeight(), before, accuracy: 1)
     }
 
     func testLimitsSheetOpenKeepsWindowGeometryStable() async throws {

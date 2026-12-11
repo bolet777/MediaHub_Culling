@@ -44,12 +44,12 @@ final class ContentSearchTextTests: XCTestCase {
         XCTAssertNil(ContentSearchText.lowSharePercent(eligible: 20, inView: 100))
         XCTAssertEqual(
             ContentSearchText.lowShareMessage(percent: 6),
-            "Seulement 6 % de vos photos sont analysées : la plupart ne peuvent pas apparaître."
+            "Seulement 6 % des photos de cette vue sont analysées pour la recherche."
         )
         XCTAssertEqual(ContentSearchText.analyzeButton, "Analyser")
         XCTAssertEqual(
             ContentSearchText.analyzeButtonAccessibility,
-            "Analyser les photos qui ne le sont pas encore"
+            "Lancer l'analyse des photos pas encore analysées dans cette vue"
         )
         let labels = [
             exploring,
@@ -65,7 +65,11 @@ final class ContentSearchTextTests: XCTestCase {
             ContentSearchText.lowShareMessage(percent: 6),
             ContentSearchText.analyzeButtonAccessibility,
         ]
+        let allowsRecherche: Set<String> = [
+            ContentSearchText.lowShareMessage(percent: 6),
+        ]
         for label in labels {
+            if allowsRecherche.contains(label) { continue }
             XCTAssertFalse(
                 label.localizedCaseInsensitiveContains("recherche"),
                 "le mot Recherche reste dans « \(label) »"
@@ -118,6 +122,29 @@ final class ContentSearchTextTests: XCTestCase {
     }
 
     /// Refus d'import (Réglages, « Remplacer le modèle… ») et textes de vérification : « modèle », pas « paquet ».
+    func testStatusLineAndDetailsCopyForSlice047() {
+        XCTAssertEqual(ContentSearchText.limitsFieldAccessibility, "Limites de la recherche par contenu")
+        XCTAssertEqual(ContentSearchText.Details.analyzed, "analysées")
+        XCTAssertEqual(ContentSearchText.Details.pending, "pas encore analysées")
+        XCTAssertEqual(ContentSearchText.Details.limitsLink, "Limites de la recherche…")
+        XCTAssertEqual(ContentSearchText.Details.analysisSettingsLink, "Réglages d'analyse…")
+        XCTAssertEqual(ContentSearchText.StatusLine.detailsMenu, "Détails ▾")
+        XCTAssertEqual(
+            ContentSearchText.Header.detailsAccessibility,
+            "Détails de l'analyse et de la couverture"
+        )
+        let zoneStrings = [
+            ContentSearchText.lowShareMessage(percent: 6),
+            ContentSearchText.Analysis.running(done: "1", total: "9"),
+            ContentSearchText.Analysis.finished,
+            ContentSearchText.Header.truncated(showing: 200, eligible: 300, total: 400, unit: "photos"),
+        ]
+        for text in zoneStrings {
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("non analysées"), text)
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("restantes"), text)
+        }
+    }
+
     func testImportRefusalAndVerificationCopySaysModele() {
         XCTAssertEqual(
             ContentSearchText.importRefusalMessage(.manifestMissing),

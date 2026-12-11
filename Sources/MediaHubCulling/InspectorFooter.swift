@@ -20,32 +20,52 @@ struct InspectorFooter: View {
         .background(LayoutMarker(name: "inspector-footer"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inspector-footer")
+        .onChange(of: model.inspectorSettingsPresentRequest) { _, _ in
+            settingsOpen = true
+        }
     }
 
     private var settingsButton: some View {
         Button {
             settingsOpen.toggle()
         } label: {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 5) {
+            ZStack(alignment: .topTrailing) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "gearshape").accessibilityHidden(true)
+                        Text("Réglages").lineLimit(1)
+                    }
                     Image(systemName: "gearshape").accessibilityHidden(true)
-                    Text("Réglages").lineLimit(1)
                 }
-                Image(systemName: "gearshape").accessibilityHidden(true)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 32, minHeight: 32)
+                if model.contentSearchShowsRedundantModelIndicator {
+                    Circle()
+                        .fill(Theme.copper)
+                        .frame(width: 7, height: 7)
+                        .offset(x: 2, y: -2)
+                        .accessibilityHidden(true)
+                }
             }
-            .font(.system(size: 12.5, weight: .medium))
-            .foregroundStyle(Theme.textSecondary)
-            .padding(.horizontal, 6)
-            .frame(minWidth: 32, minHeight: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .inspectorFocusRing(radius: 6, marker: "inspector-settings")
         .popover(isPresented: $settingsOpen, arrowEdge: .top) { settingsSheet }
-        .accessibilityLabel(Self.settingsLabel)
+        .accessibilityLabel(settingsAccessibilityLabel)
+        .accessibilityValue(model.contentSearchShowsRedundantModelIndicator ? "copie de modèle à retirer" : "")
         .help(Self.settingsLabel)
         .background(LayoutMarker(name: "inspector-settings", label: Self.settingsLabel))
         .accessibilityIdentifier("inspector-settings")
+    }
+
+    private var settingsAccessibilityLabel: String {
+        if model.contentSearchShowsRedundantModelIndicator {
+            return "\(Self.settingsLabel). Une copie du même modèle est encore sur cet ordinateur."
+        }
+        return Self.settingsLabel
     }
 
     private var settingsSheet: some View {

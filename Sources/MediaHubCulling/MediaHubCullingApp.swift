@@ -421,9 +421,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var contentSearchSessionSort: ContentSearchSessionSortOrder?
     @Published var isContentSearchDetailsPresented = false
     @Published var isContentSearchLimitsPresented = false
+    /// Incrémenté pour ouvrir la feuille Réglages de l'inspecteur (bandeau modèle 047).
+    @Published var inspectorSettingsPresentRequest: UInt64 = 0
     #if DEBUG
     /// Tests : rejoue l'ancien `DisclosureGroup` inline dans l'en-tête (régression Limites).
-    @Published var debugContentSearchInlineLimitsExpanded = false
     #endif
     /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
     @Published private(set) var isFilterSearchFocused = false
@@ -5710,6 +5711,15 @@ final class AppModel: ObservableObject {
         contentSearchClearCorpusRuntimeState()
         recomputeDisplayedPhotos()
         requestGridFocus()
+    }
+
+    func retryActiveContentSearch() {
+        guard let text = contentSearchController?.activeQueryText else { return }
+        validateContentSearch(description: text)
+    }
+
+    func requestInspectorSettingsForContentSearchModel() {
+        inspectorSettingsPresentRequest &+= 1
     }
 
     func contentSearchWillChangeLibrary() {
