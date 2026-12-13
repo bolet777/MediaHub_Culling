@@ -5,41 +5,41 @@ import SwiftUI
 /// Textes des collections intelligentes (`specs/004-smart-collections/contracts/collections-barre-laterale.md`).
 /// Purs, donc testables sans fenêtre.
 enum CollectionText {
-    static let sectionTitle = "COLLECTIONS INTELLIGENTES"
+    static var sectionTitle: String { L10n.text("CollectionText.sectionTitle") }
     /// Section vide, une fois la liste connue. L'aide à la création est l'infobulle du bouton « + ».
-    static let emptyState = "Aucune collection intelligente"
-    static let createHelp = "Posez un ou plusieurs filtres, puis choisissez « Enregistrer comme collection intelligente… ». La combinaison de filtres est la règle de la collection."
-    static let unrecognizedRule = "Règle non reconnue"
-    static let save = "Enregistrer comme collection intelligente…"
-    static let leave = "Quitter la collection"
+    static var emptyState: String { L10n.text("CollectionText.emptyState") }
+    static var createHelp: String { L10n.text("CollectionText.createHelp") }
+    static var unrecognizedRule: String { L10n.text("CollectionText.unrecognizedRule") }
+    static var save: String { L10n.text("CollectionText.save") }
+    static var leave: String { L10n.text("CollectionText.leave") }
 
-    static let createTitle = "Nouvelle collection intelligente"
-    static let renameTitle = "Renommer la collection"
-    static let createButton = "Créer"
-    static let renameButton = "Renommer"
-    static let cancelButton = "Annuler"
+    static var createTitle: String { L10n.text("CollectionText.createTitle") }
+    static var renameTitle: String { L10n.text("CollectionText.renameTitle") }
+    static var createButton: String { L10n.text("CollectionText.createButton") }
+    static var renameButton: String { L10n.text("CollectionText.renameButton") }
+    static var cancelButton: String { L10n.text("CollectionText.cancelButton") }
 
-    static let emptyName = "Le nom ne peut pas être vide."
-    static let nameTooLong = "80 caractères au plus."
-    static let nameTaken = "Ce nom est déjà utilisé dans cette bibliothèque."
+    static var emptyName: String { L10n.text("CollectionText.emptyName") }
+    static var nameTooLong: String { L10n.text("CollectionText.nameTooLong") }
+    static var nameTaken: String { L10n.text("CollectionText.nameTaken") }
 
     static func message(for error: CollectionError) -> String {
         switch error {
         case .emptyName: return emptyName
         case .nameTooLong: return nameTooLong
         case .nameTaken: return nameTaken
-        case .notFound: return "Cette collection n'existe plus."
-        case .emptyRule: return "Aucun mot-clé à enregistrer."
-        case .notManual: return "Cette collection est intelligente : on n'y range pas de photo."
-        case .photoNotFound: return "Cette photo n'existe plus dans la bibliothèque."
-        case .photoInOtherLibrary: return "Cette photo n'est pas de la bibliothèque de la collection."
+        case .notFound: return L10n.text("CollectionText.cetteCollectionNExistePlus")
+        case .emptyRule: return L10n.text("CollectionText.aucunMotCleEnregistrer")
+        case .notManual: return L10n.text("CollectionText.cetteCollectionEstIntelligenteOnN")
+        case .photoNotFound: return L10n.text("CollectionText.cettePhotoNExistePlusDans")
+        case .photoInOtherLibrary: return L10n.text("CollectionText.cettePhotoNEstPasBibliotheque")
         }
     }
 
-    static func deletionTitle(_ name: String) -> String { "Supprimer la collection « \(name) » ?" }
-    static let deletionMessage = "Les photos, leurs décisions et leurs mots-clés ne sont pas touchés."
-    static let deleteMenu = "Supprimer la collection…"
-    static let delete = "Supprimer"
+    static func deletionTitle(_ name: String) -> String { L10n.text("CollectionText.deletionTitle", name) }
+    static var deletionMessage: String { L10n.text("CollectionText.deletionMessage") }
+    static var deleteMenu: String { L10n.text("CollectionText.deleteMenu") }
+    static var delete: String { L10n.text("CollectionText.delete") }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
@@ -57,32 +57,33 @@ enum CollectionText {
     /// « Collection intelligente Architecture, règle : mot-clé Lieux › Architecture, 8 photos ».
     static func rowLabel(_ summary: CollectionSummary, provisional: Bool) -> String {
         let name = summary.collection.name
-        guard summary.collection.rule != .unrecognized, let count = summary.photoCount else {
-            return "Collection intelligente \(name), règle non reconnue"
+        guard let count = summary.photoCount else {
+            return L10n.text("CollectionText.rowLabel.unrecognized", name)
         }
-        let rule: String
-        if case let .keyword(components) = summary.collection.rule {
-            rule = "règle : mot-clé " + components.joined(separator: " › ")
-        } else {
-            rule = "règle : " + CoreModelL10n.collectionRuleDisplayText(summary.collection.rule)
+        let size = provisional ? L10n.text("CollectionText.provisionalCount") : Format.photoCount(count)
+        switch summary.collection.rule {
+        case .unrecognized:
+            return L10n.text("CollectionText.rowLabel.unrecognized", name)
+        case let .keyword(components):
+            return L10n.text("CollectionText.rowLabel.keyword", name, components.joined(separator: " › "), size)
+        case .combined:
+            return L10n.text("CollectionText.rowLabel.combined", name, CoreModelL10n.collectionRuleDisplayText(summary.collection.rule), size)
         }
-        let size = provisional ? "nombre provisoire" : Format.photoCount(count)
-        return "Collection intelligente \(name), \(rule), \(size)"
     }
 
     /// « Collection : Architecture · 8 photos sur 29 » (+ mention de lecture en cours).
     static func bar(name: String, shown: Int, total: Int, partial: Bool) -> String {
-        var text = "Collection : \(name) · \(Format.photoCount(shown)) sur \(number(total))"
-        if partial { text += " · résultat partiel, lecture en cours" }
-        return text
+        return partial
+            ? L10n.text("CollectionText.bar.partial", name, Format.photoCount(shown), number(total))
+            : L10n.text("CollectionText.bar", name, Format.photoCount(shown), number(total))
     }
 
     static func announcement(name: String, shown: Int, total: Int) -> String {
-        "Collection \(name). \(Format.photoCount(shown)) sur \(number(total))."
+        L10n.text("CollectionText.collectionSur", name, Format.photoCount(shown), number(total))
     }
 
     static func leftAnnouncement(total: Int) -> String {
-        "Collection quittée. \(Format.photoCount(total))."
+        L10n.text("CollectionText.collectionQuittee", Format.photoCount(total))
     }
 }
 
@@ -167,14 +168,14 @@ struct CollectionRowView: View {
         }
         .help(CollectionText.ruleLine(summary.collection.rule))
         .contextMenu {
-            Button("Renommer…", action: rename)
+            Button(L10n.text("CollectionRowView.renommer"), action: rename)
             Button(CollectionText.deleteMenu, role: .destructive, action: delete)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(CollectionText.rowLabel(summary, provisional: provisional))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .accessibilityAddTraits(isRecognized ? [.isButton] : [])
-        .accessibilityAction(named: "Renommer…", rename)
+        .accessibilityAction(named: L10n.text("CollectionRowView.renommer"), rename)
         .accessibilityAction(named: CollectionText.deleteMenu, delete)
     }
 }
@@ -204,11 +205,11 @@ struct CollectionNameSheet: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Nom")
+                Text(L10n.text("CollectionNameSheet.nom"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                 TextField(
-                    "Nom",
+                    L10n.text("CollectionNameSheet.nom"),
                     text: Binding(
                         get: { model.collectionDraft?.name ?? "" },
                         set: { model.setCollectionDraftName($0) }
@@ -217,10 +218,10 @@ struct CollectionNameSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .onSubmit { model.submitCollectionDraft() }
-                .accessibilityLabel("Nom de la collection")
+                .accessibilityLabel(L10n.text("CollectionNameSheet.nomCollection"))
             }
             if let rule = draft?.ruleText, !rule.isEmpty {
-                Text("Règle : \(rule)")
+                Text(L10n.text("CollectionNameSheet.regle", rule))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(3)
@@ -237,7 +238,7 @@ struct CollectionNameSheet: View {
                         .foregroundStyle(Theme.textPrimary)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Erreur. \(message)")
+                .accessibilityLabel(L10n.text("CollectionNameSheet.erreur", message))
             }
             HStack {
                 Spacer(minLength: 0)

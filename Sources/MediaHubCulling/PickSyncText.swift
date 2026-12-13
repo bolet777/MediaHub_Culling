@@ -8,48 +8,48 @@ enum PickSyncStatus: Equatable {
 
 enum PickSyncText {
     static func progress(done: Int, total: Int) -> String {
-        guard total > 0 else { return "Vérification des décisions dans les images…" }
-        return "Vérification des décisions dans les images… \(done) sur \(total)"
+        guard total > 0 else { return L10n.text("PickSyncText.verificationDecisionsDansImages") }
+        return L10n.text("PickSyncText.progress.counted", L10n.number(done), L10n.number(total))
     }
 
     static func conflicts(_ count: Int) -> String {
-        count == 1 ? "1 conflit entre l'image et Culling" : "\(count) conflits entre l'image et Culling"
+        if count == 0 { return L10n.text("PickSyncText.conflictCount.zero", L10n.number(count)) }
+        return L10n.plural("PickSyncText.conflictCount", count: count, arguments: L10n.number(count))
     }
 
     static func failures(_ count: Int) -> String {
-        count == 1
-            ? "1 décision n'a pas pu être écrite dans l'image"
-            : "\(count) décisions n'ont pas pu être écrites dans l'image"
+        if count == 0 { return L10n.text("PickSyncText.failureCount.zero", L10n.number(count)) }
+        return L10n.plural("PickSyncText.failureCount", count: count, arguments: L10n.number(count))
     }
 
     static func decisionName(_ decision: PhotoDecision?) -> String {
         switch decision {
-        case nil: return "Sans décision"
-        case .keep?: return "Conserver"
-        case .maybe?: return "À revoir"
-        case .reject?: return "Rejeter"
+        case nil: return L10n.text("PickSyncText.sansDecision")
+        case .keep?: return L10n.text("PickSyncText.conserver")
+        case .maybe?: return L10n.text("PickSyncText.revoir")
+        case .reject?: return L10n.text("PickSyncText.rejeter")
         }
     }
 
     static func fileName(_ label: PickFileLabel?) -> String {
         switch label {
-        case nil, .absent?: return "absente"
-        case .none?: return "Sans décision (0)"
-        case .reject?: return "Rejeter"
-        case .review?: return "À revoir"
-        case .keep?: return "Conserver"
-        case .invalid?: return "illisible"
+        case nil, .absent?: return L10n.text("PickSyncText.absente")
+        case .none?: return L10n.text("PickSyncText.sansDecision0")
+        case .reject?: return L10n.text("PickSyncText.rejeter")
+        case .review?: return L10n.text("PickSyncText.revoir")
+        case .keep?: return L10n.text("PickSyncText.conserver")
+        case .invalid?: return L10n.text("PickSyncText.illisible")
         }
     }
 
     static func failure(_ code: String?) -> String {
         switch code {
-        case "formatRefused": return "format non pris en charge"
-        case "externalChange": return "le fichier a changé pendant l'écriture"
-        case "preservation": return "l'image n'a pas pu être modifiée sans toucher au reste"
-        case "interrupted": return "écriture interrompue"
-        case "access": return "accès refusé"
-        default: return "lecture impossible"
+        case "formatRefused": return L10n.text("PickSyncText.formatNonPrisCharge")
+        case "externalChange": return L10n.text("PickSyncText.fichierChangePendantEcriture")
+        case "preservation": return L10n.text("PickSyncText.imageNPasPuEtreModifiee")
+        case "interrupted": return L10n.text("PickSyncText.ecritureInterrompue")
+        case "access": return L10n.text("PickSyncText.accesRefuse")
+        default: return L10n.text("PickSyncText.lectureImpossible")
         }
     }
 }
@@ -64,40 +64,40 @@ struct PickNotice: Equatable {
         case .synced, .needsWrite:
             if status.relation == .needsWrite {
                 return PickNotice(
-                    text: "La décision de Culling n'est pas encore celle de l'image.",
-                    primary: "Enregistrer dans l'image", secondary: nil
+                    text: L10n.text("PickNotice.decisionCullingNEstPasEncore"),
+                    primary: L10n.text("PickNotice.enregistrerDansImage"), secondary: nil
                 )
             }
             return nil
         case .offerWrite:
             return PickNotice(
-                text: "Cette décision est dans Culling et absente de l'image.",
-                primary: "Enregistrer dans l'image", secondary: nil
+                text: L10n.text("PickNotice.cetteDecisionEstDansCullingAbsente"),
+                primary: L10n.text("PickNotice.enregistrerDansImage"), secondary: nil
             )
         case .conflict:
             return PickNotice(
-                text: "L'image indique « \(PickSyncText.fileName(status.fileLabel)) ». Culling a une autre décision. Rien n'a été choisi à votre place.",
-                primary: "Garder Culling", secondary: "Prendre celle de l'image"
+                text: L10n.text("PickNotice.imageIndiqueCullingAutreDecisionRien", PickSyncText.fileName(status.fileLabel)),
+                primary: L10n.text("PickNotice.garderCulling"), secondary: L10n.text("PickNotice.prendreCelleImage")
             )
         case .invalid:
             return PickNotice(
-                text: "La valeur digiKam:PickLabel dans l'image n'est pas 0, 1, 2 ou 3. La décision de Culling est conservée.",
-                primary: "Enregistrer dans l'image", secondary: nil
+                text: L10n.text("PickNotice.valeurDigikamPicklabelDansImageN"),
+                primary: L10n.text("PickNotice.enregistrerDansImage"), secondary: nil
             )
         case .unsupported:
             return PickNotice(
-                text: "Ce format n'est pas modifié. La décision reste dans Culling.",
+                text: L10n.text("PickNotice.formatNEstPasModifieDecision"),
                 primary: nil, secondary: nil
             )
         case .unreadable:
             return PickNotice(
-                text: "L'image n'a pas pu être lue. La décision de Culling est conservée.",
+                text: L10n.text("PickNotice.imageNPasPuEtreLue"),
                 primary: nil, secondary: nil
             )
         case .writeFailed:
             return PickNotice(
-                text: "L'écriture dans l'image a échoué (\(PickSyncText.failure(status.failure))). La décision de Culling est conservée.",
-                primary: "Réessayer", secondary: nil
+                text: L10n.text("PickNotice.ecritureDansImageEchoueDecisionCulling", PickSyncText.failure(status.failure)),
+                primary: L10n.text("PickNotice.reessayer"), secondary: nil
             )
         }
     }

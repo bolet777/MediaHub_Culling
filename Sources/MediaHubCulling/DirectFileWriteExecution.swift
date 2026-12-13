@@ -37,7 +37,7 @@ enum DirectFileOutcome: Sendable {
 /// Le condensat n'est calculé qu'après la correspondance légère, dans cette tâche.
 enum DirectFileWriteExecution {
     /// Le signet d'écriture ne s'ouvre pas. Ce n'est pas un message à afficher.
-    static let unusableWriteGrant = "signet-écriture-inutilisable"
+    static let unusableWriteGrant = "unusable-write-grant"
 
     static func write(
         catalog: Catalog,

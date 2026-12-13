@@ -63,9 +63,8 @@ struct CompteurPersonnes: Equatable {
 struct StatutLecture: Equatable {
     var text: String
 
-    init?(closedHeader text: String) {
-        let refused = ["Aucun mot-clé", "Dans aucune collection.", "Aucune personne inscrite"]
-        guard !text.isEmpty, !refused.contains(text) else { return nil }
+    init?(isStatus: Bool, text: String) {
+        guard isStatus, !text.isEmpty else { return nil }
         self.text = text
     }
 }

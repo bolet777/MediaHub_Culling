@@ -44,59 +44,58 @@ struct RelocationPageSizes: Equatable {
 // MARK: - Textes (purs, donc testables sans fenêtre)
 
 extension RelocationText {
-    static let proposalsSection = "À rapprocher"
-    static let proposalsHelp = "Ces photos mises à part ont peut-être leur fichier ailleurs. Une proposition n'est pas une preuve : rien n'est appliqué sans votre confirmation, et aucun fichier n'est déplacé ni modifié. « Ce n'est pas la même » est mémorisé pour ce fichier tel qu'il est ; vous pouvez toujours rattacher à la main."
-    static let setAsideNoProposalHelp = "Aucun fichier ne correspond pour l'instant. Vous pouvez rattacher la photo à un fichier de votre choix, à la main."
-    static let examine = "Examiner…"
-    static let notTheSame = "Ce n'est pas la même"
-    static let attachManually = "Rattacher à une photo…"
-    static let attachManuallyOther = "Rattacher à une autre photo…"
-    static let attachButton = "Rattacher"
-    static let cancel = "Annuler"
-    static let attachUnavailable = "Ce rapprochement n'est plus possible : la photo n'est plus en attente ou le fichier n'est plus dans la bibliothèque. Rien n'a été modifié."
-    static let notProof = "Ce n'est pas une preuve que ce soit le même fichier."
-    static let departureCardTitle = "Photo mise à part"
-    static let candidateCardTitle = "Fichier retrouvé"
-    static let attachTitle = "Rattacher cette photo à ce fichier ?"
-    static let relevantFacts = "Ce qui a été relevé"
-    static let chooseDecision = "Les deux ont une décision différente. Choisissez celle à garder ; l'autre est mise de côté et Défaire la restitue."
-    static let chooseRating = "Les deux ont une note différente. Choisissez celle à garder ; l'autre est mise de côté et Défaire la restitue."
-    static let noFactInCommon = "Aucun signal commun n'a été relevé : ce rattachement repose uniquement sur votre choix."
-    static let searchTitle = "Rattacher à une photo"
-    static let searchPlaceholder = "Nom ou dossier du fichier"
-    static let searchHelp = "Tapez une partie du chemin du fichier. Vous verrez ensuite ce qui serait fait, avant de confirmer."
-    static let searchNothing = "Aucune photo ne correspond."
-    static let showMore = "Afficher davantage"
-    static let showMoreCandidates = "Afficher davantage de candidats"
-    static let nounEntries = "rapprochements affichés"
-    static let nounProposals = "photos à rapprocher affichées"
-    static let nounSetAside = "photos mises à part sans proposition affichées"
-    static let nounSearch = "photos affichées"
+    static var proposalsSection: String { L10n.text("RelocationText.proposalsSection") }
+    static var proposalsHelp: String { L10n.text("RelocationText.proposalsHelp") }
+    static var setAsideNoProposalHelp: String { L10n.text("RelocationText.setAsideNoProposalHelp") }
+    static var examine: String { L10n.text("RelocationText.examine") }
+    static var notTheSame: String { L10n.text("RelocationText.notTheSame") }
+    static var attachManually: String { L10n.text("RelocationText.attachManually") }
+    static var attachManuallyOther: String { L10n.text("RelocationText.attachManuallyOther") }
+    static var attachButton: String { L10n.text("RelocationText.attachButton") }
+    static var cancel: String { L10n.text("RelocationText.cancel") }
+    static var attachUnavailable: String { L10n.text("RelocationText.attachUnavailable") }
+    static var notProof: String { L10n.text("RelocationText.notProof") }
+    static var departureCardTitle: String { L10n.text("RelocationText.departureCardTitle") }
+    static var candidateCardTitle: String { L10n.text("RelocationText.candidateCardTitle") }
+    static var attachTitle: String { L10n.text("RelocationText.attachTitle") }
+    static var relevantFacts: String { L10n.text("RelocationText.relevantFacts") }
+    static var chooseDecision: String { L10n.text("RelocationText.chooseDecision") }
+    static var chooseRating: String { L10n.text("RelocationText.chooseRating") }
+    static var noFactInCommon: String { L10n.text("RelocationText.noFactInCommon") }
+    static var searchTitle: String { L10n.text("RelocationText.searchTitle") }
+    static var searchPlaceholder: String { L10n.text("RelocationText.searchPlaceholder") }
+    static var searchHelp: String { L10n.text("RelocationText.searchHelp") }
+    static var searchNothing: String { L10n.text("RelocationText.searchNothing") }
+    static var showMore: String { L10n.text("RelocationText.showMore") }
+    static var showMoreCandidates: String { L10n.text("RelocationText.showMoreCandidates") }
+    enum Page { case entries, proposals, setAside, search }
 
-    /// « 50 rapprochements affichés sur 237. » : dit qu'une liste est tronquée et de combien ; jamais utilisé
-    /// quand tout est montré.
-    static func partialLine(shown: Int, total: Int, noun: String) -> String {
-        let french = AppLocale.formatting
-        return "\(shown.formatted(.number.locale(french))) \(noun) sur \(total.formatted(.number.locale(french)))."
-    }
-    static let choose = "Choisir"
-
-    static func decisionName(_ decision: PhotoDecision?) -> String {
-        switch decision {
-        case nil: return "Sans décision"
-        case .keep?: return "Conserver"
-        case .maybe?: return "À revoir"
-        case .reject?: return "Rejeter"
+    /// Dit qu'une liste est tronquée et de combien ; jamais utilisé quand tout est montré.
+    static func partialLine(shown: Int, total: Int, page: Page) -> String {
+        let shownLabel = L10n.number(shown)
+        let totalLabel = L10n.number(total)
+        switch page {
+        case .entries: return L10n.text("RelocationText.partialLine.entries", shownLabel, totalLabel)
+        case .proposals: return L10n.text("RelocationText.partialLine.proposals", shownLabel, totalLabel)
+        case .setAside: return L10n.text("RelocationText.partialLine.setAside", shownLabel, totalLabel)
+        case .search: return L10n.text("RelocationText.partialLine.search", shownLabel, totalLabel)
         }
     }
 
-    private static func plural(_ n: Int, _ one: String, _ many: String) -> String {
-        n > 1 ? "\(n.formatted(.number.locale(AppLocale.formatting))) \(many)" : "\(n) \(one)"
+    static var choose: String { L10n.text("RelocationText.choose") }
+
+    static func decisionName(_ decision: PhotoDecision?) -> String {
+        switch decision {
+        case nil: return L10n.text("RelocationText.sansDecision")
+        case .keep?: return L10n.text("RelocationText.conserver")
+        case .maybe?: return L10n.text("RelocationText.revoir")
+        case .reject?: return L10n.text("RelocationText.rejeter")
+        }
     }
 
     /// Avis : des propositions existent. Rien n'a été modifié.
     static func proposalNotice(count: Int) -> String {
-        "\(plural(count, "photo mise à part a peut-être été déplacée", "photos mises à part ont peut-être été déplacées")). Aucune n'a été modifiée : vous confirmez ou refusez chaque proposition."
+        L10n.plural("RelocationText.proposalNotice", count: count, arguments: L10n.number(count))
     }
 
     static func proposalReason(_ reason: RelocationProposalReason, cause: RelocationCause?) -> String {
@@ -104,28 +103,27 @@ extension RelocationText {
         case let .sameSizeAndDate(comparison):
             switch comparison {
             case .unavailable:
-                return "Taille et date de modification identiques. L'identifiant de fichier n'est pas disponible sur ce disque. Rien ne prouve que ce soit le même fichier."
+                return L10n.text("RelocationText.proposalReason.identifierUnavailable")
             case .different:
-                return "Taille et date de modification identiques, mais l'identifiant de fichier est différent : ce peut être une copie. Rien ne prouve que ce soit le même fichier."
+                return L10n.text("RelocationText.proposalReason.identifierDifferent")
             case .equal:
-                return "Même identifiant de fichier, même taille et même date de modification. L'application ne l'a pas appliqué toute seule (plusieurs candidats, fichier déjà décidé ou déjà noté, ou décision ou note plus ancienne que la référence)."
+                return L10n.text("RelocationText.proposalReason.identifierEqual")
             }
         case .samePath:
             switch cause {
             case nil:
-                return "Un fichier occupe le même emplacement que la photo mise à part. Son contenu n'a pas été vérifié."
+                return L10n.text("RelocationText.proposalReason.samePath")
             case .disappeared?:
-                return "Un fichier est revenu à cet emplacement après avoir disparu. Son contenu n'a pas été vérifié."
+                return L10n.text("RelocationText.proposalReason.returned")
             case .replaced?:
-                return "Un autre fichier occupe cet emplacement (identifiant de fichier différent), par exemple après un enregistrement par un éditeur. Son contenu n'a pas été vérifié."
+                return L10n.text("RelocationText.proposalReason.pathReused")
             }
         }
     }
 
     static func competing(_ count: Int) -> String {
-        count == 1
-            ? "Ce fichier est aussi proposé pour 1 autre photo mise à part."
-            : "Ce fichier est aussi proposé pour \(count) autres photos mises à part."
+        if count == 0 { return L10n.text("RelocationText.competing.zero") }
+        return L10n.plural("RelocationText.competing", count: count, arguments: L10n.number(count))
     }
 
     /// « Décision : Conserver · Collections : A, B » ou « Aucune décision ni collection ».
@@ -133,25 +131,29 @@ extension RelocationText {
     static func dataLine(
         decision: PhotoDecision?, collections: [String], rating: Int? = nil, explicitClear: Bool = false
     ) -> String {
-        var parts: [String] = []
-        if let decision { parts.append("Décision : \(decisionName(decision))") }
-        if let rating { parts.append("Note : \(starName(rating))") }
-        if rating == nil, explicitClear { parts.append("Note : Sans note") }
-        if !collections.isEmpty { parts.append("Collections : \(collections.joined(separator: ", "))") }
-        return parts.isEmpty ? "Aucune décision ni collection" : parts.joined(separator: " · ")
+        switch (decision, rating.map(starName) ?? (explicitClear ? noteLabel(stars: nil, cleared: true) : nil), collections.isEmpty) {
+        case (nil, nil, true): return L10n.text("RelocationText.dataLine.empty")
+        case (let decision?, nil, true): return L10n.text("RelocationText.dataLine.decision", decisionName(decision))
+        case (nil, let rating?, true): return L10n.text("RelocationText.dataLine.rating", rating)
+        case (let decision?, let rating?, true): return L10n.text("RelocationText.dataLine.decisionRating", decisionName(decision), rating)
+        case (nil, nil, false): return L10n.text("RelocationText.dataLine.collections", collections.joined(separator: ", "))
+        case (let decision?, nil, false): return L10n.text("RelocationText.dataLine.decisionCollections", decisionName(decision), collections.joined(separator: ", "))
+        case (nil, let rating?, false): return L10n.text("RelocationText.dataLine.ratingCollections", rating, collections.joined(separator: ", "))
+        case (let decision?, let rating?, false): return L10n.text("RelocationText.dataLine.all", decisionName(decision), rating, collections.joined(separator: ", "))
+        }
     }
 
     static func starName(_ stars: Int) -> String {
-        stars == 1 ? "1 étoile" : "\(stars) étoiles"
+        CoreModelL10n.ratingLabel(stars)
     }
 
     static func noteLabel(stars: Int?, cleared: Bool) -> String {
         if let stars, !cleared { return starName(stars) }
-        return "Sans note"
+        return L10n.text("RelocationText.sansNote")
     }
 
     static func hiddenProposals(_ count: Int) -> String {
-        "\(plural(count, "autre candidat n'est pas montré", "autres candidats ne sont pas montrés")). Affinez avec « \(attachManuallyOther) »."
+        L10n.plural("RelocationText.hiddenProposals", count: count, arguments: L10n.number(count))
     }
 
     /// Les faits relevés sur l'aperçu, sans jugement.
@@ -165,24 +167,24 @@ extension RelocationText {
         of preview: RelocationAttachPreview, choice: RelocationDecisionChoice?,
         ratingChoice: RelocationRatingChoice? = nil
     ) -> [String] {
-        var lines = ["La photo mise à part « \(preview.departurePath) » est rattachée au fichier « \(preview.candidate.path) » et garde son identité."]
+        var lines = [L10n.text("RelocationText.consequences.attachment", preview.departurePath, preview.candidate.path)]
         switch (preview.departureDecision, preview.candidate.decision) {
         case (nil, nil):
-            lines.append("Aucune décision à conserver.")
+            lines.append(L10n.text("RelocationText.consequences.noDecision"))
         case let (kept?, nil):
-            lines.append("Décision conservée : \(decisionName(kept)).")
+            lines.append(L10n.text("RelocationText.consequences.keptDepartureDecision", decisionName(kept)))
         case let (nil, kept?):
-            lines.append("Le fichier a déjà la décision « \(decisionName(kept)) » : elle est conservée.")
+            lines.append(L10n.text("RelocationText.consequences.keptCandidateDecision", decisionName(kept)))
         case let (a?, b?) where a == b:
-            lines.append("Les deux ont la même décision (« \(decisionName(a)) ») : elle est conservée.")
+            lines.append(L10n.text("RelocationText.consequences.sharedDecision", decisionName(a)))
         case let (a?, b?):
             switch choice {
             case nil:
-                lines.append("Décision : à choisir ci-dessus (« \(decisionName(a)) » ou « \(decisionName(b)) »).")
+                lines.append(L10n.text("RelocationText.consequences.chooseDecision", decisionName(a), decisionName(b)))
             case .departure?:
-                lines.append("Décision gardée : « \(decisionName(a)) ». La décision « \(decisionName(b)) » du fichier est mise de côté ; Défaire la restitue.")
+                lines.append(L10n.text("RelocationText.consequences.choseDepartureDecision", decisionName(a), decisionName(b)))
             case .candidate?:
-                lines.append("Décision gardée : « \(decisionName(b)) ». La décision « \(decisionName(a)) » de la photo mise à part est mise de côté ; Défaire la restitue.")
+                lines.append(L10n.text("RelocationText.consequences.choseCandidateDecision", decisionName(b), decisionName(a)))
             }
         }
         let departureName = noteLabel(stars: preview.departureRating, cleared: preview.departureExplicitClear)
@@ -193,71 +195,83 @@ extension RelocationText {
             if preview.needsRatingChoice {
                 switch ratingChoice {
                 case nil:
-                    lines.append("Note : à choisir ci-dessus (« \(departureName) » ou « \(candidateName) »).")
+                    lines.append(L10n.text("RelocationText.consequences.chooseRating", departureName, candidateName))
                 case .departure?:
-                    lines.append("Note gardée : « \(departureName) ». La note « \(candidateName) » du fichier est mise de côté ; Défaire la restitue.")
+                    lines.append(L10n.text("RelocationText.consequences.choseDepartureRating", departureName, candidateName))
                 case .candidate?:
-                    lines.append("Note gardée : « \(candidateName) ». La note « \(departureName) » de la photo mise à part est mise de côté ; Défaire la restitue.")
+                    lines.append(L10n.text("RelocationText.consequences.choseCandidateRating", candidateName, departureName))
                 }
             } else if preview.departureRating != nil, preview.departureRating == preview.candidate.rating {
-                lines.append("Les deux ont la même note (« \(departureName) ») : celle de la photo mise à part est conservée ; Défaire restitue celle du fichier.")
+                lines.append(L10n.text("RelocationText.consequences.sharedRating", departureName))
             } else if departureHasNote, !candidateHasNote {
-                lines.append("Note conservée : \(departureName).")
+                lines.append(L10n.text("RelocationText.consequences.keptDepartureRating", departureName))
             } else if !departureHasNote, candidateHasNote {
-                lines.append("Le fichier a déjà la note « \(candidateName) » : elle est conservée.")
+                lines.append(L10n.text("RelocationText.consequences.keptCandidateRating", candidateName))
             } else if preview.departureExplicitClear, preview.candidate.explicitClear {
-                lines.append("Les deux ont un effacement : celui de la photo mise à part est conservé ; Défaire restitue celui du fichier.")
+                lines.append(L10n.text("RelocationText.consequences.sharedClear"))
             }
         }
         lines.append(
             preview.mergedCollectionNames.isEmpty
-                ? "Aucune collection."
-                : "Collections après rattachement : \(preview.mergedCollectionNames.joined(separator: ", "))."
+                ? L10n.text("RelocationText.consequences.noCollections")
+                : L10n.text("RelocationText.consequences.collections", preview.mergedCollectionNames.joined(separator: ", "))
         )
-        lines.append("La photo actuelle de ce fichier est remplacée par la photo mise à part ; ses mots-clés seront relus à la prochaine actualisation.")
+        lines.append(L10n.text("RelocationText.consequences.photoReplaced"))
         if preview.candidate.carriesData {
-            lines.append("Défaire restitue ces données au fichier, ou refuse si vous les avez modifiées entre-temps.")
+            lines.append(L10n.text("RelocationText.consequences.undo"))
         }
-        lines.append("Aucun fichier n'est déplacé, renommé ni modifié.")
+        lines.append(L10n.text("RelocationText.consequences.noFileChanges"))
         return lines
     }
 
     static func confirmRefusal(_ refusal: RelocationConfirmRefusal) -> String {
-        let tail = " Rien n'a été modifié."
         switch refusal {
-        case .departureNotOpen: return "Cette photo n'est plus en attente de rapprochement." + tail
-        case .candidateNotFound: return "Ce fichier n'est plus une photo de la bibliothèque." + tail
-        case .otherLibrary: return "Ce fichier est dans une autre bibliothèque : le rapprochement entre bibliothèques n'existe pas." + tail
-        case .choiceRequired: return "Choisissez d'abord la décision à garder." + tail
-        case .ratingChoiceRequired: return "Choisissez d'abord la note à garder." + tail
+        case .departureNotOpen: return L10n.text("RelocationText.confirmRefusal.departureNotOpen")
+        case .candidateNotFound: return L10n.text("RelocationText.confirmRefusal.candidateNotFound")
+        case .otherLibrary: return L10n.text("RelocationText.confirmRefusal.otherLibrary")
+        case .choiceRequired: return L10n.text("RelocationText.confirmRefusal.choiceRequired")
+        case .ratingChoiceRequired: return L10n.text("RelocationText.confirmRefusal.ratingChoiceRequired")
         case .changedSinceShown:
-            return "Les décisions, les notes, les collections ou le fichier ont changé depuis l'affichage. Relisez ce qui est affiché, puis choisissez de nouveau." + tail
-        case .identifierInUse: return "Cette photo ne peut pas reprendre son identité d'origine." + tail
+            return L10n.text("RelocationText.confirmRefusal.changedSinceShown")
+        case .identifierInUse: return L10n.text("RelocationText.confirmRefusal.identifierInUse")
         }
     }
 
     /// Explication d'un rapprochement **confirmé** : les faits relevés au moment de la confirmation.
     static func confirmedExplanation(_ evidence: RelocationEvidence) -> String {
-        var text = evidence.rule == "manual" ? "Rattaché à la main par vous." : "Confirmé par vous."
-        let size = evidence.signals.size ? "taille identique" : "taille différente ou inconnue"
-        let date = evidence.signals.mtime ? "date de modification identique" : "date de modification différente ou inconnue"
-        let identifier = evidence.signals.fileID ? "même identifiant de fichier" : "identifiant de fichier absent ou différent"
-        var facts = "\(size), \(date), \(identifier)"
-        if evidence.rule.contains("R5b") { facts += ", même chemin" }
-        text += " Relevé au moment de la confirmation : \(facts). Cela ne prouve pas que ce soit le même fichier."
-        if let carry = evidence.carry {
-            var extra: [String] = []
-            if carry.displacedFromDeparture != nil || carry.displacedFromCandidate != nil {
-                extra.append("une décision a été mise de côté (Défaire la restitue)")
-            }
-            if carry.displacedRatingFromDeparture != nil || carry.displacedRatingFromCandidate != nil {
-                extra.append("une note a été mise de côté (Défaire la restitue)")
-            }
-            let merged = carry.movedMembers.count + carry.droppedMembers.count
-            if merged > 0 { extra.append(merged > 1 ? "\(merged) collections ont été réunies" : "1 collection a été réunie") }
-            if !extra.isEmpty { text += " Le fichier portait déjà des données : \(extra.joined(separator: " ; "))." }
+        let size = evidence.signals.size ? L10n.text("RelocationText.confirmedEvidence.sameSize") : L10n.text("RelocationText.confirmedEvidence.sizeUnknown")
+        let date = evidence.signals.mtime ? L10n.text("RelocationText.confirmedEvidence.sameDate") : L10n.text("RelocationText.confirmedEvidence.dateUnknown")
+        let identifier = evidence.signals.fileID ? L10n.text("RelocationText.confirmedEvidence.sameID") : L10n.text("RelocationText.confirmedEvidence.idUnknown")
+        let extra = carryExplanation(evidence)
+        let samePath = evidence.rule.contains("R5b")
+        let manual = evidence.rule == "manual"
+        switch (manual, samePath, extra) {
+        case (true, false, nil): return L10n.text("RelocationText.confirmedExplanation.manual", size, date, identifier)
+        case (true, false, let extra?): return L10n.text("RelocationText.confirmedExplanation.manual.withCarry", size, date, identifier, extra)
+        case (true, true, nil): return L10n.text("RelocationText.confirmedExplanation.manualSamePath", size, date, identifier)
+        case (true, true, let extra?): return L10n.text("RelocationText.confirmedExplanation.manualSamePath.withCarry", size, date, identifier, extra)
+        case (false, false, nil): return L10n.text("RelocationText.confirmedExplanation.confirmed", size, date, identifier)
+        case (false, false, let extra?): return L10n.text("RelocationText.confirmedExplanation.confirmed.withCarry", size, date, identifier, extra)
+        case (false, true, nil): return L10n.text("RelocationText.confirmedExplanation.confirmedSamePath", size, date, identifier)
+        case (false, true, let extra?): return L10n.text("RelocationText.confirmedExplanation.confirmedSamePath.withCarry", size, date, identifier, extra)
         }
-        return text
+    }
+
+    private static func carryExplanation(_ evidence: RelocationEvidence) -> String? {
+        guard let carry = evidence.carry else { return nil }
+        let hasDecision = carry.displacedFromDeparture != nil || carry.displacedFromCandidate != nil
+        let hasNote = carry.displacedRatingFromDeparture != nil || carry.displacedRatingFromCandidate != nil
+        let merged = carry.movedMembers.count + carry.droppedMembers.count
+        switch (hasDecision, hasNote, merged > 0) {
+        case (false, false, false): return nil
+        case (true, false, false): return L10n.text("RelocationText.confirmedCarry.decision")
+        case (false, true, false): return L10n.text("RelocationText.confirmedCarry.rating")
+        case (true, true, false): return L10n.text("RelocationText.confirmedCarry.decisionRating")
+        case (false, false, true): return L10n.plural("RelocationText.confirmedCarry.collections", count: merged, arguments: L10n.number(merged))
+        case (true, false, true): return L10n.plural("RelocationText.confirmedCarry.decisionCollections", count: merged, arguments: L10n.number(merged))
+        case (false, true, true): return L10n.plural("RelocationText.confirmedCarry.ratingCollections", count: merged, arguments: L10n.number(merged))
+        case (true, true, true): return L10n.plural("RelocationText.confirmedCarry.all", count: merged, arguments: L10n.number(merged))
+        }
     }
 }
 
@@ -327,7 +341,7 @@ struct RelocationProposalGroupView: View {
                         model.showMoreRelocationCandidates(departureID: group.departure.id)
                     }
                     .buttonStyle(QuietButtonStyle())
-                    .accessibilityLabel("\(RelocationText.showMoreCandidates) pour \(group.departure.path)")
+                    .accessibilityLabel(L10n.text("RelocationProposalGroupView.pour", RelocationText.showMoreCandidates, group.departure.path))
                 }
             }
             Button(RelocationText.attachManuallyOther) { model.beginRelocationSearch(departureID: group.departure.id) }
@@ -365,11 +379,11 @@ struct RelocationProposalGroupView: View {
                 Button(RelocationText.examine) {
                     model.beginRelocationAttach(departureID: group.departure.id, candidatePhotoID: proposal.candidate.photoID)
                 }
-                .accessibilityLabel("Examiner le rapprochement de \(group.departure.path) avec \(proposal.candidate.path)")
+                .accessibilityLabel(L10n.text("RelocationProposalGroupView.examinerRapprochementAvec", group.departure.path, proposal.candidate.path))
                 Button(RelocationText.notTheSame) {
                     model.refuseRelocationProposal(departureID: group.departure.id, candidatePhotoID: proposal.candidate.photoID)
                 }
-                .accessibilityLabel("Ce n'est pas la même : \(proposal.candidate.path)")
+                .accessibilityLabel(L10n.text("RelocationProposalGroupView.nEstPasMeme", proposal.candidate.path))
             }
             .buttonStyle(QuietButtonStyle())
             .disabled(!model.canRefresh)
@@ -400,7 +414,7 @@ struct RelocationAttachPanel: View {
                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.copper.opacity(0.6), lineWidth: 1))
-                            .accessibilityLabel("Rapprochement refusé. \(RelocationText.confirmRefusal(refusal))")
+                            .accessibilityLabel(L10n.text("RelocationAttachPanel.rapprochementRefuse", RelocationText.confirmRefusal(refusal)))
                     }
                     card(
                         RelocationText.departureCardTitle, path: preview.departurePath,
@@ -430,7 +444,7 @@ struct RelocationAttachPanel: View {
                     if preview.needsDecisionChoice { decisionChoice(preview) }
                     if preview.needsRatingChoice { ratingChoice(preview) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Après le rattachement".uppercased())
+                        Text(L10n.text("RelocationAttachPanel.consequencesTitle"))
                             .font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.textTertiary)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(Array(RelocationText.consequences(of: preview, choice: draft.choice, ratingChoice: draft.ratingChoice).enumerated()), id: \.offset) { _, line in
@@ -475,9 +489,9 @@ struct RelocationAttachPanel: View {
         let decision = draft.preview.needsDecisionChoice && draft.choice == nil
         let rating = draft.preview.needsRatingChoice && draft.ratingChoice == nil
         switch (decision, rating) {
-        case (true, true): return "Choisissez d'abord la décision et la note à garder"
-        case (true, false): return "Choisissez d'abord la décision à garder"
-        case (false, true): return "Choisissez d'abord la note à garder"
+        case (true, true): return L10n.text("RelocationAttachPanel.choisissezAbordDecisionNoteGarder")
+        case (true, false): return L10n.text("RelocationAttachPanel.choisissezAbordDecisionGarder")
+        case (false, true): return L10n.text("RelocationAttachPanel.choisissezAbordNoteGarder")
         case (false, false): return ""
         }
     }
@@ -489,11 +503,11 @@ struct RelocationAttachPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             choiceRow(
                 .departure,
-                label: "Garder « \(RelocationText.decisionName(preview.departureDecision)) » (photo mise à part)"
+                label: L10n.text("RelocationAttachPanel.garderPhotoMisePart", RelocationText.decisionName(preview.departureDecision))
             )
             choiceRow(
                 .candidate,
-                label: "Garder « \(RelocationText.decisionName(preview.candidate.decision)) » (fichier retrouvé)"
+                label: L10n.text("RelocationAttachPanel.garderFichierRetrouve", RelocationText.decisionName(preview.candidate.decision))
             )
         }
         .padding(10)
@@ -507,11 +521,11 @@ struct RelocationAttachPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             ratingChoiceRow(
                 .departure,
-                label: "Garder « \(RelocationText.noteLabel(stars: preview.departureRating, cleared: preview.departureExplicitClear)) » (photo mise à part)"
+                label: L10n.text("RelocationAttachPanel.garderPhotoMisePart", RelocationText.noteLabel(stars: preview.departureRating, cleared: preview.departureExplicitClear))
             )
             ratingChoiceRow(
                 .candidate,
-                label: "Garder « \(RelocationText.noteLabel(stars: preview.candidate.rating, cleared: preview.candidate.explicitClear)) » (fichier retrouvé)"
+                label: L10n.text("RelocationAttachPanel.garderFichierRetrouve", RelocationText.noteLabel(stars: preview.candidate.rating, cleared: preview.candidate.explicitClear))
             )
         }
         .padding(10)
@@ -595,7 +609,7 @@ struct RelocationSearchPanel: View {
                                 model.beginRelocationAttach(departureID: search.departureID, candidatePhotoID: result.photoID)
                             }
                             .buttonStyle(QuietButtonStyle())
-                            .accessibilityLabel("Choisir \(result.path)")
+                            .accessibilityLabel(L10n.text("RelocationSearchPanel.choisir", result.path))
                         }
                         .padding(10)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
@@ -603,7 +617,7 @@ struct RelocationSearchPanel: View {
                     }
                     if search.results.count < search.total {
                         HStack(spacing: 10) {
-                            Text(RelocationText.partialLine(shown: search.results.count, total: search.total, noun: RelocationText.nounSearch))
+                            Text(RelocationText.partialLine(shown: search.results.count, total: search.total, page: .search))
                                 .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
                             Button(RelocationText.showMore) { model.showMoreRelocationSearchResults() }
                                 .buttonStyle(QuietButtonStyle())

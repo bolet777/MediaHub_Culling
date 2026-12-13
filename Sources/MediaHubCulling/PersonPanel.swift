@@ -39,7 +39,7 @@ struct PersonPanel: View {
         if case let .count(counter) = InspectorHeaderRules.people(
             state: info.state, namedCount: info.people.count, incomplete: info.isPotentiallyIncomplete
         ) {
-            Text("\(counter.count)")
+            Text(L10n.number(counter.count))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textTertiary)
                 .background(LayoutMarker(name: "inspector-count-people", label: "\(counter.count)", value: "\(counter.count)"))
@@ -109,7 +109,7 @@ struct PersonPanel: View {
                                 .foregroundStyle(Theme.textPrimary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
-                            Text(person.provenanceText)
+                            Text(PeopleText.provenance(person))
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.textTertiary)
                                 .lineLimit(1)
@@ -120,15 +120,15 @@ struct PersonPanel: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("Copier le nom") {
+                        Button(L10n.text("PersonPanel.copierNom")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(person.displayName, forType: .string)
                         }
                     }
-                    .help("\(person.displayName) : \(PeopleText.schemasText(person)). Afficher les photos de cette personne.")
+                    .help(L10n.text("PersonPanel.afficherPhotosCettePersonne", person.displayName, PeopleText.schemasText(person)))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(PeopleText.panelRowLabel(person))
-                    .accessibilityHint("Affiche les photos de cette personne")
+                    .accessibilityHint(L10n.text("PersonPanel.affichePhotosCettePersonne"))
                     .accessibilityAddTraits(.isButton)
                 }
             }
@@ -184,6 +184,6 @@ struct PersonPanel: View {
                 .textSelection(.enabled)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Avertissement. \(text)")
+        .accessibilityLabel(L10n.text("PersonPanel.avertissement", text))
     }
 }

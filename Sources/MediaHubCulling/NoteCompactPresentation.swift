@@ -79,8 +79,8 @@ struct NoteCompactInput: Equatable, Sendable {
 }
 
 enum NoteCompactPresentation {
-    static let optionsMenuLabel = "Options de la note"
-    static let infoButtonLabel = "Détails de la note"
+    static var optionsMenuLabel: String { L10n.text("NoteCompactPresentation.optionsMenuLabel") }
+    static var infoButtonLabel: String { L10n.text("NoteCompactPresentation.infoButtonLabel") }
 
     static func make(_ input: NoteCompactInput) -> (status: NoteCompactStatusLine?, actions: [NoteMenuAction]) {
         let status = resolveStatus(input)
@@ -91,8 +91,8 @@ enum NoteCompactPresentation {
     private static func resolveStatus(_ input: NoteCompactInput) -> NoteCompactStatusLine? {
         guard input.hasSelection else {
             return line(
-                .noSelection, icon: "photo", short: "Aucune photo sélectionnée",
-                detail: "Choisissez une photo pour noter ou voir l'état d'écriture."
+                .noSelection, icon: "photo", short: L10n.text("NoteCompactPresentation.aucunePhotoSelectionnee"),
+                detail: L10n.text("NoteCompactPresentation.choisissezPhotoPourNoterOuVoir")
             )
         }
 
@@ -102,7 +102,7 @@ enum NoteCompactPresentation {
 
         if input.conflictText != nil {
             return line(
-                .syncConflict, icon: "arrow.left.arrow.right", short: "Notes en conflit",
+                .syncConflict, icon: "arrow.left.arrow.right", short: L10n.text("NoteCompactPresentation.notesConflit"),
                 detail: [input.conflictText, input.detailCaption].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
             )
         }
@@ -113,16 +113,16 @@ enum NoteCompactPresentation {
         }
 
         if input.writingNow {
-            return line(.writingNow, icon: "arrow.triangle.2.circlepath", short: "Écriture en cours…", detail: input.detailCaption)
+            return line(.writingNow, icon: "arrow.triangle.2.circlepath", short: L10n.text("NoteCompactPresentation.ecritureCours"), detail: input.detailCaption)
         }
 
         if input.record?.kind == .failed {
             let why = input.failure.map { FileWriteCopy.failed($0) } ?? input.detailCaption
-            return line(.writeFailed, icon: "exclamationmark.triangle", short: "Échec d'écriture", detail: input.detailCaption.isEmpty ? why : input.detailCaption)
+            return line(.writeFailed, icon: "exclamationmark.triangle", short: L10n.text("NoteCompactPresentation.echecEcriture"), detail: input.detailCaption.isEmpty ? why : input.detailCaption)
         }
 
         if input.record?.kind == .pending || (input.queuedWrite && !input.writingNow) {
-            return line(.pendingWrite, icon: "clock", short: "En attente d'écriture", detail: input.detailCaption)
+            return line(.pendingWrite, icon: "clock", short: L10n.text("NoteCompactPresentation.attenteEcriture"), detail: input.detailCaption)
         }
 
         if input.record?.kind == .verified {
@@ -131,68 +131,68 @@ enum NoteCompactPresentation {
                 switch input.writtenFileFreshness {
                 case .fresh:
                     return line(
-                        .writtenVerified, icon: "checkmark.circle", short: "Écrite dans le fichier",
+                        .writtenVerified, icon: "checkmark.circle", short: L10n.text("NoteCompactPresentation.ecriteDansFichier"),
                         detail: input.detailCaption
                     )
                 case .changed:
                     return line(
-                        .writtenFileChanged, icon: "exclamationmark.circle", short: "Fichier modifié depuis l'écriture",
+                        .writtenFileChanged, icon: "exclamationmark.circle", short: L10n.text("NoteCompactPresentation.fichierModifieDepuisEcriture"),
                         detail: input.detailCaption
                     )
                 case .unconfirmed:
                     return line(
-                        .writtenFileUnconfirmed, icon: "questionmark.circle", short: "État du fichier non confirmé",
+                        .writtenFileUnconfirmed, icon: "questionmark.circle", short: L10n.text("NoteCompactPresentation.etatFichierNonConfirme"),
                         detail: input.detailCaption
                     )
                 }
             }
             if input.externalSource == .sidecar {
                 return line(
-                    .sidecarKeeps, icon: "info.circle", short: "Sidecar inchangé",
+                    .sidecarKeeps, icon: "info.circle", short: L10n.text("NoteCompactPresentation.sidecarInchange"),
                     detail: [DecisionRatingCopy.sidecarKeeps, input.detailCaption].joined(separator: " ")
                 )
             }
             return line(
-                .readDisagrees, icon: "exclamationmark.circle", short: "Relecture différente",
+                .readDisagrees, icon: "exclamationmark.circle", short: L10n.text("NoteCompactPresentation.relectureDifferente"),
                 detail: [DecisionRatingCopy.readDisagrees, input.detailCaption].joined(separator: " ")
             )
         }
 
         if !input.extensionEcrivable {
             return line(
-                .cullingOnlyFormat, icon: "info.circle", short: "Dans Culling uniquement",
-                detail: formatOnlyDetail(input.detailCaption)
+                .cullingOnlyFormat, icon: "info.circle", short: L10n.text("NoteCompactPresentation.dansCullingUniquement"),
+                detail: formatOnlyDetail(input)
             )
         }
 
         if !input.notesWriteEnabled {
             return line(
-                .cullingOnlyActivation, icon: "lock", short: "Dans Culling uniquement",
+                .cullingOnlyActivation, icon: "lock", short: L10n.text("NoteCompactPresentation.dansCullingUniquement"),
                 detail: [FileWriteCopy.notesLater, input.detailCaption].filter { !$0.isEmpty }.joined(separator: " ")
             )
         }
 
         if input.needsGrant {
             return line(
-                .cullingOnlyGrant, icon: "lock", short: "Dans Culling uniquement",
+                .cullingOnlyGrant, icon: "lock", short: L10n.text("NoteCompactPresentation.dansCullingUniquement"),
                 detail: [FileWriteCopy.needGrant, input.detailCaption].filter { !$0.isEmpty }.joined(separator: " ")
             )
         }
 
         if input.record?.kind == .local || input.record == nil {
             let localDetail = input.detailCaption.isEmpty ? FileWriteCopy.local : input.detailCaption
-            return line(.cullingOnlyActivation, icon: "lock", short: "Dans Culling uniquement", detail: localDetail)
+            return line(.cullingOnlyActivation, icon: "lock", short: L10n.text("NoteCompactPresentation.dansCullingUniquement"), detail: localDetail)
         }
 
         if case .unrated(_, _, nil) = input.displayed {
-            return line(.unrated, icon: "star", short: "Sans note", detail: input.detailCaption)
+            return line(.unrated, icon: "star", short: L10n.text("NoteCompactPresentation.sansNote"), detail: input.detailCaption)
         }
 
         if input.displayed.starValue != nil {
             return line(.unrated, icon: "star", short: DecisionRatingCopy.state(input.displayed.starValue), detail: input.detailCaption)
         }
 
-        return line(.unrated, icon: "star", short: "Sans note", detail: input.detailCaption)
+        return line(.unrated, icon: "star", short: L10n.text("NoteCompactPresentation.sansNote"), detail: input.detailCaption)
     }
 
     private static func reviewStatus(_ kind: ReviewKind, detail: String) -> NoteCompactStatusLine {
@@ -208,10 +208,10 @@ enum NoteCompactPresentation {
         return line(id, icon: "exclamationmark.triangle", short: title, detail: detail.isEmpty ? title : detail)
     }
 
-    private static func formatOnlyDetail(_ caption: String) -> String {
-        let core = "Ce format ne permet pas encore l'écriture des notes."
-        if caption.contains(FileWriteCopy.refusedFormat) { return caption }
-        return "\(core) \(FileWriteCopy.refusedFormat)"
+    private static func formatOnlyDetail(_ input: NoteCompactInput) -> String {
+        // The app supplies this caption for an unsupported extension, except for failed records.
+        if input.record?.kind != .failed, !input.detailCaption.isEmpty { return input.detailCaption }
+        return L10n.text("NoteCompactPresentation.formatUnavailable.refused", FileWriteCopy.refusedFormat)
     }
 
     private static func line(
@@ -302,7 +302,7 @@ enum NoteCompactPresentation {
 
     static func starAccessibilityLabel(rank: Int, current: Int?) -> String {
         if rank == 1, current == 1 {
-            return "Noter 1 étoile, retire la note"
+            return L10n.text("NoteCompactPresentation.noter1EtoileRetireNote")
         }
         return DecisionRatingCopy.starLabel(rank)
     }

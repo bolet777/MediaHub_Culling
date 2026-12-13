@@ -47,7 +47,7 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
             .background(LayoutMarker(
                 name: "inspector-row-\(marker)",
                 label: title,
-                value: isOpen ? "ouvert" : "fermé"
+                value: isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme")
             ))
             Rectangle().fill(Theme.separator).frame(height: 1)
         }
@@ -76,8 +76,8 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
         .focused($disclosureFocused)
         .frame(minHeight: 32, alignment: .leading)
         .accessibilityLabel(title)
-        .accessibilityValue(isOpen ? "ouvert" : "fermé")
-        .accessibilityHint(isOpen ? "Replier la section" : "Déplier la section")
+        .accessibilityValue(isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme"))
+        .accessibilityHint(isOpen ? L10n.text("InspectorLine.replierSection") : L10n.text("InspectorLine.deplierSection"))
         .overlay(
             RoundedRectangle(cornerRadius: 4)
                 .stroke(Theme.copper, lineWidth: disclosureFocused ? 1.5 : 0)
@@ -85,7 +85,7 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
         .background(LayoutMarker(
             name: "inspector-toggle-\(marker)",
             label: title,
-            value: disclosureFocused ? "focalisé" : (isOpen ? "ouvert" : "fermé")
+            value: disclosureFocused ? L10n.text("InspectorLine.focused") : (isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme"))
         ))
     }
 }
@@ -183,7 +183,7 @@ struct InspectorTextHit: View {
         .background(LayoutMarker(
             name: marker,
             label: accessibilityLabel,
-            value: focused ? "focalisé" : title
+            value: focused ? L10n.text("InspectorTextHit.focused") : title
         ))
     }
 }

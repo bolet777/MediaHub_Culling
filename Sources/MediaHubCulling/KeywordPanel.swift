@@ -20,7 +20,7 @@ struct KeywordPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            InspectorLine(title: "Mots-clés", marker: "keywords", isOpen: isOpen, toggle: { isOpen.toggle() }) {
+            InspectorLine(title: L10n.text("KeywordPanel.motsCles"), marker: "keywords", isOpen: isOpen, toggle: { isOpen.toggle() }) {
                 if isOpen {
                     EmptyView()
                 } else {
@@ -53,8 +53,8 @@ struct KeywordPanel: View {
     private var addButton: some View {
         if model.selectionCount > 0 {
             InspectorPlusButton(
-                accessibilityLabel: "Ajouter un mot-clé",
-                help: "Ajouter un mot-clé aux photos sélectionnées",
+                accessibilityLabel: L10n.text("KeywordPanel.ajouterMotCle"),
+                help: L10n.text("KeywordPanel.ajouterMotClePhotosSelectionnees"),
                 marker: "inspector-keyword-add",
                 action: model.toggleKeywordPicker
             )
@@ -158,10 +158,10 @@ struct KeywordPanel: View {
                 .overlay(Capsule().stroke(partial(keyword) ? Theme.copper : Theme.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
+        .help(L10n.text("KeywordPanel.chipHelp", keyword.displayText, KeywordFilterText.sourceLabel(keyword.sources)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(partial(keyword) ? "\(KeywordFilterText.panelRowLabel(keyword)), ne couvre pas toute la sélection" : KeywordFilterText.panelRowLabel(keyword))
-        .accessibilityHint("Filtre la grille sur ce mot-clé")
+        .accessibilityLabel(partial(keyword) ? L10n.text("KeywordPanel.partialCoverage", KeywordFilterText.panelRowLabel(keyword)) : KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityHint(L10n.text("KeywordPanel.filterHint"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -195,7 +195,7 @@ struct KeywordPanel: View {
                 .textSelection(.enabled)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Avertissement. \(text)")
+        .accessibilityLabel(L10n.text("KeywordPanel.avertissement", text))
     }
 
     static func statusText(
@@ -204,38 +204,37 @@ struct KeywordPanel: View {
         switch info.state {
         case .withKeywords: return ""
         case .noKeyword:
-            return info.isPotentiallyIncomplete ? "Aucun mot-clé lu" : "Aucun mot-clé"
-        case .unread: return "Mots-clés non lus"
+            return info.isPotentiallyIncomplete ? L10n.text("KeywordPanel.aucunMotCleLu") : L10n.text("KeywordPanel.aucunMotCle")
+        case .unread: return L10n.text("KeywordPanel.motsClesNonLus")
         case .pending:
-            if case .running = indexing { return "Lecture des mots-clés en cours…" }
-            if case .running = discovering { return "Lecture des mots-clés à venir…" }
-            return "Mots-clés pas encore lus"
+            if case .running = indexing { return L10n.text("KeywordPanel.lectureMotsClesCours") }
+            if case .running = discovering { return L10n.text("KeywordPanel.lectureMotsClesVenir") }
+            return L10n.text("KeywordPanel.motsClesPasEncoreLus")
         }
     }
 
     static func noticeText(_ notice: KeywordNotice) -> String {
         switch notice {
         case let .sidecarUnreadable(name):
-            return "Le sidecar « \(name) » est illisible : ses mots-clés ne sont pas retenus."
+            return L10n.text("KeywordPanel.sidecarEstIllisibleSesMotsCles", name)
         case let .sidecarAmbiguous(name):
-            return "Le sidecar « \(name) » pourrait concerner plusieurs photos du dossier : il n'est rattaché à aucune."
+            return L10n.text("KeywordPanel.sidecarPourraitConcernerPlusieursPhotosDossier", name)
         case let .sidecarSuperseded(name):
-            return "Le sidecar « \(name) » est écarté : un autre, plus récent, est lu."
+            return L10n.text("KeywordPanel.sidecarEstEcarteAutrePlusRecent", name)
         case .imageUnreadable:
-            return "L'image n'a pas pu être lue : ses mots-clés intégrés ne sont pas affichés."
+            return L10n.text("KeywordPanel.imageNPasPuEtreLue")
         case .imageFormatUnsupported:
-            return "Les mots-clés intégrés à ce format (GIF, WebP) ne sont pas lus. Seul un sidecar l'est."
+            return L10n.text("KeywordPanel.motsClesIntegresFormatGifWebp")
         case .iptcNotRead:
             return Self.iptcWarning
         }
     }
 
-    static let iptcWarning = "Lecture potentiellement incomplète : les mots-clés IPTC de cette image ne sont pas lus."
+    static var iptcWarning: String { L10n.text("KeywordPanel.iptcWarning") }
 
     static func anomalyText(_ count: Int) -> String {
-        count == 1
-            ? "Une valeur vide ou mal formée a été ignorée."
-            : "\(count) valeurs vides ou mal formées ont été ignorées."
+        if count == 0 { return L10n.text("KeywordPanel.anomalyText.zero", L10n.number(count)) }
+        return L10n.plural("KeywordPanel.anomalyText", count: count, arguments: L10n.number(count))
     }
 }
 
@@ -260,9 +259,9 @@ private struct KeywordSummaryLine: View {
                 }
                 if fit.hiddenCount > 0 {
                     InspectorTextHit(
-                        title: "+\(fit.hiddenCount)",
-                        accessibilityLabel: "\(fit.hiddenCount) mots-clés de plus",
-                        accessibilityHint: "Déplie la section",
+                        title: L10n.text("KeywordPanel.overflowButton", L10n.number(fit.hiddenCount)),
+                        accessibilityLabel: L10n.plural("KeywordPanel.overflowAccessibility", count: fit.hiddenCount, arguments: L10n.number(fit.hiddenCount)),
+                        accessibilityHint: L10n.text("KeywordSummaryLine.deplieSection"),
                         marker: "inspector-overflow",
                         action: onOverflow
                     )
@@ -289,9 +288,9 @@ private struct KeywordSummaryLine: View {
                 .overlay(Capsule().stroke(partialKeys.contains(keyword.pathKey) ? Theme.copper : Theme.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .help("\(keyword.displayText), \(keyword.sources.text). Filtrer la grille sur ce mot-clé")
-        .accessibilityLabel(partialKeys.contains(keyword.pathKey) ? "\(KeywordFilterText.panelRowLabel(keyword)), ne couvre pas toute la sélection" : KeywordFilterText.panelRowLabel(keyword))
-        .accessibilityHint("Filtre la grille sur ce mot-clé")
+        .help(L10n.text("KeywordPanel.chipHelp", keyword.displayText, KeywordFilterText.sourceLabel(keyword.sources)))
+        .accessibilityLabel(partialKeys.contains(keyword.pathKey) ? L10n.text("KeywordPanel.partialCoverage", KeywordFilterText.panelRowLabel(keyword)) : KeywordFilterText.panelRowLabel(keyword))
+        .accessibilityHint(L10n.text("KeywordPanel.filterHint"))
         .background(LayoutMarker(name: "inspector-keyword-pill", label: keyword.displayText))
     }
 
@@ -316,7 +315,7 @@ private struct KeywordSummaryLine: View {
 
     private static func overflowWidth(_ hidden: Int) -> CGFloat {
         let font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        let measured = ceil(("+\(hidden)" as NSString).size(withAttributes: [.font: font]).width) + 16
+        let measured = ceil((L10n.text("KeywordPanel.overflowButton", L10n.number(hidden)) as NSString).size(withAttributes: [.font: font]).width) + 16
         return max(28, measured)
     }
 }

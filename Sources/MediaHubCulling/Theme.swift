@@ -93,15 +93,11 @@ struct QuietButtonStyle: ButtonStyle {
 }
 
 enum LibraryActivityText {
-    static let exploringTitle = "Exploration de la bibliothèque…"
-    static let exploringPartialCounts = "Exploration de la bibliothèque en cours · nombres partiels"
+    static var exploringTitle: String { L10n.text("LibraryActivityText.exploringTitle") }
+    static var exploringPartialCounts: String { L10n.text("LibraryActivityText.exploringPartialCounts") }
 
     static func exploring(found: Int) -> String {
-        let number = found.formatted(.number.locale(AppLocale.formatting))
-        if found > 1 {
-            return "Exploration de la bibliothèque… \(number) photos trouvées"
-        }
-        return "Exploration de la bibliothèque… \(number) photo trouvée"
+        L10n.plural("LibraryActivityText.exploring", count: found, arguments: L10n.number(found))
     }
 }
 

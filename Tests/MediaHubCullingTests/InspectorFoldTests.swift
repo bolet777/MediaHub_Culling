@@ -49,12 +49,12 @@ final class InspectorFoldTests: XCTestCase {
         )
         XCTAssertEqual(CompteurPersonnes(namedCount: 4).count, 4)
 
-        XCTAssertEqual(StatutLecture(closedHeader: "Mots-clés pas encore lus")?.text, "Mots-clés pas encore lus")
-        XCTAssertEqual(StatutLecture(closedHeader: "Aucun mot-clé lu")?.text, "Aucun mot-clé lu")
-        XCTAssertNil(StatutLecture(closedHeader: "Aucun mot-clé"))
-        XCTAssertNil(StatutLecture(closedHeader: "Dans aucune collection."))
-        XCTAssertNil(StatutLecture(closedHeader: "Aucune personne inscrite"))
-        XCTAssertNil(StatutLecture(closedHeader: ""))
+        XCTAssertEqual(StatutLecture(isStatus: true, text: "Mots-clés pas encore lus")?.text, "Mots-clés pas encore lus")
+        XCTAssertEqual(StatutLecture(isStatus: true, text: "Aucun mot-clé lu")?.text, "Aucun mot-clé lu")
+        XCTAssertNil(StatutLecture(isStatus: false, text: "Aucun mot-clé"))
+        XCTAssertNil(StatutLecture(isStatus: false, text: "Dans aucune collection."))
+        XCTAssertNil(StatutLecture(isStatus: false, text: "Aucune personne inscrite"))
+        XCTAssertNil(StatutLecture(isStatus: true, text: ""))
 
         XCTAssertFalse(MarqueAvertissement.make(showingSummary: false, notices: 1).visible)
         XCTAssertFalse(MarqueAvertissement.make(showingSummary: true, notices: 0).visible)

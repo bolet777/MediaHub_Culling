@@ -1,6 +1,7 @@
-# Inventaire — migration des textes (post slice 050 lots F et A)
+# Inventaire — migration des textes (après les slices 050 et 051)
 
-**Date** : 2026-12-13 (post-correctifs clôture 050)  
+**Date** : 2026-12-13
+
 **Méthode** : cliquet `LocalizationLiteralCeilingTests` + `Scripts/measure-localization-literals.py` → `Tests/Support/localization-literal-ceiling.json`.
 
 ## État slice 050 (lots F et A) — fait (correctifs clôture)
@@ -12,16 +13,17 @@
 
 Fichiers lot **A** à plafond **0** : `DecisionCommandBar.swift`, `RatingText.swift`, `GroupActionText.swift`, `DecisionMarkStyle.swift`, `DecisionPanel.swift`.
 
-### Baseline cliquet pour 051/052
+### Cliquet avant et après 051
 
-| Métrique | Valeur |
-|----------|--------|
-| Total littéraux français comptés | **697** |
-| Fichiers avec plafond > 0 | **37** / 227 |
-| **051** (lots **B + D**) | **436** |
-| **052** (lots **C + E + G**) | **261** |
+| Métrique | Avant 051 | Après 051 |
+|----------|----------:|----------:|
+| Total littéraux français comptés | **697** | **226** |
+| Fichiers avec plafond > 0 | **37** / 227 | **10** / 227 |
+| **051**, lot **B** | **296** | **0** |
+| **051**, lot **D** | **175** | **0** |
+| **052**, lots **C + E + G** | **226** | **226** |
 
-Principaux restes : `ContentSearchText.swift` (**139**), `RelocationProposalViews.swift` (**97**), `FilterBar.swift` (**43**), `MediaHubCullingApp.swift` (**40** — lot G).
+L'estimation initiale d'environ 261 restants était indicative. La mesure des plafonds après la [phase 2](../051-migration-textes-phase2/verification.md) donne 226 ; aucun plafond hors B/D n'a changé. Principaux restes : `ContentSearchText.swift` (**137**), `MediaHubCullingApp.swift` (**40** — lot G), `ViewerText.swift` (**18** — lot E).
 
 ## 1. Enums et fichiers de texte (`MediaHubCulling`) — historique pré-050
 
@@ -32,18 +34,18 @@ Principaux restes : `ContentSearchText.swift` (**139**), `RelocationProposalView
 | `DecisionRatingCopy` + `DecisionCommandBar` | ~80 | Aide, états note, écriture fichier |
 | `DecisionAction.label` | 4 | **Migré** (catalogue) |
 | `ContentSearchText` | ~120 | Lignes d’état, détails, interdits `forbiddenWords` |
-| `FilterBarText` | ~40 | Compteurs, messages filtres |
-| `KeywordFilterText` / `KeywordRefreshText` | ~45 | IPTC, actualisation |
-| `CollectionText` / `ManualCollectionText` | ~50 | Sidebar collections |
-| `PeopleText` | ~35 | |
-| `PeriodText` | ~30 | |
-| `RelocationText` / `RelocationProposalViews` | ~40 | Dates via `AppLocale` |
-| `LibraryText` / `LibraryActivityText` | ~25 | |
+| `FilterBarText` | ~40 | **Migré 051 (B)** : compteurs, messages filtres |
+| `KeywordFilterText` / `KeywordRefreshText` | ~45 | **Migré 051 (B)** : IPTC, actualisation |
+| `CollectionText` / `ManualCollectionText` | ~50 | **Migré 051 (B)** : sidebar collections |
+| `PeopleText` | ~35 | **Migré 051 (B)** |
+| `PeriodText` | ~30 | **Migré 051 (B)** : noms de mois via `AppLocale` |
+| `RelocationText` / `RelocationProposalViews` | ~40 | **Migré 051 (D)** : dates via `AppLocale` |
+| `LibraryText` / `LibraryActivityText` | ~25 | **Migré 051 (D)** |
 | `ViewerText` | ~40 | `forbiddenWords` (logique métier) |
 | `CompareText` | ~25 | `forbiddenWords` |
-| `PickSyncText` / `PhotoDragText` | ~20 | |
-| `NoteFilterText` | ~15 | |
-| `InspectorFooter` / pieds / chrome | ~15 | Pilote `InspectorFooter.settingsButton` |
+| `PickSyncText` / `PhotoDragText` | ~20 | `PickSyncText` **migré 051 (B)** ; glisser-déposer en 052 |
+| `NoteFilterText` | ~15 | **Migré 051 (B)** |
+| `InspectorFooter` / pieds / chrome | ~15 | **Migré 051 (B)** après le pilote `InspectorFooter.settingsButton` |
 | `Text("…")` / `.help` dispersés | ~50 | Fichiers : `LibraryWindow`, `FilterBar`, `DecisionCommandBar`, `CollectionSidebar`, etc. |
 | Messages `notice` / `keywordError` / `decisionError` dans `MediaHubCullingApp` | ~35 | Souvent `error.localizedDescription` en cause |
 | **Sous-total UI** | **~650–750** | |
@@ -79,7 +81,7 @@ Principaux restes : `ContentSearchText.swift` (**139**), `RelocationProposalView
 | `specs/**/contracts/*.md`, checklists | Français exigé pour relecture humaine |
 | `Tests/README.md` | Descriptions de profils en français |
 
-## 5. Découpage proposé pour la slice 050
+## 5. Découpage des slices de migration
 
 | Lot | Périmètre | Clés ~ |
 |-----|-----------|--------|
@@ -91,7 +93,7 @@ Principaux restes : `ContentSearchText.swift` (**139**), `RelocationProposalView
 | **F** | `CullingCore` / `CullingMedia` → codes + pont `L10n` | 40 |
 | **G** | Messages d’erreur / notices `MediaHubCullingApp` | 40 |
 
-Ordre recommandé : **F** (règle « pas de texte dans core/media ») en parallèle du début de **A**, puis **A → B → C** (forte densité de tests).
+Phase 1 (**050**) : **F et A**. Phase 2 (**051**) : **B puis D**. Reste de la migration française (**052**) : **C, E et G**.
 
 ## 6. Backlog slice 053 (anglais et finition locale)
 

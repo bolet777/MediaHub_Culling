@@ -259,7 +259,7 @@ final class RelocationLimitsModelTests: XCTestCase {
         XCTAssertEqual(RelocationText.sidebarCount(model.relocationOverview), "10", "exact, pas la taille de la page")
         XCTAssertTrue(RelocationText.sidebarLabel(model.relocationOverview).contains("10 mises à part"))
         XCTAssertEqual(
-            RelocationText.partialLine(shown: 2, total: 5, noun: RelocationText.nounProposals),
+            RelocationText.partialLine(shown: 2, total: 5, page: .proposals),
             "2 photos à rapprocher affichées sur 5."
         )
         // Une photo qui a une proposition non chargée n'est JAMAIS présentée comme « sans proposition ».
@@ -355,7 +355,7 @@ final class RelocationLimitsModelTests: XCTestCase {
         XCTAssertEqual(search.total, 11, "12 photos moins celle qui est partie")
         XCTAssertEqual(search.results.count, 5)
         XCTAssertEqual(
-            RelocationText.partialLine(shown: 5, total: 11, noun: RelocationText.nounSearch), "5 photos affichées sur 11."
+            RelocationText.partialLine(shown: 5, total: 11, page: .search), "5 photos affichées sur 11."
         )
         model.showMoreRelocationSearchResults()
         XCTAssertEqual(model.relocationSearch?.results.count, 10)

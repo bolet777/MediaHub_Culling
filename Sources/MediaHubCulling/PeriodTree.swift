@@ -7,18 +7,20 @@ import SwiftUI
 /// Vocabulaire : « période », « dossiers », « sans mois », « hors structure ». **Jamais** « prise le », « daté de »
 /// ni « date de la photo » : une période est celle des **dossiers**, pas celle de la prise de vue.
 enum PeriodText {
-    static let outsideTitle = "Hors structure"
-    static let withoutMonthTitle = "Sans mois"
-    static let leave = "Toute la bibliothèque"
-    static let emptyTitle = "Aucune photo dans cette période."
-    static let treeHelp = "Périodes lues dans les dossiers AAAA/MM de la bibliothèque, pas dans la date de prise de vue."
-    static let catalogHelp = "D'après le catalogue : le dossier n'est pas disponible."
+    static var outsideTitle: String { L10n.text("PeriodText.outsideTitle") }
+    static var withoutMonthTitle: String { L10n.text("PeriodText.withoutMonthTitle") }
+    static var leave: String { L10n.text("PeriodText.leave") }
+    static var emptyTitle: String { L10n.text("PeriodText.emptyTitle") }
+    static var treeHelp: String { L10n.text("PeriodText.treeHelp") }
+    static var catalogHelp: String { L10n.text("PeriodText.catalogHelp") }
 
-    /// Les mois, de janvier à décembre (liste fixe, indépendante de la langue du système).
-    static let monthNames = [
-        "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-        "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
-    ]
+    /// Les mois, de janvier à décembre, selon la locale de formatage.
+    static var monthNames: [String] {
+        let formatter = DateFormatter()
+        formatter.locale = AppLocale.formatting
+        formatter.calendar = Calendar(identifier: .gregorian)
+        return formatter.standaloneMonthSymbols.map { $0.prefix(1).uppercased(with: AppLocale.formatting) + $0.dropFirst() }
+    }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
@@ -31,50 +33,58 @@ enum PeriodText {
     static func folderText(month: Int) -> String { String(format: "%02d", month) }
 
     static func monthName(_ month: Int) -> String {
-        monthNames.indices.contains(month - 1) ? monthNames[month - 1] : folderText(month: month)
+        guard PeriodRules.monthRange.contains(month) else { return folderText(month: month) }
+        return monthNames[month - 1]
     }
 
     /// Nombre à droite de la ligne ; « 6… » tant qu'il peut changer.
     static func count(_ count: Int, provisional: Bool) -> String { number(count) + (provisional ? "…" : "") }
 
     private static func photos(_ count: Int, provisional: Bool) -> String {
-        provisional ? "nombre provisoire" : Format.photoCount(count)
+        provisional ? L10n.text("PeriodText.provisionalCount") : Format.photoCount(count)
     }
 
     // MARK: - Accessibilité des lignes
 
     /// « Bibliothèque X, 29 photos, arbre des périodes déplié » (ou « replié »).
     static func libraryLabel(name: String, count: Int, collapsed: Bool, provisional: Bool) -> String {
-        "Bibliothèque \(name), \(photos(count, provisional: provisional)), arbre des périodes \(collapsed ? "replié" : "déplié")"
+        if collapsed { return L10n.text("PeriodText.libraryLabel.collapsed", name, photos(count, provisional: provisional)) }
+        return L10n.text("PeriodText.libraryLabel.expanded", name, photos(count, provisional: provisional))
     }
 
     static func libraryChevronLabel(collapsed: Bool) -> String {
-        collapsed ? "Déplier l'arbre des périodes" : "Replier l'arbre des périodes"
+        collapsed ? L10n.text("PeriodText.deplierArbrePeriodes") : L10n.text("PeriodText.replierArbrePeriodes")
     }
 
     /// « 2024, 11 photos, repliée » ou « dépliée », « sélectionnée » si c'est la vue.
     static func yearLabel(year: Int, count: Int, expanded: Bool, selected: Bool, provisional: Bool) -> String {
-        "\(yearText(year)), \(photos(count, provisional: provisional)), \(expanded ? "dépliée" : "repliée")"
-            + (selected ? ", sélectionnée" : "")
+        if expanded && selected { return L10n.text("PeriodText.yearLabel.expandedSelected", yearText(year), photos(count, provisional: provisional)) }
+        if expanded { return L10n.text("PeriodText.yearLabel.expanded", yearText(year), photos(count, provisional: provisional)) }
+        if selected { return L10n.text("PeriodText.yearLabel.collapsedSelected", yearText(year), photos(count, provisional: provisional)) }
+        return L10n.text("PeriodText.yearLabel.collapsed", yearText(year), photos(count, provisional: provisional))
     }
 
     static func yearChevronLabel(year: Int, expanded: Bool) -> String {
-        (expanded ? "Replier " : "Déplier ") + yearText(year)
+        if expanded { return L10n.text("PeriodText.yearChevronLabel.collapse", yearText(year)) }
+        return L10n.text("PeriodText.yearChevronLabel.expand", yearText(year))
     }
 
     /// « Mars 2024, 8 photos », « sélectionnée » si c'est la vue.
     static func monthLabel(year: Int, month: Int, count: Int, selected: Bool, provisional: Bool) -> String {
-        "\(monthName(month)) \(yearText(year)), \(photos(count, provisional: provisional))" + (selected ? ", sélectionnée" : "")
+        if selected { return L10n.text("PeriodText.monthLabel.selected", monthName(month), yearText(year), photos(count, provisional: provisional)) }
+        return L10n.text("PeriodText.monthLabel.normal", monthName(month), yearText(year), photos(count, provisional: provisional))
     }
 
     /// « 2024, sans mois, 2 photos ».
     static func withoutMonthLabel(year: Int, count: Int, selected: Bool, provisional: Bool) -> String {
-        "\(yearText(year)), sans mois, \(photos(count, provisional: provisional))" + (selected ? ", sélectionnée" : "")
+        if selected { return L10n.text("PeriodText.withoutMonthLabel.selected", yearText(year), photos(count, provisional: provisional)) }
+        return L10n.text("PeriodText.withoutMonthLabel.normal", yearText(year), photos(count, provisional: provisional))
     }
 
     /// « Hors structure, 5 photos ».
     static func outsideLabel(count: Int, selected: Bool, provisional: Bool) -> String {
-        "\(outsideTitle), \(photos(count, provisional: provisional))" + (selected ? ", sélectionnée" : "")
+        if selected { return L10n.text("PeriodText.outsideLabel.selected", photos(count, provisional: provisional)) }
+        return L10n.text("PeriodText.outsideLabel.normal", photos(count, provisional: provisional))
     }
 
     // MARK: - Barre de la vue
@@ -83,45 +93,44 @@ enum PeriodText {
     /// « hors structure ».
     static func name(_ selection: PeriodSelection) -> String {
         switch selection {
-        case let .month(year, month): return "\(monthName(month).lowercased()) \(yearText(year))"
+        case let .month(year, month): return L10n.text("PeriodText.name.month", monthName(month).lowercased(with: AppLocale.formatting), yearText(year))
         case let .year(year): return yearText(year)
-        case let .yearWithoutMonth(year): return "\(yearText(year)), sans mois"
-        case .outside: return "hors structure"
+        case let .yearWithoutMonth(year): return L10n.text("PeriodText.name.withoutMonth", yearText(year))
+        case .outside: return L10n.text("PeriodText.name.outside")
         }
     }
 
     /// « Période (dossiers) : mars 2024 · 8 photos sur 29 » (+ mention de lecture en cours).
     static func bar(_ selection: PeriodSelection, shown: Int, total: Int, partial: Bool) -> String {
-        var text = "Période (dossiers) : \(name(selection)) · \(Format.photoCount(shown)) sur \(number(total))"
-        if partial { text += " · résultat partiel, lecture en cours" }
-        return text
+        return partial
+            ? L10n.text("PeriodText.bar.partial", name(selection), Format.photoCount(shown), number(total))
+            : L10n.text("PeriodText.bar", name(selection), Format.photoCount(shown), number(total))
     }
 
     /// Ce que la période contient, et ce qu'elle n'utilise pas.
     static func tooltip(_ selection: PeriodSelection) -> String {
-        let notUsed = "La date de prise de vue n'est pas utilisée."
         switch selection {
         case let .month(year, month):
-            return "Photos des dossiers \(yearText(year))/\(folderText(month: month)) et de leurs sous-dossiers. \(notUsed)"
+            return L10n.text("PeriodText.tooltip.month", yearText(year), folderText(month: month))
         case let .year(year):
-            return "Photos des dossiers \(yearText(year)) et de leurs sous-dossiers. \(notUsed)"
+            return L10n.text("PeriodText.tooltip.year", yearText(year))
         case let .yearWithoutMonth(year):
-            return "Photos directement dans \(yearText(year)) ou dans un sous-dossier qui n'est pas un mois. \(notUsed)"
+            return L10n.text("PeriodText.tooltip.withoutMonth", yearText(year))
         case .outside:
-            return "Photos hors des dossiers AAAA/MM. \(notUsed)"
+            return L10n.text("PeriodText.tooltip.outside")
         }
     }
 
     static func barAccessibility(_ selection: PeriodSelection, shown: Int, total: Int, partial: Bool) -> String {
-        "\(bar(selection, shown: shown, total: total, partial: partial)). \(tooltip(selection))"
+        L10n.text("PeriodText.barAccessibility", bar(selection, shown: shown, total: total, partial: partial), tooltip(selection))
     }
 
     /// « Période mars 2024. 8 photos sur 29. »
     static func announcement(_ selection: PeriodSelection, shown: Int, total: Int) -> String {
-        "Période \(name(selection)). \(Format.photoCount(shown)) sur \(number(total))."
+        L10n.text("PeriodText.announcement", name(selection), Format.photoCount(shown), number(total))
     }
 
-    static func leftAnnouncement(total: Int) -> String { "Période quittée. \(Format.photoCount(total))." }
+    static func leftAnnouncement(total: Int) -> String { L10n.text("PeriodText.leftAnnouncement", Format.photoCount(total)) }
 }
 
 // MARK: - Barre latérale
@@ -338,7 +347,7 @@ struct PeriodBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .accessibilityLabel("Quitter la période et revenir à toute la bibliothèque")
+            .accessibilityLabel(L10n.text("PeriodBar.quitterPeriodeRevenirTouteBibliotheque"))
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)

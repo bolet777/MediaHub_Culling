@@ -55,15 +55,15 @@ enum KeywordRefreshText {
         guard kind == .refresh else { return nil }
         if case let .running(done, total) = indexing {
             return total > 0
-                ? "Actualisation : lecture des mots-clés et des personnes, \(done) sur \(total)"
-                : "Actualisation : lecture des mots-clés et des personnes…"
+                ? L10n.text("KeywordRefreshText.progress.indexing", L10n.number(done), L10n.number(total))
+                : L10n.text("KeywordRefreshText.actualisationLectureMotsClesPersonnes")
         }
         if case let .running(found) = discovery {
             return found > 0
-                ? "Actualisation : recherche des photos, \(Format.photoCount(found)) vues"
-                : "Actualisation : recherche des photos…"
+                ? L10n.plural("KeywordRefreshText.progress.discovery", count: found, arguments: L10n.number(found))
+                : L10n.text("KeywordRefreshText.actualisationRecherchePhotos")
         }
-        return "Actualisation en cours…"
+        return L10n.text("KeywordRefreshText.actualisationCours")
     }
 
     /// Avertissement quand les mots-clés affichés peuvent être anciens ; `nil` sinon.
@@ -71,37 +71,43 @@ enum KeywordRefreshText {
         guard case let .stale(reason) = freshness else { return nil }
         switch reason {
         case let .libraryUnavailable(state):
-            let cause: String
             switch state {
-            case .missing: cause = "le dossier est introuvable"
-            case .inaccessible: cause = "macOS n'autorise plus la lecture du dossier"
-            case .online: cause = "le dossier n'a pas pu être lu"
+            case .missing: return L10n.text("KeywordRefreshText.stale.missing")
+            case .inaccessible: return L10n.text("KeywordRefreshText.stale.inaccessible")
+            case .online: return L10n.text("KeywordRefreshText.stale.online")
             }
-            return "Données anciennes : \(cause). Les mots-clés affichés datent de la dernière lecture."
         case let .discoveryFailed(message):
-            return "Données anciennes : la recherche des photos a échoué (\(message)). Les mots-clés affichés datent de la dernière lecture."
+            return L10n.text("KeywordRefreshText.donneesAnciennesRecherchePhotosEchoueMots", message)
         case .readStopped:
-            return "Données en partie anciennes : la lecture des mots-clés s'est arrêtée avant la fin. Les photos non relues gardent les mots-clés de la dernière lecture."
+            return L10n.text("KeywordRefreshText.donneesPartieAnciennesLectureMotsCles")
         case let .filesNotReread(count):
-            let who = count > 1
-                ? "\(Format.photoCount(count)) n'ont pas pu être relues"
-                : "1 photo n'a pas pu être relue"
-            return "Données en partie anciennes : \(who) (fichier introuvable). Leurs mots-clés affichés datent de la lecture précédente."
+            return L10n.plural("KeywordRefreshText.stale.filesNotReread", count: count, arguments: L10n.number(count))
         }
     }
 
     /// Bilan d'une actualisation terminée.
     static func report(_ report: KeywordRefreshReport) -> String {
-        var text = report.reread == 0
-            ? "Actualisation terminée : aucune photo relue, rien n'a changé."
-            : "Actualisation terminée : \(Format.photoCount(report.reread)) relue\(report.reread > 1 ? "s" : "")."
-        if report.unreadablePhotos > 0 {
-            let which = report.unreadablePhotos > 1
-                ? "\(Format.photoCount(report.unreadablePhotos)) ont un fichier illisible"
-                : "1 photo a un fichier illisible"
-            text += " \(which) (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+        let reread = L10n.number(report.reread)
+        let unreadable = L10n.number(report.unreadablePhotos)
+        switch (ReportCount(report.reread), ReportCount(report.unreadablePhotos)) {
+        case (.none, .none): return L10n.text("KeywordRefreshText.report.none.noUnreadable")
+        case (.none, .one): return L10n.text("KeywordRefreshText.report.none.oneUnreadable")
+        case (.none, .many): return L10n.text("KeywordRefreshText.report.none.manyUnreadable", unreadable)
+        case (.one, .none): return L10n.text("KeywordRefreshText.report.one.noUnreadable", reread)
+        case (.one, .one): return L10n.text("KeywordRefreshText.report.one.oneUnreadable", reread)
+        case (.one, .many): return L10n.text("KeywordRefreshText.report.one.manyUnreadable", reread, unreadable)
+        case (.many, .none): return L10n.text("KeywordRefreshText.report.many.noUnreadable", reread)
+        case (.many, .one): return L10n.text("KeywordRefreshText.report.many.oneUnreadable", reread)
+        case (.many, .many): return L10n.text("KeywordRefreshText.report.many.manyUnreadable", reread, unreadable)
         }
-        return text
+    }
+
+    private enum ReportCount {
+        case none, one, many
+
+        init(_ value: Int) {
+            self = value == 0 ? .none : (value == 1 ? .one : .many)
+        }
     }
 
     /// Annonce vocale du bilan, sans prendre le focus.
@@ -122,7 +128,7 @@ struct KeywordRefreshStatusLine: View {
         if stale != nil || report != nil {
             VStack(alignment: .leading, spacing: 4) {
                 if let stale {
-                    row(symbol: "exclamationmark.triangle", text: stale, label: "Avertissement. \(stale)", dismissible: false)
+                    row(symbol: "exclamationmark.triangle", text: stale, label: L10n.text("KeywordRefreshStatusLine.avertissement", stale), dismissible: false)
                 }
                 if let report {
                     row(symbol: "arrow.clockwise", text: report, label: report, dismissible: true)
@@ -158,8 +164,8 @@ struct KeywordRefreshStatusLine: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Fermer le bilan de l'actualisation")
-                .help("Fermer")
+                .accessibilityLabel(L10n.text("KeywordRefreshStatusLine.fermerBilanActualisation"))
+                .help(L10n.text("KeywordRefreshStatusLine.fermer"))
             }
         }
         .accessibilityElement(children: .contain)
@@ -191,7 +197,7 @@ struct RefreshMenuItem: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Button("Actualiser") { model.refresh() }
+        Button(L10n.text("RefreshMenuItem.actualiser")) { model.refresh() }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!model.canRefresh)
     }

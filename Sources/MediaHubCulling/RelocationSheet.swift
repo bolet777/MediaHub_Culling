@@ -25,26 +25,26 @@ enum RelocationNotice: Equatable {
 /// Textes (purs, donc testables sans fenêtre). Vocabulaire : « photo », « emplacement », « retrouvée »,
 /// « mise à part ». Jamais « identique » sans le critère, « reconnue », « fusionnée », « même image ».
 enum RelocationText {
-    static let sectionTitle = "Rapprochements"
-    static let sheetTitle = "Rapprochements"
-    static let foundSection = "Retrouvées"
-    static let setAsideSection = "Mises à part"
-    static let close = "Fermer"
-    static let undo = "Défaire"
-    static let removeAnyway = "Retirer quand même"
-    static let useThisVolume = "Utiliser ce volume"
-    static let viewHistory = "Voir les rapprochements"
-    static let nothing = "Aucun rapprochement pour cette bibliothèque."
-    static let foundHelp = "Photos dont le fichier a changé d'emplacement et qui ont gardé leurs décisions et leurs collections. Aucun fichier n'a été déplacé ni modifié."
-    static let setAsideHelp = "Les décisions et les collections de ces photos sont conservées à part. L'application ne les applique à aucun fichier sans preuve ; vous pouvez les rattacher à la main à un fichier de la bibliothèque, après avoir vu ce qui serait fait."
+    static var sectionTitle: String { L10n.text("RelocationText.sectionTitle") }
+    static var sheetTitle: String { L10n.text("RelocationText.sheetTitle") }
+    static var foundSection: String { L10n.text("RelocationText.foundSection") }
+    static var setAsideSection: String { L10n.text("RelocationText.setAsideSection") }
+    static var close: String { L10n.text("RelocationText.close") }
+    static var undo: String { L10n.text("RelocationText.undo") }
+    static var removeAnyway: String { L10n.text("RelocationText.removeAnyway") }
+    static var useThisVolume: String { L10n.text("RelocationText.useThisVolume") }
+    static var viewHistory: String { L10n.text("RelocationText.viewHistory") }
+    static var nothing: String { L10n.text("RelocationText.nothing") }
+    static var foundHelp: String { L10n.text("RelocationText.foundHelp") }
+    static var setAsideHelp: String { L10n.text("RelocationText.setAsideHelp") }
 
-    static let undoTitle = "Défaire ce rapprochement ?"
-    static let undoMessage = "Le fichier à son nouvel emplacement redevient une photo sans décision. Vos décisions et vos collections restent avec la photo d'origine, mise à part. Aucun fichier n'est déplacé ni modifié."
+    static var undoTitle: String { L10n.text("RelocationText.undoTitle") }
+    static var undoMessage: String { L10n.text("RelocationText.undoMessage") }
 
-    static let removeAnywayTitle = "Retirer les photos introuvables ?"
-    static let removeAnywayMessage = "La bibliothèque est actualisée sans l'avertissement. Les photos dont le fichier n'est plus là sont retirées de la liste ; celles qui ont une décision ou une collection sont conservées à part. Aucun fichier n'est touché."
-    static let useThisVolumeTitle = "Utiliser ce volume ?"
-    static let useThisVolumeMessage = "Ce disque devient celui de la bibliothèque, puis la bibliothèque est actualisée. Les décisions plus anciennes que ce changement ne seront pas rapprochées toutes seules."
+    static var removeAnywayTitle: String { L10n.text("RelocationText.removeAnywayTitle") }
+    static var removeAnywayMessage: String { L10n.text("RelocationText.removeAnywayMessage") }
+    static var useThisVolumeTitle: String { L10n.text("RelocationText.useThisVolumeTitle") }
+    static var useThisVolumeMessage: String { L10n.text("RelocationText.useThisVolumeMessage") }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
@@ -54,32 +54,51 @@ enum RelocationText {
     static func notice(_ notice: RelocationNotice) -> String {
         switch notice {
         case let .summary(summary):
-            var parts: [String] = []
-            if summary.relocated > 0 {
-                let n = summary.relocated
-                parts.append(
-                    "\(n > 1 ? "\(number(n)) photos retrouvées" : "1 photo retrouvée") à un nouvel emplacement : vos décisions et vos collections les ont suivies."
-                )
-            }
-            if summary.setAside > 0 {
-                let n = summary.setAside
-                var text = n > 1 ? "\(number(n)) photos" : "1 photo"
-                text += n > 1 ? " dont le fichier est introuvable ou remplacé" : " dont le fichier est introuvable ou remplacé"
-                if summary.replaced > 0 {
-                    text += " (dont \(summary.replaced > 1 ? "\(number(summary.replaced)) remplacées" : "1 remplacée") par un autre fichier)"
-                }
-                parts.append("\(text) : décisions et collections conservées à part.")
-            }
-            return parts.joined(separator: " ")
+            return summaryNotice(summary)
         case let .skipped(skip):
             switch skip {
             case let .suspectFolder(seen, known):
-                return "Le dossier semble vide ou très différent (\(Format.photoCount(seen)) trouvée\(seen > 1 ? "s" : "") pour \(number(known)) connues). Rien n'a été retiré ni rapproché. Vérifiez le dossier ou le disque, puis actualisez ; si la bibliothèque est réellement vidée, vous pouvez la retirer quand même."
+                return L10n.plural("RelocationText.notice.suspectFolder", count: seen, arguments: L10n.number(seen), number(known))
             case .unreadableFolders:
-                return "Certains dossiers n'ont pas pu être lus : la recherche est incomplète. Rien n'a été retiré ni rapproché."
+                return L10n.text("RelocationText.notice.unreadableFolders")
             case .volumeChanged:
-                return "Ce n'est pas le même disque que celui enregistré pour cette bibliothèque. Rien n'a été retiré ni rapproché. Si vous avez remplacé le disque, utilisez ce volume."
+                return L10n.text("RelocationText.notice.volumeChanged")
             }
+        }
+    }
+
+    private enum NoticeCount {
+        case none, one, many
+
+        init(_ value: Int) { self = value <= 0 ? .none : (value == 1 ? .one : .many) }
+    }
+
+    private static func summaryNotice(_ summary: RelocationSummary) -> String {
+        let relocated = number(summary.relocated)
+        let aside = number(summary.setAside)
+        let replaced = number(summary.replaced)
+        switch (NoticeCount(summary.relocated), NoticeCount(summary.setAside), NoticeCount(summary.replaced)) {
+        case (.none, .none, _): return ""
+        case (.none, .one, .none): return L10n.text("RelocationText.summary.noRelocated.oneAside.noReplacement", aside)
+        case (.none, .one, .one): return L10n.text("RelocationText.summary.noRelocated.oneAside.oneReplacement", aside, replaced)
+        case (.none, .one, .many): return L10n.text("RelocationText.summary.noRelocated.oneAside.manyReplacements", aside, replaced)
+        case (.none, .many, .none): return L10n.text("RelocationText.summary.noRelocated.manyAside.noReplacement", aside)
+        case (.none, .many, .one): return L10n.text("RelocationText.summary.noRelocated.manyAside.oneReplacement", aside, replaced)
+        case (.none, .many, .many): return L10n.text("RelocationText.summary.noRelocated.manyAside.manyReplacements", aside, replaced)
+        case (.one, .none, _): return L10n.text("RelocationText.summary.oneRelocated.noAside.noReplacement", relocated)
+        case (.one, .one, .none): return L10n.text("RelocationText.summary.oneRelocated.oneAside.noReplacement", relocated, aside)
+        case (.one, .one, .one): return L10n.text("RelocationText.summary.oneRelocated.oneAside.oneReplacement", relocated, aside, replaced)
+        case (.one, .one, .many): return L10n.text("RelocationText.summary.oneRelocated.oneAside.manyReplacements", relocated, aside, replaced)
+        case (.one, .many, .none): return L10n.text("RelocationText.summary.oneRelocated.manyAside.noReplacement", relocated, aside)
+        case (.one, .many, .one): return L10n.text("RelocationText.summary.oneRelocated.manyAside.oneReplacement", relocated, aside, replaced)
+        case (.one, .many, .many): return L10n.text("RelocationText.summary.oneRelocated.manyAside.manyReplacements", relocated, aside, replaced)
+        case (.many, .none, _): return L10n.text("RelocationText.summary.manyRelocated.noAside.noReplacement", relocated)
+        case (.many, .one, .none): return L10n.text("RelocationText.summary.manyRelocated.oneAside.noReplacement", relocated, aside)
+        case (.many, .one, .one): return L10n.text("RelocationText.summary.manyRelocated.oneAside.oneReplacement", relocated, aside, replaced)
+        case (.many, .one, .many): return L10n.text("RelocationText.summary.manyRelocated.oneAside.manyReplacements", relocated, aside, replaced)
+        case (.many, .many, .none): return L10n.text("RelocationText.summary.manyRelocated.manyAside.noReplacement", relocated, aside)
+        case (.many, .many, .one): return L10n.text("RelocationText.summary.manyRelocated.manyAside.oneReplacement", relocated, aside, replaced)
+        case (.many, .many, .many): return L10n.text("RelocationText.summary.manyRelocated.manyAside.manyReplacements", relocated, aside, replaced)
         }
     }
 
@@ -88,70 +107,77 @@ enum RelocationText {
         switch RelocationEvidence.read(entry.evidenceJSON) {
         case let .evidence(evidence):
             if evidence.kind == "confirmed" { return confirmedExplanation(evidence) }
-            var text = "Même fichier sur le disque : même identifiant, même taille et même date de modification qu'avant son déplacement."
             if evidence.basis == Observation.Basis.baseline.rawValue {
                 let date = Date(timeIntervalSince1970: evidence.observedAt)
                     .formatted(.dateTime.day().month(.wide).year().locale(AppLocale.formatting))
-                text += " Référence prise le \(date) ; le contenu au moment de votre décision n'est pas vérifiable."
+                return L10n.text("RelocationText.explanation.baseline", date)
             }
-            return text
+            return L10n.text("RelocationText.explanation.apfs")
         case .otherVersion:
-            return "Preuve enregistrée par une autre version de l'application."
+            return L10n.text("RelocationText.explanation.otherVersion")
         case .unreadable:
-            return "Preuve enregistrée illisible."
+            return L10n.text("RelocationText.explanation.unreadable")
         }
     }
 
     static func setAsideExplanation(_ entry: SetAsideEntry) -> String {
         switch entry.cause {
         case .disappeared:
-            return "Le fichier n'est plus à cet emplacement et aucun fichier ne le remplace avec certitude. Vos décisions et vos collections sont conservées."
+            return L10n.text("RelocationText.setAside.disappeared")
         case .replaced:
-            return "Un autre fichier occupe maintenant cet emplacement (identifiant différent). Vos décisions et vos collections sont conservées à part et ne lui sont pas appliquées."
+            return L10n.text("RelocationText.setAside.replaced")
         }
     }
 
     /// Ce que la photo mise à part porte : « 1 décision, 2 collections ».
     static func carries(_ entry: SetAsideEntry) -> String {
-        var parts: [String] = []
-        if entry.hasDecision { parts.append("1 décision") }
-        if entry.hasRating { parts.append("1 note") }
-        if entry.membershipCount > 0 {
-            parts.append(entry.membershipCount > 1 ? "\(number(entry.membershipCount)) collections" : "1 collection")
+        let count = entry.membershipCount
+        switch (entry.hasDecision, entry.hasRating, count > 0) {
+        case (false, false, false): return ""
+        case (true, false, false): return L10n.text("RelocationText.carries.decision")
+        case (false, true, false): return L10n.text("RelocationText.carries.rating")
+        case (true, true, false): return L10n.text("RelocationText.carries.decisionRating")
+        case (false, false, true): return L10n.plural("RelocationText.carries.collections", count: count, arguments: L10n.number(count))
+        case (true, false, true): return L10n.plural("RelocationText.carries.decisionCollections", count: count, arguments: L10n.number(count))
+        case (false, true, true): return L10n.plural("RelocationText.carries.ratingCollections", count: count, arguments: L10n.number(count))
+        case (true, true, true): return L10n.plural("RelocationText.carries.decisionRatingCollections", count: count, arguments: L10n.number(count))
         }
-        return parts.joined(separator: ", ")
     }
 
     static func undoRefusal(_ refusal: RelocationUndoRefusal) -> String {
-        let tail = " Rien n'a été modifié."
         switch refusal {
-        case .notApplied: return "Ce rapprochement est déjà défait." + tail
-        case .notLatest: return "Cette photo a été rapprochée plus récemment : défaites d'abord le rapprochement le plus récent." + tail
-        case .alreadySetAside: return "Cette photo est déjà mise à part." + tail
+        case .notApplied: return L10n.text("RelocationText.undoRefusal.notApplied")
+        case .notLatest: return L10n.text("RelocationText.undoRefusal.notLatest")
+        case .alreadySetAside: return L10n.text("RelocationText.undoRefusal.alreadySetAside")
         case .photoMovedSince:
-            return "La photo n'est plus à cet emplacement dans le catalogue : l'annulation ne peut plus s'appliquer sans conflit." + tail
+            return L10n.text("RelocationText.undoRefusal.photoMovedSince")
         case .fileChangedSince:
-            return "Le fichier a changé depuis le rapprochement : l'annulation ne peut plus s'appliquer sans conflit." + tail
+            return L10n.text("RelocationText.undoRefusal.fileChangedSince")
         case .decisionChangedSince:
-            return "Vous avez modifié la décision de cette photo depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
+            return L10n.text("RelocationText.undoRefusal.decisionChangedSince")
         case .membershipAddedSince:
-            return "Vous avez ajouté cette photo à une collection depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
+            return L10n.text("RelocationText.undoRefusal.membershipAddedSince")
         case .ratingChangedSince:
-            return "Vous avez modifié la note de cette photo depuis le rapprochement. Pour ne pas écraser votre changement, l'annulation n'est pas appliquée." + tail
+            return L10n.text("RelocationText.undoRefusal.ratingChangedSince")
         case .dataChangedSince:
-            return "Les décisions, les notes ou les collections que ce rapprochement avait réunies ont changé depuis (retrait, ajout ou modification). Pour ne rien écraser ni ressusciter, l'annulation n'est pas appliquée." + tail
+            return L10n.text("RelocationText.undoRefusal.dataChangedSince")
         }
     }
 
     static func sidebarLabel(_ overview: RelocationOverview) -> String {
-        var text = "Rapprochements"
         let applied = overview.appliedCount
-        if applied > 0 { text += ", \(applied > 1 ? "\(number(applied)) retrouvées" : "1 retrouvée")" }
-        if overview.setAsideTotal > 0 {
-            let n = overview.setAsideTotal
-            text += ", \(n > 1 ? "\(number(n)) mises à part" : "1 mise à part")"
+        let aside = overview.setAsideTotal
+        switch (NoticeCount(applied), NoticeCount(aside)) {
+        case (.none, .none): return sectionTitle
+        case (.none, .one): return L10n.text("RelocationText.sidebarLabel.noneApplied.oneAside", number(aside))
+        case (.none, .many): return L10n.text("RelocationText.sidebarLabel.noneApplied.manyAside", number(aside))
+        case (.one, .none): return L10n.text("RelocationText.sidebarLabel.oneApplied.noneAside", number(applied))
+        case (.one, .one): return L10n.text("RelocationText.sidebarLabel.oneApplied.oneAside", number(applied), number(aside))
+        case (.one, .many): return L10n.text("RelocationText.sidebarLabel.oneApplied.manyAside", number(applied), number(aside))
+        case (.many, .none): return L10n.text("RelocationText.sidebarLabel.manyApplied.noneAside", number(applied))
+        case (.many, .one): return L10n.text("RelocationText.sidebarLabel.manyApplied.oneAside", number(applied), number(aside))
+        case (.many, .many): return L10n.text("RelocationText.sidebarLabel.manyApplied.manyAside", number(applied), number(aside))
         }
-        return text
     }
 
     static func sidebarCount(_ overview: RelocationOverview) -> String {
@@ -210,8 +236,8 @@ struct RelocationBanner: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Fermer l'avis")
-                .help("Fermer")
+                .accessibilityLabel(L10n.text("RelocationBanner.fermerAvis"))
+                .help(L10n.text("RelocationBanner.fermer"))
             }
             .padding(10)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
@@ -221,13 +247,13 @@ struct RelocationBanner: View {
             .accessibilityElement(children: .contain)
             .confirmationDialog(RelocationText.removeAnywayTitle, isPresented: $confirmsRemoval, titleVisibility: .visible) {
                 Button(RelocationText.removeAnyway, role: .destructive) { model.removeAnywayAfterSuspectFolder() }
-                Button("Annuler", role: .cancel) {}
+                Button(L10n.text("RelocationBanner.annuler"), role: .cancel) {}
             } message: {
                 Text(RelocationText.removeAnywayMessage)
             }
             .confirmationDialog(RelocationText.useThisVolumeTitle, isPresented: $confirmsVolume, titleVisibility: .visible) {
                 Button(RelocationText.useThisVolume) { model.useCurrentVolume() }
-                Button("Annuler", role: .cancel) {}
+                Button(L10n.text("RelocationBanner.annuler"), role: .cancel) {}
             } message: {
                 Text(RelocationText.useThisVolumeMessage)
             }
@@ -278,9 +304,9 @@ struct RelocationSidebarRow: View {
             .accessibilityLabel(
                 model.relocationProposalTotal == 0
                     ? RelocationText.sidebarLabel(overview)
-                    : "\(RelocationText.sidebarLabel(overview)), \(RelocationText.proposalNotice(count: model.relocationProposalTotal))"
+                    : L10n.text("RelocationSidebarRow.sidebarAccessibilityWithProposals", RelocationText.sidebarLabel(overview), RelocationText.proposalNotice(count: model.relocationProposalTotal))
             )
-            .help("Historique des rapprochements et photos mises à part")
+            .help(L10n.text("RelocationSidebarRow.historiqueRapprochementsPhotosMisesPart"))
         }
     }
 }
@@ -319,7 +345,7 @@ struct RelocationSheet: View {
                     .padding(12)
                     .background(Theme.card)
                     .overlay(alignment: .bottom) { Rectangle().fill(Theme.copper.opacity(0.6)).frame(height: 1) }
-                    .accessibilityLabel("Annulation refusée. \(RelocationText.undoRefusal(refusal))")
+                    .accessibilityLabel(L10n.text("RelocationSheet.annulationRefusee", RelocationText.undoRefusal(refusal)))
             }
 
             if let draft = model.relocationDraft {
@@ -341,7 +367,7 @@ struct RelocationSheet: View {
             titleVisibility: .visible
         ) {
             Button(RelocationText.undo, role: .destructive) { model.confirmUndoRelocation() }
-            Button("Annuler", role: .cancel) { model.cancelUndoRelocation() }
+            Button(L10n.text("RelocationSheet.annuler"), role: .cancel) { model.cancelUndoRelocation() }
         } message: {
             Text(RelocationText.undoMessage)
         }
@@ -362,7 +388,7 @@ struct RelocationSheet: View {
                             ForEach(overview.entries) { entry in entryRow(entry) }
                             moreFooter(
                                 shown: overview.entries.count, total: overview.historyTotal,
-                                noun: RelocationText.nounEntries, action: model.showMoreRelocationEntries
+                                noun: .entries, action: model.showMoreRelocationEntries
                             )
                         }
                     }
@@ -373,7 +399,7 @@ struct RelocationSheet: View {
                             }
                             moreFooter(
                                 shown: model.relocationProposals.count, total: model.relocationProposalTotal,
-                                noun: RelocationText.nounProposals, action: model.showMoreRelocationProposals
+                                noun: .proposals, action: model.showMoreRelocationProposals
                             )
                         }
                     }
@@ -382,7 +408,7 @@ struct RelocationSheet: View {
                             ForEach(others) { entry in setAsideRow(entry) }
                             moreFooter(
                                 shown: others.count, total: model.relocationOthersTotal,
-                                noun: RelocationText.nounSetAside, action: model.showMoreRelocationSetAside
+                                noun: .setAside, action: model.showMoreRelocationSetAside
                             )
                         }
                     }
@@ -411,14 +437,14 @@ struct RelocationSheet: View {
 
     /// Quand une liste est plus longue que sa page : combien sont montrées sur combien, et le geste pour la suite.
     @ViewBuilder
-    private func moreFooter(shown: Int, total: Int, noun: String, action: @escaping () -> Void) -> some View {
+    private func moreFooter(shown: Int, total: Int, noun: RelocationText.Page, action: @escaping () -> Void) -> some View {
         if shown < total {
             HStack(spacing: 10) {
-                Text(RelocationText.partialLine(shown: shown, total: total, noun: noun))
+                Text(RelocationText.partialLine(shown: shown, total: total, page: noun))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
                 Button(RelocationText.showMore, action: action)
                     .buttonStyle(QuietButtonStyle())
-                    .accessibilityLabel("\(RelocationText.showMore) : \(RelocationText.partialLine(shown: shown, total: total, noun: noun))")
+                    .accessibilityLabel(L10n.text("RelocationSheet.morePageAccessibility", RelocationText.showMore, RelocationText.partialLine(shown: shown, total: total, page: noun)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
@@ -438,14 +464,14 @@ struct RelocationSheet: View {
         let undone = entry.state == .undone
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("De").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                Text(L10n.text("RelocationSheet.from")).font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                 pathLine(entry.fromPath)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("à").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                Text(L10n.text("RelocationSheet.to")).font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                 pathLine(entry.toPath)
             }
-            Text(undone ? "Défait · \(RelocationText.date(entry.resolvedAt))" : RelocationText.date(entry.resolvedAt))
+            Text(undone ? L10n.text("RelocationSheet.defait", RelocationText.date(entry.resolvedAt)) : RelocationText.date(entry.resolvedAt))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
             if !undone {
@@ -457,7 +483,7 @@ struct RelocationSheet: View {
             if !undone, entry.isLatestForPhoto {
                 Button(RelocationText.undo) { model.requestUndoRelocation(entry.id) }
                     .buttonStyle(QuietButtonStyle())
-                    .accessibilityLabel("Défaire le rapprochement de \(entry.toPath)")
+                    .accessibilityLabel(L10n.text("RelocationSheet.defaireRapprochement", entry.toPath))
             }
         }
         .padding(12)
@@ -471,7 +497,7 @@ struct RelocationSheet: View {
         VStack(alignment: .leading, spacing: 5) {
             pathLine(entry.path)
             let carries = RelocationText.carries(entry)
-            Text(carries.isEmpty ? RelocationText.date(entry.departedAt) : "\(carries) · \(RelocationText.date(entry.departedAt))")
+            Text(carries.isEmpty ? RelocationText.date(entry.departedAt) : L10n.text("RelocationSheet.carriedDataAndDate", carries, RelocationText.date(entry.departedAt)))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
             Text(RelocationText.setAsideExplanation(entry))
@@ -485,7 +511,7 @@ struct RelocationSheet: View {
             Button(RelocationText.attachManually) { model.beginRelocationSearch(departureID: entry.id) }
                 .buttonStyle(QuietButtonStyle())
                 .disabled(!model.canRefresh)
-                .accessibilityLabel("Rattacher \(entry.path) à une photo")
+                .accessibilityLabel(L10n.text("RelocationSheet.rattacherPhoto", entry.path))
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

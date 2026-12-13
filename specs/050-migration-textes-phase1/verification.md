@@ -18,7 +18,8 @@
 
 ## Couverture assertions françaises retirées des tests bibliothèque
 
-- Script : `Scripts/verify-french-test-coverage.sh` (diff `Tests/CullingCoreTests` + `Tests/CullingMediaTests` → présence dans `MediaHubCullingTests` ou `Localizable.xcstrings`).
+- Script : `Scripts/verify-french-test-coverage.sh <commit-référence>` (version de clôture 051 : diff non vide sur `Tests/CullingCoreTests`, `Tests/CullingMediaTests` et `Tests/MediaHubCullingTests` → présence dans `Tests/` ou `Localizable.xcstrings`). Voir [vérification 051](../051-migration-textes-phase2/verification.md).
+- Pour reproduire après le commit 050 : `./Scripts/verify-french-test-coverage.sh de1afad`.
 - Résultat : **OK — 32** phrases couvertes (2026-12-13).
 
 ## Assertions françaises (tests)

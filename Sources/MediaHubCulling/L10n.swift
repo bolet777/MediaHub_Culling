@@ -35,6 +35,16 @@ enum L10n {
         return String(format: format, locale: locale, count)
     }
 
+    /// Le compte brut sélectionne la variation ; le nombre affiché peut suivre `AppLocale`.
+    static func plural(_ key: String, count: Int, arguments: CVarArg...) -> String {
+        let format = localeBundle.localizedString(forKey: key, value: nil, table: table)
+        return String(format: format, locale: locale, arguments: [count] + arguments)
+    }
+
+    static func number(_ value: Int) -> String {
+        value.formatted(.number.locale(AppLocale.formatting))
+    }
+
     /// « n photo(s) » avec nombre formaté via `AppLocale`.
     static func photoCount(_ count: Int) -> String {
         let number = count.formatted(.number.locale(AppLocale.formatting))

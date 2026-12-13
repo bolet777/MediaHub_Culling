@@ -8,11 +8,11 @@ final class NoteCompactStatusTests: XCTestCase {
     difference: NoteDifferenceContent? = nil, conflict: String? = nil,
     record: FileWriteRecord? = nil, readAgrees: Bool = true, failed: FileWriteFailure? = nil,
     writingNow: Bool = false, queued: Bool = false, ecrivable: Bool = true,
-    notesEnabled: Bool = true, needsGrant: Bool = false
+    notesEnabled: Bool = true, needsGrant: Bool = false, detailCaption: String = "détail"
   ) -> NoteCompactInput {
     NoteCompactInput(
       hasSelection: true, displayed: displayed, difference: difference, conflictText: conflict,
-      record: record, detailCaption: "détail", readAgrees: readAgrees, externalSource: .file,
+      record: record, detailCaption: detailCaption, readAgrees: readAgrees, externalSource: .file,
       extensionEcrivable: ecrivable, needsGrant: needsGrant, showsActivation: !notesEnabled,
       notesWriteEnabled: notesEnabled, writingNow: writingNow, queuedWrite: queued, failure: failed,
       canWrite: true, canRestore: false, showManualWrite: false, showRestore: false, showGrant: needsGrant,
@@ -42,7 +42,7 @@ final class NoteCompactStatusTests: XCTestCase {
     )
     XCTAssertEqual(NoteCompactPresentation.make(failed).status?.id, .writeFailed)
 
-    let format = base(record: nil, ecrivable: false)
+    let format = base(record: nil, ecrivable: false, detailCaption: "")
     XCTAssertEqual(NoteCompactPresentation.make(format).status?.id, .cullingOnlyFormat)
     XCTAssertTrue(NoteCompactPresentation.make(format).status?.detailText.contains("format") ?? false)
   }

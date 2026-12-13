@@ -3,12 +3,7 @@ import SwiftUI
 
 enum NoteFilterText {
     static func choiceTitle(_ choice: NoteFilterChoice) -> String {
-        switch choice {
-        case .unrated: return "Sans note"
-        case let .atLeast(stars):
-            return stars == 1 ? "Au moins 1 étoile" : "Au moins \(stars) étoiles"
-        case .review: return "À vérifier"
-        }
+        CoreModelL10n.filterStarsTitle(choice)
     }
 
     static func choiceID(_ choice: NoteFilterChoice) -> String {
@@ -21,11 +16,11 @@ enum NoteFilterText {
 
     static func bar(_ choice: NoteFilterChoice, shown: Int, total: Int) -> String {
         let number = total.formatted(.number.locale(AppLocale.formatting))
-        return "Filtre : \(choiceTitle(choice)) · \(Format.photoCount(shown)) sur \(number)"
+        return L10n.text("NoteFilterText.filtreSur", choiceTitle(choice), Format.photoCount(shown), number)
     }
 
     static func rowLabel(_ choice: NoteFilterChoice, count: Int) -> String {
-        "\(choiceTitle(choice)), \(Format.photoCount(count))"
+        L10n.text("NoteFilterText.formattedLabel", choiceTitle(choice), Format.photoCount(count))
     }
 
     static func caption(_ note: DisplayedNote) -> String {
@@ -33,7 +28,7 @@ enum NoteFilterText {
         case let .stars(_, provenance, differs, review):
             return join(provenance: provenance, differs: differs, review: review)
         case let .unrated(provenance, differs, review):
-            return join(provenance: provenance, differs: differs, review: review, empty: "Sans note")
+            return join(provenance: provenance, differs: differs, review: review, empty: L10n.text("NoteFilterText.sansNote"))
         case let .review(kind):
             return reviewTitle(kind)
         }
@@ -41,11 +36,11 @@ enum NoteFilterText {
 
     static func reviewTitle(_ kind: ReviewKind) -> String {
         switch kind {
-        case .rejected: return "Rejet dans le fichier"
-        case .invalid: return "Note invalide"
-        case .contradictory: return "Notes contradictoires"
-        case .unreadable: return "Lecture impossible"
-        case .unsupported: return "Note intégrée non lue"
+        case .rejected: return L10n.text("NoteFilterText.rejetDansFichier")
+        case .invalid: return L10n.text("NoteFilterText.noteInvalide")
+        case .contradictory: return L10n.text("NoteFilterText.notesContradictoires")
+        case .unreadable: return L10n.text("NoteFilterText.lectureImpossible")
+        case .unsupported: return L10n.text("NoteFilterText.noteIntegreeNonLue")
         }
     }
 
@@ -56,13 +51,13 @@ enum NoteFilterText {
         if !empty.isEmpty { parts.append(empty) }
         switch provenance {
         case .none: break
-        case .culling: parts.append("Culling")
-        case .file: parts.append("Fichier")
-        case .sidecar: parts.append("Sidecar")
+        case .culling: parts.append(L10n.text("NoteFilterText.culling"))
+        case .file: parts.append(L10n.text("NoteFilterText.fichier"))
+        case .sidecar: parts.append(L10n.text("NoteFilterText.sidecar"))
         }
-        if differs { parts.append("Différente du fichier") }
+        if differs { parts.append(L10n.text("NoteFilterText.differenteFichier")) }
         if let review { parts.append(reviewTitle(review)) }
-        return parts.isEmpty ? "Sans note" : parts.joined(separator: " · ")
+        return parts.isEmpty ? L10n.text("NoteFilterText.sansNote") : parts.joined(separator: " · ")
     }
 }
 
@@ -99,10 +94,9 @@ enum NoteBand: Equatable {
 
     var accessibilityLabel: String {
         switch self {
-        case .review: return "À vérifier"
-        case .stars(0): return "Sans note"
-        case .stars(1): return "1 étoile"
-        case .stars(let count): return "\(count) étoiles"
+        case .review: return L10n.text("NoteBand.verifier")
+        case .stars(0): return L10n.text("NoteBand.sansNote")
+        case .stars(let count): return CoreModelL10n.ratingLabel(count)
         }
     }
 }
@@ -124,7 +118,7 @@ enum StarFilterMenu {
     }
 
     static func buttonTitle(_ choice: NoteFilterChoice?) -> String {
-        choice.map(NoteFilterText.choiceTitle) ?? "Étoiles"
+        choice.map(NoteFilterText.choiceTitle) ?? L10n.text("StarFilterMenu.etoiles")
     }
 }
 
@@ -133,29 +127,23 @@ struct NoteFilterSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("NOTES")
+            Text(L10n.text("NoteFilterSection.notes"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.textTertiary)
                 .padding(.leading, 8)
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.title) { row in
+            ForEach(rows, id: \.id) { row in
                 line(row.choice, count: row.count)
             }
         }
     }
 
-    private var rows: [(choice: NoteFilterChoice, title: String, count: Int)] {
+    private var rows: [(choice: NoteFilterChoice, id: String, count: Int)] {
         let counts = model.noteFilterCounts
-        return [
-            (.unrated, "Sans note", counts.unrated),
-            (.atLeast(1), "Au moins 1", counts.atLeast[1] ?? 0),
-            (.atLeast(2), "Au moins 2", counts.atLeast[2] ?? 0),
-            (.atLeast(3), "Au moins 3", counts.atLeast[3] ?? 0),
-            (.atLeast(4), "Au moins 4", counts.atLeast[4] ?? 0),
-            (.atLeast(5), "Au moins 5", counts.atLeast[5] ?? 0),
-            (.review, "À vérifier", counts.review),
-        ]
+        return StarFilterMenu.choices.map { choice in
+            (choice, NoteFilterText.choiceID(choice), StarFilterMenu.count(choice, in: counts))
+        }
     }
 
     private func line(_ choice: NoteFilterChoice, count: Int) -> some View {
@@ -205,15 +193,15 @@ struct NoteFilterBar: View {
             Button {
                 model.clearNoteFilter()
             } label: {
-                Text("Retirer le filtre")
+                Text(L10n.text("NoteFilterBar.retirerFiltre"))
                     .font(.system(size: 12, weight: .medium))
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
             .layoutPriority(1)
-            .background(LayoutMarker(name: "note-filter-clear", label: "Retirer le filtre"))
+            .background(LayoutMarker(name: "note-filter-clear", label: L10n.text("NoteFilterBar.retirerFiltre")))
             .accessibilityIdentifier("note-filter-clear")
-            .help("Retirer le filtre")
+            .help(L10n.text("NoteFilterBar.retirerFiltre"))
         }
     }
 }

@@ -6,6 +6,15 @@ import SwiftUI
 /// (`contracts/filtre-mots-cles.md`, sections 2, 3 et 8). Purs, donc testables
 /// sans fenêtre.
 enum KeywordFilterText {
+    static func sourceLabel(_ sources: KeywordSources) -> String {
+        switch sources {
+        case .image: return L10n.text("KeywordFilterText.source.image")
+        case .sidecar: return L10n.text("KeywordFilterText.source.sidecar")
+        case .both: return L10n.text("KeywordFilterText.source.both")
+        default: return ""
+        }
+    }
+
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
     }
@@ -13,62 +22,72 @@ enum KeywordFilterText {
     /// « Filtre : Lieux › Architecture · 8 photos sur 29 ». `shown` : photos de la
     /// grille ; `total` : photos de la bibliothèque, filtre ou pas.
     static func bar(_ filter: KeywordFilter, shown: Int, total: Int, partial: Bool) -> String {
-        var text = "Filtre : \(filter.displayText) · \(Format.photoCount(shown)) sur \(number(total))"
-        if partial { text += " · résultat partiel, lecture en cours" }
-        return text
+        if partial {
+            return L10n.text("KeywordFilterText.bar.partial", filter.displayText, Format.photoCount(shown), number(total))
+        }
+        return L10n.text("KeywordFilterText.bar", filter.displayText, Format.photoCount(shown), number(total))
     }
 
     /// Mention distincte de « lecture en cours » : une limite connue de la lecture
     /// des mots-clés, pas un état passager. `count` est celui de la bibliothèque.
     static func incomplete(_ limits: KeywordReadLimits) -> String? {
         guard limits.isPotentiallyIncomplete else { return nil }
-        return "Résultat potentiellement incomplet : les mots-clés IPTC de \(Format.photoCount(limits.photosWithIPTCNotRead)) ne sont pas lus."
+        return L10n.text("KeywordFilterText.resultatPotentiellementIncompletMotsClesIptc", Format.photoCount(limits.photosWithIPTCNotRead))
     }
 
     /// Même limite, vue de la liste : ses nombres sont concernés aussi.
     static func incompleteForList(_ limits: KeywordReadLimits) -> String? {
         guard limits.isPotentiallyIncomplete else { return nil }
-        return "Nombres potentiellement incomplets : les mots-clés IPTC de \(Format.photoCount(limits.photosWithIPTCNotRead)) ne sont pas lus."
+        return L10n.text("KeywordFilterText.nombresPotentiellementIncompletsMotsClesIptc", Format.photoCount(limits.photosWithIPTCNotRead))
     }
 
     /// Ce que signifie chaque nombre de la liste.
-    static let countMeaning = "Chaque nombre est celui des photos de la bibliothèque qui portent ce mot-clé ou l'un de ses sous-mots-clés."
+    static var countMeaning: String { L10n.text("KeywordFilterText.countMeaning") }
 
     static func rowLabel(_ keyword: LibraryKeyword) -> String {
-        "Mot-clé \(keyword.displayText), \(Format.photoCount(keyword.photoCount))"
+        L10n.text("KeywordFilterText.motCle", keyword.displayText, Format.photoCount(keyword.photoCount))
     }
 
     /// Libellé d'une ligne du bloc de la photo sélectionnée.
     static func panelRowLabel(_ keyword: PhotoKeyword) -> String {
-        var text = "Mot-clé : \(keyword.displayText)"
-        if !keyword.sources.isEmpty { text += ", provenance \(keyword.sources.text)" }
-        if keyword.addedInCulling { text += ", ajouté dans Culling" }
-        if let relation = keyword.writeRelation { text += ", \(CoreModelL10n.suiviRelationPhrase(relation))" }
-        return text
+        let name = keyword.displayText
+        let source = sourceLabel(keyword.sources)
+        let relation = keyword.writeRelation.map(CoreModelL10n.suiviRelationPhrase)
+        switch (!keyword.sources.isEmpty, keyword.addedInCulling, relation) {
+        case (false, false, nil): return L10n.text("KeywordFilterText.panelRowLabel.name", name)
+        case (false, true, nil): return L10n.text("KeywordFilterText.panelRowLabel.added", name)
+        case (true, false, nil): return L10n.text("KeywordFilterText.panelRowLabel.source", name, source)
+        case (true, true, nil): return L10n.text("KeywordFilterText.panelRowLabel.sourceAdded", name, source)
+        case (false, false, let relation?): return L10n.text("KeywordFilterText.panelRowLabel.relation", name, relation)
+        case (false, true, let relation?): return L10n.text("KeywordFilterText.panelRowLabel.addedRelation", name, relation)
+        case (true, false, let relation?): return L10n.text("KeywordFilterText.panelRowLabel.sourceRelation", name, source, relation)
+        case (true, true, let relation?): return L10n.text("KeywordFilterText.panelRowLabel.sourceAddedRelation", name, source, relation)
+        }
     }
 
     /// Ligne d'état de la liste pendant la lecture ; `nil` hors lecture.
     static func listProgress(indexing: KeywordIndexingStatus, discovery: DiscoveryStatus) -> String? {
         if case let .running(done, total) = indexing {
-            let head = total > 0 ? "Lecture des mots-clés : \(done) sur \(total)" : "Lecture des mots-clés en cours"
-            return "\(head) · nombres partiels"
+            return total > 0
+                ? L10n.text("KeywordFilterText.listProgress.counted", L10n.number(done), L10n.number(total))
+                : L10n.text("KeywordFilterText.listProgress.pending")
         }
         if case .running = discovery { return LibraryActivityText.exploringPartialCounts }
         return nil
     }
 
     static func emptyList(searching text: String?, reading: Bool) -> String {
-        if let text { return "Aucun mot-clé ne contient « \(text) »." }
-        return reading ? "Lecture en cours…" : "Aucun mot-clé trouvé dans cette bibliothèque"
+        if let text { return L10n.text("KeywordFilterText.aucunMotCleNeContient", text) }
+        return reading ? L10n.text("KeywordFilterText.lectureCours") : L10n.text("KeywordFilterText.aucunMotCleTrouveDansCette")
     }
 
     /// Annonce vocale quand le filtre change.
     static func announcement(_ filter: KeywordFilter?, shown: Int, total: Int) -> String {
-        guard let filter else { return "Filtre retiré. \(Format.photoCount(total))." }
-        return "Filtre : \(filter.displayText). \(Format.photoCount(shown)) sur \(number(total))."
+        guard let filter else { return L10n.text("KeywordFilterText.announcement.removed", Format.photoCount(total)) }
+        return L10n.text("KeywordFilterText.announcement.applied", filter.displayText, Format.photoCount(shown), number(total))
     }
 
-    static let noResult = "Aucune photo ne porte plus ce mot-clé."
+    static var noResult: String { L10n.text("KeywordFilterText.noResult") }
 }
 
 // Règle de mise en page (régression de l'essai manuel de la story 2) : aucun
@@ -121,7 +140,7 @@ struct KeywordFilterBar: View {
                         .foregroundStyle(Theme.textTertiary)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Avertissement. \(incomplete)")
+                .accessibilityLabel(L10n.text("KeywordFilterBar.avertissement", incomplete))
             }
         }
         .padding(.horizontal, 24)
@@ -204,7 +223,7 @@ struct KeywordFilterBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .accessibilityLabel("Quitter la collection \(collection.collection.name)")
+            .accessibilityLabel(L10n.text("KeywordFilterBar.quitterCollection", collection.collection.name))
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)
@@ -226,12 +245,12 @@ struct KeywordFilterBar: View {
             Button { model.clearKeywordFilter() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text("Retirer le filtre")
+                    Text(L10n.text("KeywordFilterBar.retirerFiltre"))
                 }
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .accessibilityLabel("Retirer le filtre \(filter.displayText)")
+            .accessibilityLabel(L10n.text("KeywordFilterBar.removeFilterAccessibility", filter.displayText))
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)
@@ -269,13 +288,13 @@ struct KeywordListView: View {
                     .foregroundStyle(Theme.textTertiary)
                     .accessibilityHidden(true)
                 TextField(
-                    "Rechercher un mot-clé",
+                    L10n.text("KeywordListView.rechercherMotCle"),
                     text: Binding(get: { model.keywordSearchText }, set: { model.setKeywordSearchText($0) })
                 )
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textPrimary)
-                .accessibilityLabel("Rechercher un mot-clé dans la liste")
+                .accessibilityLabel(L10n.text("KeywordListView.rechercherMotCleDansListe"))
                 .onExitCommand { model.abandonFilterDraft() }
             }
             .padding(.horizontal, 10)

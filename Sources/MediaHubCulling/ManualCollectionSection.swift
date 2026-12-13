@@ -4,52 +4,55 @@ import SwiftUI
 /// Textes des collections manuelles (`specs/005-manual-collections/contracts/`). Purs, donc
 /// testables sans fenêtre.
 enum ManualCollectionText {
-    static let sectionTitle = "COLLECTIONS"
+    static var sectionTitle: String { L10n.text("ManualCollectionText.sectionTitle") }
     /// Section vide, une fois la liste connue. L'aide à la création est l'infobulle du bouton « + ».
-    static let emptyState = "Aucune collection"
-    static let createHelp = "Sélectionnez une photo, puis « Ajouter à une collection… », ou créez-en une avec +."
-    static let newCollectionAccessibility = "Nouvelle collection"
-    static let createTitle = "Nouvelle collection"
+    static var emptyState: String { L10n.text("ManualCollectionText.emptyState") }
+    static var createHelp: String { L10n.text("ManualCollectionText.createHelp") }
+    static var newCollectionAccessibility: String { L10n.text("ManualCollectionText.newCollectionAccessibility") }
+    static var createTitle: String { L10n.text("ManualCollectionText.createTitle") }
 
     static let panelTitle = "Collections"
-    static let inNoCollection = "Dans aucune collection."
-    static let addMenu = "Ajouter à une collection…"
-    static let newCollectionItem = "Nouvelle collection…"
-    static let removeFromCollection = "Retirer de la collection"
+    static var inNoCollection: String { L10n.text("ManualCollectionText.inNoCollection") }
+    static var addMenu: String { L10n.text("ManualCollectionText.addMenu") }
+    static var newCollectionItem: String { L10n.text("ManualCollectionText.newCollectionItem") }
+    static var removeFromCollection: String { L10n.text("ManualCollectionText.removeFromCollection") }
 
-    static let emptyCollectionTitle = "Cette collection est vide."
-    static let emptyCollectionDetail = "Sélectionnez une photo dans la bibliothèque, puis « Ajouter à une collection… »."
-    static let onlyMissingTitle = "Aucune photo de cette collection n'est dans la bibliothèque."
+    static var emptyCollectionTitle: String { L10n.text("ManualCollectionText.emptyCollectionTitle") }
+    static var emptyCollectionDetail: String { L10n.text("ManualCollectionText.emptyCollectionDetail") }
+    static var onlyMissingTitle: String { L10n.text("ManualCollectionText.onlyMissingTitle") }
 
-    static let forget = "Oublier"
-    static let forgetAccessibility = "Oublier les photos introuvables de la collection"
-    static let forgetMessage = "Seules ces appartenances sont supprimées. Aucune photo présente, aucune décision, aucun fichier n'est touché."
-    static let forgetUnavailableAccessibility = "Oublier est indisponible : les photos introuvables attendent un rapprochement"
+    static var forget: String { L10n.text("ManualCollectionText.forget") }
+    static var forgetAccessibility: String { L10n.text("ManualCollectionText.forgetAccessibility") }
+    static var forgetMessage: String { L10n.text("ManualCollectionText.forgetMessage") }
+    static var forgetUnavailableAccessibility: String { L10n.text("ManualCollectionText.forgetUnavailableAccessibility") }
 
     /// Message de la confirmation d'oubli ; mentionne ce qui n'est **pas** concerné (slice 008).
     static func forgetMessage(awaitingRelocation awaiting: Int) -> String {
         guard awaiting > 0 else { return forgetMessage }
-        return forgetMessage + " \(awaiting > 1 ? "\(number(awaiting)) photos en attente de rapprochement ne sont" : "1 photo en attente de rapprochement n'est") pas concernée\(awaiting > 1 ? "s" : "")."
+        return L10n.plural("ManualCollectionText.forgetMessage.awaiting", count: awaiting, arguments: L10n.number(awaiting))
     }
 
     /// Pourquoi « Oublier » est indisponible, ou ne porte que sur une partie des introuvables (slice 008). `nil`
     /// quand aucune des photos introuvables n'attend de rapprochement.
     static func awaitingRelocationNotice(awaiting: Int, forgettable: Int) -> String? {
         guard awaiting > 0 else { return nil }
-        let who = awaiting > 1 ? "\(number(awaiting)) de ces photos attendent un rapprochement" : "1 de ces photos attend un rapprochement"
-        let why = "Leur appartenance à la collection est ce qu'un rattachement doit leur rendre : elle n'est pas oubliable tant que la photo est en attente. Consultez « Rapprochements » pour la rattacher à un fichier."
-        if forgettable == 0 { return "\(who). « Oublier » est indisponible. \(why)" }
-        return "\(who). « Oublier » ne retire que \(forgettable > 1 ? "les \(number(forgettable)) autres" : "l'autre"). \(why)"
+        if forgettable == 0 {
+            return L10n.plural("ManualCollectionText.awaitingRelocationNotice.unavailable", count: awaiting, arguments: L10n.number(awaiting))
+        }
+        if forgettable == 1 {
+            return L10n.plural("ManualCollectionText.awaitingRelocationNotice.oneOther", count: awaiting, arguments: L10n.number(awaiting))
+        }
+        return L10n.plural("ManualCollectionText.awaitingRelocationNotice.manyOthers", count: awaiting, arguments: L10n.number(awaiting), number(forgettable))
     }
 
-    static let deletionMessage = "Seul le regroupement est supprimé. Les photos ne sont ni supprimées ni déplacées ; leurs décisions et leurs autres collections sont conservées."
+    static var deletionMessage: String { L10n.text("ManualCollectionText.deletionMessage") }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
     }
 
     static func forgetTitle(_ missing: Int) -> String {
-        "Oublier \(missing > 1 ? "\(number(missing)) photos introuvables" : "\(number(missing)) photo introuvable") ?"
+        L10n.plural("ManualCollectionText.forgetTitle", count: missing, arguments: L10n.number(missing))
     }
 
     /// « 3 » ; jamais provisoire (le nombre vient du catalogue, pas d'une lecture en cours).
@@ -57,38 +60,40 @@ enum ManualCollectionText {
 
     /// « 1 photo introuvable », « 3 photos introuvables ».
     static func missingCount(_ missing: Int) -> String {
-        missing > 1 ? "\(number(missing)) photos introuvables" : "\(number(missing)) photo introuvable"
+        L10n.plural("ManualCollectionText.missingCount", count: missing, arguments: L10n.number(missing))
     }
 
     /// « Collection À imprimer, 3 photos, 1 photo introuvable ».
     static func rowLabel(_ summary: ManualCollectionSummary) -> String {
-        var text = "Collection \(summary.collection.name), \(Format.photoCount(summary.presentCount))"
-        if summary.missingCount > 0 { text += ", \(missingCount(summary.missingCount))" }
-        return text
+        let name = summary.collection.name
+        let present = Format.photoCount(summary.presentCount)
+        guard summary.missingCount > 0 else {
+            return L10n.text("ManualCollectionText.rowLabel", name, present)
+        }
+        return L10n.plural("ManualCollectionText.rowLabel.withMissing", count: summary.missingCount, arguments: L10n.number(summary.missingCount), name, present)
     }
 
     /// « Collection : À imprimer · 3 photos sur 29 ».
     static func bar(name: String, shown: Int, total: Int) -> String {
-        "Collection : \(name) · \(Format.photoCount(shown)) sur \(number(total))"
+        L10n.text("ManualCollectionText.collectionSur", name, Format.photoCount(shown), number(total))
     }
 
     /// Message sous la barre, tant qu'il y a des membres introuvables. L'ancien chemin est celui
     /// copié à l'ajout : il nomme la photo, il ne la retrouve pas.
     static func missingNotice(_ missing: [MissingMember]) -> String? {
         guard let first = missing.first else { return nil }
-        let tail = "L'application ne rapproche pas un fichier déplacé ou renommé sans preuve (même fichier sur un volume APFS, même taille, même date) : ajoutez le nouveau fichier à la main ou consultez « Rapprochements »."
         if missing.count == 1 {
-            return "1 photo de cette collection n'est plus dans la bibliothèque (supprimée, déplacée ou renommée). Ancien chemin : \(first.relativePath). \(tail)"
+            return L10n.text("ManualCollectionText.missingNotice.one", first.relativePath)
         }
         let others = missing.count - 1
-        return "\(number(missing.count)) photos de cette collection ne sont plus dans la bibliothèque (supprimées, déplacées ou renommées). Ancien chemin du premier : \(first.relativePath) et \(others > 1 ? "\(number(others)) autres" : "1 autre"). \(tail)"
+        return L10n.plural("ManualCollectionText.missingNotice.many", count: others, arguments: L10n.number(others), number(missing.count), first.relativePath)
     }
 
-    static func membershipRowLabel(_ name: String) -> String { "Dans la collection \(name)" }
-    static func removeAccessibility(_ name: String) -> String { "Retirer de la collection \(name)" }
+    static func membershipRowLabel(_ name: String) -> String { L10n.text("ManualCollectionText.membershipRowLabel", name) }
+    static func removeAccessibility(_ name: String) -> String { L10n.text("ManualCollectionText.removeAccessibility", name) }
 
     static func announcement(name: String, shown: Int, total: Int) -> String {
-        "Collection \(name). \(Format.photoCount(shown)) sur \(number(total))."
+        L10n.text("ManualCollectionText.collectionSur2", name, Format.photoCount(shown), number(total))
     }
 }
 
@@ -173,13 +178,13 @@ struct ManualCollectionRowView: View {
             .focusable(false)
             .help(summary.collection.name)
             .contextMenu {
-                Button("Renommer…", action: rename)
+                Button(L10n.text("ManualCollectionRowView.renommer"), action: rename)
                 Button(CollectionText.deleteMenu, role: .destructive, action: delete)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ManualCollectionText.rowLabel(summary))
             .accessibilityAddTraits(isActive ? [.isSelected, .isButton] : [.isButton])
-            .accessibilityAction(named: "Renommer…", rename)
+            .accessibilityAction(named: L10n.text("ManualCollectionRowView.renommer"), rename)
             .accessibilityAction(named: CollectionText.deleteMenu, delete)
     }
 }
@@ -209,7 +214,7 @@ struct ManualCollectionBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .accessibilityLabel("Quitter la collection \(summary.collection.name)")
+            .accessibilityLabel(L10n.text("ManualCollectionBar.quitterCollection", summary.collection.name))
             Button { model.removeSelectedPhotoFromActiveCollection() } label: {
                 Text(ManualCollectionText.removeFromCollection)
             }
@@ -221,7 +226,7 @@ struct ManualCollectionBar: View {
                   : (model.actionTargetPhotoIDs().count >= 2
                      ? CoreModelL10n.capturePair(.removeCouple)
                      : ManualCollectionText.removeFromCollection))
-            .accessibilityLabel("Retirer la photo sélectionnée de la collection \(summary.collection.name)")
+            .accessibilityLabel(L10n.text("ManualCollectionBar.retirerPhotoSelectionneeCollection", summary.collection.name))
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)

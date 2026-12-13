@@ -80,7 +80,7 @@ struct GroupResultBanner: View {
                     Button(GroupActionText.undoButton) { model.undoManager.undo() }
                         .buttonStyle(QuietButtonStyle())
                         .focusable(false)
-                        .accessibilityLabel("\(GroupActionText.undoButton) \(model.undoManager.undoActionName)")
+                        .accessibilityLabel(L10n.text("GroupResultBanner.undoAccessibility", GroupActionText.undoButton, model.undoManager.undoActionName))
                 }
                 Button { model.dismissGroupResult() } label: {
                     Image(systemName: "xmark")
@@ -164,7 +164,7 @@ struct GroupActionPanel: View {
         if let segments = ratingSummary.mixedPhraseSegments {
             return CoreModelL10n.groupRatingMixedPhrase(segments)
         }
-        if ratingSummary.counts[-1] != nil, ratingSummary.counts.count == 1 { return "À vérifier" }
+        if ratingSummary.counts[-1] != nil, ratingSummary.counts.count == 1 { return L10n.text("GroupActionPanel.verifier") }
         return CoreModelL10n.groupRatingStateName(ratingSummary.uniformRating)
     }
 

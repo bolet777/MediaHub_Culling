@@ -14,16 +14,16 @@ import SwiftUI
 
 /// Textes de la barre. Purs, donc testables sans fenêtre.
 enum FilterBarText {
-    static let decisions = "Décisions"
-    static let stars = "Étoiles"
-    static let keywords = "Mots-clés"
-    static let more = "Plus de filtres"
-    static let searchPlaceholder = "Rechercher un fichier…"
-    static let clearAll = "Tout effacer"
-    static let save = "Enregistrer comme collection intelligente…"
-    static let removeStars = "Retirer ce filtre"
-    static let formatSection = "Format"
-    static let noResult = "Aucune photo ne correspond à ces filtres."
+    static var decisions: String { L10n.text("FilterBarText.decisions") }
+    static var stars: String { L10n.text("FilterBarText.stars") }
+    static var keywords: String { L10n.text("FilterBarText.keywords") }
+    static var more: String { L10n.text("FilterBarText.more") }
+    static var searchPlaceholder: String { L10n.text("FilterBarText.searchPlaceholder") }
+    static var clearAll: String { L10n.text("FilterBarText.clearAll") }
+    static var save: String { L10n.text("FilterBarText.save") }
+    static var removeStars: String { L10n.text("FilterBarText.removeStars") }
+    static var formatSection: String { L10n.text("FilterBarText.formatSection") }
+    static var noResult: String { L10n.text("FilterBarText.noResult") }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
@@ -31,7 +31,7 @@ enum FilterBarText {
 
     /// « 42 photos sur 3 336 ».
     static func count(shown: Int, total: Int) -> String {
-        "\(Format.photoCount(shown)) sur \(number(total))"
+        L10n.text("FilterBarText.sur", Format.photoCount(shown), number(total))
     }
 
     /// Sans couple : le compteur déjà livré. Avec au moins un couple : prises de vue et fichiers.
@@ -41,15 +41,33 @@ enum FilterBarText {
         guard couplePresent else {
             return filtersEmpty ? Format.photoCount(libraryFiles) : count(shown: entries, total: libraryFiles)
         }
-        let body = captureCount(entries: entries, files: filesInResult)
-        guard libraryFiles != filesInResult else { return body }
-        return "\(body) sur \(number(libraryFiles))"
+        return captureCount(
+            entries: entries, files: filesInResult, total: libraryFiles == filesInResult ? nil : libraryFiles
+        )
     }
 
     static func captureCount(entries: Int, files: Int) -> String {
-        let prises = entries > 1 ? "prises de vue" : "prise de vue"
-        let fichiers = files > 1 ? "fichiers" : "fichier"
-        return "\(number(entries)) \(prises) · \(number(files)) \(fichiers)"
+        captureCount(entries: entries, files: files, total: nil)
+    }
+
+    private static func captureCount(entries: Int, files: Int, total: Int?) -> String {
+        let entriesLabel = number(entries)
+        let filesLabel = number(files)
+        let totalLabel = total.map(number)
+        switch (entries > 1, files > 1) {
+        case (false, false):
+            if let totalLabel { return L10n.text("FilterBarText.captureCount.singleEntrySingleFileInLibrary", entriesLabel, filesLabel, totalLabel) }
+            return L10n.text("FilterBarText.captureCount.singleEntrySingleFile", entriesLabel, filesLabel)
+        case (false, true):
+            if let totalLabel { return L10n.text("FilterBarText.captureCount.singleEntryManyFilesInLibrary", entriesLabel, filesLabel, totalLabel) }
+            return L10n.text("FilterBarText.captureCount.singleEntryManyFiles", entriesLabel, filesLabel)
+        case (true, false):
+            if let totalLabel { return L10n.text("FilterBarText.captureCount.manyEntriesSingleFileInLibrary", entriesLabel, filesLabel, totalLabel) }
+            return L10n.text("FilterBarText.captureCount.manyEntriesSingleFile", entriesLabel, filesLabel)
+        case (true, true):
+            if let totalLabel { return L10n.text("FilterBarText.captureCount.manyEntriesManyFilesInLibrary", entriesLabel, filesLabel, totalLabel) }
+            return L10n.text("FilterBarText.captureCount.manyEntriesManyFiles", entriesLabel, filesLabel)
+        }
     }
 
     /// Texte d'une chip : le critère, sans fioriture.
@@ -58,7 +76,7 @@ enum FilterBarText {
         case let .decision(choice): return CoreModelL10n.decisionChoiceTitle(choice)
         case .stars: return filters.stars.map(CoreModelL10n.filterStarsTitle) ?? ""
         case .keyword: return (filters.keyword ?? []).joined(separator: " › ")
-        case .name: return "Nom : \(filters.name)"
+        case .name: return L10n.text("FilterBarText.nom", filters.name)
         case let .format(format): return format.title
         case .content: return ""
         }
@@ -69,45 +87,46 @@ enum FilterBarText {
         case .content:
             return ""
         default:
-            return "Retirer le filtre \(chipTitle(chip, filters: filters))"
+            return L10n.text("FilterBarText.retirerFiltre", chipTitle(chip, filters: filters))
         }
     }
 
     /// Annonce vocale quand les filtres changent.
     static func announcement(filters: FilterCriteria, shown: Int, total: Int) -> String {
-        if filters.isEmpty { return "Filtres retirés. \(Format.photoCount(total))." }
-        return "Filtres : \(CoreModelL10n.filterCriteriaSummary(filters)). \(count(shown: shown, total: total))."
+        if filters.isEmpty { return L10n.text("FilterBarText.filtresRetires", Format.photoCount(total)) }
+        return L10n.text("FilterBarText.filtres", CoreModelL10n.filterCriteriaSummary(filters), count(shown: shown, total: total))
     }
 
     static func decisionLabel(_ choice: DecisionChoice, selected: Bool) -> String {
-        selected ? "\(CoreModelL10n.decisionChoiceTitle(choice)), coché" : CoreModelL10n.decisionChoiceTitle(choice)
+        selected ? L10n.text("FilterBarText.coche", CoreModelL10n.decisionChoiceTitle(choice)) : CoreModelL10n.decisionChoiceTitle(choice)
     }
 
     // MARK: Slice 026
 
-    static let filtersButton = "Filtres"
-    static let panelTitle = "Filtrer les photos"
-    static let apply = "Appliquer"
-    static let close = "Fermer"
-    static let otherFilters = "Autres filtres"
-    static let saveShort = "Collection intelligente…"
-    static let saveAccessibility = "Enregistrer comme collection intelligente…"
-    static let decisionSection = "Décision"
-    static let starsSection = "Étoiles"
-    static let keywordsSection = "Mots-clés"
-    static let allDecisions = "Toutes les décisions"
-    static let allStars = "Toutes les notes"
-    static let allKeywords = "Tous les mots-clés"
-    static let noFormat = "Aucun format présent dans cette vue."
-    static let removeKeyword = "Retirer ce filtre"
-    static let savePromptTitle = "Des modifications de filtres ne sont pas encore appliquées. Quels critères souhaitez-vous enregistrer ?"
-    static let applyThenSave = "Appliquer puis enregistrer"
-    static let saveApplied = "Enregistrer les critères appliqués"
-    static let cancel = "Annuler"
+    static var filtersButton: String { L10n.text("FilterBarText.filtersButton") }
+    static var panelTitle: String { L10n.text("FilterBarText.panelTitle") }
+    static var apply: String { L10n.text("FilterBarText.apply") }
+    static var close: String { L10n.text("FilterBarText.close") }
+    static var otherFilters: String { L10n.text("FilterBarText.otherFilters") }
+    static var saveShort: String { L10n.text("FilterBarText.saveShort") }
+    static var saveAccessibility: String { L10n.text("FilterBarText.saveAccessibility") }
+    static var decisionSection: String { L10n.text("FilterBarText.decisionSection") }
+    static var starsSection: String { L10n.text("FilterBarText.starsSection") }
+    static var keywordsSection: String { L10n.text("FilterBarText.keywordsSection") }
+    static var allDecisions: String { L10n.text("FilterBarText.allDecisions") }
+    static var allStars: String { L10n.text("FilterBarText.allStars") }
+    static var allKeywords: String { L10n.text("FilterBarText.allKeywords") }
+    static var noFormat: String { L10n.text("FilterBarText.noFormat") }
+    static var removeKeyword: String { L10n.text("FilterBarText.removeKeyword") }
+    static var savePromptTitle: String { L10n.text("FilterBarText.savePromptTitle") }
+    static var applyThenSave: String { L10n.text("FilterBarText.applyThenSave") }
+    static var saveApplied: String { L10n.text("FilterBarText.saveApplied") }
+    static var cancel: String { L10n.text("FilterBarText.cancel") }
 
     /// Valeur lue sur « Filtres » : le nombre de conditions appliquées, jamais le brouillon.
     static func badgeValue(_ count: Int) -> String {
-        count == 1 ? "1 filtre appliqué" : "\(count) filtres appliqués"
+        if count == 0 { return L10n.text("FilterBarText.badgeValue.zero") }
+        return L10n.plural("FilterBarText.badgeValue", count: count, arguments: L10n.number(count))
     }
 
     /// Titre d'une section du panneau : ce que le brouillon contient, ou le libellé d'absence (qui n'est pas une valeur).
@@ -129,8 +148,12 @@ enum FilterBarText {
 
     /// Mention lue par VoiceOver sur une section qui porte un critère : l'état n'est pas que la couleur.
     static func sectionValue(summary: String, active: Bool, expanded: Bool) -> String {
-        let state = expanded ? "déployée" : "repliée"
-        return active ? "\(summary), critère choisi, \(state)" : "\(summary), \(state)"
+        switch (active, expanded) {
+        case (true, true): return L10n.text("FilterBarText.sectionValue.activeExpanded", summary)
+        case (true, false): return L10n.text("FilterBarText.sectionValue.activeCollapsed", summary)
+        case (false, true): return L10n.text("FilterBarText.sectionValue.expanded", summary)
+        case (false, false): return L10n.text("FilterBarText.sectionValue.collapsed", summary)
+        }
     }
 }
 
@@ -263,21 +286,21 @@ struct FilterSearchRow: View {
             FilterSearchField(model: model).flowGrows()
             FiltersButton(model: model)
             HeaderMenuButton(
-                model: model, title: "Trier", systemImage: "arrow.up.arrow.down",
+                model: model, title: L10n.text("FilterSearchRow.sortTitle"), systemImage: "arrow.up.arrow.down",
                 marker: "sort-button", menu: .sort, optionMarker: "sort-option",
                 value: model.sortMenuAccessibilityValue,
                 choices: model.sortMenuChoices
             )
             HeaderMenuButton(
-                model: model, title: "Affichage",
+                model: model, title: L10n.text("FilterSearchRow.affichage"),
                 systemImage: model.displayMode == .list ? "list.bullet" : "square.grid.2x2",
                 marker: "display-button", menu: .display, optionMarker: "display-option",
-                value: model.displayMode == .list ? "Liste" : "Vignettes",
+                value: model.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes"),
                 choices: [
-                    PresentationChoice(title: "Vignettes", selected: model.displayMode == .thumbnails) {
+                    PresentationChoice(id: .thumbnails, title: L10n.text("FilterSearchRow.vignettes"), selected: model.displayMode == .thumbnails) {
                         model.setDisplayMode(.thumbnails)
                     },
-                    PresentationChoice(title: "Liste", selected: model.displayMode == .list) {
+                    PresentationChoice(id: .list, title: L10n.text("FilterSearchRow.liste"), selected: model.displayMode == .list) {
                         model.setDisplayMode(.list)
                     },
                 ]
@@ -288,10 +311,12 @@ struct FilterSearchRow: View {
 }
 
 struct PresentationChoice: Identifiable {
+    enum ID: Hashable { case thumbnails, list, relevance, ascending, descending }
+
+    let id: ID
     let title: String
     let selected: Bool
     let action: () -> Void
-    var id: String { title }
 }
 
 /// Bouton d'en-tête aux mêmes métriques que « Filtres ». Le menu ouvert prend le cuivre et la pêche.
@@ -333,7 +358,7 @@ struct HeaderMenuButton: View {
                     ForEach(choices) { choice in
                         FilterOptionRow(title: choice.title, selected: choice.selected, action: choice.action)
                             .background(LayoutMarker(
-                                name: optionMarker, label: choice.title, value: choice.selected ? "choisi" : ""
+                                name: optionMarker, label: choice.title, value: choice.selected ? L10n.text("HeaderMenuButton.choisi") : ""
                             ))
                     }
                 }
@@ -348,7 +373,7 @@ struct HeaderMenuButton: View {
         .background(LayoutMarker(name: marker, label: title, value: value))
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .help(title == "Trier" ? "Ordre du résultat affiché" : "Vignettes ou liste")
+        .help(menu == .sort ? L10n.text("HeaderMenuButton.sortHelp") : L10n.text("HeaderMenuButton.displayHelp"))
     }
 }
 
@@ -366,7 +391,7 @@ struct FiltersButton: View {
                 Image(systemName: "slider.horizontal.3").accessibilityHidden(true)
                 Text(FilterBarText.filtersButton).lineLimit(1)
                 if count > 0 {
-                    Text("\(count)")
+                    Text(L10n.number(count))
                         .font(.system(size: 10.5, weight: .bold).monospacedDigit())
                         .foregroundStyle(Color(hex: 0x2B1810))
                         .padding(.horizontal, 6)
@@ -394,8 +419,8 @@ struct FiltersButton: View {
         ))
         .accessibilityLabel(FilterBarText.filtersButton)
         .accessibilityValue(count > 0 ? FilterBarText.badgeValue(count) : "")
-        .accessibilityHint(open ? "Ferme le panneau sans appliquer" : "Ouvre le panneau pour choisir des critères")
-        .help("Choisir des critères : décision, étoiles, mots-clés, format")
+        .accessibilityHint(open ? L10n.text("FiltersButton.fermePanneauSansAppliquer") : L10n.text("FiltersButton.ouvrePanneauPourChoisirCriteres"))
+        .help(L10n.text("FiltersButton.choisirCriteresDecisionEtoilesMotsCles"))
     }
 }
 
@@ -447,9 +472,9 @@ struct FilterOptionRow: View {
         .buttonStyle(.plain)
         .focusable(false)
         .onHover { hovering = $0 }
-        .background(LayoutMarker(name: "filter-option", label: title, value: selected ? "choisi" : ""))
+        .background(LayoutMarker(name: "filter-option", label: title, value: selected ? L10n.text("FilterOptionRow.choisi") : ""))
         .accessibilityLabel(title)
-        .accessibilityValue(selected ? "choisi" : "")
+        .accessibilityValue(selected ? L10n.text("FilterOptionRow.choisi") : "")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -505,8 +530,8 @@ struct FilterSearchField: View {
                 .onExitCommand { model.leaveFilterSearch() }
                 .accessibilityLabel(
                     model.filterSearchMode == .name
-                        ? "Rechercher un fichier par son nom"
-                        : "Décrire ce que montre la photo pour une recherche par contenu"
+                        ? L10n.text("FilterSearchField.rechercherFichierParSonNom")
+                        : L10n.text("FilterSearchField.decrireQueMontrePhotoPourRecherche")
                 )
             if model.filterSearchMode == .content {
                 Button { model.isContentSearchLimitsPresented = true } label: {
@@ -527,7 +552,7 @@ struct FilterSearchField: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Effacer le brouillon")
+                .accessibilityLabel(L10n.text("FilterSearchField.effacerBrouillon"))
             }
         }
         .sheet(isPresented: $model.isContentSearchLimitsPresented) {
@@ -542,7 +567,7 @@ struct FilterSearchField: View {
                 .stroke(focused ? Theme.copper : (fieldActive ? Theme.copper.opacity(0.8) : Theme.separator), lineWidth: 1)
                 .allowsHitTesting(false)
         )
-        .background(LayoutMarker(name: "filter-search-field", value: fieldActive ? "actif" : ""))
+        .background(LayoutMarker(name: "filter-search-field", value: fieldActive ? L10n.text("FilterSearchField.actif") : ""))
         .onChange(of: focused) { _, new in model.setFilterSearchFocused(new) }
         .onChange(of: model.isFilterSearchFocused) { _, new in if !new, focused { focused = false } }
         .onDisappear { model.setFilterSearchFocused(false) }
@@ -582,9 +607,9 @@ struct FilterSearchField: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .background(LayoutMarker(name: marker, label: ContentSearchText.Mode.accessibilityLabel(mode: title), value: active ? "sélectionné" : ""))
+        .background(LayoutMarker(name: marker, label: ContentSearchText.Mode.accessibilityLabel(mode: title), value: active ? L10n.text("FilterSearchField.selectionne") : ""))
         .accessibilityLabel(ContentSearchText.Mode.accessibilityLabel(mode: title))
-        .accessibilityValue(active ? "sélectionné" : "")
+        .accessibilityValue(active ? L10n.text("FilterSearchField.selectionne") : "")
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
@@ -619,8 +644,8 @@ struct FilterChips: View {
             .fixedSize()
             .padding(.top, 5)
             .background(LayoutMarker(name: "filters-clear-all", label: FilterBarText.clearAll))
-            .accessibilityLabel("Tout effacer : retirer tous les filtres")
-            .help("Retire les filtres sans quitter la vue")
+            .accessibilityLabel(L10n.text("FilterChips.toutEffacerRetirerTousFiltres"))
+            .help(L10n.text("FilterChips.retireFiltresSansQuitterVue"))
         }
         .background(LayoutMarker(name: "filter-chips"))
     }
@@ -780,7 +805,7 @@ private struct ContentSearchAnalysisControlButtons: View {
             Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
                 model.confirmResumeSemanticAnalysisDespiteSystemConditions()
             }
-            Button("Annuler", role: .cancel) { model.cancelResumeDespiteSystemConfirmation() }
+            Button(L10n.text("FilterBarText.cancel"), role: .cancel) { model.cancelResumeDespiteSystemConfirmation() }
         } message: {
             Text(ContentSearchText.Analysis.resumeDespiteSystemWarning)
         }
@@ -817,7 +842,7 @@ struct ContentSearchDetailsPopover: View {
                     )
                 }
                 ForEach(ContentSearchDetailsFormatting.rows(coverage: coverage), id: \.0) { row in
-                    Text("\(row.1) : \(row.0)")
+                    Text(L10n.text("ContentSearchDetailsPopover.detailLine", row.1, row.0))
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -867,7 +892,7 @@ struct ContentSearchDetailsPopover: View {
     }
 
     private func countedRow(label: String, count: Int) -> some View {
-        Text("\(label) : \(count.formatted(.number.locale(AppLocale.formatting)))")
+        Text(L10n.text("ContentSearchDetailsPopover.detailNumber", label, count.formatted(.number.locale(AppLocale.formatting))))
             .font(.system(size: 13))
             .foregroundStyle(Theme.textSecondary)
     }
@@ -875,7 +900,7 @@ struct ContentSearchDetailsPopover: View {
 
 extension AppModel {
     var contentSearchCoverageUnit: String {
-        browseEntries.contains { $0.kind == .couple } ? "prises de vue" : "photos"
+        browseEntries.contains { $0.kind == .couple } ? L10n.text("AppModel.coverageCaptures") : L10n.text("AppModel.coveragePhotos")
     }
 
     var contentSearchAnalysisProgressSuffix: String? {
@@ -912,18 +937,18 @@ extension AppModel {
         if isContentSearchActive {
             choices.append(
                 PresentationChoice(
-                    title: ContentSearchText.Sort.proximity,
+                    id: .relevance, title: ContentSearchText.Sort.proximity,
                     selected: contentSearchSessionSort == .proximity
                 ) { self.setContentSearchProximitySort() }
             )
         }
         choices.append(
-            PresentationChoice(title: "Croissant", selected: contentSearchSessionSortSelectedAscending) {
+            PresentationChoice(id: .ascending, title: L10n.text("AppModel.croissant"), selected: contentSearchSessionSortSelectedAscending) {
                 self.setSortDirection(.ascending)
             }
         )
         choices.append(
-            PresentationChoice(title: "Décroissant", selected: contentSearchSessionSortSelectedDescending) {
+            PresentationChoice(id: .descending, title: L10n.text("AppModel.decroissant"), selected: contentSearchSessionSortSelectedDescending) {
                 self.setSortDirection(.descending)
             }
         )
@@ -1046,7 +1071,7 @@ private struct FilterPanelSection<Content: View>: View {
             }
             .buttonStyle(.plain)
             .focusable(false)
-            .background(LayoutMarker(name: marker, label: title, value: active ? "actif" : ""))
+            .background(LayoutMarker(name: marker, label: title, value: active ? L10n.text("FilterPanelSection.actif") : ""))
             .accessibilityLabel(title)
             .accessibilityValue(FilterBarText.sectionValue(summary: summary, active: active, expanded: expanded))
             if expanded {
@@ -1168,7 +1193,7 @@ struct FilterPanelView: View {
     private func other(_ draft: FilterDraft) -> some View {
         FilterPanelSection(
             title: FilterBarText.otherFilters,
-            summary: draft.formats.isEmpty ? "Format" : FilterBarText.formatsSummary(draft.formats),
+            summary: draft.formats.isEmpty ? L10n.text("FilterBarText.formatSection") : FilterBarText.formatsSummary(draft.formats),
             active: !draft.formats.isEmpty, expanded: moreOpen, marker: "filter-section-other",
             toggle: { moreOpen.toggle() }
         ) {
@@ -1208,7 +1233,7 @@ struct FilterPanelView: View {
                     .buttonStyle(QuietButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .background(LayoutMarker(name: "filter-panel-close", label: FilterBarText.close))
-                    .accessibilityHint("Ferme le panneau sans rien appliquer")
+                    .accessibilityHint(L10n.text("FilterPanelView.fermePanneauSansRienAppliquer"))
                 Button(FilterBarText.apply) { model.applyFilterDraft() }
                     .buttonStyle(PeachButtonStyle())
                     .keyboardShortcut(.defaultAction)

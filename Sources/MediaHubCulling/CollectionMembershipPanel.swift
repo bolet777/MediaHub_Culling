@@ -19,7 +19,7 @@ struct CollectionMembershipPanel: View {
                 EmptyView()
             } counter: {
                 if !isGroup {
-                    Text("\(count.count)")
+                    Text(L10n.number(count.count))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
                         .background(LayoutMarker(
@@ -107,8 +107,8 @@ struct CollectionMembershipPanel: View {
 
     private var addMenu: some View {
         InspectorPlusMenu(
-            accessibilityLabel: "Ajouter à une collection",
-            help: "Ajouter la photo sélectionnée à une collection de la bibliothèque",
+            accessibilityLabel: L10n.text("CollectionMembershipPanel.ajouterCollection"),
+            help: L10n.text("CollectionMembershipPanel.ajouterPhotoSelectionneeCollectionBibliotheque"),
             marker: "inspector-add"
         ) {
             ForEach(model.manualCollectionChoices) { summary in

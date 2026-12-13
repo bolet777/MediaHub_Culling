@@ -1,9 +1,15 @@
 # Tests
 
+## Slice 051 — migration textes phase 2 (lots B et D, close avec réserves 2026-12-13)
+
+- `LocalizationLiteralCeilingTests` : les 27 fichiers B/D sont à zéro ; total de **697 à 226**.
+- `PhaseTwoLocalizationTests` : compteurs indépendants (prises/fichiers, actualisation, collections, rapprochements), groupement via `AppLocale` et les douze mois français.
+- `LocalizationCatalogTests` : complétude, parité, variations de pluriel et clés orphelines. Résultats `fast` et `full` dans la [vérification 051](../specs/051-migration-textes-phase2/verification.md).
+
 ## Slice 050 — migration textes phase 1 (lots F et A, close avec réserves 2026-12-13)
 
 - **Cliquet** : `LocalizationLiteralCeilingTests` + `Tests/Support/localization-literal-ceiling.json` (baseline **697** littéraux pour 051/052).
-- **Couverture** : `Scripts/verify-french-test-coverage.sh` ; assertions FR déplacées vers `MediaHubCullingTests` (`CoreModelL10nTests`, `KeywordWriteFailureL10nTests`, …).
+- **Couverture** : `Scripts/verify-french-test-coverage.sh <commit-référence>` (diff non vide ; inclut `MediaHubCullingTests`) ; assertions FR déplacées vers `MediaHubCullingTests` (`CoreModelL10nTests`, `KeywordWriteFailureL10nTests`, …).
 - **Profil** : `fast` / `full` — [verification.md](../specs/050-migration-textes-phase1/verification.md). Essais manuels Cyril le 2026-12-13, **distincts** de la suite ci-dessous.
 
 ## Slice 049 — localisation (close avec réserves 2026-12-13)

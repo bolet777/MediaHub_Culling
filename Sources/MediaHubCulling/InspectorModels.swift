@@ -30,8 +30,8 @@ struct CompactDecisionState: Equatable {
     var variedSummary: String?
     var accessibleValue: String
 
-    static let title = "Décision"
-    static let clearLabel = "Retirer la décision"
+    static var title: String { L10n.text("CompactDecisionState.title") }
+    static var clearLabel: String { L10n.text("CompactDecisionState.clearLabel") }
 
     static func make(ids: [Int64], decisions: [Int64: PhotoDecision]) -> CompactDecisionState {
         let summary = GroupDecisionSummary.make(ids: ids, decisions: decisions)
@@ -44,7 +44,7 @@ struct CompactDecisionState: Equatable {
         return CompactDecisionState(
             active: nil, clearEnabled: summary.total > 0 && summary.undecided < summary.total,
             variedSummary: summary.total > 0 ? GroupActionText.groupState(summary) : nil,
-            accessibleValue: "Décisions variées"
+            accessibleValue: L10n.text("CompactDecisionState.decisionsVariees")
         )
     }
 }
@@ -87,7 +87,7 @@ struct InspectorHeaderModel: Equatable {
         }
     }
 
-    enum MenuAction: Equatable {
+    enum MenuAction: Hashable {
         case showSeparately, regroup
 
         var title: String {
@@ -107,14 +107,14 @@ struct InspectorHeaderModel: Equatable {
     /// Vide : le menu n'est pas affiché (FR-034).
     var menuActions: [MenuAction]
 
-    var menuLabel: String { menuActions.isEmpty ? "Actions du fichier" : "Actions du couple" }
+    var menuLabel: String { menuActions.isEmpty ? L10n.text("InspectorHeaderModel.actionsFichier") : L10n.text("InspectorHeaderModel.actionsCouple") }
 
     /// « présent » n'est jamais écrit : seuls les états qui demandent d'y regarder le sont.
     static func availability(_ state: PhotoState) -> String? {
         switch state {
         case .present: return nil
-        case .unreadable: return "illisible"
-        case .unavailable: return "indisponible"
+        case .unreadable: return L10n.text("InspectorHeaderModel.illisible")
+        case .unavailable: return L10n.text("InspectorHeaderModel.indisponible")
         }
     }
 

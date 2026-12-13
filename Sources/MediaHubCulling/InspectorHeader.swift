@@ -20,7 +20,7 @@ struct InspectorFocusRing: ViewModifier {
             )
             .background {
                 if let marker {
-                    LayoutMarker(name: "\(marker)-focus", value: focused ? "focalisé" : "")
+                    LayoutMarker(name: "\(marker)-focus", value: focused ? L10n.text("InspectorFocusRing.focused") : "")
                 }
             }
     }
@@ -70,11 +70,11 @@ extension AppModel {
         case .couple:
             header.title = URL(fileURLWithPath: (jpeg ?? photo).fileName).deletingPathExtension().lastPathComponent
             header.badge = CoreModelL10n.capturePair(.badge)
-            header.filesLabel = "2 fichiers"
+            header.filesLabel = L10n.text("InspectorHeader.fileCount")
             header.fileDetails = [jpeg, dng].compactMap { $0 }.map(InspectorHeaderModel.detail(of:))
             header.menuActions = [.showSeparately]
         case .separatedMember:
-            header.filesLabel = "2 fichiers · séparés"
+            header.filesLabel = L10n.text("InspectorHeader.fileCountSeparated")
             header.fileDetails = [jpeg, dng].compactMap { $0 }.map(InspectorHeaderModel.detail(of:))
             header.menuActions = [.regroup]
         }
@@ -86,8 +86,10 @@ extension AppModel {
     }
 
     static func groupSubtitle(selection: Int, targets: Int) -> String {
-        let base = "Photo principale · \(selection) photos sélectionnées"
-        return targets == selection ? base : "\(base) · \(targets) fichiers"
+        if targets == selection {
+            return L10n.text("InspectorHeader.groupSubtitle", L10n.number(selection))
+        }
+        return L10n.text("InspectorHeader.groupSubtitle.withFiles", L10n.number(selection), L10n.number(targets))
     }
 
     /// Sélecteur JPEG | DNG : seulement pour une entrée de couple groupé.
@@ -185,7 +187,7 @@ struct InspectorHeader<Preview: View>: View {
 
     private var headerMenu: some View {
         Menu {
-            ForEach(header.menuActions, id: \.title) { action in
+            ForEach(header.menuActions, id: \.self) { action in
                 Button(action.title) { model.performHeaderAction(action) }
             }
         } label: {
@@ -238,8 +240,8 @@ struct InspectorHeader<Preview: View>: View {
                 .buttonStyle(.plain)
                 .inspectorFocusRing(radius: 4, marker: "couple-files")
                 .accessibilityLabel(label)
-                .accessibilityValue(fileDetailsOpen ? "déplié" : "replié")
-                .background(LayoutMarker(name: "couple-files", label: label, value: fileDetailsOpen ? "déplié" : "replié"))
+                .accessibilityValue(fileDetailsOpen ? L10n.text("InspectorHeader.deplie") : L10n.text("InspectorHeader.replie"))
+                .background(LayoutMarker(name: "couple-files", label: label, value: fileDetailsOpen ? L10n.text("InspectorHeader.deplie") : L10n.text("InspectorHeader.replie")))
                 .accessibilityIdentifier("couple-files")
             }
             Spacer(minLength: 0)
@@ -295,8 +297,8 @@ struct InspectorHeader<Preview: View>: View {
 
     private var enlargeButton: some View {
         let help = isGroup
-            ? "Agrandir. Réduit la sélection à la photo principale."
-            : "Agrandir (Espace)"
+            ? L10n.text("InspectorHeader.agrandirReduitSelectionPhotoPrincipale")
+            : L10n.text("InspectorHeader.agrandirEspace")
         return Button {
             model.performFromInspector { model.openViewer() }
         } label: {
@@ -308,10 +310,10 @@ struct InspectorHeader<Preview: View>: View {
         }
         .buttonStyle(.plain)
         .inspectorFocusRing(radius: 6, marker: "preview-open-viewer")
-        .accessibilityLabel("Agrandir")
-        .accessibilityHint(isGroup ? "Réduit la sélection à la photo principale." : "")
+        .accessibilityLabel(L10n.text("InspectorHeader.agrandir"))
+        .accessibilityHint(isGroup ? L10n.text("InspectorHeader.reduitSelectionPhotoPrincipale") : "")
         .help(help)
-        .background(LayoutMarker(name: "preview-open-viewer", label: "Agrandir"))
+        .background(LayoutMarker(name: "preview-open-viewer", label: L10n.text("InspectorHeader.agrandir")))
         .accessibilityIdentifier("preview-open-viewer")
     }
 
@@ -325,9 +327,9 @@ struct InspectorHeader<Preview: View>: View {
         .padding(2)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Fichier consulté")
+        .accessibilityLabel(L10n.text("InspectorHeader.fichierConsulte"))
         .accessibilityValue(state.accessibleValue)
-        .background(LayoutMarker(name: "member-picker", label: "Fichier consulté", value: state.accessibleValue))
+        .background(LayoutMarker(name: "member-picker", label: L10n.text("InspectorHeader.fichierConsulte"), value: state.accessibleValue))
         .accessibilityIdentifier("member-picker")
     }
 

@@ -23,7 +23,7 @@ struct LibraryWindow: View {
             Group {
                 if let message = model.fatalError {
                     MessageView(
-                        symbol: "exclamationmark.triangle", title: "Catalogue indisponible", detail: message
+                        symbol: "exclamationmark.triangle", title: L10n.text("LibraryWindow.catalogueIndisponible"), detail: message
                     )
                 } else if model.libraries.isEmpty {
                     if model.isRestoring {
@@ -60,8 +60,8 @@ struct LibraryWindow: View {
                     }
                 } else {
                     MessageView(
-                        symbol: "folder", title: "Choisissez une bibliothèque",
-                        detail: "Sélectionnez un dossier dans la barre latérale."
+                        symbol: "folder", title: L10n.text("LibraryWindow.choisissezBibliotheque"),
+                        detail: L10n.text("LibraryWindow.selectionnezDossierDansBarreLaterale")
                     )
                 }
             }
@@ -78,10 +78,10 @@ struct LibraryWindow: View {
             RelocationSheet(model: model)
         }
         .alert(
-            "MediaHubCulling",
+            L10n.text("LibraryWindow.windowAlertTitle"),
             isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
         ) {
-            Button("OK") { model.notice = nil }
+            Button(L10n.text("LibraryWindow.ok")) { model.notice = nil }
         } message: {
             Text(model.notice ?? "")
         }
@@ -106,27 +106,27 @@ struct LibraryWindow: View {
 // MARK: - Textes
 
 enum LibraryText {
-    static let sectionTitle = "BIBLIOTHÈQUES"
-    static let addFolderAccessibility = "Ajouter un dossier"
-    static let addFolderHelp = "Choisir un dossier de photos à ajouter"
-    static let withdrawMenu = "Retirer de Culling…"
-    static let withdraw = "Retirer"
-    static let cancel = "Annuler"
+    static var sectionTitle: String { L10n.text("LibraryText.sectionTitle") }
+    static var addFolderAccessibility: String { L10n.text("LibraryText.addFolderAccessibility") }
+    static var addFolderHelp: String { L10n.text("LibraryText.addFolderHelp") }
+    static var withdrawMenu: String { L10n.text("LibraryText.withdrawMenu") }
+    static var withdraw: String { L10n.text("LibraryText.withdraw") }
+    static var cancel: String { L10n.text("LibraryText.cancel") }
 
-    static func withdrawalTitle(_ name: String) -> String { "Retirer « \(name) » de Culling ?" }
+    static func withdrawalTitle(_ name: String) -> String { L10n.text("LibraryText.withdrawalTitle", name) }
 
     /// Fichiers intacts, données de Culling conservées. Ne promet pas qu'un chemin
     /// suffirait à retrouver la bibliothèque : le volume peut contredire le chemin.
-    static let withdrawalMessage = "Les fichiers du disque ne seront ni supprimés ni déplacés. La bibliothèque disparaît de la liste. Ses décisions et ses collections restent dans le catalogue."
+    static var withdrawalMessage: String { L10n.text("LibraryText.withdrawalMessage") }
 
     /// Dossier vide : le DNG est accepté, les autres RAW ne le sont pas.
-    static let emptyFolderDetail = "Ce dossier ne contient aucune photo JPEG, HEIC, PNG, TIFF, GIF, WebP ou DNG. Les autres fichiers RAW ne sont pas pris en charge."
+    static var emptyFolderDetail: String { L10n.text("LibraryText.emptyFolderDetail") }
 
-    static let volumeRefusal = "Ce dossier n'a pas été ajouté. Une bibliothèque retirée a déjà ce chemin, mais le volume n'est pas le même : elle reste masquée. Rien n'a été modifié."
+    static var volumeRefusal: String { L10n.text("LibraryText.volumeRefusal") }
 
     /// L'accueil ne promet pas un dossier figé : la lecture vient d'abord,
     /// puis chaque écriture après son propre accord.
-    static let welcomeDetail = "Choisissez un dossier de photos pour les parcourir. Culling les lit. Les étoiles et les décisions ne sont écrites dans les fichiers qu'après une activation séparée pour chacune."
+    static var welcomeDetail: String { L10n.text("LibraryText.welcomeDetail") }
 }
 
 // MARK: - Barre latérale
@@ -258,7 +258,7 @@ private struct SidebarRow: View {
                 .buttonStyle(.plain)
                 .focusable(false)
                 .accessibilityLabel(PeriodText.libraryChevronLabel(collapsed: tree.collapsed))
-                .help(PeriodText.libraryChevronLabel(collapsed: tree.collapsed) + ". " + PeriodText.treeHelp)
+                .help(L10n.text("SidebarRow.periodChevronHelp", PeriodText.libraryChevronLabel(collapsed: tree.collapsed), PeriodText.treeHelp))
                 .background(LayoutMarker(name: "sidebar-library-chevron"))
             }
             row
@@ -286,7 +286,7 @@ private struct SidebarRow: View {
                 if library.state == .online {
                     SidebarCount(text: count.formatted(.number.locale(AppLocale.formatting)))
                 } else {
-                    Text(library.state == .missing ? "Absente" : "Inaccessible")
+                    Text(library.state == .missing ? L10n.text("SidebarRow.missing") : L10n.text("SidebarRow.inaccessible"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.peach)
                         .lineLimit(1)
@@ -504,7 +504,7 @@ private struct LibraryContent: View {
     private var statusLine: some View {
         FlowLayout(spacing: 8, rowSpacing: 4) {
             if library.state != .online && !model.photos.isEmpty {
-                Text("Indisponibles").lineLimit(1)
+                Text(L10n.text("LibraryContent.unavailablePhotos")).lineLimit(1)
             }
             if case let .running(done, total) = model.keywordIndexing, model.activeRun != .refresh {
                 HStack(spacing: 6) {
@@ -512,7 +512,7 @@ private struct LibraryContent: View {
                         .controlSize(.small)
                         .scaleEffect(0.7)
                         .frame(width: 14, height: 14)
-                    Text(total > 0 ? "Lecture des mots-clés et des personnes… \(done) sur \(total)" : "Lecture des mots-clés et des personnes…")
+                    Text(total > 0 ? L10n.text("LibraryActivityText.readingProgress", L10n.number(done), L10n.number(total)) : L10n.text("LibraryContent.lectureMotsClesPersonnes"))
                         .lineLimit(1)
                 }
             }
@@ -521,7 +521,7 @@ private struct LibraryContent: View {
             } else if model.pickAttention.conflicts > 0 {
                 HStack(spacing: 6) {
                     Text(PickSyncText.conflicts(model.pickAttention.conflicts)).lineLimit(1)
-                    Button("Voir") { model.showNextPickConflict() }
+                    Button(L10n.text("LibraryContent.view")) { model.showNextPickConflict() }
                         .buttonStyle(.borderless)
                         .font(.system(size: 12.5))
                 }
@@ -540,12 +540,12 @@ private struct LibraryContent: View {
                 .font(.system(size: 18))
                 .foregroundStyle(Theme.peach)
             VStack(alignment: .leading, spacing: 4) {
-                Text(missing ? "Dossier absent" : "Dossier inaccessible")
+                Text(missing ? L10n.text("LibraryContent.dossierAbsent") : L10n.text("LibraryContent.dossierInaccessible"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(missing
-                     ? "Le dossier « \(library.name) » est introuvable : disque débranché, dossier déplacé ou supprimé. Les photos déjà connues restent listées comme indisponibles. Rebranchez le disque ou remettez le dossier à sa place."
-                     : "macOS n'autorise plus la lecture du dossier « \(library.name) ». Choisissez-le de nouveau pour rouvrir l'accès. Les photos déjà connues restent listées comme indisponibles.")
+                     ? L10n.text("LibraryContent.dossierEstIntrouvableDisqueDebrancheDossier", library.name)
+                     : L10n.text("LibraryContent.macosNAutorisePlusLectureDossier", library.name))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                 Text(library.lastPath)
@@ -554,8 +554,8 @@ private struct LibraryContent: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: 8) {
-                    Button("Réessayer") { model.retry(libraryID: library.id) }
-                    Button("Choisir le dossier…") { model.addFolder() }
+                    Button(L10n.text("LibraryContent.reessayer")) { model.retry(libraryID: library.id) }
+                    Button(L10n.text("LibraryContent.choisirDossier")) { model.addFolder() }
                 }
                 .buttonStyle(QuietButtonStyle())
                 .padding(.top, 4)
@@ -579,7 +579,7 @@ private struct LibraryContent: View {
                     MessageView(symbol: "magnifyingglass", title: LibraryActivityText.exploringTitle, detail: nil, showsProgress: true)
                 } else {
                     MessageView(
-                        symbol: "photo.on.rectangle", title: "Aucune photo prise en charge",
+                        symbol: "photo.on.rectangle", title: L10n.text("LibraryContent.aucunePhotoPriseCharge"),
                         detail: LibraryText.emptyFolderDetail
                     )
                 }
@@ -607,7 +607,7 @@ private struct LibraryContent: View {
             // Filtre sans résultat : la barre reste, le filtre n'est pas retiré seul.
             VStack(spacing: 14) {
                 MessageView(symbol: "tag.slash", title: KeywordFilterText.noResult, detail: nil)
-                Button("Retirer le filtre") { model.clearKeywordFilter() }
+                Button(L10n.text("LibraryContent.retirerFiltre")) { model.clearKeywordFilter() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)
@@ -623,8 +623,8 @@ private struct LibraryContent: View {
             }
         } else if model.displayedPhotos.isEmpty, model.activeNoteFilter != nil {
             VStack(spacing: 14) {
-                MessageView(symbol: "star.slash", title: "Aucune photo pour cette note", detail: nil)
-                Button("Retirer le filtre") { model.clearNoteFilter() }
+                MessageView(symbol: "star.slash", title: L10n.text("LibraryContent.aucunePhotoPourCetteNote"), detail: nil)
+                Button(L10n.text("LibraryContent.retirerFiltre")) { model.clearNoteFilter() }
                     .buttonStyle(QuietButtonStyle())
                     .focusable(false)
                     .padding(.bottom, 40)
@@ -762,7 +762,7 @@ private struct WelcomeView: View {
             Image(systemName: "photo.stack")
                 .font(.system(size: 46, weight: .light))
                 .foregroundStyle(Theme.copper)
-            Text("Aucune bibliothèque")
+            Text(L10n.text("WelcomeView.aucuneBibliotheque"))
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             Text(LibraryText.welcomeDetail)
@@ -770,7 +770,7 @@ private struct WelcomeView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
-            Button("Choisir un dossier…") { model.addFolder() }
+            Button(L10n.text("WelcomeView.choisirDossier")) { model.addFolder() }
                 .buttonStyle(PeachButtonStyle())
                 .padding(.top, 4)
         }

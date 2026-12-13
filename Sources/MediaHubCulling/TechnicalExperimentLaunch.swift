@@ -17,7 +17,7 @@ enum TechnicalExperimentLaunch {
             runScopeProbe()
         }
         guard ProcessInfo.processInfo.environment["CULLING_TECHNICAL_EXPERIMENT"] == "1" else {
-            fail(2, "CULLING_TECHNICAL_EXPERIMENT=1 manquant")
+            fail(2, L10n.text("TechnicalExperimentLaunch.missingExperimentFlag"))
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TechnicalExperiment", isDirectory: true)
@@ -25,7 +25,7 @@ enum TechnicalExperimentLaunch {
         do {
             try FileManager.default.createDirectory(at: fixtures, withIntermediateDirectories: true)
             if let outside = value(for: "--outside"), readString(outside) != nil {
-                fail(3, "la copie sandboxée lit un fichier hors conteneur")
+                fail(3, L10n.text("TechnicalExperimentLaunch.sandboxReadOutside"))
             }
             let outsideDenied = value(for: "--outside").map { readString($0) == nil } ?? true
             let paths = try writeFixtures(in: fixtures)
@@ -56,7 +56,7 @@ enum TechnicalExperimentLaunch {
             FileHandle.standardOutput.write(Data("\n".utf8))
             exit(comparable && outsideDenied ? 0 : 1)
         } catch {
-            fail(1, "expérience interrompue : \(error)")
+            fail(1, L10n.text("TechnicalExperimentLaunch.experimentInterrupted", String(describing: error)))
         }
     }
 
@@ -121,7 +121,7 @@ enum TechnicalExperimentLaunch {
             paths.append((spec.0, url))
         }
         let garbage = directory.appendingPathComponent("12-garbage.jpg")
-        try Data("pas une image".utf8).write(to: garbage)
+        try Data("not an image".utf8).write(to: garbage)
         paths.append(("12-garbage.jpg", garbage))
         return paths
     }
@@ -207,10 +207,10 @@ enum TechnicalExperimentLaunch {
     /// N'écrit ni le catalogue, ni le dossier. `--outside` doit rester illisible.
     private static func runScopeProbe() -> Never {
         guard ProcessInfo.processInfo.environment["CULLING_TECHNICAL_EXPERIMENT"] == "1" else {
-            fail(2, "CULLING_TECHNICAL_EXPERIMENT=1 manquant")
+            fail(2, L10n.text("TechnicalExperimentLaunch.missingExperimentFlag"))
         }
         guard let bookmarkPath = value(for: "--bookmark"), let target = value(for: "--file") else {
-            fail(2, "signet ou fichier manquant")
+            fail(2, L10n.text("TechnicalExperimentLaunch.missingProbeInput"))
         }
         let outside = value(for: "--outside")
         do {
@@ -240,7 +240,7 @@ enum TechnicalExperimentLaunch {
             FileHandle.standardOutput.write(Data("\n".utf8))
             exit(started && (bytes?.isEmpty == false) && outsideDenied && blocked ? 0 : 1)
         } catch {
-            fail(1, "sonde d'accès interrompue : \(error)")
+            fail(1, L10n.text("TechnicalExperimentLaunch.probeInterrupted", String(describing: error)))
         }
     }
 

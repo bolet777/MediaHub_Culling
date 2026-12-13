@@ -8,29 +8,29 @@ struct KeywordAssociationPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("L'ajout est enregistré dans Culling et n'est pas déjà inscrit dans les fichiers.")
+            Text(L10n.text("KeywordAssociationPicker.ajoutEstEnregistreDansCullingN"))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("Rechercher un mot-clé", text: $model.keywordPickerQuery)
+            TextField(L10n.text("KeywordAssociationPicker.rechercherMotCle"), text: $model.keywordPickerQuery)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textPrimary)
                 .focused($focused)
                 .onExitCommand { model.closeKeywordPicker() }
-                .accessibilityLabel("Rechercher un mot-clé")
+                .accessibilityLabel(L10n.text("KeywordAssociationPicker.rechercherMotCle"))
             let choices = model.keywordPickerChoices()
             let coverages = model.keywordTargetCoverages()
             if choices.isEmpty, !NomSaisi(model.keywordPickerQuery).cleaned.isEmpty {
                 Button {
                     model.createKeyword(from: model.keywordPickerQuery)
                 } label: {
-                    Text("Créer « \(NomSaisi(model.keywordPickerQuery).cleaned) »")
+                    Text(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPickerQuery).cleaned))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Créer « \(NomSaisi(model.keywordPickerQuery).cleaned) »")
+                .accessibilityLabel(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPickerQuery).cleaned))
             }
             ForEach(choices) { keyword in
                 Button {
@@ -46,11 +46,11 @@ struct KeywordAssociationPicker: View {
                             .lineLimit(2)
                         Spacer(minLength: 4)
                         if coverages[keyword.pathKey] == .common {
-                            Text("toute la sélection")
+                            Text(L10n.text("KeywordAssociationPicker.touteSelection"))
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.textTertiary)
                         } else if coverages[keyword.pathKey] == .partial {
-                            Text("une partie")
+                            Text(L10n.text("KeywordAssociationPicker.partie"))
                                 .font(.system(size: 10))
                                 .foregroundStyle(Theme.textTertiary)
                         }
@@ -71,13 +71,13 @@ struct KeywordAssociationPicker: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.separator, lineWidth: 1))
         .onAppear { focused = true }
-        .background(LayoutMarker(name: "inspector-keyword-picker", label: "Ajouter un mot-clé"))
+        .background(LayoutMarker(name: "inspector-keyword-picker", label: L10n.text("KeywordAssociationPicker.ajouterMotCle")))
     }
 
     private func label(_ keyword: LibraryKeyword, coverages: [String: KeywordCoverage]) -> String {
         switch coverages[keyword.pathKey] {
-        case .common: return "\(keyword.displayText), déjà associé à toute la sélection"
-        case .partial: return "\(keyword.displayText), associé à une partie de la sélection"
+        case .common: return L10n.text("KeywordAssociationPicker.dejaAssocieTouteSelection", keyword.displayText)
+        case .partial: return L10n.text("KeywordAssociationPicker.associePartieSelection", keyword.displayText)
         case nil: return keyword.displayText
         }
     }

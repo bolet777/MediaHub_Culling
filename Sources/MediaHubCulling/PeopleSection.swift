@@ -7,22 +7,22 @@ import SwiftUI
 /// Vocabulaire : on dit « personne » mais **jamais** « identifiée », « reconnue » ni « même personne » :
 /// une ligne est **un nom inscrit dans les fichiers**.
 enum PeopleText {
-    static let sectionTitle = "PERSONNES"
-    static let sectionHelp = "Noms inscrits dans les fichiers (zones de visage, personnes représentées). Des personnes de même nom y sont réunies. GIF et WebP : seuls les sidecars sont lus."
-    static let reading = "Lecture des fichiers…"
+    static var sectionTitle: String { L10n.text("PeopleText.sectionTitle") }
+    static var sectionHelp: String { L10n.text("PeopleText.sectionHelp") }
+    static var reading: String { L10n.text("PeopleText.reading") }
     /// Liste vide alors que la lecture est terminée et qu'aucune photo n'est restée non lue ou incomplète.
-    static let none = "Aucune personne trouvée"
-    static let leave = "Quitter la personne"
-    static let lessPeople = "Moins de personnes"
-    static let noPhoto = "Aucune photo de la bibliothèque ne porte plus ce nom."
+    static var none: String { L10n.text("PeopleText.none") }
+    static var leave: String { L10n.text("PeopleText.leave") }
+    static var lessPeople: String { L10n.text("PeopleText.lessPeople") }
+    static var noPhoto: String { L10n.text("PeopleText.noPhoto") }
     /// Texte exact demandé : une limite connue de la lecture, jamais « aucune personne » ni « visages sans nom ».
-    static let incomplete = "Lecture des noms de personnes potentiellement incomplète"
+    static var incomplete: String { L10n.text("PeopleText.incomplete") }
 
     private static func number(_ value: Int) -> String {
         value.formatted(.number.locale(AppLocale.formatting))
     }
 
-    static func allPeople(_ count: Int) -> String { "Toutes les personnes (\(number(count)))" }
+    static func allPeople(_ count: Int) -> String { L10n.text("PeopleText.allPeople", number(count)) }
 
     /// Ce que la section vide peut affirmer. Pendant la lecture : « Lecture des fichiers… ».
     /// Liste vide et lecture terminée sans photo non lue ni incomplète : « Aucune personne trouvée ».
@@ -38,52 +38,72 @@ enum PeopleText {
 
     /// « Personne Camille, 6 photos » ; « nombre provisoire » pendant la lecture.
     static func rowLabel(_ person: LibraryPerson, provisional: Bool) -> String {
-        "Personne \(person.displayName), " + (provisional ? "nombre provisoire" : Format.photoCount(person.photoCount))
+        provisional
+            ? L10n.text("PeopleText.rowLabel.provisional", person.displayName)
+            : L10n.text("PeopleText.rowLabel", person.displayName, Format.photoCount(person.photoCount))
     }
 
     /// « 3 photos : personnes non lues. »
-    static func unreadLine(_ photos: Int) -> String { "\(Format.photoCount(photos)) : personnes non lues." }
+    static func unreadLine(_ photos: Int) -> String { L10n.text("PeopleText.unreadLine", Format.photoCount(photos)) }
 
     /// « Lecture des noms de personnes potentiellement incomplète (2 photos). »
-    static func incompleteLine(_ photos: Int) -> String { "\(incomplete) (\(Format.photoCount(photos)))." }
+    static func incompleteLine(_ photos: Int) -> String {
+        L10n.text("PeopleText.incompleteLine", Format.photoCount(photos))
+    }
 
     /// Forme courte de la limite. Le détail reste `incompleteLine`, au clic et pour VoiceOver.
-    static func incompleteCompact(_ photos: Int) -> String { "Lecture incomplète · \(Format.photoCount(photos))" }
+    static func incompleteCompact(_ photos: Int) -> String { L10n.text("PeopleText.incompleteCompact", Format.photoCount(photos)) }
 
     static func incompleteAccessibility(_ photos: Int) -> String {
-        "Avertissement. \(incompleteCompact(photos)). \(incompleteLine(photos))"
+        L10n.text("PeopleText.incompleteAccessibility", Format.photoCount(photos))
     }
 
     /// « Personne : Camille · 6 photos sur 24 » (+ mention de lecture en cours).
     static func bar(name: String, shown: Int, total: Int, partial: Bool) -> String {
-        var text = "Personne : \(name) · \(Format.photoCount(shown)) sur \(number(total))"
-        if partial { text += " · résultat partiel, lecture en cours" }
-        return text
+        return partial
+            ? L10n.text("PeopleText.bar.partial", name, Format.photoCount(shown), number(total))
+            : L10n.text("PeopleText.bar", name, Format.photoCount(shown), number(total))
     }
 
     static func barAccessibility(name: String, shown: Int, total: Int, partial: Bool) -> String {
-        "\(bar(name: name, shown: shown, total: total, partial: partial)). Personne \(name), nom inscrit dans les fichiers. Des personnes de même nom y sont réunies."
+        L10n.text("PeopleText.barAccessibility", bar(name: name, shown: shown, total: total, partial: partial), name)
     }
 
     static func announcement(name: String, shown: Int, total: Int) -> String {
-        "Personne \(name). \(Format.photoCount(shown)) sur \(number(total))."
+        L10n.text("PeopleText.announcement", name, Format.photoCount(shown), number(total))
     }
 
-    static func leftAnnouncement(total: Int) -> String { "Personne quittée. \(Format.photoCount(total))." }
+    static func leftAnnouncement(total: Int) -> String { L10n.text("PeopleText.leftAnnouncement", Format.photoCount(total)) }
 
     // MARK: - Bloc de la photo
 
-    static let panelTitle = "Personnes"
+    static var panelTitle: String { L10n.text("PeopleText.panelTitle") }
 
-    static func unnamedFaces(_ count: Int) -> String { count == 1 ? "1 visage sans nom" : "\(number(count)) visages sans nom" }
+    static func unnamedFaces(_ count: Int) -> String {
+        if count == 0 { return L10n.text("PeopleText.unnamedFaces.zero", L10n.number(count)) }
+        return L10n.plural("PeopleText.unnamedFaces", count: count, arguments: L10n.number(count))
+    }
 
     static func invalidRegions(_ count: Int) -> String {
-        count == 1 ? "1 zone de géométrie invalide" : "\(number(count)) zones de géométrie invalide"
+        if count == 0 { return L10n.text("PeopleText.invalidRegions.zero", L10n.number(count)) }
+        return L10n.plural("PeopleText.invalidRegions", count: count, arguments: L10n.number(count))
     }
 
     /// Libellé d'une ligne du bloc : « Personne Camille, provenance image, zone de visage ».
     static func panelRowLabel(_ person: PhotoPerson) -> String {
-        "Personne \(person.displayName), provenance \(person.provenanceText.replacingOccurrences(of: " · ", with: ", "))"
+        let source = KeywordFilterText.sourceLabel(person.sources)
+        if person.hasZone {
+            return L10n.text("PeopleText.panelRowLabel.faceZone", person.displayName, source)
+        }
+        return L10n.text("PeopleText.panelRowLabel.nameOnly", person.displayName, source)
+    }
+
+    static func provenance(_ person: PhotoPerson) -> String {
+        let source = KeywordFilterText.sourceLabel(person.sources)
+        if person.hasZone {
+            return L10n.text("PeopleText.provenance.faceZone", source)
+        }
+        return L10n.text("PeopleText.provenance.nameOnly", source)
     }
 
     /// « MWG, Microsoft » : les structures dont vient le nom, en infobulle.
@@ -105,27 +125,27 @@ enum PeopleText {
     ) -> String {
         switch info.state {
         case .withPeople: return ""
-        case .noPerson: return info.isPotentiallyIncomplete ? "Aucune personne lue" : "Aucune personne inscrite"
-        case .unread: return "Personnes non lues"
+        case .noPerson: return info.isPotentiallyIncomplete ? L10n.text("PeopleText.aucunePersonneLue") : L10n.text("PeopleText.aucunePersonneInscrite")
+        case .unread: return L10n.text("PeopleText.personnesNonLues")
         case .pending:
-            if case .running = indexing { return "Lecture des personnes en cours…" }
-            if case .running = discovering { return "Lecture des personnes à venir…" }
-            return "Personnes pas encore lues"
+            if case .running = indexing { return L10n.text("PeopleText.lecturePersonnesCours") }
+            if case .running = discovering { return L10n.text("PeopleText.lecturePersonnesVenir") }
+            return L10n.text("PeopleText.personnesPasEncoreLues")
         }
     }
 
     static func notice(_ notice: PeopleNotice) -> String {
         switch notice {
         case let .sidecarUnreadable(name):
-            return "Le sidecar « \(name) » est illisible : ses personnes ne sont pas retenues."
+            return L10n.text("PeopleText.sidecarEstIllisibleSesPersonnesNe", name)
         case .imageUnreadable:
-            return "L'image n'a pas pu être lue : ses personnes intégrées ne sont pas affichées."
+            return L10n.text("PeopleText.imageNPasPuEtreLue")
         case .imageFormatUnsupported:
-            return "Les personnes intégrées à ce format (GIF, WebP) ne sont pas lues. Seul un sidecar l'est."
+            return L10n.text("PeopleText.personnesIntegreesFormatGifWebpNe")
         case .namesPotentiallyIncomplete(.regionsNotInterpreted):
-            return "\(incomplete) : des zones de visage sont présentes mais n'ont pas pu être interprétées."
+            return L10n.text("PeopleText.zonesVisageSontPresentesMaisN", incomplete)
         case .namesPotentiallyIncomplete(.mwgNamesUnsupported):
-            return "\(incomplete) : les noms des régions MWG de ce format (HEIC, HEIF) ne sont pas pris en charge. Les noms des autres structures, et ceux d'un sidecar, sont lus."
+            return L10n.text("PeopleText.nomsRegionsMwgFormatHeicHeif", incomplete)
         }
     }
 
@@ -228,7 +248,7 @@ struct PeopleSection: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Avertissement. \(text)")
+        .accessibilityLabel(L10n.text("PeopleSection.avertissement", text))
         .background(LayoutMarker(name: "sidebar-unread-warning", label: text))
     }
 
@@ -267,7 +287,7 @@ struct PeopleSection: View {
                 .preferredColorScheme(.dark)
         }
         .accessibilityLabel(PeopleText.incompleteAccessibility(photos))
-        .accessibilityHint("Afficher l'explication")
+        .accessibilityHint(L10n.text("PeopleSection.afficherExplication"))
         .background(LayoutMarker(name: "sidebar-incomplete-warning", label: detail, value: compact))
     }
 }
@@ -336,7 +356,7 @@ struct PersonBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .accessibilityLabel("Quitter la personne \(person.displayName)")
+            .accessibilityLabel(L10n.text("PersonBar.quitterPersonne", person.displayName))
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)

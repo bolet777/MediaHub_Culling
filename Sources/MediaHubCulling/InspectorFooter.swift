@@ -6,7 +6,7 @@ struct InspectorFooter: View {
     @ObservedObject var model: AppModel
     @State private var settingsOpen = false
 
-    static let settingsLabel = "Réglages de l'inspecteur"
+    static var settingsLabel: String { L10n.text("InspectorFooter.settingsLabel") }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -55,7 +55,7 @@ struct InspectorFooter: View {
         .inspectorFocusRing(radius: 6, marker: "inspector-settings")
         .popover(isPresented: $settingsOpen, arrowEdge: .top) { settingsSheet }
         .accessibilityLabel(settingsAccessibilityLabel)
-        .accessibilityValue(model.contentSearchShowsRedundantModelIndicator ? "copie de modèle à retirer" : "")
+        .accessibilityValue(model.contentSearchShowsRedundantModelIndicator ? L10n.text("InspectorFooter.copieModeleRetirer") : "")
         .help(Self.settingsLabel)
         .background(LayoutMarker(name: "inspector-settings", label: Self.settingsLabel))
         .accessibilityIdentifier("inspector-settings")
@@ -63,7 +63,7 @@ struct InspectorFooter: View {
 
     private var settingsAccessibilityLabel: String {
         if model.contentSearchShowsRedundantModelIndicator {
-            return "\(Self.settingsLabel). Une copie du même modèle est encore sur cet ordinateur."
+            return L10n.text("InspectorFooter.copieMemeModeleEstEncoreSur", Self.settingsLabel)
         }
         return Self.settingsLabel
     }
