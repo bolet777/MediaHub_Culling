@@ -262,8 +262,8 @@ enum ContentSearchStatusLineComposer {
             return ContentSearchText.Analysis.pendingInView(count: remaining)
         case .running(let done, let total, _):
             return ContentSearchText.Analysis.running(
-                done: done.formatted(.number.locale(Locale(identifier: "fr_FR"))),
-                total: total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+                done: done.formatted(.number.locale(AppLocale.formatting)),
+                total: total.formatted(.number.locale(AppLocale.formatting))
             )
         case .pausedByUser(let done, let total):
             return ContentSearchText.Analysis.pausedByUser(done: done, total: total)

@@ -339,7 +339,7 @@ public enum TechnicalCopy {
     public static func percent(_ proportion: Double) -> String {
         let tenths = (proportion * 1000).rounded() / 10
         let digits = abs(tenths - tenths.rounded()) < 0.001 ? 0 : 1
-        let number = tenths.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "fr_FR")))
+        let number = tenths.formatted(.number.precision(.fractionLength(digits)).locale(AppLocale.formatting))
         return "\(number) %"
     }
 
@@ -368,14 +368,14 @@ public enum TechnicalCopy {
 
     public static func format(_ value: Double) -> String {
         let digits = value >= 100 ? 0 : 3
-        let number = value.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "fr_FR")))
+        let number = value.formatted(.number.precision(.fractionLength(digits)).locale(AppLocale.formatting))
         return number
     }
 
     /// Indice compact : les zéros finaux tombent, sans plafond.
     public static func compact(_ value: Double) -> String {
         let upper = value >= 100 ? 0 : 3
-        return value.formatted(.number.precision(.fractionLength(0...upper)).locale(Locale(identifier: "fr_FR")))
+        return value.formatted(.number.precision(.fractionLength(0...upper)).locale(AppLocale.formatting))
     }
 }
 

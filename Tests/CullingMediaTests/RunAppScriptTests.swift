@@ -17,6 +17,8 @@ final class RunAppScriptTests: XCTestCase {
         let source = try String(contentsOf: script, encoding: .utf8)
         XCTAssertTrue(source.contains("HABITUAL_BUNDLE_ID=\"com.mediahub.MediaHubCulling\""))
         XCTAssertTrue(source.contains(".build/app/$app_name.app"))
+        XCTAssertTrue(source.contains("CFBundleDevelopmentRegion"))
+        XCTAssertTrue(source.contains("CULLING_BUILD_BIN=\"$build_bin\""))
         let code = source.split(separator: "\n").map(String.init).filter { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             return !trimmed.hasPrefix("#")

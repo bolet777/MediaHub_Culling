@@ -72,7 +72,7 @@ enum ContentSearchText {
         static let analysisWaitingForExplorationBody =
             "L'analyse du contenu démarrera dès que l'exploration de la bibliothèque sera terminée."
         static func explorationPhotosFound(_ count: Int) -> String {
-            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let number = count.formatted(.number.locale(AppLocale.formatting))
             if count > 1 { return "\(number) photos trouvées" }
             return "\(number) photo trouvée"
         }
@@ -96,17 +96,17 @@ enum ContentSearchText {
 
     enum Header {
         static func truncated(showing: Int, eligible: Int, total: Int, unit: String) -> String {
-            let showingText = showing.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let eligibleText = eligible.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let showingText = showing.formatted(.number.locale(AppLocale.formatting))
+            let eligibleText = eligible.formatted(.number.locale(AppLocale.formatting))
             return "\(showingText) plus proches sur \(eligibleText)"
         }
 
         static func allRanked(eligible: Int, total: Int, unit: String) -> String {
             if eligible == total {
-                return "Les \(total.formatted(.number.locale(Locale(identifier: "fr_FR")))) \(unit) de cette vue sont classées"
+                return "Les \(total.formatted(.number.locale(AppLocale.formatting))) \(unit) de cette vue sont classées"
             }
-            let eligibleText = eligible.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let eligibleText = eligible.formatted(.number.locale(AppLocale.formatting))
+            let totalText = total.formatted(.number.locale(AppLocale.formatting))
             return "\(eligibleText) classées par proximité sur \(totalText)"
         }
 
@@ -150,21 +150,21 @@ enum ContentSearchText {
             notStarted(remaining: count)
         }
         static func notStarted(remaining: Int) -> String {
-            let number = remaining.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let number = remaining.formatted(.number.locale(AppLocale.formatting))
             let noun = remaining > 1 ? "photos restantes" : "photo restante"
             return "Analyse non lancée — \(number) \(noun)"
         }
 
         static func pendingInView(count: Int) -> String {
-            let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let number = count.formatted(.number.locale(AppLocale.formatting))
             if count > 1 {
                 return "Pas encore \(number) photos analysées dans cette vue"
             }
             return "Pas encore une photo analysée dans cette vue"
         }
         static func runningProgress(done: Int, total: Int, eta: ContentSearchAnalysisETA) -> String {
-            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let doneText = done.formatted(.number.locale(AppLocale.formatting))
+            let totalText = total.formatted(.number.locale(AppLocale.formatting))
             let etaPart = eta.phrase
             if case .unavailable = eta {
                 return "Analyse en cours — \(doneText) sur \(totalText). Estimation indisponible."
@@ -176,8 +176,8 @@ enum ContentSearchText {
         }
         static func pausedByUser(done: Int, total: Int) -> String {
             if total > 0 {
-                let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-                let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+                let doneText = done.formatted(.number.locale(AppLocale.formatting))
+                let totalText = total.formatted(.number.locale(AppLocale.formatting))
                 return "Analyse en pause — \(doneText) sur \(totalText)"
             }
             return paused
@@ -205,15 +205,15 @@ enum ContentSearchText {
         static func systemPaused(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
             let base = "Analyse en pause — \(shortReason(reason))"
             guard let done, let total, total > 0 else { return base }
-            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let doneText = done.formatted(.number.locale(AppLocale.formatting))
+            let totalText = total.formatted(.number.locale(AppLocale.formatting))
             return "\(base) — \(doneText) sur \(totalText)"
         }
         static func throttledWithReason(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
             let base = "Analyse ralentie — \(shortReason(reason))"
             guard let done, let total, total > 0 else { return base }
-            let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-            let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+            let doneText = done.formatted(.number.locale(AppLocale.formatting))
+            let totalText = total.formatted(.number.locale(AppLocale.formatting))
             return "\(base) — \(doneText) sur \(totalText)"
         }
         static func systemPausedAccessibility(reason: SystemThrottleReason) -> String {

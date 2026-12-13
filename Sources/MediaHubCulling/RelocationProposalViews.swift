@@ -76,7 +76,7 @@ extension RelocationText {
     /// « 50 rapprochements affichés sur 237. » : dit qu'une liste est tronquée et de combien ; jamais utilisé
     /// quand tout est montré.
     static func partialLine(shown: Int, total: Int, noun: String) -> String {
-        let french = Locale(identifier: "fr_FR")
+        let french = AppLocale.formatting
         return "\(shown.formatted(.number.locale(french))) \(noun) sur \(total.formatted(.number.locale(french)))."
     }
     static let choose = "Choisir"
@@ -91,7 +91,7 @@ extension RelocationText {
     }
 
     private static func plural(_ n: Int, _ one: String, _ many: String) -> String {
-        n > 1 ? "\(n.formatted(.number.locale(Locale(identifier: "fr_FR")))) \(many)" : "\(n) \(one)"
+        n > 1 ? "\(n.formatted(.number.locale(AppLocale.formatting))) \(many)" : "\(n) \(one)"
     }
 
     /// Avis : des propositions existent. Rien n'a été modifié.

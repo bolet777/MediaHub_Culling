@@ -1,3 +1,4 @@
+import CullingCore
 import Foundation
 
 /// Textes de la comparaison de deux photos (slice 010, `contracts/comparaison.md`, section 2). **Pur** : aucun accès
@@ -35,7 +36,7 @@ enum CompareText {
     /// liste), le bandeau le dit, et la comparaison l'ouvrira avec son volet « indisponible ».
     static let markedUnavailableNote = "La marque reste tant que la photo est dans la liste ; C sur elle ou Échap l'annule."
 
-    private static let french = Locale(identifier: "fr_FR")
+    private static let french = AppLocale.formatting
 
     private static func grouped(_ value: Int) -> String {
         let formatter = NumberFormatter()

@@ -20,7 +20,7 @@ enum NoteFilterText {
     }
 
     static func bar(_ choice: NoteFilterChoice, shown: Int, total: Int) -> String {
-        let number = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        let number = total.formatted(.number.locale(AppLocale.formatting))
         return "Filtre : \(choiceTitle(choice)) · \(Format.photoCount(shown)) sur \(number)"
     }
 

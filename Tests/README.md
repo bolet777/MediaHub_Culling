@@ -1,5 +1,17 @@
 # Tests
 
+## Slice 049 — localisation (close avec réserves 2026-12-13)
+
+Tests automatisés documentés dans [verification.md](../specs/049-fondations-localisation/verification.md). Essais manuels `run-app.sh` / `install-app.sh` : Cyril, 2026-12-13, rapides, sans défaut constaté (distincts de la suite ci-dessous). Réserves : fixture `[TEST en]`, unification locale, Release embed partiel en tests.
+
+| Suite | Profil | Rôle |
+|-------|--------|------|
+| `LocalizationCatalogTests` | **fast** (et au-delà) | Pilote FR, fixture `en`, complétude / pluriels auto, clés code ↔ catalogue, `resolveStringsBundle(main:)` |
+| `EmbedLocalizationBundleScriptTests` | **fast** | Exécute `embed-localization-bundle.sh` + `CULLING_BUILD_BIN` ; Release seulement si `.build/out/Products/Release/…bundle` existe |
+| `LocalizationTestSupport` | **fast** | Observateur XCTest : `AppLocale` + `L10n` en français avant chaque cas MediaHub |
+
+`InstallAppScriptTests` / `RunAppScriptTests` : inchangés (**integration** / **full** ou opt-in), vérifient `CULLING_BUILD_BIN` dans le source des scripts.
+
 ## Slice 048 — profils et temps (clôture 2026-12-13)
 
 Shell **sans** `MEDIAHUB_*` exporté. `swift test` reste l’équivalent fonctionnel du profil **complet** (même décompte qu’`./Scripts/test.sh full`).

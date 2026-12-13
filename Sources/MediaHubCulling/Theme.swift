@@ -97,7 +97,7 @@ enum LibraryActivityText {
     static let exploringPartialCounts = "Exploration de la bibliothèque en cours · nombres partiels"
 
     static func exploring(found: Int) -> String {
-        let number = found.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        let number = found.formatted(.number.locale(AppLocale.formatting))
         if found > 1 {
             return "Exploration de la bibliothèque… \(number) photos trouvées"
         }
@@ -107,8 +107,7 @@ enum LibraryActivityText {
 
 enum Format {
     static func photoCount(_ count: Int) -> String {
-        let number = count.formatted(.number.locale(Locale(identifier: "fr_FR")))
-        return count > 1 ? "\(number) photos" : "\(number) photo"
+        L10n.photoCount(count)
     }
 
     static func bytes(_ size: Int64) -> String {

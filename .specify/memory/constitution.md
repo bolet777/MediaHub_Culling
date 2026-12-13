@@ -1,10 +1,10 @@
 <!--
 Sync Impact Report
-Version: 2.9.0 → 2.10.0 (MINOR : exception ajoutée, sens des exceptions de note et de décision inchangé)
-Principes modifiés : III (exception mots-clés), IV (relecture et conflit), V (signet après activation propre)
-Sections ajoutées : aucune
+Version: 2.10.0 → 2.11.0 (MINOR : principe VII localisation interface)
+Principes modifiés : aucun sens existant changé
+Sections ajoutées : VII (textes visibles et localisation)
 Sections retirées : aucune
-Contrainte technique : le signet d'écriture cite trois catégories, notes, décisions et mots-clés, mémorisées à part.
+Clause transitoire : tolérance textes non migrés jusqu'à clôture slice 050 ; scripts shell hors périmètre du principe VII
 À retirer avant un commit de cette constitution.
 -->
 
@@ -265,6 +265,39 @@ affaiblir les garanties.
 travail s'est avérée lente et fragile (slice 008) : elle ne doit pas devenir
 une habitude.
 
+### VII. Textes visibles et localisation
+
+Tout texte affiché à l'utilisateur dans l'application DOIT provenir du
+catalogue de localisation (`Localizable.xcstrings` ou successeur déclaré
+dans le plan de slice), lu via le point d'accès unique de l'application
+(`L10n` ou équivalent). Les littéraux français dans le code source de
+l'interface NE DOIVENT PAS être ajoutés ni réintroduits après migration.
+
+Les cibles `CullingCore` et `CullingMedia` NE DOIVENT PAS produire de texte
+visible : elles exposent des codes, enums ou valeurs structurées ; seule la
+couche application traduit.
+
+Les formats de nombres, dates et tailles affichés DOIVENT passer par
+`AppLocale` (ou successeur central), jamais par une locale écrite en dur.
+
+La logique métier NE DOIT PAS dépendre du contenu linguistique d'un texte
+affiché (comparaisons sur libellés, mots interdits sur chaînes rendues,
+etc.) : elle utilise des codes stables ou des règles indépendantes de la
+langue.
+
+Les pluriels et accords DOIVENT utiliser les variations du catalogue, pas la
+concaténation de fragments traduits.
+
+Jusqu'à la clôture de la slice 050, les textes existants non migrés sont
+tolérés ; tout texte ajouté ou modifié passe par le catalogue.
+
+Les messages des scripts shell d'assemblage ou d'installation restent hors
+du périmètre de ce principe.
+
+**Rationale** : préparer l'anglais et les locales suivantes sans changer le
+français source, garder les tests déterministes et éviter les régressions de
+tri ou de filtre liées à la langue (`specs/049-fondations-localisation/`).
+
 ## Contraintes techniques et hypothèses ouvertes
 
 Décisions acquises. Elles s'appliquent tant qu'un constat ne les contredit
@@ -344,4 +377,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.10.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-07
+**Version**: 2.11.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13

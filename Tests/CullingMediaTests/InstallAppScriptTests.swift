@@ -18,6 +18,8 @@ final class InstallAppScriptTests: XCTestCase {
         XCTAssertTrue(source.contains("swift build -c release --product"))
         XCTAssertTrue(source.contains("DEFAULT_DESTINATION=\"/Applications\""))
         XCTAssertTrue(source.contains("BUNDLE_ID=\"com.mediahub.MediaHubCulling\""))
+        XCTAssertTrue(source.contains("CFBundleDevelopmentRegion"))
+        XCTAssertTrue(source.contains("CULLING_BUILD_BIN=\"$build_bin\""))
         XCTAssertFalse(source.contains("run-app.sh :"))
         let code = source.split(separator: "\n").map(String.init).filter { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)

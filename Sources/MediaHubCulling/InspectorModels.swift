@@ -70,7 +70,7 @@ enum PreviewInfoLine {
     }
 
     static func date(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "fr_FR")))
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(AppLocale.formatting))
     }
 }
 

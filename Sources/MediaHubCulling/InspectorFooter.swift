@@ -33,7 +33,7 @@ struct InspectorFooter: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 5) {
                         Image(systemName: "gearshape").accessibilityHidden(true)
-                        Text("Réglages").lineLimit(1)
+                        Text(L10n.text("InspectorFooter.settingsButton")).lineLimit(1)
                     }
                     Image(systemName: "gearshape").accessibilityHidden(true)
                 }

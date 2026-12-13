@@ -391,7 +391,8 @@ main() {
         echo "install-app.sh : la compilation Release a échoué. Rien n'a été quitté ni remplacé." >&2
         exit 1
     fi
-    binary="$(swift build -c release --show-bin-path)/$APP_NAME"
+    build_bin="$(swift build -c release --show-bin-path)"
+    binary="$build_bin/$APP_NAME"
     config_dir="$(basename "$(dirname "$binary")" | tr '[:upper:]' '[:lower:]')"
     if [ "$config_dir" != "release" ]; then
         echo "install-app.sh : le binaire n'est pas celui de la configuration Release : $binary" >&2
@@ -438,6 +439,9 @@ main() {
     <key>CFBundleExecutable</key><string>$APP_NAME</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>MediaHubCulling</string>
+    <key>CFBundleDevelopmentRegion</key><string>fr</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>fr</string></array>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CullingBuildReference</key><string>$xml_reference</string>
@@ -450,6 +454,11 @@ main() {
 PLIST
     if ! plutil -lint "$stage_app/Contents/Info.plist" >/dev/null; then
         echo "install-app.sh : Info.plist est illisible. Rien n'a été quitté ni remplacé." >&2
+        exit 1
+    fi
+
+    if ! CULLING_BUILD_BIN="$build_bin" "$root/Scripts/embed-localization-bundle.sh" "$stage_app"; then
+        echo "install-app.sh : la copie du catalogue de localisation a échoué. Rien n'a été quitté ni remplacé." >&2
         exit 1
     fi
 

@@ -26,7 +26,7 @@ enum FilterBarText {
     static let noResult = "Aucune photo ne correspond à ces filtres."
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     /// « 42 photos sur 3 336 ».
@@ -867,7 +867,7 @@ struct ContentSearchDetailsPopover: View {
     }
 
     private func countedRow(label: String, count: Int) -> some View {
-        Text("\(label) : \(count.formatted(.number.locale(Locale(identifier: "fr_FR"))))")
+        Text("\(label) : \(count.formatted(.number.locale(AppLocale.formatting)))")
             .font(.system(size: 13))
             .foregroundStyle(Theme.textSecondary)
     }
@@ -880,8 +880,8 @@ extension AppModel {
 
     var contentSearchAnalysisProgressSuffix: String? {
         guard case let .running(done, total) = semanticIndexingStatus.phase, total > 0 else { return nil }
-        let doneText = done.formatted(.number.locale(Locale(identifier: "fr_FR")))
-        let totalText = total.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        let doneText = done.formatted(.number.locale(AppLocale.formatting))
+        let totalText = total.formatted(.number.locale(AppLocale.formatting))
         return ContentSearchText.Analysis.running(done: doneText, total: totalText)
     }
 

@@ -45,7 +45,7 @@ enum ManualCollectionText {
     static let deletionMessage = "Seul le regroupement est supprimé. Les photos ne sont ni supprimées ni déplacées ; leurs décisions et leurs autres collections sont conservées."
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     static func forgetTitle(_ missing: Int) -> String {

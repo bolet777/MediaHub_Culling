@@ -1,3 +1,4 @@
+import CullingCore
 import Foundation
 
 /// Ce que la vue agrandie montre comme **niveau d'image** (`data-model.md`, section 1) : **dérivé**, jamais stocké.
@@ -53,7 +54,7 @@ enum ViewerText {
     /// Mots qui jugeraient la photo : jamais dans l'interface de cette slice.
     static let forbiddenWords = ["net", "nette", "flou", "floue", "netteté vérifiée", "HD", "qualité"]
 
-    private static let french = Locale(identifier: "fr_FR")
+    private static let french = AppLocale.formatting
 
     private static func grouped(_ value: Int) -> String {
         let formatter = NumberFormatter()

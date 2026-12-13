@@ -171,7 +171,7 @@ extension Catalog {
         let items = try Row.fetchAll(db, sql: """
             SELECT * FROM cull_collection WHERE library_id = ? AND kind = 'smart'
             """, arguments: [libraryId]).compactMap(collection(from:))
-        let french = Locale(identifier: "fr_FR")
+        let french = AppLocale.formatting
         return items.sorted { lhs, rhs in
             let order = lhs.name.compare(rhs.name, options: [.caseInsensitive], range: nil, locale: french)
             if order != .orderedSame { return order == .orderedAscending }

@@ -51,6 +51,6 @@ enum RatingText {
             let name = GroupRatingSummary.stateName(stars).lowercased()
             return changed == 1 ? "1 photo notée \(name)." : "\(changed) photos notées \(name)."
         }
-        return changed == 1 ? "Notes retirées pour 1 photo." : "Notes retirées pour \(changed) photos."
+        return L10n.plural("RatingText.notesCleared", count: changed)
     }
 }

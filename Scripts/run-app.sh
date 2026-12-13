@@ -232,7 +232,8 @@ main() {
         echo "run-app.sh : la compilation a échoué. L'application en cours n'a pas été quittée ni remplacée." >&2
         exit 1
     fi
-    binary="$(swift build -c "$config" --show-bin-path)/$app_name"
+    build_bin="$(swift build -c "$config" --show-bin-path)"
+    binary="$build_bin/$app_name"
     [ -x "$binary" ] || {
         echo "run-app.sh : le binaire compilé est absent. Rien n'a été remplacé." >&2
         exit 1
@@ -261,6 +262,9 @@ main() {
     <key>CFBundleExecutable</key><string>$app_name</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>MediaHubCulling</string>
+    <key>CFBundleDevelopmentRegion</key><string>fr</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>fr</string></array>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CullingBuildReference</key><string>$reference</string>
@@ -277,6 +281,11 @@ PLIST
     else
         unset CULLING_SKIP_EMBED_SEMANTIC_MODEL
     fi
+    if ! CULLING_BUILD_BIN="$build_bin" "$root/Scripts/embed-localization-bundle.sh" "$stage_app"; then
+        echo "run-app.sh : la copie du catalogue de localisation a échoué. Rien n'a été quitté ni remplacé." >&2
+        exit 1
+    fi
+
     if ! "$root/Scripts/embed-semantic-model.sh" "$stage_app" "$reference" "$app_dir"; then
         echo "run-app.sh : l'embarquement du modèle sémantique a échoué. Rien n'a été quitté ni remplacé." >&2
         exit 1

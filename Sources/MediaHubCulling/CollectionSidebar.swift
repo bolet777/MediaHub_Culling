@@ -42,7 +42,7 @@ enum CollectionText {
     static let delete = "Supprimer"
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     /// Nombre à droite de la ligne ; « 8… » tant qu'il peut changer ; rien pour une règle non reconnue.

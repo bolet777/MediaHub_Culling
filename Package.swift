@@ -40,7 +40,8 @@ let package = Package(
         // Application : SwiftUI pour la structure, AppKit pour la grille.
         .executableTarget(
             name: "MediaHubCulling",
-            dependencies: ["CullingCore", "CullingMedia"]
+            dependencies: ["CullingCore", "CullingMedia"],
+            resources: [.process("Resources")]
         ),
         // Fabrique d'images et de dossiers temporaires, réservée aux tests.
         .target(name: "CullingTestSupport", dependencies: ["CullingCore", "CullingMedia"], path: "Tests/Support"),

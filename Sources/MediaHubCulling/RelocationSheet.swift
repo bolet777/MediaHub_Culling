@@ -47,7 +47,7 @@ enum RelocationText {
     static let useThisVolumeMessage = "Ce disque devient celui de la bibliothèque, puis la bibliothèque est actualisée. Les décisions plus anciennes que ce changement ne seront pas rapprochées toutes seules."
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     /// Texte de l'avis (une ou deux phrases) : ce qui s'est passé, puis ce qui reste possible.
@@ -91,7 +91,7 @@ enum RelocationText {
             var text = "Même fichier sur le disque : même identifiant, même taille et même date de modification qu'avant son déplacement."
             if evidence.basis == Observation.Basis.baseline.rawValue {
                 let date = Date(timeIntervalSince1970: evidence.observedAt)
-                    .formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+                    .formatted(.dateTime.day().month(.wide).year().locale(AppLocale.formatting))
                 text += " Référence prise le \(date) ; le contenu au moment de votre décision n'est pas vérifiable."
             }
             return text
@@ -159,7 +159,7 @@ enum RelocationText {
     }
 
     static func date(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(Locale(identifier: "fr_FR")))
+        date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(AppLocale.formatting))
     }
 }
 

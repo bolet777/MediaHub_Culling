@@ -21,7 +21,7 @@ enum PeriodText {
     ]
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     /// Le nom du dossier d'année : quatre chiffres (« 0001 », « 2024 »), sans séparateur de milliers.

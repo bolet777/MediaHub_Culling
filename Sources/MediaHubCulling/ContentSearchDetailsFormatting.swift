@@ -11,7 +11,7 @@ enum ContentSearchDetailsFormatting {
         let unsupportedCount = count(coverage, .unsupported)
         let failedCount = count(coverage, .failed)
         let coupleDNGCount = count(coverage, .coupleMemberWithoutOwnVector)
-        let locale = Locale(identifier: "fr_FR")
+        let locale = AppLocale.formatting
         return [
             (legacyCount, ContentSearchText.Details.legacyRecipe),
             (pendingCount, ContentSearchText.Details.pending),

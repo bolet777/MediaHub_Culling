@@ -4,7 +4,7 @@ import CullingMedia
 /// Textes exacts de la sélection multiple (`contracts/selection-groupee.md`, sections 3 et 4).
 /// Purs : aucun accès à la fenêtre ni au catalogue.
 enum GroupActionText {
-    static let escapeHelp = "Échap : revenir à une seule photo"
+    static var escapeHelp: String { L10n.text("GroupActionText.escapeHelp") }
     static let noAdvance = "Sans effet d'avance automatique."
     static let removeNeedsOnePhoto = "Sélectionnez une seule photo pour la retirer d'une collection."
     static let addMenu = "Ajouter la sélection à une collection…"
@@ -22,7 +22,7 @@ enum GroupActionText {
     }
 
     static func panelTitle(count: Int) -> String {
-        count <= 1 ? "1 photo sélectionnée" : "\(count) photos sélectionnées"
+        L10n.plural("GroupActionText.panelTitle", count: count)
     }
 
     static func primaryTitle(fileName: String) -> String {

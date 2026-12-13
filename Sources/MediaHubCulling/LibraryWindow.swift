@@ -284,7 +284,7 @@ private struct SidebarRow: View {
                     .background(LayoutMarker(name: "sidebar-name", label: library.name))
                 Spacer(minLength: 4)
                 if library.state == .online {
-                    SidebarCount(text: count.formatted(.number.locale(Locale(identifier: "fr_FR"))))
+                    SidebarCount(text: count.formatted(.number.locale(AppLocale.formatting)))
                 } else {
                     Text(library.state == .missing ? "Absente" : "Inaccessible")
                         .font(.system(size: 10, weight: .medium))

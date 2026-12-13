@@ -19,7 +19,7 @@ enum PeopleText {
     static let incomplete = "Lecture des noms de personnes potentiellement incomplète"
 
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     static func allPeople(_ count: Int) -> String { "Toutes les personnes (\(number(count)))" }

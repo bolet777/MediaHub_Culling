@@ -7,7 +7,7 @@ import SwiftUI
 /// sans fenêtre.
 enum KeywordFilterText {
     private static func number(_ value: Int) -> String {
-        value.formatted(.number.locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.locale(AppLocale.formatting))
     }
 
     /// « Filtre : Lieux › Architecture · 8 photos sur 29 ». `shown` : photos de la
@@ -337,7 +337,7 @@ struct KeywordListView: View {
                     .truncationMode(.middle)
                     .padding(.leading, searching ? 0 : CGFloat(keyword.depth - 1) * 16)
                 Spacer(minLength: 6)
-                Text(keyword.photoCount.formatted(.number.locale(Locale(identifier: "fr_FR"))))
+                Text(keyword.photoCount.formatted(.number.locale(AppLocale.formatting)))
                     .font(.system(size: 11.5).monospacedDigit())
                     .foregroundStyle(active ? Color(hex: 0x2B1810) : Theme.textSecondary)
             }

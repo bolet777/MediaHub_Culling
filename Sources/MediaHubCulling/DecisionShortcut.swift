@@ -40,10 +40,10 @@ enum DecisionAction: CaseIterable, Hashable {
 
     var label: String {
         switch self {
-        case .keep: return "Conserver"
-        case .maybe: return "À revoir"
-        case .reject: return "Rejeter"
-        case .clear: return "Sans décision"
+        case .keep: return L10n.text("DecisionAction.keep.label")
+        case .maybe: return L10n.text("DecisionAction.maybe.label")
+        case .reject: return L10n.text("DecisionAction.reject.label")
+        case .clear: return L10n.text("DecisionAction.clear.label")
         }
     }
 
