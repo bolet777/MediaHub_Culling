@@ -169,12 +169,13 @@ final class TechnicalAdmissionTests: XCTestCase {
 
         let bitmapRefusal = TechnicalFailureText.describe(.analysisBitmap(announcedBits: 16, gainMapNoted: true))
         XCTAssertEqual(bitmapRefusal.code, "analysisBitmap")
-        XCTAssertTrue(bitmapRefusal.text.contains("16 bits"))
-        XCTAssertTrue(bitmapRefusal.text.contains(TechnicalCopy.gainMapNotSoleRefusal))
-        XCTAssertFalse(bitmapRefusal.text.localizedCaseInsensitiveContains("non appliquée"))
+        XCTAssertEqual(bitmapRefusal.payload, "16|1")
+        XCTAssertTrue(TechnicalCopy.analysisBitmapText(announcedBits: 16).contains("16 bits"))
+        XCTAssertTrue(TechnicalCopy.withGainNote(TechnicalCopy.analysisBitmapText(announcedBits: 16), noted: true).contains(TechnicalCopy.gainMapNotSoleRefusal))
         let branch = TechnicalFailureText.describe(.systemBranch)
-        XCTAssertEqual(branch.text, TechnicalCopy.systemBranchLimit)
-        XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).text, TechnicalCopy.multipleImagesLimit)
+        XCTAssertEqual(branch.code, "systemBranch")
+        XCTAssertNil(branch.payload)
+        XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).code, "multipleImages")
 
         heif.parameterID = TechnicalReading.parameterID
         let jpeg = TechnicalPresentationBuilder.make(record: heif, waiting: false, fileSize: 10, fileMTime: 1)
@@ -198,7 +199,12 @@ final class TechnicalAdmissionTests: XCTestCase {
         ))
         let corpus = (
             deep.lines + unknown.lines + shown.details + render.details + container.lines
-                + [bitmapRefusal.text, branch.text, TechnicalCopy.heifNotJpeg, TechnicalCopy.analysisRenderScope]
+                + [
+                    TechnicalCopy.analysisBitmapText(announcedBits: 16),
+                    TechnicalCopy.systemBranchLimit,
+                    TechnicalCopy.heifNotJpeg,
+                    TechnicalCopy.analysisRenderScope,
+                ]
         ).joined(separator: "\n").lowercased()
         for word in TechnicalCopy.forbiddenWords {
             XCTAssertFalse(corpus.contains(word), word)

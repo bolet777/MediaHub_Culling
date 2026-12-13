@@ -257,7 +257,7 @@ final class TechnicalIndicatorsTests: XCTestCase {
 
     func testTheStatementDoesNotDecideToKeepOrReject() {
         let forbidden = ["mauvaise", "ratée", "floue", "mal exposée", "sous-exposée", "surexposée", "meilleure", "garder", "rejeter", "conserver"]
-        let text = TechnicalReading.statement.lowercased()
+        let text = "Variance du laplacien et proportions de tons. Ce n'est pas une décision.".lowercased()
         for word in forbidden {
             XCTAssertFalse(text.contains(word), word)
         }

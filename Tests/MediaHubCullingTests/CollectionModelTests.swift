@@ -224,7 +224,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertEqual(model.collections.count, 1)
         XCTAssertEqual(row.collection.name, "Architecture")
         XCTAssertEqual(row.collection.kind, .smart)
-        XCTAssertEqual(row.collection.rule.displayText, "Mot-clé : Lieux › Architecture")
+        XCTAssertEqual(CoreModelL10n.collectionRuleDisplayText(row.collection.rule), "Mot-clé : Lieux › Architecture")
         XCTAssertEqual(row.photoCount, 8)
         XCTAssertEqual(CollectionText.count(row.photoCount, provisional: false), "8")
         XCTAssertEqual(model.activeCollectionID, row.id, "la collection est active")

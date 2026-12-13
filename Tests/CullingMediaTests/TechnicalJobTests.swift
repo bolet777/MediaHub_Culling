@@ -81,7 +81,7 @@ final class TechnicalJobTests: XCTestCase {
         let foreign = try XCTUnwrap(store.catalog.technicalReading(forPhoto: 8))
         XCTAssertEqual(foreign.errorCode, "unsupported")
         XCTAssertNil(foreign.laplacianVariance)
-        XCTAssertFalse(foreign.errorText?.contains("floue") ?? true)
+        XCTAssertNil(foreign.errorText)
     }
 
     func testTextsDoNotScoreOrJudge() {
@@ -97,7 +97,7 @@ final class TechnicalJobTests: XCTestCase {
         let shown = TechnicalPresentationBuilder.make(record: record, waiting: false, fileSize: 10, fileMTime: 1)
         XCTAssertTrue(shown.showsNumbers)
         XCTAssertEqual(shown.rows.map(\.label), [
-            TechnicalCopy.sharpnessLabel, TechnicalChipRules.luminanceChipLabel,
+            TechnicalCopy.sharpnessLabel, TechnicalFrenchChipRules.luminanceChipLabel,
             TechnicalCopy.shadowLabel, TechnicalCopy.highlightLabel,
         ])
         XCTAssertEqual(shown.rows.map(\.value), [
@@ -105,13 +105,13 @@ final class TechnicalJobTests: XCTestCase {
         ])
         XCTAssertFalse(shown.rows.map(\.value).joined().contains { $0.isNumber })
         XCTAssertEqual(shown.lines, [])
-        XCTAssertTrue(shown.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+        XCTAssertTrue(shown.details.contains(TechnicalFrenchChipRules.sharpnessAvailableLimit))
         XCTAssertTrue(shown.details.contains("Variance : \(TechnicalCopy.compact(12.5))"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.sharpnessCaption))
-        XCTAssertTrue(shown.details.contains(TechnicalChipRules.luminanceLimit))
+        XCTAssertTrue(shown.details.contains(TechnicalFrenchChipRules.luminanceLimit))
         XCTAssertTrue(shown.details.contains("Luminance moyenne : \(TechnicalCopy.luminanceValue(0.5))"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.luminanceCaption))
-        XCTAssertTrue(shown.details.contains(TechnicalChipRules.toneLimit))
+        XCTAssertTrue(shown.details.contains(TechnicalFrenchChipRules.toneLimit))
         XCTAssertTrue(shown.details.contains("Tons sombres : 25 %"))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.shadowCaption))
         XCTAssertTrue(shown.details.contains("Tons clairs : 0 %"))
@@ -119,8 +119,8 @@ final class TechnicalJobTests: XCTestCase {
         XCTAssertTrue(shown.details.contains(TechnicalCopy.analyzedSize(width: 8, height: 8)))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.formula(TechnicalReading.formulaID)))
         XCTAssertTrue(shown.details.contains(TechnicalCopy.parameters(TechnicalReading.parameterID)))
-        XCTAssertTrue(shown.details.contains(TechnicalChipRules.versionLine))
-        XCTAssertTrue(shown.details.contains(TechnicalReading.statement))
+        XCTAssertTrue(shown.details.contains(TechnicalFrenchChipRules.versionLine))
+        XCTAssertTrue(shown.details.contains("Variance du laplacien et proportions de tons. Ce n'est pas une décision."))
         XCTAssertEqual(shown.summary, "Netteté : Non évaluée")
         let waiting = TechnicalPresentationBuilder.make(record: record, waiting: true, fileSize: 10, fileMTime: 1)
         XCTAssertEqual(waiting.lines, [TechnicalCopy.waiting])
@@ -152,7 +152,7 @@ final class TechnicalJobTests: XCTestCase {
                 TechnicalCopy.rereadAction, TechnicalCopy.cancelAction, TechnicalCopy.detailsTitle,
                 TechnicalCopy.refusal(.tooMany(13)), TechnicalCopy.notComparable,
                 TechnicalCopy.automaticToggle, TechnicalCopy.automaticHelp,
-                TechnicalChipRules.disclaimer, TechnicalChipRules.sharpnessAvailableLimit,
+                TechnicalFrenchChipRules.disclaimer, TechnicalFrenchChipRules.sharpnessAvailableLimit,
             ]
         ).joined(separator: "\n").lowercased()
         for word in TechnicalCopy.forbiddenWords {
@@ -171,9 +171,10 @@ final class TechnicalJobTests: XCTestCase {
         XCTAssertEqual(TechnicalReadingActionRules.action(selectedIDs: [1, 2], readyIDs: [9], busy: false), .read)
         XCTAssertEqual(TechnicalReadingActionRules.action(selectedIDs: [1, 2], readyIDs: [2], busy: false), .reread)
         XCTAssertEqual(TechnicalReadingActionRules.action(selectedIDs: [1], readyIDs: [1], busy: true), .running)
-        XCTAssertEqual(TechnicalReadingAction.read.title, TechnicalCopy.readAction)
-        XCTAssertEqual(TechnicalReadingAction.running.title, TechnicalCopy.runningAction)
-        XCTAssertEqual(TechnicalReadingAction.reread.title, TechnicalCopy.rereadAction)
+        XCTAssertEqual(TechnicalReadingAction.read.localizationKey, "TechnicalCopy.readAction")
+        XCTAssertEqual(TechnicalCopy.readAction, "Lire les indicateurs")
+        XCTAssertEqual(TechnicalCopy.runningAction, "Lecture en cours…")
+        XCTAssertEqual(TechnicalCopy.rereadAction, "Recalculer les indicateurs")
         XCTAssertFalse(TechnicalReadingAction.running.isEnabled)
         XCTAssertTrue(TechnicalReadingAction.reread.isEnabled)
         XCTAssertEqual(TechnicalCopy.percent(0), "0 %")
@@ -188,7 +189,7 @@ final class TechnicalJobTests: XCTestCase {
         )
         XCTAssertEqual(missingVariance.rows.first?.value, "Indisponible")
         XCTAssertEqual(Array(missingVariance.rows.map(\.value).dropFirst()), ["Intermédiaire", "Nombreux", "Aucun"])
-        XCTAssertFalse(missingVariance.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+        XCTAssertFalse(missingVariance.details.contains(TechnicalFrenchChipRules.sharpnessAvailableLimit))
         XCTAssertTrue(missingVariance.details.contains("Variance : indisponible"))
         XCTAssertEqual(missingVariance.summary, "Netteté : Indisponible")
 
@@ -196,7 +197,7 @@ final class TechnicalJobTests: XCTestCase {
             record: readyRecord(variance: -1), waiting: false, fileSize: 10, fileMTime: 1
         )
         XCTAssertEqual(negative.rows.first?.value, "Indisponible")
-        XCTAssertFalse(negative.details.contains(TechnicalChipRules.sharpnessAvailableLimit))
+        XCTAssertFalse(negative.details.contains(TechnicalFrenchChipRules.sharpnessAvailableLimit))
 
         for invalid in [Double.nan, -0.01, 1.01] {
             var record = readyRecord(variance: 1)

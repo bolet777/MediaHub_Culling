@@ -86,14 +86,14 @@ public struct ContentSearchDisplayWindow: Equatable, Sendable {
 
 public enum ContentSearchWeakMatchPresentation: Equatable, Sendable {
     public struct Output: Equatable, Sendable {
-        public var bannerTitle: String?
-        public var bannerSubtitle: String?
+        public var bannerTitle: ContentWeakMatchCopyKey?
+        public var bannerSubtitle: ContentWeakMatchCopyKey?
         public var showDespiteWeakMatchButton: Bool
         public var gridDimmedForWeakMatch: Bool
 
         public init(
-            bannerTitle: String?,
-            bannerSubtitle: String?,
+            bannerTitle: ContentWeakMatchCopyKey?,
+            bannerSubtitle: ContentWeakMatchCopyKey?,
             showDespiteWeakMatchButton: Bool,
             gridDimmedForWeakMatch: Bool
         ) {
@@ -125,25 +125,10 @@ public enum ContentSearchWeakMatchPresentation: Equatable, Sendable {
 
         let dimmed = !showDespiteWeakMatch
         return Output(
-            bannerTitle: ContentSearchWeakMatchText.bannerTitle,
-            bannerSubtitle: ContentSearchWeakMatchText.bannerSubtitle,
+            bannerTitle: .bannerTitle,
+            bannerSubtitle: .bannerSubtitle,
             showDespiteWeakMatchButton: dimmed,
             gridDimmedForWeakMatch: dimmed
         )
-    }
-}
-
-/// Textes bandeau faible (interface MediaHubCulling les réexporte via ContentSearchText.WeakMatch).
-public enum ContentSearchWeakMatchText {
-    public static let bannerTitle = "Aucune photo ne ressort nettement pour cette requête."
-    public static let bannerSubtitle = "Les photos ci-dessous sont les plus proches de votre description."
-    public static let showDespiteButton = "Afficher quand même"
-    public static let showDespiteAccessibility = "Afficher quand même les photos les plus proches."
-    public static let gridAttenuatedAccessibility = "Résultat atténué"
-    public static let showTwoHundredMore = "Afficher 200 de plus"
-    public static let showTwoHundredMoreAccessibility = "Afficher deux cents photos de plus par proximité."
-
-    public static var bannerAccessibility: String {
-        [bannerTitle, bannerSubtitle].joined(separator: " ")
     }
 }

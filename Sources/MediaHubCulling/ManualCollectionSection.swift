@@ -219,7 +219,7 @@ struct ManualCollectionBar: View {
             .help(model.selectionCount >= 2
                   ? GroupActionText.removeNeedsOnePhoto
                   : (model.actionTargetPhotoIDs().count >= 2
-                     ? CapturePairText.removeCouple
+                     ? CoreModelL10n.capturePair(.removeCouple)
                      : ManualCollectionText.removeFromCollection))
             .accessibilityLabel("Retirer la photo sélectionnée de la collection \(summary.collection.name)")
         }

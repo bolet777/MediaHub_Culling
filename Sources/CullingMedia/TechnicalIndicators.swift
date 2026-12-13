@@ -20,7 +20,7 @@ public enum TechnicalReading {
     /// elle réduit pendant le décodage et s'arrête au plafond de la vue agrandie.
     public static let pixelLimit = 8_000_000
     public static let reducedDecodeCeiling = ViewerImageLoader.defaultPixelLimit
-    public static let statement = "Variance du laplacien et proportions de tons. Ce n'est pas une décision."
+    public static let statementLocalizationKey = "TechnicalReading.statement"
 
     public struct Indicators: Equatable, Sendable {
         public var formulaID: String

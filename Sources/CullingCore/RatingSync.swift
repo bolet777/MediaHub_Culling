@@ -27,6 +27,16 @@ public struct RatingSyncState: Equatable, Sendable {
     }
 }
 
+public struct RatingConflictFacts: Equatable, Sendable {
+    public var localStars: Int?
+    public var fileToken: ExternalRatingToken
+
+    public init(localStars: Int?, fileToken: ExternalRatingToken) {
+        self.localStars = localStars
+        self.fileToken = fileToken
+    }
+}
+
 public enum RatingRelation: String, Equatable, Sendable {
     case synced
     case needsWrite
@@ -105,24 +115,8 @@ public enum RatingSyncRules {
         )
     }
 
-    public static func sentence(localStars: Int?, file: ExternalRatingToken) -> String {
-        "Conflit de note : Culling a « \(label(localStars)) » en attente, le fichier a « \(label(file)) ». Aucune des deux n'a été écrasée."
-    }
-
-    private static func label(_ stars: Int?) -> String {
-        switch stars {
-        case nil: return "Sans note"
-        case 1?: return "1 étoile"
-        default: return "\(stars!) étoiles"
-        }
-    }
-
-    private static func label(_ token: ExternalRatingToken) -> String {
-        switch token {
-        case let .stars(value): return label(value)
-        case .absent, .zero: return "Sans note"
-        default: return "une valeur illisible"
-        }
+    public static func conflictFacts(localStars: Int?, file: ExternalRatingToken) -> RatingConflictFacts {
+        RatingConflictFacts(localStars: localStars, fileToken: file)
     }
 
     private static func blockedRelation(_ external: ExternalNote) -> RatingRelation? {

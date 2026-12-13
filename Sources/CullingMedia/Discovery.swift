@@ -8,7 +8,7 @@ public enum DiscoveryOutcome: Equatable, Sendable {
     case cancelled(found: Int)
     /// Le dossier n'est pas lisible : l'état de la bibliothèque a été mis à jour.
     case unavailable(LibraryState)
-    case failed(String)
+    case failed(DiscoveryFailureReason)
 }
 
 /// Résultat complet d'une découverte (slice 008) : l'issue, les sidecars, et ce qui est advenu des départs.
@@ -161,7 +161,7 @@ public struct LibraryDiscovery: Sendable {
                 observer: observer
             )
         } catch {
-            return .failed("La reprise d'une écriture de note a échoué.")
+            return .failed(.ratingResumeFailed)
         }
 
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
@@ -240,7 +240,7 @@ public struct LibraryDiscovery: Sendable {
             if Task.isCancelled { return .cancelled(found: found) }
             try flush()
         } catch {
-            return .failed(String(describing: error))
+            return .failed(.unexpected(description: String(describing: error)))
         }
 
         // Une découverte n'est « complète » que si : non annulée, sans erreur de lecture, volume non
@@ -271,13 +271,13 @@ public struct LibraryDiscovery: Sendable {
             try CapturePairRefresh.refresh(catalog: catalog, libraryID: library.id, root: root)
             return .completed(found: found, removed: result.removed)
         } catch {
-            return .failed(String(describing: error))
+            return .failed(.unexpected(description: String(describing: error)))
         }
     }
 
     private func markUnavailable(_ state: LibraryState, library: Bibliotheque) -> DiscoveryOutcome {
         do { try catalog.setState(state, forLibrary: library.id) } catch {
-            return .failed(String(describing: error))
+            return .failed(.unexpected(description: String(describing: error)))
         }
         return .unavailable(state)
     }

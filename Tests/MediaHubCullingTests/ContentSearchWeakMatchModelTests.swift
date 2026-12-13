@@ -71,7 +71,11 @@ final class ContentSearchWeakMatchModelTests: XCTestCase {
             showDespiteWeakMatch: false
         )
         XCTAssertEqual(strength, .weak)
-        XCTAssertEqual(presentation.bannerTitle, ContentSearchText.WeakMatch.bannerTitle)
+        XCTAssertEqual(presentation.bannerTitle, .bannerTitle)
+        XCTAssertEqual(
+            presentation.bannerTitle.map(ContentSearchL10n.weakMatchText),
+            ContentSearchText.WeakMatch.bannerTitle
+        )
         XCTAssertTrue(presentation.gridDimmedForWeakMatch)
     }
 

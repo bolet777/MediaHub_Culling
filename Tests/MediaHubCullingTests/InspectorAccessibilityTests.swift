@@ -42,8 +42,8 @@ final class InspectorAccessibilityTests: XCTestCase {
         XCTAssertEqual(host.label("inspector-header-menu"), "Actions du couple")
         XCTAssertEqual(host.label("member-picker"), "Fichier consulté")
         XCTAssertEqual(host.value("member-picker"), "Consulté : JPEG")
-        XCTAssertEqual(host.label("member-picker-jpeg"), CapturePairText.viewJPEG)
-        XCTAssertEqual(host.label("member-picker-dng"), CapturePairText.viewDNG)
+        XCTAssertEqual(host.label("member-picker-jpeg"), CoreModelL10n.capturePair(.viewJPEG))
+        XCTAssertEqual(host.label("member-picker-dng"), CoreModelL10n.capturePair(.viewDNG))
     }
 
     func testConflictIsSaidInWordsAndOnTheMenu() async throws {

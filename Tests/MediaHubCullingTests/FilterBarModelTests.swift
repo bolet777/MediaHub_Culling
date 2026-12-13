@@ -585,7 +585,7 @@ final class FilterBarModelTests: XCTestCase {
         await host.waitUntil { again.photos.count == SelectionTestHost.paths.count && again.collections.count == 1 }
         XCTAssertTrue(again.filters.isEmpty, "les filtres de la barre ne se restaurent pas")
         let reread = try XCTUnwrap(again.collections.first)
-        XCTAssertEqual(reread.collection.rule.displayText, "Décisions : Conserver · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture")
+        XCTAssertEqual(CoreModelL10n.collectionRuleDisplayText(reread.collection.rule), "Décisions : Conserver · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture")
         XCTAssertEqual(reread.photoCount, 2)
         again.selectCollection(id: reread.id)
         await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
@@ -620,7 +620,7 @@ final class FilterBarModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
         XCTAssertEqual(model.collections.map(\.collection.name), ["À garder"])
-        XCTAssertEqual(model.collections.first?.collection.rule.displayText, "Décisions : Conserver")
+        XCTAssertEqual(model.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
 
         // Bouton du panneau.
         model.leaveCollection()
@@ -644,8 +644,8 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(again.selectedLibraryID, ownerID, "la bibliothèque affichée revient, pas la première de la liste")
         let stored = try XCTUnwrap(again.catalog?.collections(inLibrary: ownerID))
         XCTAssertEqual(Set(stored.map(\.name)), ["À garder", "Rejetées"])
-        XCTAssertEqual(stored.first { $0.name == "À garder" }?.rule.displayText, "Décisions : Conserver")
-        XCTAssertEqual(stored.first { $0.name == "Rejetées" }?.rule.displayText, "Décisions : Rejeter")
+        XCTAssertEqual(stored.first { $0.name == "À garder" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Conserver")
+        XCTAssertEqual(stored.first { $0.name == "Rejetées" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Rejeter")
         let otherID = try XCTUnwrap(again.libraries.first { $0.id != ownerID }?.id)
         XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
         let keep = try XCTUnwrap(again.collections.first { $0.collection.name == "À garder" })
@@ -665,7 +665,7 @@ final class FilterBarModelTests: XCTestCase {
         await third.start()?.value
         await host.waitUntil { third.selectedLibraryID == ownerID && third.collections.count == 1 }
         XCTAssertEqual(third.collections.map(\.collection.name), ["Conservées"])
-        XCTAssertEqual(third.collections.first?.collection.rule.displayText, "Décisions : Conserver")
+        XCTAssertEqual(third.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
         third.selectCollection(id: try XCTUnwrap(third.collections.first).id)
         await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
         third.shutDown()

@@ -55,10 +55,9 @@ final class RatingSyncCatalogTests: XCTestCase {
         let state = try XCTUnwrap(try catalog.ratingSync(forPhoto: photo.id))
         XCTAssertEqual(state.relation, .conflict)
         XCTAssertEqual(state.pendingFileCode, "stars:2")
-        let sentence = RatingSyncRules.sentence(localStars: 4, file: .stars(5))
-        XCTAssertTrue(sentence.contains("4 étoiles"))
-        XCTAssertTrue(sentence.contains("5 étoiles"))
-        XCTAssertTrue(sentence.contains("n'a été écrasée"))
+        let facts = RatingSyncRules.conflictFacts(localStars: 4, file: .stars(5))
+        XCTAssertEqual(facts.localStars, 4)
+        if case let .stars(value) = facts.fileToken { XCTAssertEqual(value, 5) } else { XCTFail() }
     }
 
     func testAnExternalChangeWithNoLocalRatingIsAdopted() throws {

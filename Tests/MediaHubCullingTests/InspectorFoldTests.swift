@@ -121,8 +121,8 @@ final class InspectorFoldTests: XCTestCase {
         XCTAssertNil(marker("technical-reading-automatic", in: view))
         let emptyText = strings(in: view).joined(separator: "\n")
         XCTAssertFalse(emptyText.contains("Aucune photo sélectionnée"))
-        XCTAssertFalse(emptyText.contains(TechnicalCopy.readAction))
-        XCTAssertFalse(emptyText.contains(TechnicalCopy.automaticToggle))
+        XCTAssertFalse(emptyText.contains(TechnicalL10n.readAction))
+        XCTAssertFalse(emptyText.contains(TechnicalL10n.automaticToggle))
 
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
         try await settle(view)

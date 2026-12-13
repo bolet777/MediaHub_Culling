@@ -169,10 +169,10 @@ public final class SemanticModelStore: @unchecked Sendable {
         textEncoder: SemanticTextEncoding,
         tokenize: @escaping @Sendable (String) async throws -> [Int32],
         isCancelled: @escaping @Sendable () -> Bool = { false },
-        onStep: @Sendable (String) -> Void = { _ in }
+        onStep: @Sendable (SemanticModelImportStep) -> Void = { _ in }
     ) async -> Result<SemanticModelStoredPackage, SemanticModelImportRefusal> {
         if isCancelled() { return .failure(.cancelled) }
-        onStep("Vérification…")
+        onStep(.verifying)
         var stagingURL: URL?
         defer {
             if let stagingURL, FileManager.default.fileExists(atPath: stagingURL.path) {
@@ -196,7 +196,7 @@ public final class SemanticModelStore: @unchecked Sendable {
             try FileManager.default.createDirectory(at: semanticModelDirectory, withIntermediateDirectories: true)
             let staging = semanticModelDirectory.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
             stagingURL = staging
-            onStep("Copie…")
+            onStep(.copying)
             try copyPackage(from: sourceRoot, to: staging)
 
             if isCancelled() { return .failure(.cancelled) }
@@ -204,7 +204,7 @@ public final class SemanticModelStore: @unchecked Sendable {
             let stagedText = try SemanticTextBundle.load(from: staging, pairedImageSpace: pairedImageSpace)
             _ = try loadImageBundle(from: staging)
             try trialLoader.verifyTrialLoad(textBundle: stagedText)
-            onStep("Contrôle du texte…")
+            onStep(.checkingText)
             try await SemanticTextSelfCheck.run(
                 entries: stagedText.manifest.selfCheck,
                 dimension: pairedImageSpace.dimension

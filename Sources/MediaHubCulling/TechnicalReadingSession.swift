@@ -57,7 +57,7 @@ extension AppModel {
         if let refusal = TechnicalJobRules.validate(
             count: selection.count, busy: busy, libraryReadable: selectedRoot != nil
         ) {
-            technicalNotice = TechnicalCopy.refusal(refusal)
+            technicalNotice = TechnicalL10n.refusal(refusal)
             return
         }
         guard let root = selectedRoot else { return }
@@ -133,7 +133,7 @@ extension AppModel {
             (records[0].formulaID, records[0].parameterID),
             (records[1].formulaID, records[1].parameterID)
         ) {
-            return TechnicalCopy.notComparable
+            return TechnicalL10n.notComparable
         }
         return nil
     }

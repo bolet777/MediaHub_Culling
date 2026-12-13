@@ -27,7 +27,10 @@ final class RatingGroupTests: XCTestCase {
         }
         try host.select(paths)
         let summary = GroupRatingSummary.make(ids: ids, ratings: host.model.ratings)
-        XCTAssertEqual(summary.mixedPhrase, "Notes variées : 4 étoiles : 1 · 1 étoile : 1 · sans note : 1")
+        XCTAssertEqual(
+            CoreModelL10n.groupRatingMixedPhrase(try XCTUnwrap(summary.mixedPhraseSegments)),
+            "Notes variées : 4 étoiles : 1 · 1 étoile : 1 · sans note : 1"
+        )
         host.model.rate(PhotoRating(3))
         await host.waitUntil { ids.allSatisfy { self.host.model.ratings[$0]?.value == 3 } }
         XCTAssertEqual(host.model.groupResult?.undoAvailable, true)

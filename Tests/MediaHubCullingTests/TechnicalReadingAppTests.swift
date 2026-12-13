@@ -31,16 +31,16 @@ final class TechnicalReadingAppTests: XCTestCase {
         let unread = try host.photo("vrac/e.jpg")
         try host.select(["vrac/e.jpg"])
         XCTAssertEqual(host.model.technicalReadingAction(), .read)
-        XCTAssertEqual(host.model.technicalPresentation(for: unread).lines, [TechnicalCopy.absent])
+        XCTAssertEqual(host.model.technicalPresentation(for: unread).lines, [TechnicalL10n.absent])
 
         host.model.applySelection(SelectionState.empty)
         host.model.requestTechnicalReading()
-        XCTAssertEqual(host.model.technicalNotice, TechnicalCopy.refusal(.empty))
+        XCTAssertEqual(host.model.technicalNotice, TechnicalL10n.refusal(.empty))
 
         let url = host.library.url(primary.relativePath)
         let bytes = try Data(contentsOf: url)
         try (bytes + Data([1])).write(to: url)
-        XCTAssertEqual(host.model.technicalPresentation(for: primary).lines, [TechnicalCopy.stale])
+        XCTAssertEqual(host.model.technicalPresentation(for: primary).lines, [TechnicalL10n.stale])
         XCTAssertFalse(host.model.technicalPresentation(for: primary).showsNumbers)
 
         let firstLibrary = try XCTUnwrap(host.model.selectedLibraryID)

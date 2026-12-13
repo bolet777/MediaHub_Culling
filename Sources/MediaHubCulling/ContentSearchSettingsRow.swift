@@ -170,8 +170,8 @@ struct ContentSearchSettingsRow: View {
         switch model.contentSearchModelAvailability {
         case .verifying:
             return ContentSearchText.Panel.verifyingTitle
-        case let .invalid(message):
-            return message
+        case let .invalid(notice):
+            return ContentSearchL10n.semanticNotice(notice)
         case .absent:
             return ContentSearchText.Panel.noModelTitle
         case let .importing(step):

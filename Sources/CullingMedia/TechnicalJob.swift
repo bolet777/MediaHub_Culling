@@ -130,32 +130,34 @@ public enum TechnicalRunEnd: Equatable, Sendable {
 }
 
 enum TechnicalFailureText {
-    static func describe(_ error: TechnicalReading.Failure) -> (code: String, text: String) {
+    static func describe(_ error: TechnicalReading.Failure) -> (code: String, payload: String?) {
         switch error {
-        case .missing:
-            return ("missing", "Le fichier est introuvable.")
-        case .unreadable:
-            return ("unreadable", "Ce fichier n'a pas pu être décodé.")
-        case .unsupported:
-            return ("unsupported", "Ce format n'est pas pris en charge pour les indicateurs.")
-        case .tooLarge:
-            return ("tooLarge", "L'image dépasse la taille que la lecture accepte.")
-        case .deepColor:
-            return ("deepColor", TechnicalCopy.deepColorLimit)
+        case .missing: return ("missing", nil)
+        case .unreadable: return ("unreadable", nil)
+        case .unsupported: return ("unsupported", nil)
+        case .tooLarge: return ("tooLarge", nil)
+        case .deepColor: return ("deepColor", nil)
         case let .analysisBitmap(announcedBits, gainMapNoted):
-            return ("analysisBitmap", TechnicalCopy.withGainNote(TechnicalCopy.analysisBitmapText(announcedBits: announcedBits), noted: gainMapNoted))
+            return ("analysisBitmap", TechnicalFailurePayload.analysisBitmap(announcedBits: announcedBits, gainMapNoted: gainMapNoted))
         case let .hdrRange(gainMapNoted):
-            return ("hdrRange", TechnicalCopy.withGainNote(TechnicalCopy.hdrRangeLimit, noted: gainMapNoted))
-        case .multipleImages:
-            return ("multipleImages", TechnicalCopy.multipleImagesLimit)
-        case .systemBranch:
-            return ("systemBranch", TechnicalCopy.systemBranchLimit)
-        case .undetermined:
-            return ("undetermined", TechnicalCopy.undeterminedLimit)
+            return ("hdrRange", TechnicalFailurePayload.hdrRange(gainMapNoted: gainMapNoted))
+        case .multipleImages: return ("multipleImages", nil)
+        case .systemBranch: return ("systemBranch", nil)
+        case .undetermined: return ("undetermined", nil)
         }
     }
 
-    static let changed = (code: "changed", text: "Le fichier a changé pendant la lecture.")
+    static let changedCode = "changed"
+}
+
+enum TechnicalFailurePayload {
+    static func analysisBitmap(announcedBits: Int?, gainMapNoted: Bool) -> String {
+        "\(announcedBits.map(String.init) ?? "")|\(gainMapNoted ? 1 : 0)"
+    }
+
+    static func hdrRange(gainMapNoted: Bool) -> String {
+        gainMapNoted ? "1" : "0"
+    }
 }
 
 /// Calcule une sélection figée, une photo après l'autre, hors de l'interface.
@@ -196,16 +198,16 @@ public enum TechnicalRunner {
     ) -> TechnicalRecord {
         let now = Date()
         if !FileManager.default.fileExists(atPath: item.fileURL.path) {
-            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "missing", text: TechnicalFailureText.describe(.missing).text)
+            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "missing", payload: nil)
         }
         let values = try? item.fileURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         guard let size = values?.fileSize, let modified = values?.contentModificationDate else {
-            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "missing", text: TechnicalFailureText.describe(.missing).text)
+            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "missing", payload: nil)
         }
         guard TechnicalJobRules.sameFile(
             size: item.byteSize, mtime: item.modifiedAt, fileSize: Int64(size), fileMTime: modified.timeIntervalSince1970
         ) else {
-            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: TechnicalFailureText.changed.code, text: TechnicalFailureText.changed.text)
+            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: TechnicalFailureText.changedCode, payload: nil)
         }
         do {
             let indicators = try measure(item.fileURL)
@@ -225,14 +227,14 @@ public enum TechnicalRunner {
             )
         } catch let error as TechnicalReading.Failure {
             let described = TechnicalFailureText.describe(error)
-            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: described.code, text: described.text)
+            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: described.code, payload: described.payload)
         } catch {
-            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "unreadable", text: TechnicalFailureText.describe(.unreadable).text)
+            return failed(item, jobID: jobID, libraryID: libraryID, at: now, code: "unreadable", payload: nil)
         }
     }
 
     private static func failed(
-        _ item: TechnicalWorkItem, jobID: String, libraryID: Int64, at date: Date, code: String, text: String
+        _ item: TechnicalWorkItem, jobID: String, libraryID: Int64, at date: Date, code: String, payload: String?
     ) -> TechnicalRecord {
         TechnicalRecord(
             assetID: item.assetID, libraryID: libraryID, state: .failed,
@@ -241,168 +243,40 @@ public enum TechnicalRunner {
             storedWidth: nil, storedHeight: nil, sourceWidth: nil, sourceHeight: nil,
             analyzedWidth: nil, analyzedHeight: nil, orientationTag: nil, orientationApplied: false,
             computedAt: date, jobID: jobID, inputSize: item.byteSize, inputMTime: item.modifiedAt,
-            relativePath: item.relativePath, errorCode: code, errorText: text
+            relativePath: item.relativePath, errorCode: code, errorText: payload
         )
     }
 }
 
-/// Textes affichés. Aucun n'est une décision, une note sur 10, ni un verdict.
-public enum TechnicalCopy {
-    public static let title = "Détails techniques"
-    public static let readAction = "Lire les indicateurs"
-    public static let runningAction = "Lecture en cours…"
-    public static let rereadAction = "Recalculer les indicateurs"
-    public static let cancelAction = "Annuler la lecture"
-    public static let detailsTitle = "Détails du calcul"
-    public static let waiting = "Lecture technique en cours."
-    public static let absent = "Pas de lecture pour cette photo."
-    public static let failedLead = "Cette photo n'a pas pu être lue."
-    public static let stale = "Cette lecture ne correspond plus au fichier."
-    public static let notComparable = "Conditions de calcul différentes : ces indicateurs ne se comparent pas."
-    public static let deepColorLimit = "Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
-    public static let undeterminedLimit = "La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
-    public static let heifNotJpeg = "Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
-    public static let analysisBitmapLead = "Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
-    public static let gainMapNotSoleRefusal = "Une carte de gain est aussi présente. Sa présence n'est pas, à elle seule, le refus."
-    public static let hdrRangeLimit = "Le bitmap obtenu reste en Rec. 2100. Aucun nombre n'est calculé."
-    public static let multipleImagesLimit = "Conteneur à plusieurs images non pris en charge pour cette analyse."
-    public static let systemBranchLimit = "Ce rendu d'analyse n'a pas été vérifié sur cette version du système. Aucun nombre n'est calculé."
-    public static let analysisRenderScope = "Les indicateurs décrivent l'image d'analyse SDR sRGB en 8 bits, pas une scène HDR. Ils n'établissent pas si une carte de gain a participé au rendu."
+public struct TechnicalPresentation: Equatable, Sendable {
+    public var rows: [TechnicalMeasureRow]
+    public var notice: String?
+    public var noticeDetail: String?
+    public var details: [String]
+    public var showsNumbers: Bool
+    public var summary: String
+    public var noticeIsAlert: Bool
+    public var noticeMarksUnsupportedFormat: Bool
 
-    public static func analysisBitmapText(announcedBits: Int?) -> String {
-        guard let announcedBits else { return analysisBitmapLead }
-        return "Le fichier annonce \(announcedBits) bits. \(analysisBitmapLead)"
+    public var lines: [String] {
+        var result: [String] = []
+        if let notice { result.append(notice) }
+        if let noticeDetail, !noticeDetail.isEmpty { result.append(noticeDetail) }
+        return result
     }
 
-    public static func withGainNote(_ text: String, noted: Bool) -> String {
-        noted ? "\(text) \(gainMapNotSoleRefusal)" : text
-    }
-
-    public static func storedRefusal(_ code: String?) -> String {
-        switch code {
-        case "multipleImages": return multipleImagesLimit
-        case "systemBranch": return systemBranchLimit
-        case "hdrRange": return hdrRangeLimit
-        case "analysisBitmap": return analysisBitmapLead
-        default: return failedLead
-        }
-    }
-    public static let automaticToggle = "Calculer à la sélection"
-    public static let automaticHelp = "Après un court arrêt sur la photo principale. Une lecture déjà enregistrée reste affichée. Ce n'est pas une décision de tri."
-    public static let sharpnessLabel = "Netteté"
-    public static let luminanceLabel = "Luminance moyenne"
-    public static let shadowLabel = "Tons sombres"
-    public static let highlightLabel = "Tons clairs"
-    public static let sharpnessSymbol = "scope"
-    public static let luminanceSymbol = "sun.min"
-    public static let shadowSymbol = "circle.lefthalf.filled"
-    public static let highlightSymbol = "circle.righthalf.filled"
-    public static let unavailableSharpness = "indisponible"
-    public static let sharpnessCaption = "Variance du laplacien sur l'image analysée. Cet indice suit les contours et le contenu. Ce n'est pas un verdict."
-    public static let luminanceCaption = "Niveau moyen des tons, entre 0 et 1. Ce n'est pas une preuve de bonne exposition."
-    public static let shadowCaption = "Part des pixels dont la luminance est inférieure ou égale à 29."
-    public static let highlightCaption = "Part des pixels dont la luminance est supérieure ou égale à 225."
-    public static let libraryUnavailable = "La bibliothèque n'est pas lisible. Le tri reste disponible."
-
-    public static let forbiddenWords = [
-        "mauvaise", "ratée", "floue", "mal exposée", "sous-exposée", "surexposée",
-        "meilleure", "garder", "rejeter", "conserver", "bouchée", "bouché", "brûlée", "brûlé",
-    ]
-
-    public static func refusal(_ refusal: TechnicalJobRules.Refusal) -> String {
-        switch refusal {
-        case .empty:
-            return "Sélectionnez entre une et douze photos."
-        case let .tooMany(count):
-            return "Douze photos au plus. La sélection en compte \(count)."
-        case .alreadyRunning:
-            return "Une lecture est déjà en cours."
-        case .libraryUnavailable:
-            return libraryUnavailable
-        }
-    }
-
-    public static func progress(done: Int, total: Int) -> String {
-        "\(waiting) \(done) sur \(total)."
-    }
-
-    public static func sharpnessValue(_ variance: Double?) -> String {
-        variance.map(compact) ?? unavailableSharpness
-    }
-
-    /// Niveau entre 0 et 1, avec trois décimales. Ce n'est pas une qualité d'exposition.
-    public static func luminanceValue(_ value: Double) -> String {
-        format(value)
-    }
-
-    /// Proportion affichée en pourcentage. 0,25 devient « 25 % ».
-    public static func percent(_ proportion: Double) -> String {
-        let tenths = (proportion * 1000).rounded() / 10
-        let digits = abs(tenths - tenths.rounded()) < 0.001 ? 0 : 1
-        let number = tenths.formatted(.number.precision(.fractionLength(digits)).locale(AppLocale.formatting))
-        return "\(number) %"
-    }
-
-    public static func analyzedSize(width: Int, height: Int) -> String {
-        "Image analysée \(width)×\(height) px."
-    }
-
-    public static func orientation(tag: Int?, applied: Bool) -> String {
-        if applied, let tag {
-            return "Orientation \(tag). Redressement oui."
-        }
-        return "Redressement non."
-    }
-
-    public static func formula(_ formulaID: String) -> String {
-        "Formule \(formulaID)."
-    }
-
-    public static func parameters(_ parameterID: String) -> String {
-        "Paramètres \(parameterID)."
-    }
-
-    public static func summary(sharpness badge: String) -> String {
-        "\(sharpnessLabel) : \(badge)"
-    }
-
-    public static func format(_ value: Double) -> String {
-        let digits = value >= 100 ? 0 : 3
-        let number = value.formatted(.number.precision(.fractionLength(digits)).locale(AppLocale.formatting))
-        return number
-    }
-
-    /// Indice compact : les zéros finaux tombent, sans plafond.
-    public static func compact(_ value: Double) -> String {
-        let upper = value >= 100 ? 0 : 3
-        return value.formatted(.number.precision(.fractionLength(0...upper)).locale(AppLocale.formatting))
-    }
-}
-
-/// Libellé du bouton. Il décrit la sélection entière, pas seulement la photo affichée.
-public enum TechnicalReadingAction: Equatable, Sendable {
-    case read
-    case running
-    case reread
-
-    public var title: String {
-        switch self {
-        case .read: return TechnicalCopy.readAction
-        case .running: return TechnicalCopy.runningAction
-        case .reread: return TechnicalCopy.rereadAction
-        }
-    }
-
-    public var isEnabled: Bool { self != .running }
-}
-
-public enum TechnicalReadingActionRules {
-    /// `readyIDs` sont les photos qui ont déjà une lecture réussie, même périmée.
-    /// Une seule dans la sélection suffit pour proposer le recalcul.
-    public static func action(selectedIDs: [Int64], readyIDs: Set<Int64>, busy: Bool) -> TechnicalReadingAction {
-        if busy { return .running }
-        if selectedIDs.contains(where: { readyIDs.contains($0) }) { return .reread }
-        return .read
+    public init(
+        rows: [TechnicalMeasureRow], notice: String?, noticeDetail: String?, details: [String],
+        showsNumbers: Bool, summary: String, noticeIsAlert: Bool, noticeMarksUnsupportedFormat: Bool = false
+    ) {
+        self.rows = rows
+        self.notice = notice
+        self.noticeDetail = noticeDetail
+        self.details = details
+        self.showsNumbers = showsNumbers
+        self.summary = summary
+        self.noticeIsAlert = noticeIsAlert
+        self.noticeMarksUnsupportedFormat = noticeMarksUnsupportedFormat
     }
 }
 
@@ -418,131 +292,34 @@ public struct TechnicalMeasureRow: Equatable, Sendable {
     }
 }
 
-public struct TechnicalPresentation: Equatable, Sendable {
-    public var rows: [TechnicalMeasureRow]
-    public var notice: String?
-    public var noticeDetail: String?
-    /// Explications, dimensions, orientation, formule et limites. Le panneau les replie.
-    public var details: [String]
-    public var showsNumbers: Bool
-    public var summary: String
-    public var noticeIsAlert: Bool
+public enum TechnicalReadingAction: Equatable, Sendable {
+    case read
+    case running
+    case reread
 
-    /// Phrases visibles sans ouvrir les détails : état, erreur, ou rien quand les lignes portent les nombres.
-    public var lines: [String] {
-        var result: [String] = []
-        if let notice { result.append(notice) }
-        if let noticeDetail, !noticeDetail.isEmpty { result.append(noticeDetail) }
-        return result
+    public var localizationKey: String {
+        switch self {
+        case .read: return "TechnicalCopy.readAction"
+        case .running: return "TechnicalCopy.runningAction"
+        case .reread: return "TechnicalCopy.rereadAction"
+        }
     }
 
-    public init(
-        rows: [TechnicalMeasureRow], notice: String?, noticeDetail: String?, details: [String],
-        showsNumbers: Bool, summary: String, noticeIsAlert: Bool
-    ) {
-        self.rows = rows
-        self.notice = notice
-        self.noticeDetail = noticeDetail
-        self.details = details
-        self.showsNumbers = showsNumbers
-        self.summary = summary
-        self.noticeIsAlert = noticeIsAlert
+    public var isEnabled: Bool { self != .running }
+}
+
+public enum TechnicalForbiddenWords {
+    public static let list = [
+        "mauvaise", "ratée", "floue", "mal exposée", "sous-exposée", "surexposée",
+        "meilleure", "garder", "rejeter", "conserver", "bouchée", "bouché", "brûlée", "brûlé",
+    ]
+}
+
+public enum TechnicalReadingActionRules {
+    public static func action(selectedIDs: [Int64], readyIDs: Set<Int64>, busy: Bool) -> TechnicalReadingAction {
+        if busy { return .running }
+        if selectedIDs.contains(where: { readyIDs.contains($0) }) { return .reread }
+        return .read
     }
 }
 
-public enum TechnicalPresentationBuilder {
-    /// `waiting` cache les nombres déjà connus pour cette photo, le temps de la demande en cours.
-    /// `acceptableParameterIDs` : si la ligne prête n'y est pas, les nombres ne sont pas montrés comme actuels.
-    public static func make(
-        record: TechnicalRecord?, waiting: Bool, fileSize: Int64?, fileMTime: TimeInterval?,
-        acceptableParameterIDs: Set<String>? = nil
-    ) -> TechnicalPresentation {
-        if waiting {
-            return status(TechnicalCopy.waiting, alert: false)
-        }
-        guard let record else {
-            return status(TechnicalCopy.absent, alert: false)
-        }
-        guard let fileSize, let fileMTime,
-              TechnicalJobRules.sameFile(size: record.inputSize, mtime: record.inputMTime, fileSize: fileSize, fileMTime: fileMTime)
-        else {
-            return status(TechnicalCopy.stale, alert: true)
-        }
-        switch record.state {
-        case .failed:
-            switch record.errorCode {
-            case "deepColor":
-                return status(TechnicalCopy.deepColorLimit, alert: true)
-            case "undetermined":
-                return status(TechnicalCopy.undeterminedLimit, alert: true)
-            case "analysisBitmap", "hdrRange", "multipleImages", "systemBranch":
-                return status(record.errorText ?? TechnicalCopy.storedRefusal(record.errorCode), alert: true)
-            default:
-                let detail = record.errorText ?? record.errorCode ?? ""
-                return status(TechnicalCopy.failedLead, detail: detail, alert: true)
-            }
-        case .ready:
-            guard let mean = record.meanLuminance, let shadow = record.shadowProportion,
-                  let highlight = record.highlightProportion,
-                  let width = record.analyzedWidth, let height = record.analyzedHeight,
-                  let luminanceBadge = TechnicalChipRules.luminanceBadge(mean),
-                  let shadowBadge = TechnicalChipRules.toneBadge(shadow),
-                  let highlightBadge = TechnicalChipRules.toneBadge(highlight)
-            else {
-                return status(TechnicalCopy.failedLead, alert: true)
-            }
-            if let acceptableParameterIDs, !acceptableParameterIDs.contains(record.parameterID) {
-                return status(TechnicalCopy.stale, alert: true)
-            }
-            let sharpness = TechnicalChipRules.sharpnessBadge(record.laplacianVariance)
-            var details: [String] = []
-            if TechnicalChipRules.varianceIsUsable(record.laplacianVariance) {
-                details.append(TechnicalChipRules.sharpnessAvailableLimit)
-            }
-            details.append(contentsOf: [
-                TechnicalChipRules.varianceDetail(record.laplacianVariance),
-                TechnicalCopy.sharpnessCaption,
-                TechnicalChipRules.luminanceLimit,
-                "Luminance moyenne : \(TechnicalCopy.luminanceValue(mean))",
-                TechnicalCopy.luminanceCaption,
-                TechnicalChipRules.toneLimit,
-                "Tons sombres : \(TechnicalCopy.percent(shadow))",
-                TechnicalCopy.shadowCaption,
-                "Tons clairs : \(TechnicalCopy.percent(highlight))",
-                TechnicalCopy.highlightCaption,
-                TechnicalCopy.analyzedSize(width: width, height: height),
-                TechnicalCopy.orientation(tag: record.orientationTag, applied: record.orientationApplied),
-                TechnicalCopy.formula(record.formulaID),
-                TechnicalCopy.parameters(record.parameterID),
-                TechnicalChipRules.versionLine,
-            ])
-            if record.parameterID == TechnicalReading.heifParameterID || AnalysisRenderPolicy.isRenderIdentifier(record.parameterID) {
-                details.append(TechnicalCopy.heifNotJpeg)
-            }
-            if AnalysisRenderPolicy.isRenderIdentifier(record.parameterID) {
-                details.append(TechnicalCopy.analysisRenderScope)
-            }
-            details.append(TechnicalReading.statement)
-            return TechnicalPresentation(
-                rows: [
-                    TechnicalMeasureRow(symbol: TechnicalCopy.sharpnessSymbol, label: TechnicalCopy.sharpnessLabel, value: sharpness),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.luminanceSymbol, label: TechnicalChipRules.luminanceChipLabel, value: luminanceBadge),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.shadowSymbol, label: TechnicalCopy.shadowLabel, value: shadowBadge),
-                    TechnicalMeasureRow(symbol: TechnicalCopy.highlightSymbol, label: TechnicalCopy.highlightLabel, value: highlightBadge),
-                ],
-                notice: nil, noticeDetail: nil,
-                details: details,
-                showsNumbers: true,
-                summary: TechnicalCopy.summary(sharpness: sharpness),
-                noticeIsAlert: false
-            )
-        }
-    }
-
-    private static func status(_ notice: String, detail: String? = nil, alert: Bool) -> TechnicalPresentation {
-        TechnicalPresentation(
-            rows: [], notice: notice, noticeDetail: detail, details: [],
-            showsNumbers: false, summary: notice, noticeIsAlert: alert
-        )
-    }
-}

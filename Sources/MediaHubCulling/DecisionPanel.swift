@@ -87,10 +87,10 @@ struct DecisionPanel: View {
     /// Texte de l'état : « Sans décision » ne se confond jamais avec « À revoir ».
     static func stateText(_ decision: PhotoDecision?) -> String {
         switch decision {
-        case nil: return "Sans décision"
-        case .keep?: return "Conservée"
-        case .maybe?: return "À revoir"
-        case .reject?: return "Rejetée"
+        case nil: return L10n.text("DecisionPanel.state.undecided")
+        case .keep?: return L10n.text("DecisionPanel.state.keep")
+        case .maybe?: return L10n.text("DecisionPanel.state.maybe")
+        case .reject?: return L10n.text("DecisionPanel.state.reject")
         }
     }
 }
@@ -101,12 +101,12 @@ struct DecisionPanel: View {
 struct DecisionAdvanceToggle: View {
     @ObservedObject var model: AppModel
 
-    static let title = "Avance automatique"
+    static var title: String { L10n.text("DecisionPanel.advanceTitle") }
 
     private var advanceHelp: String {
         if model.selectionCount >= 2 { return GroupActionText.noAdvance }
         if model.isComparing { return CompareText.advanceDisabledHelp }
-        return "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
+        return L10n.text("DecisionPanel.advanceHelp")
     }
 
     private var inhibited: Bool { model.isComparing || model.selectionCount >= 2 }
@@ -129,7 +129,11 @@ struct DecisionAdvanceToggle: View {
             .disabled(inhibited)
             .help(advanceHelp)
             .accessibilityLabel(Self.title)
-            .accessibilityValue(model.advanceAfterDecision ? "activée" : "désactivée")
+            .accessibilityValue(
+                model.advanceAfterDecision
+                    ? L10n.text("DecisionPanel.toggleValue.on")
+                    : L10n.text("DecisionPanel.toggleValue.off")
+            )
             if inhibited {
                 Text(model.selectionCount >= 2 ? GroupActionText.noAdvance : CompareText.advanceDisabled)
                     .font(.system(size: 11.5))
@@ -139,7 +143,10 @@ struct DecisionAdvanceToggle: View {
         }
         .background(LayoutMarker(
             name: DecisionCommandID.advance, label: Self.title,
-            value: model.advanceAfterDecision ? "activée" : "désactivée", enabled: !inhibited
+            value: model.advanceAfterDecision
+                ? L10n.text("DecisionPanel.toggleValue.on")
+                : L10n.text("DecisionPanel.toggleValue.off"),
+            enabled: !inhibited
         ))
         .accessibilityIdentifier(DecisionCommandID.advance)
     }
@@ -166,7 +173,7 @@ struct DecisionErrorBanner: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .textSelection(.enabled)
-                    .accessibilityLabel("Erreur. \(message)")
+                    .accessibilityLabel(L10n.text("DecisionPanel.errorAnnouncement", message))
                 Spacer(minLength: 8)
                 Button { model.dismissDecisionError() } label: {
                     Image(systemName: "xmark")
@@ -177,8 +184,8 @@ struct DecisionErrorBanner: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Fermer le message d'erreur")
-                .help("Fermer")
+                .accessibilityLabel(L10n.text("DecisionPanel.closeErrorAccessibility"))
+                .help(L10n.text("DecisionPanel.closeHelp"))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 9)
@@ -206,20 +213,20 @@ struct DecisionErrorBanner: View {
 struct ShortcutHint: View {
     var body: some View {
         HStack(spacing: 16) {
-            hint("← ↑ ↓ →", "parcourir")
-            hint("Espace", "agrandir")
+            hint("← ↑ ↓ →", L10n.text("ShortcutHint.parcourir"))
+            hint("Espace", L10n.text("ShortcutHint.agrandir"))
             ForEach(DecisionAction.allCases, id: \.self) { action in
                 hint(action.shortcut, action.label.lowercased())
             }
-            hint("1–5", "noter")
-            hint("0", "sans note")
+            hint("1–5", L10n.text("ShortcutHint.noter"))
+            hint("0", L10n.text("ShortcutHint.sansNote"))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 8)
         .background(Theme.toolbar)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision, 1 à 5 noter, 0 sans note")
+        .accessibilityLabel(L10n.text("ShortcutHint.accessibilityLabel"))
     }
 
     private func hint(_ key: String, _ text: String) -> some View {
@@ -253,7 +260,7 @@ struct KeywordErrorBanner: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .textSelection(.enabled)
-                    .accessibilityLabel("Erreur. \(message)")
+                    .accessibilityLabel(L10n.text("DecisionPanel.errorAnnouncement", message))
                 Spacer(minLength: 8)
                 Button { model.dismissKeywordError() } label: {
                     Image(systemName: "xmark")
@@ -264,8 +271,8 @@ struct KeywordErrorBanner: View {
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .accessibilityLabel("Fermer le message d'erreur")
-                .help("Fermer")
+                .accessibilityLabel(L10n.text("DecisionPanel.closeErrorAccessibility"))
+                .help(L10n.text("DecisionPanel.closeHelp"))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 9)

@@ -23,13 +23,10 @@ public struct SemanticIntegrityCache: Sendable, Equatable, Codable {
 
 public enum EmbeddedSemanticVerifyOutcome: Equatable, Sendable {
     case valid
-    case damaged(message: String)
+    case damaged(notice: SemanticModelNotice)
 }
 
 public enum EmbeddedSemanticPackageGuard {
-    public static let embeddedDamagedUserMessage =
-        "Le modèle fourni avec l’application est endommagé. Réinstallez l’application."
-
     public static func cacheFileURL(applicationSupport: URL) -> URL {
         applicationSupport.appendingPathComponent(SemanticIntegrityCache.fileName)
     }
@@ -95,7 +92,7 @@ public enum EmbeddedSemanticPackageGuard {
                   verified.textManifestSHA256 == marker.textManifestSHA256,
                   verified.imageManifestSHA256 == marker.imageManifestSHA256
             else {
-                return .damaged(message: embeddedDamagedUserMessage)
+                return .damaged(notice: .embeddedDamaged)
             }
             let iso = ISO8601DateFormatter().string(from: Date())
             try saveCache(
@@ -109,7 +106,7 @@ public enum EmbeddedSemanticPackageGuard {
             )
             return .valid
         } catch {
-            return .damaged(message: embeddedDamagedUserMessage)
+            return .damaged(notice: .embeddedDamaged)
         }
     }
 }

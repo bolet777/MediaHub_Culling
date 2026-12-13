@@ -52,7 +52,7 @@ enum CollectionText {
     }
 
     /// Règle en clair (infobulle au survol, libellé d'accessibilité).
-    static func ruleLine(_ rule: CollectionRule) -> String { rule.displayText }
+    static func ruleLine(_ rule: CollectionRule) -> String { CoreModelL10n.collectionRuleDisplayText(rule) }
 
     /// « Collection intelligente Architecture, règle : mot-clé Lieux › Architecture, 8 photos ».
     static func rowLabel(_ summary: CollectionSummary, provisional: Bool) -> String {
@@ -64,7 +64,7 @@ enum CollectionText {
         if case let .keyword(components) = summary.collection.rule {
             rule = "règle : mot-clé " + components.joined(separator: " › ")
         } else {
-            rule = "règle : " + summary.collection.rule.displayText
+            rule = "règle : " + CoreModelL10n.collectionRuleDisplayText(summary.collection.rule)
         }
         let size = provisional ? "nombre provisoire" : Format.photoCount(count)
         return "Collection intelligente \(name), \(rule), \(size)"

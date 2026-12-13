@@ -171,9 +171,9 @@ final class HEICIndicatorTests: XCTestCase {
             let described = TechnicalFailureText.describe(.analysisBitmap(announcedBits: bits, gainMapNoted: noted))
             XCTAssertEqual(described.code, "analysisBitmap")
             XCTAssertNotEqual(described.code, "deepColor")
-            XCTAssertFalse(described.text.localizedCaseInsensitiveContains("non appliquée"))
+            XCTAssertNotNil(described.payload)
             if noted {
-                XCTAssertTrue(described.text.contains(TechnicalCopy.gainMapNotSoleRefusal))
+                XCTAssertTrue(TechnicalCopy.withGainNote(TechnicalCopy.analysisBitmapText(announcedBits: bits), noted: true).contains(TechnicalCopy.gainMapNotSoleRefusal))
             }
         }
         let store = try TestCatalog()
@@ -187,7 +187,7 @@ final class HEICIndicatorTests: XCTestCase {
         XCTAssertEqual(end, .completed)
         let stored = try XCTUnwrap(store.catalog.technicalReading(forPhoto: photo.id))
         XCTAssertEqual(stored.errorCode, "analysisBitmap")
-        XCTAssertNotEqual(stored.errorText, TechnicalCopy.deepColorLimit)
+        XCTAssertNotEqual(stored.errorCode, "deepColor")
         XCTAssertNil(stored.meanLuminance)
         XCTAssertNil(stored.analyzedWidth)
         XCTAssertNotEqual(produced.decision, .heifStill)
@@ -227,7 +227,7 @@ final class HEICIndicatorTests: XCTestCase {
         else { throw XCTSkip("L'encodeur n'a pas produit une séquence HEIC. La politique refuse déjà un compte supérieur à un.") }
         XCTAssertThrowsError(try TechnicalReading.measure(file: url)) { error in
             XCTAssertEqual(error as? TechnicalReading.Failure, .multipleImages)
-            XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).text, TechnicalCopy.multipleImagesLimit)
+            XCTAssertEqual(TechnicalFailureText.describe(.multipleImages).code, "multipleImages")
             XCTAssertFalse(TechnicalCopy.multipleImagesLimit.localizedCaseInsensitiveContains("séquence"))
         }
     }

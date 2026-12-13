@@ -4,6 +4,12 @@ import XCTest
 
 /// Valeurs de présentation de l'inspecteur (data-model.md) : aucune vue, aucune fenêtre.
 final class InspectorModelsTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLocale.useFrenchForTests()
+        L10n.resetForTests()
+    }
+
     func testContextFollowsTheSelection() {
         XCTAssertEqual(InspectorContext.resolve(selectionCount: 1, isCoupleEntry: false, linkedSeparated: false), .single)
         XCTAssertEqual(InspectorContext.resolve(selectionCount: 1, isCoupleEntry: true, linkedSeparated: false), .couple)
@@ -62,10 +68,10 @@ final class InspectorModelsTests: XCTestCase {
         )
         XCTAssertTrue(header.menuActions.isEmpty, "un menu vide n'est pas affiché")
         XCTAssertEqual(header.menuLabel, "Actions du fichier")
-        header.badge = CapturePairText.badge
+        header.badge = CoreModelL10n.capturePair(.badge)
         header.menuActions = [.showSeparately]
         XCTAssertEqual(header.menuLabel, "Actions du couple")
-        XCTAssertEqual(InspectorHeaderModel.MenuAction.regroup.title, CapturePairText.regroup)
+        XCTAssertEqual(InspectorHeaderModel.MenuAction.regroup.title, CoreModelL10n.capturePair(.regroup))
     }
 
     @MainActor

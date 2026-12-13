@@ -33,7 +33,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         try await Task.sleep(nanoseconds: 300_000_000)
         let report = try XCTUnwrap(host.model.memberWriteReport)
         XCTAssertFalse(report.contains("JPEG écrit"))
-        XCTAssertTrue(report.contains(CoupleWriteReport.dngLocal))
+        XCTAssertTrue(report.contains(CoreModelL10n.coupleWriteReport(.dngLocalOnly)))
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)
     }
@@ -50,7 +50,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         host.model.selectedPhotoID = try host.id("IMG_1001.jpg")
         host.model.rate(PhotoRating(4))
         await host.waitUntil {
-            host.model.memberWriteReport == CoupleWriteReport.jpegWrittenDNGLocal
+            host.model.memberWriteReport == CoreModelL10n.coupleWriteReport(.jpegWrittenDNGLocal)
         }
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)

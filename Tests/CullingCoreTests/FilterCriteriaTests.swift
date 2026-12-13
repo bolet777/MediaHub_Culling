@@ -93,17 +93,6 @@ final class FilterCriteriaTests: XCTestCase {
         XCTAssertEqual(FilterCriteria.normalizedName(long).unicodeScalars.count, FilterCriteria.maxNameLength)
     }
 
-    func testSummaryListsOnlyThePostedCriteriaInAFixedOrder() {
-        XCTAssertEqual(FilterCriteria().summary, "")
-        let all = FilterCriteria(
-            decisions: [.maybe, .keep], stars: .atLeast(4), keyword: ["Lieux", "Architecture"], name: "tour", formats: [.heic, .jpeg]
-        )
-        XCTAssertEqual(
-            all.summary,
-            "Décisions : Conserver, À revoir · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture · Nom : « tour » · Format : JPEG, HEIC"
-        )
-        XCTAssertEqual(FilterCriteria(stars: .atLeast(1)).summary, "Étoiles : Au moins 1 étoile")
-    }
 
     // MARK: - Règle enregistrée
 
@@ -122,9 +111,9 @@ final class FilterCriteriaTests: XCTestCase {
 
     func testEveryCombinationSurvivesAnEncodeAndParseRoundTripWithAStableText() throws {
         for criteria in samples {
-            let encoding = try XCTUnwrap(CollectionRule.encoding(of: criteria), criteria.summary)
+            let encoding = try XCTUnwrap(CollectionRule.encoding(of: criteria), String(describing: criteria))
             XCTAssertEqual(encoding.version, CollectionRule.combinedVersion)
-            XCTAssertEqual(CollectionRule.parse(version: encoding.version, json: encoding.json), .combined(criteria), criteria.summary)
+            XCTAssertEqual(CollectionRule.parse(version: encoding.version, json: encoding.json), .combined(criteria), String(describing: criteria))
             XCTAssertEqual(CollectionRule.encoding(of: criteria)?.json, encoding.json, "même critères, même texte")
         }
         // L'ordre d'insertion des décisions et des formats ne change pas le texte.
@@ -241,7 +230,7 @@ final class FilterCriteriaTests: XCTestCase {
         XCTAssertEqual(summary.collection.rule, .combined(criteria))
         XCTAssertEqual(summary.collection.name, "Archi 4+")
         XCTAssertEqual(summary.photoCount, 2)
-        XCTAssertEqual(summary.collection.rule.displayText, criteria.summary)
+        XCTAssertEqual(summary.collection.rule, .combined(criteria))
     }
 
     func testTheCountEqualsTheListThatTheScreenComputesFromTheSameData() throws {

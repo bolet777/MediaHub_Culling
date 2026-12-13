@@ -35,7 +35,7 @@ final class ContentSearchLegacyRecipeTests: XCTestCase {
     }
 
     func testReimportMessageUsesPlainWords() {
-        let message = SemanticModelLaunch.reimportUserMessage
+        let message = ContentSearchL10n.semanticNotice(.reimportRequired)
         XCTAssertTrue(message.contains("à réimporter"))
         let lowered = message.lowercased()
         for word in ContentSearchText.forbiddenWords where word != "%" {

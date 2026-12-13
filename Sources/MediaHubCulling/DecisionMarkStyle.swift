@@ -53,14 +53,14 @@ enum DecisionMarkStyle {
     }
 
     static func decisionText(_ decision: PhotoDecision?) -> String {
-        "Décision : \(DecisionPanel.stateText(decision))"
+        L10n.text("DecisionMarkStyle.decisionText", DecisionPanel.stateText(decision))
     }
 
     static func selectionText(isSelected: Bool, role: SelectionRole, grouped: Bool) -> String {
-        guard isSelected else { return "Sélection : non sélectionnée" }
+        guard isSelected else { return L10n.text("DecisionMarkStyle.selectionNotSelected") }
         if role == .selected, grouped {
-            return "Sélection : sélectionnée"
+            return L10n.text("DecisionMarkStyle.selectionSelected")
         }
-        return "Sélection : sélectionnée, photo principale"
+        return L10n.text("DecisionMarkStyle.selectionPrimary")
     }
 }

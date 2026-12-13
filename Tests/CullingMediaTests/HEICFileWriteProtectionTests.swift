@@ -88,7 +88,11 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         let url = try banc.poser(data)
         let bilan = try banc.ecrire(url, etoiles: 4)
         XCTAssertEqual(bilan.etat.failureReason, .structure)
-        XCTAssertEqual(bilan.diagnostic, "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit.")
+        XCTAssertEqual(bilan.diagnostic, HEICNoteRefusal.Code.exifNote.localizationKey)
+        XCTAssertEqual(
+            HEICNoteRefusalFrench.message(forLocalizationKey: bilan.diagnostic ?? ""),
+            "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
+        )
         XCTAssertEqual(try Data(contentsOf: url), data)
         XCTAssertNil(bilan.sauvegarde)
     }

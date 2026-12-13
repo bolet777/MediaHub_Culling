@@ -6,7 +6,7 @@ struct ContentSearchStatusLineModel: Equatable {
     enum PrioritySurface: Equatable {
         case line
         case priorityBanner(ErrorKind)
-        case weakBanner046(ContentSearchWeakMatchPresentation.Output)
+        case weakBanner046(ContentSearchL10n.WeakMatchPresentation)
     }
 
     enum ErrorKind: Equatable {
@@ -40,7 +40,7 @@ struct ContentSearchStatusLineInput: Equatable {
     var contentSearch: ContentSearchState
     var coverage: CoverageReport?
     var analysis: ContentSearchAnalysisPresentation?
-    var weakMatch: ContentSearchWeakMatchPresentation.Output?
+    var weakMatch: ContentSearchL10n.WeakMatchPresentation?
     var lowSharePercent: Int?
     var refreshOffer: Bool
     var transientExplanation: String?
@@ -396,7 +396,7 @@ extension AppModel {
             contentSearch: contentSearch,
             coverage: contentSearchController?.lastCoverage,
             analysis: contentSearchAnalysisPresentation,
-            weakMatch: contentSearchWeakMatchPresentation,
+            weakMatch: contentSearchWeakMatchPresentation.map(ContentSearchL10n.WeakMatchPresentation.init),
             lowSharePercent: lowShare,
             refreshOffer: contentSearchNewlyAnalyzedPresentation != nil,
             transientExplanation: transientExplanation,

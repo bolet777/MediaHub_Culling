@@ -238,7 +238,7 @@ struct TechnicalReadingPanel: View {
     var body: some View {
         let presentation = model.technicalPresentation(for: photo)
         VStack(alignment: .leading, spacing: 0) {
-            InspectorLine(title: TechnicalCopy.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
+            InspectorLine(title: TechnicalL10n.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
                 EmptyView()
             } counter: {
                 EmptyView()
@@ -247,7 +247,7 @@ struct TechnicalReadingPanel: View {
             }
             if sectionOpen {
                 VStack(alignment: .leading, spacing: 8) {
-                if presentation.notice != TechnicalCopy.waiting {
+                if presentation.notice != TechnicalL10n.waiting {
                     TechnicalReadingStatus(presentation: presentation)
                 }
                 if presentation.showsNumbers {
@@ -255,7 +255,7 @@ struct TechnicalReadingPanel: View {
                         ForEach(Array(presentation.rows.enumerated()), id: \.offset) { _, row in
                             TechnicalMeasureLine(row: row)
                         }
-                        Text(TechnicalChipRules.disclaimer)
+                        Text(L10n.text("TechnicalChip.disclaimer"))
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -276,7 +276,7 @@ struct TechnicalReadingPanel: View {
                         }
                         .padding(.top, 4)
                     } label: {
-                        Text(TechnicalCopy.detailsTitle)
+                        Text(TechnicalL10n.detailsTitle)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Theme.copper)
                     }
@@ -347,12 +347,8 @@ private struct TechnicalReadingStatus: View {
         }
     }
 
-    /// « Non pris en charge » reste un état, pas une alerte.
     private var unsupported: Bool {
-        [presentation.notice, presentation.noticeDetail]
-            .compactMap { $0 }
-            .joined(separator: " ")
-            .localizedCaseInsensitiveContains("pris en charge")
+        presentation.noticeMarksUnsupportedFormat
     }
 }
 
@@ -362,12 +358,12 @@ private struct TechnicalReadingProgress: View {
     var body: some View {
         if let job = model.technicalJob, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(TechnicalCopy.progress(done: job.done, total: job.assetIDs.count))
+                Text(TechnicalL10n.progress(done: job.done, total: job.assetIDs.count))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button(TechnicalCopy.cancelAction) {
+                Button(TechnicalL10n.cancelAction) {
                     model.cancelTechnicalReading()
                 }
                 .buttonStyle(.plain)
@@ -386,17 +382,17 @@ struct TechnicalAutomaticToggle: View {
             get: { model.automaticTechnicalReading },
             set: { value in model.performInspectorSetting { model.setAutomaticTechnicalReading(value) } }
         )) {
-            Text(TechnicalCopy.automaticToggle)
+            Text(TechnicalL10n.automaticToggle)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .toggleStyle(.checkbox)
         .inspectorFocusRing(radius: 4, marker: "technical-reading-automatic")
-        .help(TechnicalCopy.automaticHelp)
+        .help(TechnicalL10n.automaticHelp)
         .background(LayoutMarker(
             name: "technical-reading-automatic",
-            label: TechnicalCopy.automaticToggle,
+            label: TechnicalL10n.automaticToggle,
             value: model.automaticTechnicalReading ? "oui" : "non"
         ))
         .accessibilityIdentifier("technical-reading-automatic")
@@ -419,7 +415,7 @@ struct TechnicalReadingControls: View {
             Button {
                 model.requestTechnicalReading()
             } label: {
-                Text(action.title)
+                Text(TechnicalL10n.readingActionTitle(action))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -427,7 +423,7 @@ struct TechnicalReadingControls: View {
             .disabled(!action.isEnabled)
             .opacity(action.isEnabled ? 1 : 0.45)
             .accessibilityIdentifier("technical-reading-action")
-            .background(LayoutMarker(name: "technical-reading-action", label: action.title))
+            .background(LayoutMarker(name: "technical-reading-action", label: TechnicalL10n.readingActionTitle(action)))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

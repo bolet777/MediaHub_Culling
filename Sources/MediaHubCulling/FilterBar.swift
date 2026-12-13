@@ -55,8 +55,8 @@ enum FilterBarText {
     /// Texte d'une chip : le critère, sans fioriture.
     static func chipTitle(_ chip: AppModel.FilterChip, filters: FilterCriteria) -> String {
         switch chip {
-        case let .decision(choice): return choice.title
-        case .stars: return filters.stars.map(FilterCriteria.starsTitle) ?? ""
+        case let .decision(choice): return CoreModelL10n.decisionChoiceTitle(choice)
+        case .stars: return filters.stars.map(CoreModelL10n.filterStarsTitle) ?? ""
         case .keyword: return (filters.keyword ?? []).joined(separator: " › ")
         case .name: return "Nom : \(filters.name)"
         case let .format(format): return format.title
@@ -76,11 +76,11 @@ enum FilterBarText {
     /// Annonce vocale quand les filtres changent.
     static func announcement(filters: FilterCriteria, shown: Int, total: Int) -> String {
         if filters.isEmpty { return "Filtres retirés. \(Format.photoCount(total))." }
-        return "Filtres : \(filters.summary). \(count(shown: shown, total: total))."
+        return "Filtres : \(CoreModelL10n.filterCriteriaSummary(filters)). \(count(shown: shown, total: total))."
     }
 
     static func decisionLabel(_ choice: DecisionChoice, selected: Bool) -> String {
-        selected ? "\(choice.title), coché" : choice.title
+        selected ? "\(CoreModelL10n.decisionChoiceTitle(choice)), coché" : CoreModelL10n.decisionChoiceTitle(choice)
     }
 
     // MARK: Slice 026
@@ -112,11 +112,11 @@ enum FilterBarText {
 
     /// Titre d'une section du panneau : ce que le brouillon contient, ou le libellé d'absence (qui n'est pas une valeur).
     static func decisionSummary(_ decisions: Set<DecisionChoice>) -> String {
-        decisions.isEmpty ? allDecisions : DecisionChoice.allCases.filter(decisions.contains).map(\.title).joined(separator: ", ")
+        decisions.isEmpty ? allDecisions : DecisionChoice.allCases.filter(decisions.contains).map(CoreModelL10n.decisionChoiceTitle).joined(separator: ", ")
     }
 
     static func starsSummary(_ choice: NoteFilterChoice?) -> String {
-        choice.map(FilterCriteria.starsTitle) ?? allStars
+        choice.map(CoreModelL10n.filterStarsTitle) ?? allStars
     }
 
     static func keywordSummary(_ keyword: [String]?) -> String {
@@ -1127,7 +1127,7 @@ struct FilterPanelView: View {
             toggle: { decisionsOpen.toggle() }
         ) {
             ForEach(DecisionChoice.allCases, id: \.self) { choice in
-                FilterOptionRow(title: choice.title, selected: draft.decisions.contains(choice)) {
+                FilterOptionRow(title: CoreModelL10n.decisionChoiceTitle(choice), selected: draft.decisions.contains(choice)) {
                     model.toggleDraftDecision(choice)
                 }
             }

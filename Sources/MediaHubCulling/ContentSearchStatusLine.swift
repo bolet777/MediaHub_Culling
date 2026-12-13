@@ -69,7 +69,7 @@ struct ContentSearchStatusLine: View {
         }
     }
 
-    private func weakMatchBanner(_ presentation: ContentSearchWeakMatchPresentation.Output) -> some View {
+    private func weakMatchBanner(_ presentation: ContentSearchL10n.WeakMatchPresentation) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(presentation.bannerTitle ?? "")
                 .font(.system(size: 12.5, weight: .semibold))

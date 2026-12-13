@@ -34,7 +34,7 @@ extension AppModel {
             switch contentSearchModelAvailability {
             case .ready: return .ready
             case .absent, .verifying: return .unconfigured
-            case let .invalid(message): return .unavailable(message: message)
+            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
             case .importing: return semanticModelReadiness
             }
         }()

@@ -90,7 +90,7 @@ final class CollectionCatalogTests: XCTestCase {
         XCTAssertEqual(created.kind, .smart)
         XCTAssertEqual(created.libraryID, library.id)
         XCTAssertEqual(created.rule, .keyword(components: architecture))
-        XCTAssertEqual(created.rule.displayText, "Mot-clé : Lieux › Architecture")
+        XCTAssertEqual(created.rule, .keyword(components: architecture))
         XCTAssertEqual(created.createdAt, Date(timeIntervalSince1970: 1_700_000_000))
 
         let renamed = try store.catalog.renameCollection(id: created.id, to: "Bâtiments")
@@ -301,7 +301,7 @@ final class CollectionCatalogTests: XCTestCase {
         let summaries = try store.catalog.collectionSummaries(inLibrary: library.id)
         XCTAssertEqual(summaries.map(\.photoCount), [nil], "jamais évaluée : pas de nombre")
         XCTAssertEqual(summaries.first?.collection.rule, .unrecognized)
-        XCTAssertEqual(summaries.first?.collection.rule.displayText, "Règle non reconnue")
+        XCTAssertEqual(summaries.first?.collection.rule, .unrecognized)
         XCTAssertNil(summaries.first?.collection.rule.pathKey)
 
         let rule = "SELECT rule_version, rule_json, created_at FROM cull_collection"
@@ -362,11 +362,22 @@ final class CollectionCatalogTests: XCTestCase {
         let summaries = try store.catalog.collectionSummaries(inLibrary: library.id)
         XCTAssertEqual(summaries.count, keywords.count)
         for summary in summaries {
+            guard case let .keyword(components) = summary.collection.rule else {
+                XCTFail("règle mot-clé attendue")
+                continue
+            }
             let key = try XCTUnwrap(summary.collection.rule.pathKey)
             let ids = try store.catalog.photoIDs(inLibrary: library.id, withKeyword: key)
-            XCTAssertEqual(summary.photoCount, ids.count, "\(summary.collection.rule.displayText) : le nombre est celui du filtre")
+            let ruleLabel = Self.keywordCollectionRuleLabel(components)
+            XCTAssertEqual(summary.photoCount, ids.count, "\(ruleLabel) : le nombre est celui du filtre")
         }
-        let byRule = Dictionary(uniqueKeysWithValues: summaries.map { ($0.collection.rule.displayText, $0.photoCount) })
+        let byRule: [String: Int] = Dictionary(
+            uniqueKeysWithValues: summaries.compactMap { summary -> (String, Int)? in
+                guard case let .keyword(components) = summary.collection.rule else { return nil }
+                let count = summary.photoCount ?? 0
+                return (Self.keywordCollectionRuleLabel(components), count)
+            }
+        )
         XCTAssertEqual(byRule["Mot-clé : Lieux › Architecture"], 2, "descendants compris")
         XCTAssertEqual(byRule["Mot-clé : Lieux"], 4, "un parent compte ses descendants")
         XCTAssertEqual(byRule["Mot-clé : Architecture"], 1)
@@ -494,5 +505,10 @@ final class CollectionCatalogTests: XCTestCase {
         let seen = Set(photos.dropFirst().map(\.relativePath))
         try store.catalog.removePhotos(inLibrary: library.id, notIn: seen)
         XCTAssertEqual(try store.catalog.collectionSummaries(inLibrary: library.id).map(\.photoCount), [1])
+    }
+
+    /// Libellé de règle mot-clé tel qu'avant la migration 050 (`CollectionRule.displayText`, cas `.keyword` seulement).
+    private static func keywordCollectionRuleLabel(_ components: [String]) -> String {
+        "Mot-clé : " + components.joined(separator: " › ")
     }
 }

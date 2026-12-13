@@ -59,7 +59,7 @@ struct MemberPickerState: Equatable {
     var dngAvailable: Bool
 
     var accessibleValue: String {
-        consulted == .dng ? CapturePairText.consultedDNG : CapturePairText.consultedJPEG
+        consulted == .dng ? CoreModelL10n.capturePair(.consultedDNG) : CoreModelL10n.capturePair(.consultedJPEG)
     }
 }
 
@@ -92,8 +92,8 @@ struct InspectorHeaderModel: Equatable {
 
         var title: String {
             switch self {
-            case .showSeparately: return CapturePairText.separate
-            case .regroup: return CapturePairText.regroup
+            case .showSeparately: return CoreModelL10n.capturePair(.separate)
+            case .regroup: return CoreModelL10n.capturePair(.regroup)
             }
         }
     }

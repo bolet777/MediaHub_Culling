@@ -152,9 +152,9 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
 
         XCTAssertEqual(
             model.contentSearchModelAvailability,
-            .invalid(message: EmbeddedSemanticPackageGuard.embeddedDamagedUserMessage)
+            .invalid(notice: .embeddedDamaged)
         )
-        XCTAssertTrue(EmbeddedSemanticPackageGuard.embeddedDamagedUserMessage.contains("Réinstallez"))
+        XCTAssertTrue(ContentSearchL10n.semanticNotice(.embeddedDamaged).contains("Réinstallez"))
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(model.contentSearchPanelPresentation, .damaged)

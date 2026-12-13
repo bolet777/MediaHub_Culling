@@ -29,10 +29,10 @@ final class CapturePairPublicationTests: XCTestCase {
         let item = PhotoItem()
         _ = item.view
         item.setCoupleBadge(true)
-        let shown = badgeFields(in: item.view).filter { $0.stringValue == CapturePairText.badge && !$0.isHidden }
+        let shown = badgeFields(in: item.view).filter { $0.stringValue == CoreModelL10n.capturePair(.badge) && !$0.isHidden }
         XCTAssertEqual(shown.count, 1)
         item.setCoupleBadge(false)
-        XCTAssertTrue(badgeFields(in: item.view).filter { $0.stringValue == CapturePairText.badge }.allSatisfy(\.isHidden))
+        XCTAssertTrue(badgeFields(in: item.view).filter { $0.stringValue == CoreModelL10n.capturePair(.badge) }.allSatisfy(\.isHidden))
     }
 
     private func badgeFields(in view: NSView) -> [NSTextField] {

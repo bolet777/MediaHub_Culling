@@ -1346,7 +1346,10 @@ final class AppModel: ObservableObject {
                 continue
             }
             guard let photo = photos.first(where: { $0.id == id }), photo.state == .present else {
-                try? catalog.setKeywordRelation(pathKey: pathKey, photoID: id, relation: .failed, failureReason: "accès")
+                try? catalog.setKeywordRelation(
+                    pathKey: pathKey, photoID: id, relation: .failed,
+                    failureReason: KeywordWriteFailureKind.access.storageCode
+                )
                 failed += 1
                 continue
             }
@@ -1395,12 +1398,16 @@ final class AppModel: ObservableObject {
                 verified += 1
             } else if outcome.unchanged {
                 try? catalog.setKeywordRelation(
-                    pathKey: pathKey, photoID: id, relation: .failed, failureReason: outcome.reason ?? "format refusé"
+                    pathKey: pathKey, photoID: id, relation: .failed,
+                    failureReason: outcome.failureKind?.storageCode
+                        ?? KeywordWriteFailureKind.formatRefused.storageCode
                 )
                 failed += 1
             } else {
                 try? catalog.setKeywordRelation(
-                    pathKey: pathKey, photoID: id, relation: .failed, failureReason: outcome.reason ?? "vérification"
+                    pathKey: pathKey, photoID: id, relation: .failed,
+                    failureReason: outcome.failureKind?.storageCode
+                        ?? KeywordWriteFailureKind.verificationFailed.storageCode
                 )
                 failed += 1
             }
@@ -2241,7 +2248,7 @@ final class AppModel: ObservableObject {
     }
 
     func refreshConcernedFilesClause(photoIDs: [Int64]) {
-        concernedFilesClause = CapturePairText.filesConcerned(coupleFileNames(in: photoIDs))
+        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs))
     }
 
     private func publishMemberWriteReport() {
@@ -2265,7 +2272,7 @@ final class AppModel: ObservableObject {
         let report = CoupleWriteReport.outcome(
             jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
         )
-        memberWriteReport = report.text
+        memberWriteReport = CoreModelL10n.coupleWriteReport(report.reportKind)
         memberWriteReportCategory = .note
     }
 
@@ -2581,7 +2588,7 @@ final class AppModel: ObservableObject {
         // Nom proposé : le dernier composant du mot-clé quand il est seul ; sinon la personne choisit.
         collectionDraft = CollectionDraft(
             mode: .create(libraryID: libraryID, criteria: criteria),
-            name: criteria.isKeywordOnly ? (criteria.keyword?.last ?? "") : "", ruleText: criteria.summary,
+            name: criteria.isKeywordOnly ? (criteria.keyword?.last ?? "") : "", ruleText: CoreModelL10n.filterCriteriaSummary(criteria),
             message: nil
         )
     }
@@ -3251,7 +3258,7 @@ final class AppModel: ObservableObject {
             guard pair.bothLinked else { return [] }
             return [pair.jpegAssetID, pair.dngAssetID].compactMap { $0 }
         }
-        concernedFilesClause = CapturePairText.filesConcerned(linked.compactMap { photoID in
+        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(linked.compactMap { photoID in
             photos.first { $0.id == photoID }?.fileName
         })
         pendingLibraryWithdrawal = library
@@ -3580,7 +3587,7 @@ final class AppModel: ObservableObject {
         if inActiveView, removed { selectedPhotoID = neighbor }
         if targets.count >= 2, removed {
             let names = targets.compactMap { id in photos.first { $0.id == id }?.fileName }
-            notice = CapturePairText.removedFromCollection(names)
+            notice = CoreModelL10n.capturePairRemovedFromCollection(names)
         }
         refreshCollectionsNow()
         refreshMembershipNow()
@@ -3610,7 +3617,7 @@ final class AppModel: ObservableObject {
         let paths = ((try? catalog?.missingMembers(inCollection: manual.id)) ?? [])
             .filter { !$0.awaitsRelocation }
             .map(\.relativePath)
-        concernedFilesClause = CapturePairText.filesConcerned(CapturePairing.coupleBasenames(paths))
+        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(CapturePairing.coupleBasenames(paths))
         pendingMissingForgetID = manual.id
     }
 
@@ -4008,7 +4015,9 @@ final class AppModel: ObservableObject {
 
     /// Un signet d'écriture qui ne s'ouvre plus fait réapparaître le choix de dossier. Le détail technique n'est pas ce marqueur.
     private func visibleDiagnostic(_ detail: String?, libraryID: Int64) -> String? {
-        guard detail == DirectFileWriteExecution.unusableWriteGrant else { return detail }
+        guard detail == DirectFileWriteExecution.unusableWriteGrant else {
+            return HEICNoteL10n.localizedDiagnostic(detail) ?? detail
+        }
         writeGrantInvalid.insert(libraryID)
         return nil
     }
@@ -4921,7 +4930,8 @@ final class AppModel: ObservableObject {
             keywordFreshness = .stale(.libraryUnavailable(state))
             cancelSemanticIndexing(keepingModelReadiness: true)
             cancelSemanticAutoStartSchedule()
-        case let .failed(message):
+        case let .failed(reason):
+            let message = ContentSearchL10n.discoveryFailureMessage(reason)
             keywordFreshness = .stale(.discoveryFailed(message))
             notice = "La découverte des photos a échoué : \(message)"
         case .completed:
@@ -5083,7 +5093,7 @@ final class AppModel: ObservableObject {
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
-                ) + CapturePairText.filesConcerned(coupleFileNames(in: ids)),
+                ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
             )
             return true
@@ -5132,7 +5142,7 @@ final class AppModel: ObservableObject {
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
-                ) + CapturePairText.filesConcerned(coupleFileNames(in: ids)),
+                ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
             )
         } catch let error as CollectionError {
@@ -5292,7 +5302,9 @@ final class AppModel: ObservableObject {
             if ratings[id] == nil, ratingClears[id] != nil,
                external.token == .absent || external.token == .zero { return nil }
         }
-        return RatingSyncRules.sentence(localStars: ratings[id]?.value, file: external.token)
+        return CoreModelL10n.ratingConflictSentence(
+            RatingSyncRules.conflictFacts(localStars: ratings[id]?.value, file: external.token)
+        )
     }
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
@@ -5667,7 +5679,7 @@ final class AppModel: ObservableObject {
             switch contentSearchModelAvailability {
             case .ready: return .ready
             case .absent, .verifying: return .unconfigured
-            case let .invalid(message): return .unavailable(message: message)
+            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
             case .importing: return semanticModelReadiness
             }
         }()
@@ -5694,7 +5706,7 @@ final class AppModel: ObservableObject {
             switch contentSearchModelAvailability {
             case .ready: return .ready
             case .absent, .verifying: return .unconfigured
-            case let .invalid(message): return .unavailable(message: message)
+            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
             case .importing: return semanticModelReadiness
             }
         }()
@@ -5856,7 +5868,7 @@ final class AppModel: ObservableObject {
             switch contentSearchModelAvailability {
             case .ready: return .ready
             case .absent, .verifying: return .unconfigured
-            case let .invalid(message): return .unavailable(message: message)
+            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
             case .importing: return semanticModelReadiness
             }
         }()

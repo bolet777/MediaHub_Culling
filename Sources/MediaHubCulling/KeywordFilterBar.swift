@@ -43,7 +43,7 @@ enum KeywordFilterText {
         var text = "Mot-clé : \(keyword.displayText)"
         if !keyword.sources.isEmpty { text += ", provenance \(keyword.sources.text)" }
         if keyword.addedInCulling { text += ", ajouté dans Culling" }
-        if let relation = keyword.writeRelation { text += ", \(relation.phrase)" }
+        if let relation = keyword.writeRelation { text += ", \(CoreModelL10n.suiviRelationPhrase(relation))" }
         return text
     }
 

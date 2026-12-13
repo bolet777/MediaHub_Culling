@@ -1,5 +1,11 @@
 # Tests
 
+## Slice 050 — migration textes phase 1 (lots F et A, close avec réserves 2026-12-13)
+
+- **Cliquet** : `LocalizationLiteralCeilingTests` + `Tests/Support/localization-literal-ceiling.json` (baseline **697** littéraux pour 051/052).
+- **Couverture** : `Scripts/verify-french-test-coverage.sh` ; assertions FR déplacées vers `MediaHubCullingTests` (`CoreModelL10nTests`, `KeywordWriteFailureL10nTests`, …).
+- **Profil** : `fast` / `full` — [verification.md](../specs/050-migration-textes-phase1/verification.md). Essais manuels Cyril le 2026-12-13, **distincts** de la suite ci-dessous.
+
 ## Slice 049 — localisation (close avec réserves 2026-12-13)
 
 Tests automatisés documentés dans [verification.md](../specs/049-fondations-localisation/verification.md). Essais manuels `run-app.sh` / `install-app.sh` : Cyril, 2026-12-13, rapides, sans défaut constaté (distincts de la suite ci-dessous). Réserves : fixture `[TEST en]`, unification locale, Release embed partiel en tests.

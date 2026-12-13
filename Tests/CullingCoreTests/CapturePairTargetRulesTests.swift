@@ -88,16 +88,12 @@ final class CapturePairTargetRulesTests: XCTestCase {
     }
 
     func testWriteReportNamesEachMemberAndNeverSaysTheCoupleWasWritten() {
-        let written = CoupleWriteReport.text(jpeg: .written, dng: .localOnly)
-        XCTAssertEqual(written, "JPEG écrit · DNG : dans Culling uniquement")
-        XCTAssertFalse(written.contains("couple"))
-        let refused = CoupleWriteReport.text(jpeg: .refused("refusé"), dng: .localOnly)
-        XCTAssertFalse(refused.contains("JPEG écrit"))
-        XCTAssertTrue(refused.contains("DNG : dans Culling uniquement"))
-        let local = CoupleWriteReport.text(jpeg: .localOnly, dng: .localOnly)
-        XCTAssertFalse(local.contains("écrit"))
+        XCTAssertEqual(CoupleWriteReport.kind(jpeg: .written, dng: .localOnly), .jpegWrittenDNGLocal)
+        XCTAssertEqual(CoupleWriteReport.kind(jpeg: .refused("refusé"), dng: .localOnly), .refused(jpegReason: "refusé"))
+        XCTAssertEqual(CoupleWriteReport.kind(jpeg: .localOnly, dng: .localOnly), .dngLocalOnly)
         let outcome = CoupleWriteReport.outcome(jpegID: 1, jpeg: .written, dngID: 2, dng: .localOnly)
         XCTAssertEqual(outcome.members.map(\.photoID), [1, 2])
         XCTAssertEqual(outcome.members[1].state, .localOnly)
+        XCTAssertEqual(outcome.reportKind, .jpegWrittenDNGLocal)
     }
 }

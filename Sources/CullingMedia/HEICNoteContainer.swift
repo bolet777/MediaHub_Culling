@@ -4,18 +4,20 @@ import Foundation
 // Ce fichier lit un conteneur HEIF sans rien écrire. `RatingFileWrite` l'utilise pour la 022 (file, sauvegarde,
 // journal, reprise, restauration). Voir `specs/023-heic-file-rating/gain-map-slice.md`.
 
-/// Motif de refus, avec un message français. Un refus est décidé avant tout octet écrit.
-struct HEICNoteRefusal: Error, Equatable, Sendable {
-    enum Code: String, Sendable, CaseIterable {
+/// Motif de refus structuré. Un refus est décidé avant tout octet écrit ; `detail` est un diagnostic technique.
+public struct HEICNoteRefusal: Error, Equatable, Sendable {
+    public enum Code: String, Sendable, CaseIterable {
         case notHEIF, tooLarge, brands, structure, topLevel, metaChildren, locations, itemInfo, primary, itemTypes
         case properties, depth, groups, xmpAttachment, xmpShared, xmpForm, xmpNote, exifForm, exifNote, discordant, ambiguous
         case overflow, verification
+
+        public var localizationKey: String { "HEICNoteRefusal.\(rawValue)" }
     }
 
-    var code: Code
-    var detail: String
+    public var code: Code
+    public var detail: String
 
-    init(_ code: Code, _ detail: String) {
+    public init(_ code: Code, _ detail: String) {
         self.code = code
         self.detail = detail
     }
@@ -31,26 +33,6 @@ struct HEICNoteRefusal: Error, Equatable, Sendable {
         }
     }
 
-    var message: String {
-        switch code {
-        case .notHEIF: return "Ce fichier n'est pas un HEIC."
-        case .tooLarge: return "Fichier trop volumineux pour une écriture vérifiée."
-        case .brands: return "Type de HEIC non pris en charge."
-        case .structure, .topLevel, .metaChildren, .locations, .itemInfo: return "Structure du conteneur non comprise."
-        case .primary, .itemTypes, .properties, .groups: return "Ce HEIC contient des éléments qui ne sont pas pris en charge."
-        case .depth: return "Couleur au-delà de 8 bits non prise en charge."
-        case .xmpAttachment: return "Le XMP de l'image principale n'est pas unique."
-        case .xmpShared: return "Le XMP de l'image principale est partagé avec une image qui n'en est pas une vue alternative."
-        case .xmpForm: return "Le XMP a une forme non comprise."
-        case .xmpNote: return "Une note du fichier est écrite sous une forme non comprise."
-        case .exifForm: return "L'Exif a une forme non comprise."
-        case .exifNote: return "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
-        case .discordant: return "Les notes du fichier se contredisent. Rien n'a été écrit."
-        case .ambiguous: return "Le rattachement de cette note à l'image principale est ambigu. Rien n'a été écrit."
-        case .overflow: return "Le fichier est trop grand pour cette écriture."
-        case .verification: return "La vérification prévue a échoué avant l'écriture. Rien n'a été écrit."
-        }
-    }
 }
 
 struct HEICBox: Equatable {

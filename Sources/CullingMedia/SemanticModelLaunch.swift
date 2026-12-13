@@ -7,7 +7,7 @@ public enum ContentSearchModelAvailability: Equatable, Sendable {
     /// Première vérification d'intégrité du modèle fourni avec l'application.
     case verifying
     case importing(step: String)
-    case invalid(message: String)
+    case invalid(notice: SemanticModelNotice)
     case ready
 }
 
@@ -21,18 +21,12 @@ public enum SemanticModelActiveSource: Equatable, Sendable {
 public enum SemanticModelLaunchOutcome: Equatable, Sendable {
     case noPackage
     case ready(root: URL, source: SemanticModelActiveSource, migration: EmbeddedSemanticMigration.Notice?)
-    case damaged(message: String)
+    case damaged(notice: SemanticModelNotice)
     /// Remplacement explicite encore couplé à l'espace v1, et aucun modèle embarqué utilisable.
-    case reimportRequired(message: String)
+    case reimportRequired
 }
 
 public enum SemanticModelLaunch {
-    public static let damagedUserMessage =
-        "Le modèle remplaçant est endommagé. Ouvrez Réglages pour le remplacer. Vos photos déjà analysées sont conservées."
-    /// Mots simples, sans les mots interdits de la recherche (042).
-    public static let reimportUserMessage =
-        "Ce modèle est à réimporter. Il a été préparé pour une ancienne recette d’image. Importez la version mise à jour du modèle."
-
     /// Relance : nettoie les `.staging-*`, résout la source active, vérifie empreintes sans charger Core ML texte.
     ///
     /// `trustInjectedEmbeddedRoot` est réservé aux tests : une racine injectée déjà préparée est acceptée
@@ -52,7 +46,7 @@ public enum SemanticModelLaunch {
                 at: developmentRoot,
                 pairedImageSpace: pairedImageSpace,
                 source: .developmentOverride,
-                damagedMessage: damagedUserMessage,
+                damagedNotice: .replacementDamaged,
                 migration: nil
             )
         }
@@ -64,7 +58,7 @@ public enum SemanticModelLaunch {
             switch try verifyPackage(
                 at: replacement.rootURL,
                 pairedImageSpace: pairedImageSpace,
-                damagedMessage: damagedUserMessage
+                damagedNotice: .replacementDamaged
             ) {
             case let .ready(root):
                 return .ready(root: root, source: .userReplacement, migration: nil)
@@ -80,7 +74,7 @@ public enum SemanticModelLaunch {
                         migrationOverride: .reimportRequired
                     )
                 }
-                return .reimportRequired(message: reimportUserMessage)
+                return .reimportRequired
             case .damaged:
                 if let embedded {
                     return try resolveEmbedded(
@@ -93,7 +87,7 @@ public enum SemanticModelLaunch {
                         migrationOverride: nil
                     )
                 }
-                return .damaged(message: damagedUserMessage)
+                return .damaged(notice: .replacementDamaged)
             }
         }
 
@@ -136,11 +130,11 @@ public enum SemanticModelLaunch {
                 at: embedded,
                 pairedImageSpace: pairedImageSpace,
                 source: .embedded,
-                damagedMessage: EmbeddedSemanticPackageGuard.embeddedDamagedUserMessage,
+                damagedNotice: .embeddedDamaged,
                 migration: migration
             )
-        case let .damaged(message):
-            return .damaged(message: message)
+        case let .damaged(notice):
+            return .damaged(notice: notice)
         }
     }
 
@@ -169,7 +163,7 @@ public enum SemanticModelLaunch {
 
     private enum VerifiedPackage {
         case ready(URL)
-        case damaged(String)
+        case damaged(SemanticModelNotice)
         case reimportRequired
     }
 
@@ -177,23 +171,23 @@ public enum SemanticModelLaunch {
         at root: URL,
         pairedImageSpace: SemanticVectorSpace,
         source: SemanticModelActiveSource,
-        damagedMessage: String,
+        damagedNotice: SemanticModelNotice,
         migration: EmbeddedSemanticMigration.Notice?
     ) throws -> SemanticModelLaunchOutcome {
-        switch try verifyPackage(at: root, pairedImageSpace: pairedImageSpace, damagedMessage: damagedMessage) {
+        switch try verifyPackage(at: root, pairedImageSpace: pairedImageSpace, damagedNotice: damagedNotice) {
         case let .ready(root):
             return .ready(root: root, source: source, migration: migration)
-        case let .damaged(message):
-            return .damaged(message: message)
+        case let .damaged(notice):
+            return .damaged(notice: notice)
         case .reimportRequired:
-            return .reimportRequired(message: reimportUserMessage)
+            return .reimportRequired
         }
     }
 
     private static func verifyPackage(
         at root: URL,
         pairedImageSpace: SemanticVectorSpace,
-        damagedMessage: String
+        damagedNotice: SemanticModelNotice
     ) throws -> VerifiedPackage {
         do {
             _ = try SemanticTextBundle.load(from: root, pairedImageSpace: pairedImageSpace)
@@ -206,7 +200,7 @@ public enum SemanticModelLaunch {
         } catch SemanticTextBundleError.legacyImageRecipe {
             return .reimportRequired
         } catch {
-            return .damaged(damagedMessage)
+            return .damaged(damagedNotice)
         }
     }
 }

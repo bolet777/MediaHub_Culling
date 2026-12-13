@@ -7,16 +7,8 @@ public enum SuiviRelation: String, Equatable, Sendable {
     case failed
     case conflict
 
-    /// Phrase lue sur la pastille existante, sans seconde pastille.
-    public var phrase: String {
-        switch self {
-        case .local: return "enregistré dans Culling"
-        case .pending: return "en attente d'écriture"
-        case .verified: return "vérifié dans le fichier"
-        case .failed: return "en échec"
-        case .conflict: return "en conflit"
-        }
-    }
+    /// Clé catalogue `SuiviRelation.<cas>.phrase`.
+    public var localizationKey: String { "SuiviRelation.\(rawValue).phrase" }
 
     public static func plusGrave(_ left: SuiviRelation?, _ right: SuiviRelation?) -> SuiviRelation? {
         func rang(_ relation: SuiviRelation?) -> Int {

@@ -392,29 +392,45 @@ public struct WriteOutcome: Equatable, Sendable {
     }
 
     public var members: [Member]
-    public var text: String
+    public var reportKind: CoupleWriteReportKind
 
-    public init(members: [Member], text: String) {
+    public init(members: [Member], reportKind: CoupleWriteReportKind) {
         self.members = members
-        self.text = text
+        self.reportKind = reportKind
     }
 }
 
-public enum CoupleWriteReport {
-    public static let jpegWrittenDNGLocal = "JPEG écrit · DNG : dans Culling uniquement"
-    public static let dngLocal = "DNG : dans Culling uniquement"
+/// Clés catalogue pour les textes de couple RAW/JPEG (traduction dans l’application).
+public enum CapturePairCopyKey: String, Sendable, CaseIterable {
+    case badge
+    case viewJPEG
+    case viewDNG
+    case separate
+    case regroup
+    case consultedJPEG
+    case consultedDNG
+    case missingDNG
+    case missingJPEG
+    case removeCouple
+    case filesConcerned
+    case removedFromCollection
 
-    public static func text(jpeg: CoupleMemberFileState, dng: CoupleMemberFileState) -> String {
-        // Le DNG n'est jamais annoncé écrit, même si l'appelant se trompe d'état.
-        let dngStaysLocal = dngLocal
+    public var catalogKey: String { "CapturePairText.\(rawValue)" }
+}
+
+public enum CoupleWriteReportKind: Equatable, Sendable {
+    case jpegWrittenDNGLocal
+    case dngLocalOnly
+    case refused(jpegReason: String)
+}
+
+public enum CoupleWriteReport {
+    public static func kind(jpeg: CoupleMemberFileState, dng: CoupleMemberFileState) -> CoupleWriteReportKind {
         _ = dng
         switch jpeg {
-        case .written:
-            return jpegWrittenDNGLocal
-        case let .refused(reason):
-            return "\(reason) \(dngStaysLocal)"
-        case .localOnly:
-            return dngStaysLocal
+        case .written: return .jpegWrittenDNGLocal
+        case let .refused(reason): return .refused(jpegReason: reason)
+        case .localOnly: return .dngLocalOnly
         }
     }
 
@@ -426,30 +442,7 @@ public enum CoupleWriteReport {
                 WriteOutcome.Member(photoID: jpegID, state: jpeg),
                 WriteOutcome.Member(photoID: dngID, state: dng == .written ? .localOnly : dng),
             ],
-            text: text(jpeg: jpeg, dng: .localOnly)
+            reportKind: kind(jpeg: jpeg, dng: .localOnly)
         )
-    }
-}
-
-public enum CapturePairText {
-    public static let badge = "DNG + JPG"
-    public static let viewJPEG = "Voir le JPEG"
-    public static let viewDNG = "Voir le DNG"
-    public static let separate = "Afficher séparément"
-    public static let regroup = "Revenir au regroupement"
-    public static let consultedJPEG = "Consulté : JPEG"
-    public static let consultedDNG = "Consulté : DNG"
-    public static let missingDNG = "DNG manquant"
-    public static let missingJPEG = "JPEG manquant"
-    public static let removeCouple = "Retirer les deux fichiers de la collection"
-
-    public static func filesConcerned(_ names: [String]) -> String {
-        let unique = names.filter { !$0.isEmpty }
-        guard unique.count >= 2 else { return "" }
-        return " Fichiers concernés : \(unique.joined(separator: ", "))."
-    }
-
-    public static func removedFromCollection(_ names: [String]) -> String {
-        "Retirés de la collection : \(names.joined(separator: ", ")). Aucun fichier n'a été supprimé."
     }
 }

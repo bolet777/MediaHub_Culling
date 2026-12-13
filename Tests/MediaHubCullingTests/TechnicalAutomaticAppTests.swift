@@ -109,7 +109,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         try host.select(["2024/03/b.jpg"])
         let stale = host.model.technicalPresentation(for: try host.photo("2024/03/b.jpg"))
         XCTAssertFalse(stale.showsNumbers)
-        XCTAssertEqual(stale.lines, [TechnicalCopy.stale])
+        XCTAssertEqual(stale.lines, [TechnicalL10n.stale])
         XCTAssertNotEqual(stale.rows.map(\.value), currentValues)
         XCTAssertEqual(host.model.technicalReadings[second]?.laplacianVariance, kept.laplacianVariance)
     }
@@ -183,7 +183,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         try host.select(["vrac/e.jpg"])
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(log.names, ["e.jpg"])
-        XCTAssertEqual(host.model.technicalPresentation(for: try host.photo("vrac/e.jpg")).lines.first, TechnicalCopy.failedLead)
+        XCTAssertEqual(host.model.technicalPresentation(for: try host.photo("vrac/e.jpg")).lines.first, TechnicalL10n.failedLead)
         host.model.technicalMeasureHook = { url in
             log.add(url)
             return try TechnicalReading.measure(file: url)

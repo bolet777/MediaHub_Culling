@@ -72,7 +72,7 @@ public enum RatingFileWrite {
         do {
             nouveau = try preparer(data, valeur: valeur, format: format)
         } catch let refus as HEICNoteRefusal {
-            return bilan(etat: .echec(refus.echec), format: format, constats: .nonVerifies, diagnostic: refus.message)
+            return bilan(etat: .echec(refus.echec), format: format, constats: .nonVerifies, diagnostic: refus.code.localizationKey)
         } catch let erreur as EcritureFailure {
             return bilan(etat: .echec(erreur), format: format, constats: .nonVerifies)
         } catch {

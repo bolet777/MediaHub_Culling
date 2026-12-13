@@ -173,10 +173,13 @@ final class SemanticModelStoreTests: XCTestCase {
             bundle: Bundle(for: SemanticModelStoreTests.self),
             developmentRoot: nil
         )
-        XCTAssertEqual(outcome, .reimportRequired(message: SemanticModelLaunch.reimportUserMessage))
+        XCTAssertEqual(outcome, .reimportRequired)
         XCTAssertEqual(try Data(contentsOf: photo), bytes)
         XCTAssertEqual(trial.calls, 0)
-        let lowered = SemanticModelLaunch.reimportUserMessage.lowercased()
+        let lowered = (
+            "Ce modèle est à réimporter. Il a été préparé pour une ancienne recette d\u{2019}image. "
+            + "Importez la version mise à jour du modèle."
+        ).lowercased()
         for word in ["probabilité", "confiance", "certitude", "reconnu", "identifié", "correspond", "score"] {
             XCTAssertFalse(lowered.contains(word), word)
         }

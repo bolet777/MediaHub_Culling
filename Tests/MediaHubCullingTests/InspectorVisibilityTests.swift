@@ -208,8 +208,8 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertNil(marker("technical-reading-automatic", in: view), context, file: file, line: line)
         let shown = texts(in: view).joined(separator: "\n")
         XCTAssertFalse(shown.contains("Aucune photo sélectionnée"), "\(context)\n\(shown)", file: file, line: line)
-        XCTAssertFalse(shown.contains(TechnicalCopy.readAction), context, file: file, line: line)
-        XCTAssertFalse(shown.contains(TechnicalCopy.automaticToggle), context, file: file, line: line)
+        XCTAssertFalse(shown.contains(TechnicalL10n.readAction), context, file: file, line: line)
+        XCTAssertFalse(shown.contains(TechnicalL10n.automaticToggle), context, file: file, line: line)
         XCTAssertNil(columnFrame(), "\(context) : la colonne de 340 pt est encore là", file: file, line: line)
     }
 

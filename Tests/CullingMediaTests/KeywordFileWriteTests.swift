@@ -21,7 +21,7 @@ final class KeywordFileWriteTests: XCTestCase {
             dejaPresents: ["Architecture"],
             dossier: backup
         )
-        XCTAssertTrue(outcome.verified, outcome.reason ?? "")
+        XCTAssertTrue(outcome.verified, outcome.failureKind?.rawValue ?? "")
         let after = try Data(contentsOf: url)
         XCTAssertNotEqual(before, after)
         XCTAssertEqual(try Data(contentsOf: sidecar), Data("sidecar".utf8))
@@ -47,7 +47,7 @@ final class KeywordFileWriteTests: XCTestCase {
                 au: url, additions: [KeywordXMP.Addition(components: ["A"])], dejaPresents: [], dossier: backup
             )
             XCTAssertFalse(refused.verified, name)
-            XCTAssertEqual(refused.reason, "format refusé", name)
+            XCTAssertEqual(refused.failureKind, .formatRefused, name)
             XCTAssertEqual(try Data(contentsOf: url), bytes, name)
         }
 
@@ -64,7 +64,7 @@ final class KeywordFileWriteTests: XCTestCase {
         )
         XCTAssertFalse(hierarchy.verified)
         XCTAssertEqual(try Data(contentsOf: jpeg), before)
-        XCTAssertEqual(hierarchy.reason, "la hiérarchie n'est pas écrite")
+        XCTAssertEqual(hierarchy.failureKind, .hierarchyNotWritten)
     }
 
     func testDuplicateAndSlashAreNotRewritten() throws {
@@ -102,7 +102,7 @@ final class KeywordFileWriteTests: XCTestCase {
                 au: url, additions: [KeywordXMP.Addition(components: ["Reportage"])],
                 dejaPresents: ["Architecture"], dossier: backup
             )
-            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.reason ?? "sans raison")")
+            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.failureKind?.rawValue ?? "sans raison")")
             let values = MetadataReader().readImage(at: url, fileExtension: url.pathExtension).keywords.map(\.value)
             XCTAssertTrue(values.contains("Architecture"), name)
             XCTAssertTrue(values.contains { KeywordNormalization.comparisonForm($0) == "reportage" }, name)
@@ -137,7 +137,7 @@ final class KeywordFileWriteTests: XCTestCase {
             au: url, additions: [KeywordXMP.Addition(components: ["Reportage"])],
             dejaPresents: [], dossier: backup
         )
-        XCTAssertTrue(outcome.verified, outcome.reason ?? "")
+        XCTAssertTrue(outcome.verified, outcome.failureKind?.rawValue ?? "")
         let after = try Data(contentsOf: url)
         XCTAssertEqual(HEICWriteFixtures.pixels(after), pixels)
         XCTAssertEqual(HEICWriteFixtures.gainMapBytes(after), gain)
@@ -163,7 +163,7 @@ final class KeywordFileWriteTests: XCTestCase {
             au: url, additions: [KeywordXMP.Addition(components: ["Reportage"])],
             dejaPresents: ["Architecture"], dossier: backup
         )
-        XCTAssertTrue(outcome.verified, outcome.reason ?? "")
+        XCTAssertTrue(outcome.verified, outcome.failureKind?.rawValue ?? "")
         let process = Process()
         process.executableURL = tool
         process.arguments = ["-j", "-charset", "utf8", "-XMP-dc:Subject", "-IPTC:Keywords", "-XMP-xmp:Rating", url.path]
@@ -211,7 +211,7 @@ final class KeywordFileWriteTests: XCTestCase {
             dejaPresents: ["Architecture", "Lieux|Architecture"],
             dossier: backup
         )
-        XCTAssertTrue(outcome.verified, outcome.reason ?? "")
+        XCTAssertTrue(outcome.verified, outcome.failureKind?.rawValue ?? "")
         let after = try Data(contentsOf: url)
         XCTAssertEqual(scansJPEG(after), scans)
         XCTAssertEqual(try Data(contentsOf: sidecar), Data("sidecar-hier".utf8))
@@ -255,7 +255,7 @@ final class KeywordFileWriteTests: XCTestCase {
                 dejaPresents: ["Architecture", "Lieux|Architecture"],
                 dossier: backup
             )
-            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.reason ?? "")")
+            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.failureKind?.rawValue ?? "")")
             let tool = try exiftoolJSON(url)
             XCTAssertTrue(texts(tool["HierarchicalSubject"]).contains("Lieux|Pont"), name)
             XCTAssertTrue(texts(tool["HierarchicalSubject"]).contains("Lieux|Architecture"), name)
@@ -284,7 +284,7 @@ final class KeywordFileWriteTests: XCTestCase {
                 dejaPresents: ["Architecture", "Lieux|Architecture"],
                 dossier: backup
             )
-            XCTAssertTrue(outcome.verified, outcome.reason ?? "")
+            XCTAssertTrue(outcome.verified, outcome.failureKind?.rawValue ?? "")
             let packet = String(data: try Data(contentsOf: url), encoding: .isoLatin1) ?? ""
             let hierarchy = packet.range(of: "<lr:hierarchicalSubject>").flatMap { start in
                 packet.range(of: "</lr:hierarchicalSubject>", range: start.upperBound..<packet.endIndex).map {
@@ -321,7 +321,7 @@ final class KeywordFileWriteTests: XCTestCase {
             dossier: backup
         )
         XCTAssertFalse(failed.verified)
-        XCTAssertEqual(failed.reason, "vérification")
+        XCTAssertEqual(failed.failureKind, .verificationFailed)
         XCTAssertTrue(failed.unchanged)
         XCTAssertEqual(try Data(contentsOf: url), before)
 
@@ -334,7 +334,7 @@ final class KeywordFileWriteTests: XCTestCase {
             apresRemplacement: { url in try? external.write(to: url) }
         )
         XCTAssertFalse(changed.verified)
-        XCTAssertEqual(changed.reason, "fichier changé")
+        XCTAssertEqual(changed.failureKind, .externalChange)
         XCTAssertFalse(changed.unchanged)
         XCTAssertEqual(try Data(contentsOf: url), external)
     }
@@ -353,7 +353,7 @@ final class KeywordFileWriteTests: XCTestCase {
                 au: url, additions: [KeywordXMP.Addition(components: ["Reportage"])],
                 dejaPresents: ["Architecture"], dossier: backup
             )
-            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.reason ?? "")")
+            XCTAssertTrue(outcome.verified, "\(name) : \(outcome.failureKind?.rawValue ?? "")")
             XCTAssertEqual(try Data(contentsOf: sidecar), Data("deja-la".utf8), name)
             let tool = try exiftoolJSON(url)
             let subject = texts(tool["Subject"])
@@ -397,7 +397,7 @@ final class KeywordFileWriteTests: XCTestCase {
             dejaPresents: [], dossier: backup
         )
         XCTAssertFalse(outcome.verified)
-        XCTAssertEqual(outcome.reason, "vérification")
+        XCTAssertEqual(outcome.failureKind, .verificationFailed)
         XCTAssertEqual(try Data(contentsOf: url), original, "la relecture ne confirme pas cette famille : l'original est remis")
     }
 

@@ -15,7 +15,7 @@ final class ContentSearchStatusLinePresentationTests: XCTestCase {
     private func resultInput(
         coverage: CoverageReport,
         analysis: ContentSearchAnalysisPresentation? = nil,
-        weak: ContentSearchWeakMatchPresentation.Output? = nil,
+        weak: ContentSearchL10n.WeakMatchPresentation? = nil,
         truncated: Bool = false
     ) -> ContentSearchStatusLineInput {
         let query = ContentQuery(text: "test", truncated: truncated, generation: 1)
@@ -94,11 +94,13 @@ final class ContentSearchStatusLinePresentationTests: XCTestCase {
 
     func testV04707_WeakBannerMasksProximityOnLine() {
         let cov = coverage(eligible: 80, total: 100)
-        let weak = ContentSearchWeakMatchPresentation.Output(
-            bannerTitle: ContentSearchText.WeakMatch.bannerTitle,
-            bannerSubtitle: ContentSearchText.WeakMatch.bannerSubtitle,
-            showDespiteWeakMatchButton: true,
-            gridDimmedForWeakMatch: true
+        let weak = ContentSearchL10n.WeakMatchPresentation(
+            ContentSearchWeakMatchPresentation.Output(
+                bannerTitle: .bannerTitle,
+                bannerSubtitle: .bannerSubtitle,
+                showDespiteWeakMatchButton: true,
+                gridDimmedForWeakMatch: true
+            )
         )
         let input = resultInput(coverage: cov, analysis: .complete, weak: weak)
         let model = ContentSearchStatusLineComposer.make(from: input)
@@ -111,11 +113,13 @@ final class ContentSearchStatusLinePresentationTests: XCTestCase {
 
     func testV04708_LowShareSuppressesWeakBannerSurface() {
         let cov = coverage(eligible: 5, total: 100)
-        let weak = ContentSearchWeakMatchPresentation.Output(
-            bannerTitle: ContentSearchText.WeakMatch.bannerTitle,
-            bannerSubtitle: nil,
-            showDespiteWeakMatchButton: true,
-            gridDimmedForWeakMatch: true
+        let weak = ContentSearchL10n.WeakMatchPresentation(
+            ContentSearchWeakMatchPresentation.Output(
+                bannerTitle: .bannerTitle,
+                bannerSubtitle: nil,
+                showDespiteWeakMatchButton: true,
+                gridDimmedForWeakMatch: true
+            )
         )
         let input = resultInput(coverage: cov, weak: weak)
         let model = ContentSearchStatusLineComposer.make(from: input)
@@ -190,11 +194,13 @@ final class ContentSearchStatusLinePresentationTests: XCTestCase {
 
     func testForbiddenCombinationWeakBannerAndLowShareMessage() {
         let cov = coverage(eligible: 6, total: 100)
-        let weak = ContentSearchWeakMatchPresentation.Output(
-            bannerTitle: ContentSearchText.WeakMatch.bannerTitle,
-            bannerSubtitle: nil,
-            showDespiteWeakMatchButton: true,
-            gridDimmedForWeakMatch: true
+        let weak = ContentSearchL10n.WeakMatchPresentation(
+            ContentSearchWeakMatchPresentation.Output(
+                bannerTitle: .bannerTitle,
+                bannerSubtitle: nil,
+                showDespiteWeakMatchButton: true,
+                gridDimmedForWeakMatch: true
+            )
         )
         let input = resultInput(coverage: cov, weak: weak)
         let model = ContentSearchStatusLineComposer.make(from: input)

@@ -3,15 +3,15 @@ import Foundation
 
 public struct KeywordFileOutcome: Equatable, Sendable {
     public var verified: Bool
-    public var reason: String?
+    public var failureKind: KeywordWriteFailureKind?
     public var unchanged: Bool
 
     public static func success(unchanged: Bool) -> KeywordFileOutcome {
-        KeywordFileOutcome(verified: true, reason: nil, unchanged: unchanged)
+        KeywordFileOutcome(verified: true, failureKind: nil, unchanged: unchanged)
     }
 
-    public static func failure(_ reason: String, unchanged: Bool) -> KeywordFileOutcome {
-        KeywordFileOutcome(verified: false, reason: reason, unchanged: unchanged)
+    public static func failure(_ kind: KeywordWriteFailureKind, unchanged: Bool) -> KeywordFileOutcome {
+        KeywordFileOutcome(verified: false, failureKind: kind, unchanged: unchanged)
     }
 }
 
@@ -46,19 +46,19 @@ public enum KeywordFileWrite {
         let ext = url.pathExtension
         let avant: Data
         do { avant = try Data(contentsOf: url) }
-        catch { return .failure("accès", unchanged: true) }
+        catch { return .failure(.access, unchanged: true) }
         let sidecar = url.deletingPathExtension().appendingPathExtension("xmp")
         let sidecarAvant = try? Data(contentsOf: sidecar)
         let nouveau: Data
         do { nouveau = try prepare(avant, fileExtension: ext, additions: additions) }
         catch let refus as KeywordXMPRefusal {
-            return .failure(message(refus), unchanged: true)
+            return .failure(failureKind(refus), unchanged: true)
         } catch let refus as HEICNoteRefusal {
-            return .failure(refus.message, unchanged: true)
+            return .failure(heicFailureKind(refus), unchanged: true)
         } catch let refus as EcritureFailure {
-            return .failure(message(refus), unchanged: true)
+            return .failure(failureKind(refus), unchanged: true)
         } catch {
-            return .failure("lecture impossible", unchanged: true)
+            return .failure(.unreadable, unchanged: true)
         }
         if nouveau == avant {
             return .success(unchanged: true)
@@ -69,7 +69,7 @@ public enum KeywordFileWrite {
             try avant.write(to: sauvegarde, options: .atomic)
             try nouveau.write(to: url, options: .atomic)
         } catch {
-            return .failure("accès", unchanged: true)
+            return .failure(.access, unchanged: true)
         }
         apresRemplacement?(url)
         let valeurs = MetadataReader().readImage(at: url, fileExtension: ext).keywords.map(\.value)
@@ -80,18 +80,18 @@ public enum KeywordFileWrite {
             valeurs.contains { KeywordNormalization.comparisonForm($0) == KeywordNormalization.comparisonForm(present) }
         }
         let sidecarApres = try? Data(contentsOf: sidecar)
-        let motif = sidecarAvant != sidecarApres
-            ? "sidecar"
-            : (ajoutsPresents && conserves ? nil : "vérification")
+        let motif: KeywordWriteFailureKind? = sidecarAvant != sidecarApres
+            ? .sidecarChanged
+            : (ajoutsPresents && conserves ? nil : .verificationFailed)
         if motif == nil {
             return .success(unchanged: false)
         }
         let actuel = try? Data(contentsOf: url)
         guard actuel == nouveau else {
-            return .failure("fichier changé", unchanged: false)
+            return .failure(.externalChange, unchanged: false)
         }
         try? Data(contentsOf: sauvegarde).write(to: url, options: .atomic)
-        return .failure(motif ?? "vérification", unchanged: true)
+        return .failure(motif ?? .verificationFailed, unchanged: true)
     }
 
     private static func present(_ addition: KeywordXMP.Addition, in values: [String]) -> Bool {
@@ -107,23 +107,35 @@ public enum KeywordFileWrite {
         }
     }
 
-    private static func message(_ refus: KeywordXMPRefusal) -> String {
+    private static func failureKind(_ refus: KeywordXMPRefusal) -> KeywordWriteFailureKind {
         switch refus {
-        case .notAList: return "structure"
-        case .absorbed: return "le nom simple serait absorbé par la hiérarchie déjà présente"
-        case .hierarchyMissing: return "la hiérarchie n'est pas écrite"
+        case .notAList: return .structure
+        case .absorbed: return .simpleNameAbsorbed
+        case .hierarchyMissing: return .hierarchyNotWritten
         }
     }
 
-    private static func message(_ refus: EcritureFailure) -> String {
+    private static func failureKind(_ refus: EcritureFailure) -> KeywordWriteFailureKind {
         switch refus {
-        case .formatRefused: return "format refusé"
-        case .structure: return "structure"
-        case .access: return "accès"
-        case .preservation: return "vérification"
-        case .externalChange: return "fichier changé"
-        case .unreadable: return "lecture impossible"
-        case .interrupted, .missing, .readOnly, .locked: return "accès"
+        case .formatRefused: return .formatRefused
+        case .structure: return .structure
+        case .access: return .access
+        case .preservation: return .verificationFailed
+        case .externalChange: return .externalChange
+        case .unreadable: return .unreadable
+        case .interrupted, .missing, .readOnly, .locked: return .access
+        }
+    }
+
+    private static func heicFailureKind(_ refus: HEICNoteRefusal) -> KeywordWriteFailureKind {
+        switch refus.echec {
+        case .formatRefused: return .formatRefused
+        case .preservation: return .verificationFailed
+        case .structure: return .structure
+        case .access: return .access
+        case .externalChange: return .externalChange
+        case .unreadable: return .unreadable
+        case .interrupted, .missing, .readOnly, .locked: return .access
         }
     }
 }

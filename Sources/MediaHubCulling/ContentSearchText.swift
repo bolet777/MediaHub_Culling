@@ -333,15 +333,15 @@ enum ContentSearchText {
     }
 
     enum WeakMatch {
-        static let bannerTitle = ContentSearchWeakMatchText.bannerTitle
-        static let bannerSubtitle = ContentSearchWeakMatchText.bannerSubtitle
-        static let showDespiteButton = ContentSearchWeakMatchText.showDespiteButton
-        static let showDespiteAccessibility = ContentSearchWeakMatchText.showDespiteAccessibility
-        static let gridAttenuatedAccessibility = ContentSearchWeakMatchText.gridAttenuatedAccessibility
-        static let showTwoHundredMore = ContentSearchWeakMatchText.showTwoHundredMore
-        static let showTwoHundredMoreAccessibility = ContentSearchWeakMatchText.showTwoHundredMoreAccessibility
+        static var bannerTitle: String { ContentSearchL10n.weakMatchText(.bannerTitle) }
+        static var bannerSubtitle: String { ContentSearchL10n.weakMatchText(.bannerSubtitle) }
+        static var showDespiteButton: String { ContentSearchL10n.weakMatchText(.showDespiteButton) }
+        static var showDespiteAccessibility: String { ContentSearchL10n.weakMatchText(.showDespiteAccessibility) }
+        static var gridAttenuatedAccessibility: String { ContentSearchL10n.weakMatchText(.gridAttenuatedAccessibility) }
+        static var showTwoHundredMore: String { ContentSearchL10n.weakMatchText(.showTwoHundredMore) }
+        static var showTwoHundredMoreAccessibility: String { ContentSearchL10n.weakMatchText(.showTwoHundredMoreAccessibility) }
 
-        static var bannerAccessibility: String { ContentSearchWeakMatchText.bannerAccessibility }
+        static var bannerAccessibility: String { ContentSearchL10n.weakMatchBannerAccessibility }
     }
 
     enum Settings {
@@ -387,7 +387,7 @@ enum ContentSearchText {
         case .importedPackageLeftInPlace:
             return Settings.differentPackageNotice
         case .reimportRequired:
-            return SemanticModelLaunch.reimportUserMessage
+            return ContentSearchL10n.semanticNotice(.reimportRequired)
         }
     }
 
@@ -413,7 +413,7 @@ enum ContentSearchText {
         case .vectorSpaceMismatch, .pairingMismatch:
             return "Ce modèle ne correspond pas à l'analyse déjà faite sur vos photos."
         case .legacyImageRecipe:
-            return SemanticModelLaunch.reimportUserMessage
+            return ContentSearchL10n.semanticNotice(.reimportRequired)
         case let .insufficientDisk(requiredBytes):
             let mo = max(1, Int((Double(requiredBytes) / 1_000_000.0).rounded()))
             return "Il n'y a pas assez de place pour copier le modèle (\(mo) Mo nécessaires)."

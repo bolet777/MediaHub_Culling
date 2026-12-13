@@ -113,19 +113,17 @@ extension AppModel {
         case let .ready(root, source, migration):
             contentSearchMigrationNotice = migration
             applyReadySemanticPackage(root: root, source: source)
-        case let .damaged(message):
+        case let .damaged(notice):
             semanticServices = .productionUnconfigured()
             contentSearchModelSource = .none
             contentSearchMigrationNotice = nil
-            applyContentSearchModelAvailability(.invalid(message: message))
-            applySemanticModelReadiness(.unavailable(message: message))
+            applyContentSearchModelAvailability(.invalid(notice: notice))
             reinstallRefusedContentSearchController()
-        case let .reimportRequired(message):
+        case .reimportRequired:
             semanticServices = .productionUnconfigured()
             contentSearchModelSource = .none
             contentSearchMigrationNotice = .reimportRequired
-            applyContentSearchModelAvailability(.invalid(message: message))
-            applySemanticModelReadiness(.unavailable(message: message))
+            applyContentSearchModelAvailability(.invalid(notice: .reimportRequired))
             reinstallRefusedContentSearchController()
         }
     }
@@ -138,8 +136,8 @@ extension AppModel {
             applySemanticModelReadiness(.ready)
         case .absent, .verifying:
             applySemanticModelReadiness(.unconfigured)
-        case let .invalid(message):
-            applySemanticModelReadiness(.unavailable(message: message))
+        case let .invalid(notice):
+            applySemanticModelReadiness(.unavailable(message: ContentSearchL10n.semanticNotice(notice)))
         case .importing:
             break
         }
@@ -253,7 +251,7 @@ extension AppModel {
         semanticModelImportCancelFlag = cancelFlag
         let scope = WorkScope()
         semanticModelImportScope = scope
-        applyContentSearchModelAvailability(.importing(step: ContentSearchText.Import.verify))
+        applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(.verifying)))
         semanticModelImportProgress = nil
 
         let storeRef = store
@@ -273,7 +271,7 @@ extension AppModel {
                     isCancelled: { cancelFlag.isCancelled() },
                     onStep: { [weak self] step in
                         Task { @MainActor in
-                            self?.applyContentSearchModelAvailability(.importing(step: step))
+                            self?.applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(step)))
                         }
                     }
                 )
@@ -323,9 +321,7 @@ extension AppModel {
         contentSearchModelSource = source
         applyContentSearchModelAvailability(.ready)
         if testingTrustInjectedEmbeddedRoot { return }
-        let damagedMessage = source == .embedded
-            ? EmbeddedSemanticPackageGuard.embeddedDamagedUserMessage
-            : SemanticModelLaunch.damagedUserMessage
+        let damagedNotice: SemanticModelNotice = source == .embedded ? .embeddedDamaged : .replacementDamaged
         Task { @MainActor in
             do {
                 let textBundle = try SemanticTextBundle.load(from: root, pairedImageSpace: .msiglipImageFP16V2)
@@ -339,7 +335,7 @@ extension AppModel {
                     tokenizer: PackageContentQueryTokenizer(tokenizer: tokenizer)
                 )
             } catch {
-                applyContentSearchModelAvailability(.invalid(message: damagedMessage))
+                applyContentSearchModelAvailability(.invalid(notice: damagedNotice))
                 reinstallRefusedContentSearchController()
             }
         }

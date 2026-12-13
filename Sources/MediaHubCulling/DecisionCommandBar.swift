@@ -37,55 +37,53 @@ enum DecisionCommandID {
 /// Textes de la rangée de note (`contracts/notation.md`).
 enum DecisionRatingCopy {
     static let starCount = 5
-    static let help =
-        "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG, un HEIC, un PNG ou un TIFF pris en charge est écrit dès que le dossier est autorisé. Un format non pris en charge reste dans Culling. Raccourcis 1 à 5, 0 pour Sans note."
-    static let clearLabel = "Sans note, raccourci 0"
-    static let releaseLabel = "Reprendre la note du fichier"
-    static let releaseHelp = "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
+    static var help: String { L10n.text("DecisionRatingCopy.help") }
+    static var clearLabel: String { L10n.text("DecisionRatingCopy.clearLabel") }
+    static var releaseLabel: String { L10n.text("DecisionRatingCopy.releaseLabel") }
+    static var releaseHelp: String { L10n.text("DecisionRatingCopy.releaseHelp") }
 
     static func starLabel(_ rank: Int) -> String {
-        rank == 1 ? "Noter 1 étoile" : "Noter \(rank) étoiles"
+        rank == 1
+            ? L10n.text("DecisionRatingCopy.starLabel.one")
+            : L10n.text("DecisionRatingCopy.starLabel.many", rank)
     }
 
     static func state(_ stars: Int?) -> String {
-        switch stars {
-        case nil: return "Sans note"
-        case 1?: return "1 étoile"
-        default: return "\(stars!) étoiles"
-        }
+        CoreModelL10n.ratingLabel(stars)
     }
 
     /// Valeur annoncée du groupe : « Sans note » ou « n étoiles sur 5 ».
     static func announced(_ stars: Int?) -> String {
-        switch stars {
-        case nil: return "Sans note"
-        default: return "\(stars!) étoiles sur 5"
-        }
+        guard let stars else { return L10n.text("RatingLabel.none") }
+        return L10n.text("DecisionRatingCopy.announced", stars)
     }
 
-    static let sectionTitle = "Note"
-    static let differTitle = "Notes différentes"
-    static let cullingSide = "Culling"
-    static let imageSide = "Image"
-    static let fileSide = "Fichier"
-    static let resolve = "Résoudre"
-    static let resolveKeep = "Écrire la note de Culling dans le fichier"
-    static let resolveTake = "Reprendre la note du fichier"
-    static let readDisagrees = "La note lue n'est pas celle de la dernière écriture."
-    static let sidecarKeeps = "Le sidecar a encore une autre note. Il n'est pas modifié."
+    static var sectionTitle: String { L10n.text("DecisionRatingCopy.sectionTitle") }
+    static var differTitle: String { L10n.text("DecisionRatingCopy.differTitle") }
+    static var cullingSide: String { L10n.text("DecisionRatingCopy.cullingSide") }
+    static var imageSide: String { L10n.text("DecisionRatingCopy.imageSide") }
+    static var fileSide: String { L10n.text("DecisionRatingCopy.fileSide") }
+    static var resolve: String { L10n.text("DecisionRatingCopy.resolve") }
+    static var resolveKeep: String { L10n.text("DecisionRatingCopy.resolveKeep") }
+    static var resolveTake: String { L10n.text("DecisionRatingCopy.resolveTake") }
+    static var readDisagrees: String { L10n.text("DecisionRatingCopy.readDisagrees") }
+    static var sidecarKeeps: String { L10n.text("DecisionRatingCopy.sidecarKeeps") }
 
     static func resolveTake(from source: NoteProvenance) -> String {
-        source == .sidecar ? "Reprendre la note du sidecar" : resolveTake
+        source == .sidecar
+            ? L10n.text("DecisionRatingCopy.resolveTakeSidecar")
+            : resolveTake
     }
-    static let resolveHelp = "Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
-    static let storedInCulling = "Notes enregistrées dans Culling"
-    static let writtenInFile = "Note écrite dans le fichier"
-    static let untouched = "Aucune des deux n'a été écrasée."
+
+    static var resolveHelp: String { L10n.text("DecisionRatingCopy.resolveHelp") }
+    static var storedInCulling: String { L10n.text("DecisionRatingCopy.storedInCulling") }
+    static var writtenInFile: String { L10n.text("DecisionRatingCopy.writtenInFile") }
+    static var untouched: String { L10n.text("DecisionRatingCopy.untouched") }
 
     /// « Sans note » quand il n'y a pas de note. Zéro n'est pas une note enregistrée.
     static func fraction(_ stars: Int?) -> String {
         guard let stars else { return state(nil) }
-        return "\(stars) / 5"
+        return L10n.text("DecisionRatingCopy.fraction", stars)
     }
 }
 
@@ -109,11 +107,19 @@ struct NoteDifferenceContent: Equatable {
     var leadingTitle: String = DecisionRatingCopy.cullingSide
 
     var sideTitle: String {
-        source == .sidecar ? "Sidecar" : DecisionRatingCopy.fileSide
+        source == .sidecar ? L10n.text("DecisionRatingCopy.sidecarSide") : DecisionRatingCopy.fileSide
     }
 
     var spoken: String {
-        "\(DecisionRatingCopy.differTitle). \(leadingTitle), \(culling.spoken). \(sideTitle), \(file.spoken). \(DecisionRatingCopy.untouched)"
+        L10n.text(
+            "NoteDifferenceContent.spoken",
+            DecisionRatingCopy.differTitle,
+            leadingTitle,
+            culling.spoken,
+            sideTitle,
+            file.spoken,
+            DecisionRatingCopy.untouched
+        )
     }
 }
 
@@ -224,9 +230,9 @@ enum NotePanelPresentation {
     }
 
     private static func calmWritten(_ caption: String) -> Bool {
-        if caption == "Sans note écrit dans le fichier." { return true }
-        let one = caption.hasSuffix(" écrite dans le fichier.")
-        let many = caption.hasSuffix(" écrites dans le fichier.")
+        if caption == FileWriteCopy.writtenAbsentInFile { return true }
+        let one = caption.hasSuffix(FileWriteCopy.writtenInFileSingularSuffix)
+        let many = caption.hasSuffix(FileWriteCopy.writtenInFilePluralSuffix)
         guard one || many else { return false }
         return !caption.contains(". ")
     }
@@ -240,82 +246,115 @@ enum WrittenFileFreshness: Equatable, Sendable {
 }
 
 enum FileWriteCopy {
-    static let local = "Note enregistrée dans Culling"
-    static let pending = "Note enregistrée dans Culling, en attente d'écriture dans la photo"
-    static let verified = "Écriture vérifiée"
-    static let writeButton = "Écrire dans le fichier"
-    static let retryButton = "Réessayer l'écriture"
-    static let restoreButton = "Annuler l'écriture"
-    static let grantButton = "Choisir le dossier pour autoriser…"
-    static let activateButton = "Activer l'écriture"
-    static let activateMenu = "Activer l'écriture des notes"
-    static let deactivateMenu = "Désactiver l'écriture des notes"
-    static let activateDecisionsMenu = "Activer l'écriture des décisions"
-    static let deactivateDecisionsMenu = "Désactiver l'écriture des décisions"
-    static let activateDecisionsButton = "Activer l'écriture des décisions"
-    static let notesTitle = "Enregistrer les notes dans les photos ?"
-    static let decisionsTitle = "Enregistrer les décisions dans les photos ?"
-    static let notesLater = "La note reste dans Culling. L'écriture dans les photos n'est pas activée."
-    static let decisionsLater = "La décision reste dans Culling. L'écriture dans les photos n'est pas activée."
-    static let writeHelp = "Recopie la note de Culling dans un JPEG, un HEIC, un PNG ou un TIFF pris en charge. Aucun fichier n'est créé à côté de la photo."
-    static let notesHelp = "Enregistre les étoiles dans les fichiers compatibles. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
-    static let decisionsHelp = "Enregistre la décision dans digiKam:PickLabel d'un JPEG compatible. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
-    static let grantHelp = "Ouvre le sélecteur de dossier. macOS n'accorde l'écriture qu'après ce choix. La note reste dans Culling tant que le dossier n'est pas désigné."
-    static let restoreHelp = "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
-    static let refusedFormat = "Ce format n'est pas encore pris en charge par Culling. La note reste dans Culling et le fichier n'est pas modifié."
-    static let needGrant = "La note reste dans Culling et n'a pas été recopiée dans le fichier. Choisissez le dossier de la bibliothèque pour autoriser l'écriture."
+    static var local: String { L10n.text("FileWriteCopy.local") }
+    static var pending: String { L10n.text("FileWriteCopy.pending") }
+    static var verified: String { L10n.text("FileWriteCopy.verified") }
+    static var writeButton: String { L10n.text("FileWriteCopy.writeButton") }
+    static var retryButton: String { L10n.text("FileWriteCopy.retryButton") }
+    static var restoreButton: String { L10n.text("FileWriteCopy.restoreButton") }
+    static var grantButton: String { L10n.text("FileWriteCopy.grantButton") }
+    static var activateButton: String { L10n.text("FileWriteCopy.activateButton") }
+    static var activateMenu: String { L10n.text("FileWriteCopy.activateMenu") }
+    static var deactivateMenu: String { L10n.text("FileWriteCopy.deactivateMenu") }
+    static var activateDecisionsMenu: String { L10n.text("FileWriteCopy.activateDecisionsMenu") }
+    static var deactivateDecisionsMenu: String { L10n.text("FileWriteCopy.deactivateDecisionsMenu") }
+    static var activateDecisionsButton: String { L10n.text("FileWriteCopy.activateDecisionsButton") }
+    static var notesTitle: String { L10n.text("FileWriteCopy.notesTitle") }
+    static var decisionsTitle: String { L10n.text("FileWriteCopy.decisionsTitle") }
+    static var notesLater: String { L10n.text("FileWriteCopy.notesLater") }
+    static var decisionsLater: String { L10n.text("FileWriteCopy.decisionsLater") }
+    static var writeHelp: String { L10n.text("FileWriteCopy.writeHelp") }
+    static var notesHelp: String { L10n.text("FileWriteCopy.notesHelp") }
+    static var decisionsHelp: String { L10n.text("FileWriteCopy.decisionsHelp") }
+    static var grantHelp: String { L10n.text("FileWriteCopy.grantHelp") }
+    static var restoreHelp: String { L10n.text("FileWriteCopy.restoreHelp") }
+    static var refusedFormat: String { L10n.text("FileWriteCopy.refusedFormat") }
+    static var needGrant: String { L10n.text("FileWriteCopy.needGrant") }
+    static var writtenAbsentInFile: String { L10n.text("FileWriteCopy.writtenAbsentInFile") }
+    static var writtenInFileSingularSuffix: String { L10n.text("FileWriteCopy.writtenInFileSingularSuffix") }
+    static var writtenInFilePluralSuffix: String { L10n.text("FileWriteCopy.writtenInFilePluralSuffix") }
 
     static func notesPrompt(libraryName: String) -> String {
-        "Vos notes seront enregistrées dans les fichiers compatibles de la bibliothèque « \(libraryName) », sans modifier les pixels ni les autres métadonnées. Les notes en attente seront également écrites."
+        L10n.text("FileWriteCopy.notesPrompt", libraryName)
     }
 
     static func decisionsPrompt(libraryName: String) -> String {
-        "Vos décisions seront enregistrées dans les fichiers compatibles de la bibliothèque « \(libraryName) », sans modifier les pixels ni les autres métadonnées. Les décisions en attente seront également écrites."
+        L10n.text("FileWriteCopy.decisionsPrompt", libraryName)
     }
 
     static func grantPanel(libraryName: String) -> String {
-        "Culling enregistrera aussi vos notes dans les fichiers de la bibliothèque « \(libraryName) », sans modifier l'image. macOS n'accorde l'écriture qu'une fois ce dossier désigné. Annuler laisse la note dans Culling, sans modifier les fichiers."
+        L10n.text("FileWriteCopy.grantPanel", libraryName)
     }
 
     static func grantMismatch(libraryName: String) -> String {
-        "Ce dossier n'est pas « \(libraryName) ». Sélectionnez ce dossier pour autoriser l'écriture. La note reste dans Culling et les fichiers n'ont pas changé."
+        L10n.text("FileWriteCopy.grantMismatch", libraryName)
     }
 
     static func parts(_ reason: FileWriteFailure) -> (why: String, action: String) {
         switch reason {
         case .access:
-            return ("L'autorisation d'écriture macOS manque ou n'est plus valable.", "Choisissez le dossier de la bibliothèque.")
+            return (
+                L10n.text("FileWriteCopy.failure.access.why"),
+                L10n.text("FileWriteCopy.failure.access.action")
+            )
         case .locked:
-            return ("Le fichier est verrouillé ou les droits ne permettent pas de le modifier.", "Vérifiez les droits, puis réessayez.")
+            return (
+                L10n.text("FileWriteCopy.failure.locked.why"),
+                L10n.text("FileWriteCopy.failure.locked.action")
+            )
         case .readOnly:
-            return ("Le support de stockage est en lecture seule.", "Rendez-le accessible en écriture, puis réessayez.")
+            return (
+                L10n.text("FileWriteCopy.failure.readOnly.why"),
+                L10n.text("FileWriteCopy.failure.readOnly.action")
+            )
         case .missing:
-            return ("Le fichier est absent ou son emplacement n'est pas disponible.", "Vérifiez l'emplacement, puis réessayez.")
+            return (
+                L10n.text("FileWriteCopy.failure.missing.why"),
+                L10n.text("FileWriteCopy.failure.missing.action")
+            )
         case .formatRefused:
-            return ("Ce format n'est pas encore pris en charge par Culling.", "La note reste dans Culling.")
+            return (
+                L10n.text("FileWriteCopy.failure.formatRefused.why"),
+                L10n.text("FileWriteCopy.failure.formatRefused.action")
+            )
         case .structure:
-            return ("La structure des métadonnées n'est pas prise en charge.", "Le fichier n'a pas été modifié. La note reste dans Culling.")
+            return (
+                L10n.text("FileWriteCopy.failure.structure.why"),
+                L10n.text("FileWriteCopy.failure.structure.action")
+            )
         case .unreadable:
-            return ("La lecture ou l'écriture a échoué.", "Réessayez.")
+            return (
+                L10n.text("FileWriteCopy.failure.unreadable.why"),
+                L10n.text("FileWriteCopy.failure.unreadable.action")
+            )
         case .preservation:
-            return ("La vérification a échoué.", "Le fichier d'origine est remis en place lorsque c'est encore possible.")
+            return (
+                L10n.text("FileWriteCopy.failure.preservation.why"),
+                L10n.text("FileWriteCopy.failure.preservation.action")
+            )
         case .externalChange:
-            return ("Le fichier a changé entre-temps.", "La note dans Culling est conservée. Ce changement n'est pas écrasé.")
+            return (
+                L10n.text("FileWriteCopy.failure.externalChange.why"),
+                L10n.text("FileWriteCopy.failure.externalChange.action")
+            )
         case .interrupted:
-            return ("L'écriture a été interrompue.", "Réessayez. La note dans Culling est conservée.")
+            return (
+                L10n.text("FileWriteCopy.failure.interrupted.why"),
+                L10n.text("FileWriteCopy.failure.interrupted.action")
+            )
         }
     }
 
     static func failed(_ reason: FileWriteFailure) -> String {
         let part = parts(reason)
-        return "\(part.why) \(part.action)"
+        return L10n.text("FileWriteCopy.failed", part.why, part.action)
     }
 
     static func blocked(fileName: String, reason: FileWriteFailure, detail: String?) -> String {
-        var text = "\(fileName) : la note est enregistrée dans Culling, mais elle n'a pas été écrite dans le fichier. \(failed(reason))"
+        var text = L10n.text("FileWriteCopy.blocked.lead", fileName, failed(reason))
         if let detail, !detail.isEmpty,
            reason == .unreadable || reason == .structure || reason == .preservation {
-            text += " Détail : \(detail)."
+            text += L10n.text("FileWriteCopy.blocked.detail", detail)
         }
         return text
     }
@@ -323,22 +362,28 @@ enum FileWriteCopy {
     static func groupBalance(written: [String], failed: [(String, FileWriteFailure)], unsupported: [String], missing: [String]) -> String {
         var lines: [String] = []
         if written.isEmpty, failed.isEmpty, unsupported.isEmpty, missing.isEmpty {
-            return "Les notes sont enregistrées dans Culling."
+            return L10n.text("FileWriteCopy.groupBalance.onlyLocal")
         }
         if !written.isEmpty {
-            lines.append(written.count == 1
-                ? "1 photo écrite dans le fichier : \(written[0])."
-                : "\(written.count) photos écrites dans le fichier : \(written.joined(separator: ", ")).")
+            lines.append(
+                written.count == 1
+                    ? L10n.text("FileWriteCopy.groupBalance.writtenOne", written[0])
+                    : L10n.text("FileWriteCopy.groupBalance.writtenMany", written.count, written.joined(separator: ", "))
+            )
         }
         if !failed.isEmpty {
             let detail = failed.map { "\($0.0) — \(parts($0.1).why)" }.joined(separator: " ")
-            lines.append(failed.count == 1 ? "1 échec. \(detail)" : "\(failed.count) échecs. \(detail)")
+            lines.append(
+                failed.count == 1
+                    ? L10n.text("FileWriteCopy.groupBalance.failedOne", detail)
+                    : L10n.text("FileWriteCopy.groupBalance.failedMany", failed.count, detail)
+            )
         }
         if !unsupported.isEmpty {
-            lines.append("Non pris en charge par Culling : \(unsupported.joined(separator: ", ")). La note reste dans Culling.")
+            lines.append(L10n.text("FileWriteCopy.groupBalance.unsupported", unsupported.joined(separator: ", ")))
         }
         if !missing.isEmpty {
-            lines.append("Absentes : \(missing.joined(separator: ", ")).")
+            lines.append(L10n.text("FileWriteCopy.groupBalance.missing", missing.joined(separator: ", ")))
         }
         return lines.joined(separator: " ")
     }
@@ -371,9 +416,11 @@ enum FileWriteCopy {
     }
 
     static func writtenValue(_ record: FileWriteRecord) -> String {
-        if record.requestedClear || record.stars == nil { return "Sans note écrit dans le fichier." }
+        if record.requestedClear || record.stars == nil { return writtenAbsentInFile }
         let n = record.stars ?? 0
-        return n == 1 ? "1 étoile écrite dans le fichier." : "\(n) étoiles écrites dans le fichier."
+        return n == 1
+            ? L10n.text("FileWriteCopy.writtenOneStarInFile")
+            : L10n.text("FileWriteCopy.writtenManyStarsInFile", n)
     }
 
     private static func verifiedLine(
@@ -387,8 +434,8 @@ enum FileWriteCopy {
         if stale(record, photoSize: photoSize, photoMTime: photoMTime) {
             parts.append(
                 record.adoptedSize == nil
-                    ? "L'état du fichier n'est pas confirmé."
-                    : "Le fichier a changé depuis cette écriture."
+                    ? L10n.text("FileWriteCopy.fileStateUnconfirmed")
+                    : L10n.text("FileWriteCopy.fileChangedSinceWrite")
             )
         }
         return parts.joined(separator: " ")
@@ -399,13 +446,13 @@ enum FileWriteCopy {
     private static func ecart(_ record: FileWriteRecord, stars: Int?, clear: Bool) -> String? {
         let ecritEfface = record.requestedClear || record.stars == nil
         if let stars {
-            if ecritEfface || stars != record.stars { return "La note de Culling est différente." }
+            if ecritEfface || stars != record.stars { return L10n.text("FileWriteCopy.ecart.cullingDiffers") }
             return nil
         }
         if clear {
-            return ecritEfface ? nil : "La note de Culling est un effacement."
+            return ecritEfface ? nil : L10n.text("FileWriteCopy.ecart.cullingClear")
         }
-        return "Culling n'a pas d'intention."
+        return L10n.text("FileWriteCopy.ecart.noIntention")
     }
 
     /// Une seconde d'écart, comme la comparaison déjà utilisée pour les indicateurs.
@@ -428,26 +475,26 @@ enum FileWriteCopy {
 }
 
 enum DecisionChoiceCopy {
-    static let selected = "Sélectionné"
-    static let notSelected = "Non sélectionné"
+    static var selected: String { L10n.text("DecisionChoiceCopy.selected") }
+    static var notSelected: String { L10n.text("DecisionChoiceCopy.notSelected") }
 
     static func accessibilityLabel(for action: DecisionAction) -> String {
         switch action {
         case .reject:
-            return "Rejeter, raccourci X. Ne supprime pas la photo."
+            return L10n.text("DecisionChoiceCopy.accessibilityLabel.reject")
         case .clear:
-            return "Sans décision, raccourci U"
+            return L10n.text("DecisionChoiceCopy.accessibilityLabel.clear")
         default:
-            return "\(action.label), raccourci \(action.shortcut)"
+            return L10n.text("DecisionChoiceCopy.accessibilityLabel.default", action.label, action.shortcut)
         }
     }
 
     static func help(for action: DecisionAction) -> String {
         switch action {
         case .reject:
-            return "Rejeter (X). Ne supprime pas la photo."
+            return L10n.text("DecisionChoiceCopy.help.reject")
         default:
-            return "\(action.label) (\(action.shortcut))"
+            return L10n.text("DecisionChoiceCopy.help.default", action.label, action.shortcut)
         }
     }
 }
@@ -534,7 +581,7 @@ struct DecisionCommandBar: View {
     var perform: (DecisionAction) -> Void
     var rating: PhotoRating? = nil
     var ratingMixed = false
-    var ratingCaption = "Sans note"
+    var ratingCaption = L10n.text("RatingLabel.none")
     var ratingEnabled = false
     var rate: (PhotoRating?) -> Void = { _ in }
     var clearHighlighted = false
@@ -759,9 +806,9 @@ private struct DecisionRatingRow: View {
         .fixedSize()
         .background(LayoutMarker(
             name: DecisionCommandID.noteOptionsMenu, label: NoteCompactPresentation.optionsMenuLabel,
-            value: noteStatus?.needsAttention == true ? "à traiter" : ""
+            value: noteStatus?.needsAttention == true ? L10n.text("DecisionRatingCopy.needsAttention") : ""
         ))
-        .accessibilityValue(noteStatus?.needsAttention == true ? "à traiter" : "")
+        .accessibilityValue(noteStatus?.needsAttention == true ? L10n.text("DecisionRatingCopy.needsAttention") : "")
         .accessibilityLabel(NoteCompactPresentation.optionsMenuLabel)
         .accessibilityIdentifier(DecisionCommandID.noteOptionsMenu)
         .help(NoteCompactPresentation.optionsMenuLabel)
@@ -939,7 +986,7 @@ private struct DecisionRatingRow: View {
                 .accessibilityIdentifier(DecisionCommandID.releaseRating)
                 .accessibilityLabel(DecisionRatingCopy.releaseLabel)
         } label: {
-            Text("\(DecisionRatingCopy.resolve) →")
+            Text(L10n.text("DecisionRatingCopy.resolveMenuLabel", DecisionRatingCopy.resolve))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.peach)
         }
@@ -998,7 +1045,7 @@ private struct DecisionRatingRow: View {
 
     private var clearButton: some View {
         Button { rate(nil) } label: {
-            Text("Sans note")
+            Text(L10n.text("RatingLabel.none"))
                 .font(.system(size: captionSize, weight: absenceIsTheChoice ? .semibold : .regular))
                 .foregroundStyle(absenceIsTheChoice ? Theme.textPrimary : Theme.textTertiary)
                 .frame(maxWidth: .infinity)
@@ -1021,7 +1068,7 @@ private struct DecisionRatingRow: View {
         .accessibilityLabel(DecisionRatingCopy.clearLabel)
         .accessibilityValue(absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
         .accessibilityAddTraits(absenceIsTheChoice ? .isSelected : [])
-        .help("Sans note (0)")
+        .help(L10n.text("DecisionRatingCopy.clearHelp"))
     }
 }
 

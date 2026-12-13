@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 @testable import CullingMedia
+import CullingTestSupport
 import XCTest
 
 /// Chaîne d'écriture de la note pour la famille « HEIC à carte de gain, XMP sans marge », sur spécimens synthétiques.
@@ -632,7 +633,10 @@ final class HEICGainMapFamilyTests: XCTestCase {
         XCTAssertEqual(refusal(Self.build(Spec()) + Data([0])), .structure)
         XCTAssertEqual(refusal(Self.build(Spec(main: .bare(rating: nil))), stars: 9), .xmpNote)
         // Chaque refus a un message.
-        for code in HEICNoteRefusal.Code.allCases { XCTAssertFalse(HEICNoteRefusal(code, "").message.isEmpty) }
+        for code in HEICNoteRefusal.Code.allCases {
+            XCTAssertFalse(HEICNoteRefusalFrench.messageForCode(code).isEmpty)
+            XCTAssertFalse(code.localizationKey.isEmpty)
+        }
     }
 
     func testTruncationsAndByteMutationsNeverCrashNorAdmitSilently() throws {

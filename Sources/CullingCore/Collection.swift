@@ -103,14 +103,6 @@ public enum CollectionRule: Equatable, Sendable {
         return KeywordNormalization.key(of: components)
     }
 
-    /// « Mot-clé : Lieux › Architecture » ; « Règle non reconnue » sinon.
-    public var displayText: String {
-        switch self {
-        case let .keyword(components): return "Mot-clé : " + components.joined(separator: " › ")
-        case let .combined(criteria): return criteria.summary
-        case .unrecognized: return "Règle non reconnue"
-        }
-    }
 
     /// Composantes utilisables : non vides une fois normalisées.
     static func isUsable(_ components: [String]) -> Bool {

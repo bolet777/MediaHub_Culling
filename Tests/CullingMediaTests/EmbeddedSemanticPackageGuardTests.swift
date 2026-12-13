@@ -63,6 +63,6 @@ final class EmbeddedSemanticPackageGuardTests: XCTestCase {
             applicationSupport: fixture.applicationSupport,
             appBuildReference: fixture.marker.appBuildReference
         )
-        XCTAssertEqual(result, .damaged(message: EmbeddedSemanticPackageGuard.embeddedDamagedUserMessage))
+        XCTAssertEqual(result, .damaged(notice: .embeddedDamaged))
     }
 }

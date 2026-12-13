@@ -1,9 +1,29 @@
-# Inventaire — entrée slice 050 (migration des textes)
+# Inventaire — migration des textes (post slice 050 lots F et A)
 
-**Date** : 2026-12-13  
-**Méthode** : repérage statique `Sources/` + échantillons tests ; clés estimées = chaînes / branches de pluriel / libellés d’enum, ordre de grandeur pour découpage.
+**Date** : 2026-12-13 (post-correctifs clôture 050)  
+**Méthode** : cliquet `LocalizationLiteralCeilingTests` + `Scripts/measure-localization-literals.py` → `Tests/Support/localization-literal-ceiling.json`.
 
-## 1. Enums et fichiers de texte (`MediaHubCulling`)
+## État slice 050 (lots F et A) — fait (correctifs clôture)
+
+| Lot | Statut | Plafond littéraux (cliquet) |
+|-----|--------|-----------------------------|
+| **F** — `CullingCore` / `CullingMedia` | Fait (codes + pont app ; exemptions techniques nommées dans le JSON) | **0** sur tous les fichiers non exemptés |
+| **A** — décisions, notes, groupe | Fait | **0** (fichiers listés ci-dessous) |
+
+Fichiers lot **A** à plafond **0** : `DecisionCommandBar.swift`, `RatingText.swift`, `GroupActionText.swift`, `DecisionMarkStyle.swift`, `DecisionPanel.swift`.
+
+### Baseline cliquet pour 051/052
+
+| Métrique | Valeur |
+|----------|--------|
+| Total littéraux français comptés | **697** |
+| Fichiers avec plafond > 0 | **37** / 227 |
+| **051** (lots **B + D**) | **436** |
+| **052** (lots **C + E + G**) | **261** |
+
+Principaux restes : `ContentSearchText.swift` (**139**), `RelocationProposalViews.swift` (**97**), `FilterBar.swift` (**43**), `MediaHubCullingApp.swift` (**40** — lot G).
+
+## 1. Enums et fichiers de texte (`MediaHubCulling`) — historique pré-050
 
 | Fichier / enum | Clés estimées | Notes |
 |----------------|---------------|--------|
@@ -73,7 +93,7 @@
 
 Ordre recommandé : **F** (règle « pas de texte dans core/media ») en parallèle du début de **A**, puis **A → B → C** (forte densité de tests).
 
-## 6. Backlog slice 051 (anglais et finition locale)
+## 6. Backlog slice 053 (anglais et finition locale)
 
 | Sujet | Détail |
 |-------|--------|

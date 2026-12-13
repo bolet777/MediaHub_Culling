@@ -40,28 +40,32 @@ public struct GroupRatingSummary: Equatable, Sendable {
         )
     }
 
-    /// Phrase mixte, seulement si l'état n'est pas uniforme. Comptes non nuls, de 5 vers 1, puis « sans note ».
-    public var mixedPhrase: String? {
+    /// Segments d’une phrase mixte (traduction dans l’application).
+    public var mixedPhraseSegments: [GroupRatingPhraseSegment]? {
         guard !isUniform, total > 0 else { return nil }
-        var parts: [String] = []
+        var parts: [GroupRatingPhraseSegment] = []
         for stars in stride(from: 5, through: 1, by: -1) {
             guard let count = counts[stars], count > 0 else { continue }
-            parts.append("\(Self.starName(stars)) : \(count)")
+            parts.append(.starCount(stars: stars, count: count))
         }
         if let none = counts[0], none > 0 {
-            parts.append("sans note : \(none)")
+            parts.append(.unrated(count: none))
         }
         if let review = counts[-1], review > 0 {
-            parts.append("à vérifier : \(review)")
+            parts.append(.review(count: review))
         }
-        return "Notes variées : " + parts.joined(separator: " · ")
+        return parts
     }
+}
 
-    public static func starName(_ stars: Int) -> String {
-        stars == 1 ? "1 étoile" : "\(stars) étoiles"
-    }
+public enum GroupRatingPhraseSegment: Equatable, Sendable {
+    case starCount(stars: Int, count: Int)
+    case unrated(count: Int)
+    case review(count: Int)
+}
 
-    public static func stateName(_ rating: PhotoRating?) -> String {
-        rating.map { starName($0.value) } ?? "Sans note"
-    }
+public enum GroupRatingRatingLabel: Equatable, Sendable {
+    case none
+    case stars(Int)
+    case unreadable
 }

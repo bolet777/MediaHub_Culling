@@ -1,4 +1,5 @@
 import CullingCore
+import CullingMedia
 import Foundation
 import XCTest
 
@@ -82,6 +83,39 @@ final class LocalizationCatalogTests: XCTestCase {
         let orphan = catalogKeys.subtracting(usedKeys)
         XCTAssertTrue(missing.isEmpty, "Clés absentes du catalogue : \(missing.sorted())")
         XCTAssertTrue(orphan.isEmpty, "Clés orphelines dans le catalogue : \(orphan.sorted())")
+    }
+
+    func testArgumentSpecifierParityAcrossDeclaredLanguages() throws {
+        let strings = try catalogStrings()
+        let declared = declaredProductLanguages()
+        let specifierPattern = try NSRegularExpression(pattern: #"%[@lldf\d\$]*[@lldf]|%\d+\$[@lldf]"#)
+
+        for (key, value) in strings {
+            guard let entry = value as? [String: Any],
+                  let localizations = entry["localizations"] as? [String: Any] else { continue }
+            var perLanguage: [String: [String]] = [:]
+            for lang in declared {
+                let sample = localizedSample(in: localizations[lang])
+                perLanguage[lang] = extractSpecifiers(sample, pattern: specifierPattern)
+            }
+            let reference = perLanguage[declared[0]] ?? []
+            for lang in declared.dropFirst() {
+                XCTAssertEqual(
+                    perLanguage[lang], reference,
+                    "\(key) : spécificateurs différents entre \(declared[0]) et \(lang)"
+                )
+            }
+        }
+    }
+
+    private func extractSpecifiers(_ text: String, pattern: NSRegularExpression) -> [String] {
+        let range = NSRange(text.startIndex..., in: text)
+        var found: [String] = []
+        pattern.enumerateMatches(in: text, range: range) { match, _, _ in
+            guard let match, let r = Range(match.range, in: text) else { return }
+            found.append(String(text[r]))
+        }
+        return found
     }
 
     func testResolveStringsBundleFindsEmbeddedCatalogInFakeApp() throws {
@@ -188,17 +222,31 @@ final class LocalizationCatalogTests: XCTestCase {
     }
 
     private func keysReferencedInSource() throws -> Set<String> {
-        let root = repositoryRoot().appendingPathComponent("Sources/MediaHubCulling")
-        let keys = try collectKeys(under: root)
-        return Set(keys)
+        let repo = repositoryRoot()
+        let appRoot = repo.appendingPathComponent("Sources/MediaHubCulling")
+        var keys = Set(try collectKeys(under: appRoot))
+        keys.formUnion(try collectKeys(under: appRoot, pattern: #"L10n\.text\("([^"]+)""#))
+        keys.formUnion(DecisionChoice.allCases.map(\.localizationKey))
+        keys.formUnion(CapturePairCopyKey.allCases.map(\.catalogKey))
+        keys.insert(FilterCriteria.starsLocalizationKey(.unrated))
+        keys.insert(FilterCriteria.starsLocalizationKey(.review))
+        keys.insert(FilterCriteria.starsLocalizationKey(.atLeast(1)))
+        keys.insert(FilterCriteria.starsLocalizationKey(.atLeast(2)))
+        keys.formUnion(ContentWeakMatchCopyKey.allCases.map(\.catalogKey))
+        keys.formUnion(HEICNoteRefusal.Code.allCases.map(\.localizationKey))
+        keys.formUnion(KeywordWriteFailureKind.allCases.map(\.localizationKey))
+        keys.insert("KeywordWriteFailure.unknown")
+        keys.formUnion(SemanticModelImportStep.allCases.map(\.localizationKey))
+        keys.formUnion(SemanticModelNotice.allCases.map(\.localizationKey))
+        keys.insert(DiscoveryFailureReason.ratingResumeFailed.localizationKey!)
+        return keys
     }
 
-    private func collectKeys(under directory: URL) throws -> [String] {
+    private func collectKeys(under directory: URL, pattern: String = #"L10n\.(text|plural)\(\s*"([^"]+)""#) throws -> [String] {
         var found: [String] = []
         let enumerator = FileManager.default.enumerator(
             at: directory, includingPropertiesForKeys: nil
         )!
-        let pattern = #"L10n\.(text|plural)\(\s*"([^"]+)""#
         let photoCountKey = "Format.photoCount"
         for case let file as URL in enumerator {
             guard file.pathExtension == "swift" else { continue }
@@ -209,8 +257,8 @@ final class LocalizationCatalogTests: XCTestCase {
             let regex = try NSRegularExpression(pattern: pattern)
             let range = NSRange(text.startIndex..., in: text)
             regex.enumerateMatches(in: text, range: range) { match, _, _ in
-                guard let match, match.numberOfRanges >= 3,
-                      let keyRange = Range(match.range(at: 2), in: text) else { return }
+                guard let match, match.numberOfRanges >= 2,
+                      let keyRange = Range(match.range(at: match.numberOfRanges - 1), in: text) else { return }
                 found.append(String(text[keyRange]))
             }
         }

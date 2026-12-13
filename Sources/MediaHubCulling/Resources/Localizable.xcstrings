@@ -1,93 +1,2621 @@
 {
-  "sourceLanguage" : "fr",
-  "strings" : {
-    "DecisionAction.clear.label" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] Sans décision"
+  "sourceLanguage": "fr",
+  "strings": {
+    "CapturePairText.badge": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNG + JPG"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sans décision"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] DNG + JPG"
           }
         }
       }
     },
-    "DecisionAction.keep.label" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] Conserver"
+    "CapturePairText.consultedDNG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulté : DNG"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Consulté : DNG"
           }
         }
       }
     },
-    "DecisionAction.maybe.label" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] À revoir"
+    "CapturePairText.consultedJPEG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulté : JPEG"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À revoir"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Consulté : JPEG"
           }
         }
       }
     },
-    "DecisionAction.reject.label" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] Rejeter"
+    "CapturePairText.filesConcerned": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " Fichiers concernés : %@."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rejeter"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  Fichiers concernés : %@."
           }
         }
       }
     },
-    "Format.photoCount" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@count@"
+    "CapturePairText.missingDNG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNG manquant"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] DNG manquant"
+          }
+        }
+      }
+    },
+    "CapturePairText.missingJPEG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JPEG manquant"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] JPEG manquant"
+          }
+        }
+      }
+    },
+    "CapturePairText.regroup": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir au regroupement"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Revenir au regroupement"
+          }
+        }
+      }
+    },
+    "CapturePairText.removeCouple": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer les deux fichiers de la collection"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Retirer les deux fichiers de la collection"
+          }
+        }
+      }
+    },
+    "CapturePairText.removedFromCollection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirés de la collection : %@. Aucun fichier n'a été supprimé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Retirés de la collection : %@. Aucun fichier n'a été supprimé."
+          }
+        }
+      }
+    },
+    "CapturePairText.separate": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher séparément"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Afficher séparément"
+          }
+        }
+      }
+    },
+    "CapturePairText.viewDNG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir le DNG"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Voir le DNG"
+          }
+        }
+      }
+    },
+    "CapturePairText.viewJPEG": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir le JPEG"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Voir le JPEG"
+          }
+        }
+      }
+    },
+    "CollectionRule.keyword": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot-clé : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Mot-clé : %@"
+          }
+        }
+      }
+    },
+    "CollectionRule.unrecognized": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règle non reconnue"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Règle non reconnue"
+          }
+        }
+      }
+    },
+    "ContentSearchText.Import.copy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Copie…"
+          }
+        }
+      }
+    },
+    "ContentSearchText.Import.textCheck": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrôle du texte…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Contrôle du texte…"
+          }
+        }
+      }
+    },
+    "ContentSearchText.Import.verify": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Vérification…"
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.bannerSubtitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos ci-dessous sont les plus proches de votre description."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les photos ci-dessous sont les plus proches de votre description."
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.bannerTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune photo ne ressort nettement pour cette requête."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune photo ne ressort nettement pour cette requête."
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.gridAttenuatedAccessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résultat atténué"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Résultat atténué"
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.showDespiteAccessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher quand même les photos les plus proches."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Afficher quand même les photos les plus proches."
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.showDespiteButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher quand même"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Afficher quand même"
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.showTwoHundredMore": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher 200 de plus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Afficher 200 de plus"
+          }
+        }
+      }
+    },
+    "ContentWeakMatch.showTwoHundredMoreAccessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher deux cents photos de plus par proximité."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Afficher deux cents photos de plus par proximité."
+          }
+        }
+      }
+    },
+    "CoupleWriteReport.dngLocal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DNG : dans Culling uniquement"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] DNG : dans Culling uniquement"
+          }
+        }
+      }
+    },
+    "CoupleWriteReport.jpegWrittenDNGLocal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JPEG écrit · DNG : dans Culling uniquement"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] JPEG écrit · DNG : dans Culling uniquement"
+          }
+        }
+      }
+    },
+    "CoupleWriteReport.refused": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ DNG : dans Culling uniquement"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ DNG : dans Culling uniquement"
+          }
+        }
+      }
+    },
+    "DecisionAction.clear.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans décision"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans décision"
+          }
+        }
+      }
+    },
+    "DecisionAction.keep.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conserver"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver"
+          }
+        }
+      }
+    },
+    "DecisionAction.maybe.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] À revoir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À revoir"
+          }
+        }
+      }
+    },
+    "DecisionAction.reject.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rejeter"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejeter"
+          }
+        }
+      }
+    },
+    "DecisionChoice.keep.title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conserver"
+          }
+        }
+      }
+    },
+    "DecisionChoice.maybe.title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À revoir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] À revoir"
+          }
+        }
+      }
+    },
+    "DecisionChoice.reject.title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejeter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rejeter"
+          }
+        }
+      }
+    },
+    "DecisionChoice.undecided.title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans décision"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans décision"
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.accessibilityLabel.clear": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans décision, raccourci U"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans décision, raccourci U"
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.accessibilityLabel.default": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, raccourci %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@, raccourci %@"
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.accessibilityLabel.reject": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejeter, raccourci X. Ne supprime pas la photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rejeter, raccourci X. Ne supprime pas la photo."
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.help.default": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ (%@)"
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.help.reject": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejeter (X). Ne supprime pas la photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rejeter (X). Ne supprime pas la photo."
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.notSelected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sélectionné"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Non sélectionné"
+          }
+        }
+      }
+    },
+    "DecisionChoiceCopy.selected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionné"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélectionné"
+          }
+        }
+      }
+    },
+    "DecisionMarkStyle.decisionText": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décision : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Décision : %@"
+          }
+        }
+      }
+    },
+    "DecisionMarkStyle.selectionNotSelected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélection : non sélectionnée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélection : non sélectionnée"
+          }
+        }
+      }
+    },
+    "DecisionMarkStyle.selectionPrimary": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélection : sélectionnée, photo principale"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélection : sélectionnée, photo principale"
+          }
+        }
+      }
+    },
+    "DecisionMarkStyle.selectionSelected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélection : sélectionnée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélection : sélectionnée"
+          }
+        }
+      }
+    },
+    "DecisionPanel.advanceHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Après « Conserver », « À revoir » ou « Rejeter », la photo suivante est sélectionnée. Jamais après « Sans décision ». Une note ne fait pas passer à la photo suivante."
+          }
+        }
+      }
+    },
+    "DecisionPanel.advanceTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avance automatique"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Avance automatique"
+          }
+        }
+      }
+    },
+    "DecisionPanel.closeErrorAccessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le message d'erreur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Fermer le message d'erreur"
+          }
+        }
+      }
+    },
+    "DecisionPanel.closeHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Fermer"
+          }
+        }
+      }
+    },
+    "DecisionPanel.errorAnnouncement": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erreur. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Erreur. %@"
+          }
+        }
+      }
+    },
+    "DecisionPanel.state.keep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conservée"
+          }
+        }
+      }
+    },
+    "DecisionPanel.state.maybe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À revoir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] À revoir"
+          }
+        }
+      }
+    },
+    "DecisionPanel.state.reject": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejetée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rejetée"
+          }
+        }
+      }
+    },
+    "DecisionPanel.state.undecided": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans décision"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans décision"
+          }
+        }
+      }
+    },
+    "DecisionPanel.toggleValue.off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "désactivée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] désactivée"
+          }
+        }
+      }
+    },
+    "DecisionPanel.toggleValue.on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "activée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] activée"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.announced": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld étoiles sur 5"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld étoiles sur 5"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.clearHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans note (0)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans note (0)"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.clearLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans note, raccourci 0"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans note, raccourci 0"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.cullingSide": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Culling"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Culling"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.differTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes différentes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Notes différentes"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.fileSide": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Fichier"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.fraction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / 5"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld / 5"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.help": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG, un HEIC, un PNG ou un TIFF pris en charge est écrit dès que le dossier est autorisé. Un format non pris en charge reste dans Culling. Raccourcis 1 à 5, 0 pour Sans note."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Note personnelle de 1 à 5. Elle ne change pas la décision. Un JPEG, un HEIC, un PNG ou un TIFF pris en charge est écrit dès que le dossier est autorisé. Un format non pris en charge reste dans Culling. Raccourcis 1 à 5, 0 pour Sans note."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.imageSide": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Image"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.needsAttention": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à traiter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] à traiter"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.readDisagrees": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note lue n'est pas celle de la dernière écriture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note lue n'est pas celle de la dernière écriture."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.releaseHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.releaseLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la note du fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Reprendre la note du fichier"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolve": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résoudre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Résoudre"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolveHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolveKeep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire la note de Culling dans le fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Écrire la note de Culling dans le fichier"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolveMenuLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ →"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ →"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolveTake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la note du fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Reprendre la note du fichier"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.resolveTakeSidecar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la note du sidecar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Reprendre la note du sidecar"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.sectionTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Note"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.sidecarKeeps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le sidecar a encore une autre note. Il n'est pas modifié."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le sidecar a encore une autre note. Il n'est pas modifié."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.sidecarSide": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidecar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sidecar"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.starLabel.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter %lld étoiles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Noter %lld étoiles"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.starLabel.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter 1 étoile"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Noter 1 étoile"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.storedInCulling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes enregistrées dans Culling"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Notes enregistrées dans Culling"
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.untouched": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune des deux n'a été écrasée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune des deux n'a été écrasée."
+          }
+        }
+      }
+    },
+    "DecisionRatingCopy.writtenInFile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note écrite dans le fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Note écrite dans le fichier"
+          }
+        }
+      }
+    },
+    "DiscoveryFailure.ratingResumeFailed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La reprise d'une écriture de note a échoué."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La reprise d'une écriture de note a échoué."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.activateButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer l'écriture"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Activer l'écriture"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.activateDecisionsButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer l'écriture des décisions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Activer l'écriture des décisions"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.activateDecisionsMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer l'écriture des décisions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Activer l'écriture des décisions"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.activateMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer l'écriture des notes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Activer l'écriture des notes"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.blocked.detail": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " Détail : %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  Détail : %@."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.blocked.lead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : la note est enregistrée dans Culling, mais elle n'a pas été écrite dans le fichier. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ : la note est enregistrée dans Culling, mais elle n'a pas été écrite dans le fichier. %@"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.deactivateDecisionsMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver l'écriture des décisions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Désactiver l'écriture des décisions"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.deactivateMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver l'écriture des notes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Désactiver l'écriture des notes"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.decisionsHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistre la décision dans digiKam:PickLabel d'un JPEG compatible. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Enregistre la décision dans digiKam:PickLabel d'un JPEG compatible. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.decisionsLater": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La décision reste dans Culling. L'écriture dans les photos n'est pas activée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La décision reste dans Culling. L'écriture dans les photos n'est pas activée."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.decisionsPrompt": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos décisions seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les décisions en attente seront également écrites."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Vos décisions seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les décisions en attente seront également écrites."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.decisionsTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer les décisions dans les photos ?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Enregistrer les décisions dans les photos ?"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.ecart.cullingClear": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note de Culling est un effacement."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note de Culling est un effacement."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.ecart.cullingDiffers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note de Culling est différente."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note de Culling est différente."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.ecart.noIntention": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Culling n'a pas d'intention."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Culling n'a pas d'intention."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ %@"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.access.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez le dossier de la bibliothèque."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Choisissez le dossier de la bibliothèque."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.access.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'autorisation d'écriture macOS manque ou n'est plus valable."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] L'autorisation d'écriture macOS manque ou n'est plus valable."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.externalChange.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note dans Culling est conservée. Ce changement n'est pas écrasé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note dans Culling est conservée. Ce changement n'est pas écrasé."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.externalChange.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier a changé entre-temps."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier a changé entre-temps."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.formatRefused.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note reste dans Culling."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note reste dans Culling."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.formatRefused.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce format n'est pas encore pris en charge par Culling."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce format n'est pas encore pris en charge par Culling."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.interrupted.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayez. La note dans Culling est conservée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Réessayez. La note dans Culling est conservée."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.interrupted.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'écriture a été interrompue."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] L'écriture a été interrompue."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.locked.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez les droits, puis réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Vérifiez les droits, puis réessayez."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.locked.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est verrouillé ou les droits ne permettent pas de le modifier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier est verrouillé ou les droits ne permettent pas de le modifier."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.missing.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez l'emplacement, puis réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Vérifiez l'emplacement, puis réessayez."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.missing.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est absent ou son emplacement n'est pas disponible."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier est absent ou son emplacement n'est pas disponible."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.preservation.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier d'origine est remis en place lorsque c'est encore possible."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier d'origine est remis en place lorsque c'est encore possible."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.preservation.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vérification a échoué."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La vérification a échoué."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.readOnly.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rendez-le accessible en écriture, puis réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rendez-le accessible en écriture, puis réessayez."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.readOnly.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le support de stockage est en lecture seule."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le support de stockage est en lecture seule."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.structure.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n'a pas été modifié. La note reste dans Culling."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier n'a pas été modifié. La note reste dans Culling."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.structure.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La structure des métadonnées n'est pas prise en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La structure des métadonnées n'est pas prise en charge."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.unreadable.action": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Réessayez."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.failure.unreadable.why": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lecture ou l'écriture a échoué."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La lecture ou l'écriture a échoué."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.fileChangedSinceWrite": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier a changé depuis cette écriture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier a changé depuis cette écriture."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.fileStateUnconfirmed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'état du fichier n'est pas confirmé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] L'état du fichier n'est pas confirmé."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.grantButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir le dossier pour autoriser…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Choisir le dossier pour autoriser…"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.grantHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le sélecteur de dossier. macOS n'accorde l'écriture qu'après ce choix. La note reste dans Culling tant que le dossier n'est pas désigné."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ouvre le sélecteur de dossier. macOS n'accorde l'écriture qu'après ce choix. La note reste dans Culling tant que le dossier n'est pas désigné."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.grantMismatch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce dossier n'est pas « %@ ». Sélectionnez ce dossier pour autoriser l'écriture. La note reste dans Culling et les fichiers n'ont pas changé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce dossier n'est pas « %@ ». Sélectionnez ce dossier pour autoriser l'écriture. La note reste dans Culling et les fichiers n'ont pas changé."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.grantPanel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Culling enregistrera aussi vos notes dans les fichiers de la bibliothèque « %@ », sans modifier l'image. macOS n'accorde l'écriture qu'une fois ce dossier désigné. Annuler laisse la note dans Culling, sans modifier les fichiers."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Culling enregistrera aussi vos notes dans les fichiers de la bibliothèque « %@ », sans modifier l'image. macOS n'accorde l'écriture qu'une fois ce dossier désigné. Annuler laisse la note dans Culling, sans modifier les fichiers."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.failedMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld échecs. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld échecs. %@"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.failedOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 échec. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 échec. %@"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.missing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absentes : %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Absentes : %@."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.onlyLocal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les notes sont enregistrées dans Culling."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les notes sont enregistrées dans Culling."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.unsupported": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pris en charge par Culling : %@. La note reste dans Culling."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Non pris en charge par Culling : %@. La note reste dans Culling."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.writtenMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos écrites dans le fichier : %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos écrites dans le fichier : %@."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.groupBalance.writtenOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo écrite dans le fichier : %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 photo écrite dans le fichier : %@."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.local": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note enregistrée dans Culling"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Note enregistrée dans Culling"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.needGrant": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note reste dans Culling et n'a pas été recopiée dans le fichier. Choisissez le dossier de la bibliothèque pour autoriser l'écriture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note reste dans Culling et n'a pas été recopiée dans le fichier. Choisissez le dossier de la bibliothèque pour autoriser l'écriture."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.notesHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistre les étoiles dans les fichiers compatibles. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Enregistre les étoiles dans les fichiers compatibles. Les pixels et les autres métadonnées ne changent pas. Aucun fichier n'est créé à côté de la photo."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.notesLater": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note reste dans Culling. L'écriture dans les photos n'est pas activée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note reste dans Culling. L'écriture dans les photos n'est pas activée."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.notesPrompt": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos notes seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les notes en attente seront également écrites."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Vos notes seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les notes en attente seront également écrites."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.notesTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer les notes dans les photos ?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Enregistrer les notes dans les photos ?"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.pending": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note enregistrée dans Culling, en attente d'écriture dans la photo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Note enregistrée dans Culling, en attente d'écriture dans la photo"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.refusedFormat": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce format n'est pas encore pris en charge par Culling. La note reste dans Culling et le fichier n'est pas modifié."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce format n'est pas encore pris en charge par Culling. La note reste dans Culling et le fichier n'est pas modifié."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.restoreButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler l'écriture"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Annuler l'écriture"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.restoreHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.retryButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer l'écriture"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Réessayer l'écriture"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.verified": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écriture vérifiée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Écriture vérifiée"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writeButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire dans le fichier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Écrire dans le fichier"
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writeHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recopie la note de Culling dans un JPEG, un HEIC, un PNG ou un TIFF pris en charge. Aucun fichier n'est créé à côté de la photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Recopie la note de Culling dans un JPEG, un HEIC, un PNG ou un TIFF pris en charge. Aucun fichier n'est créé à côté de la photo."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writtenAbsentInFile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans note écrit dans le fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans note écrit dans le fichier."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writtenInFilePluralSuffix": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " écrites dans le fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  écrites dans le fichier."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writtenInFileSingularSuffix": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " écrite dans le fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  écrite dans le fichier."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writtenManyStarsInFile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld étoiles écrites dans le fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld étoiles écrites dans le fichier."
+          }
+        }
+      }
+    },
+    "FileWriteCopy.writtenOneStarInFile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 étoile écrite dans le fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 étoile écrite dans le fichier."
+          }
+        }
+      }
+    },
+    "FilterCriteria.starsTitle.atLeastMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au moins %lld étoiles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Au moins %lld étoiles"
+          }
+        }
+      }
+    },
+    "FilterCriteria.starsTitle.atLeastOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au moins 1 étoile"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Au moins 1 étoile"
+          }
+        }
+      }
+    },
+    "FilterCriteria.starsTitle.review": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À vérifier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] À vérifier"
+          }
+        }
+      }
+    },
+    "FilterCriteria.starsTitle.unrated": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans note"
+          }
+        }
+      }
+    },
+    "FilterCriteria.summary.decisions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décisions : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Décisions : %@"
+          }
+        }
+      }
+    },
+    "FilterCriteria.summary.formats": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Format : %@"
+          }
+        }
+      }
+    },
+    "FilterCriteria.summary.keyword": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot-clé : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Mot-clé : %@"
+          }
+        }
+      }
+    },
+    "FilterCriteria.summary.name": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom : « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Nom : « %@ »"
+          }
+        }
+      }
+    },
+    "FilterCriteria.summary.stars": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étoiles : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Étoiles : %@"
+          }
+        }
+      }
+    },
+    "Format.photoCount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
           },
-          "substitutions" : {
-            "count" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "[TEST en] %2$@ photo"
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "[TEST en] %2$@ photo"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "[TEST en] %2$@ photos"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "[TEST en] %2$@ photos"
                     }
                   }
                 }
@@ -95,27 +2623,27 @@
             }
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@count@"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
           },
-          "substitutions" : {
-            "count" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ photo"
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ photo"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ photos"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ photos"
                     }
                   }
                 }
@@ -125,55 +2653,311 @@
         }
       }
     },
-    "GroupActionText.escapeHelp" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] Échap : revenir à une seule photo"
+    "GroupActionText.addError": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos n'ont pas pu être ajoutées à la collection : %@. Rien n'a été ajouté."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échap : revenir à une seule photo"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les photos n'ont pas pu être ajoutées à la collection : %@. Rien n'a été ajouté."
           }
         }
       }
     },
-    "GroupActionText.panelTitle" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "[TEST en] 1 photo sélectionnée"
+    "GroupActionText.addMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter la sélection à une collection…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ajouter la sélection à une collection…"
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.addedMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos ajoutées à « %@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos ajoutées à « %@ »."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.addedOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo ajoutée à « %@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 photo ajoutée à « %@ »."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.allMissingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune des %lld photos n'existe plus. Rien n'a été ajouté."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune des %lld photos n'existe plus. Rien n'a été ajouté."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.allMissingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La photo n'existe plus. Rien n'a été ajouté."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La photo n'existe plus. Rien n'a été ajouté."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.nothingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à ajouter : les %lld photos sont déjà dans « %@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à ajouter : les %lld photos sont déjà dans « %@ »."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.nothingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à ajouter : la photo est déjà dans « %@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à ajouter : la photo est déjà dans « %@ »."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.suffix.wasAlreadyMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld y étaient déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld y étaient déjà."
+          }
+        }
+      }
+    },
+    "GroupActionText.addResult.suffix.wasAlreadyOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 y était déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 y était déjà."
+          }
+        }
+      }
+    },
+    "GroupActionText.closeResult": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le message"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Fermer le message"
+          }
+        }
+      }
+    },
+    "GroupActionText.counter": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos sélectionnées sur %lld affichées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos sélectionnées sur %lld affichées"
+          }
+        }
+      }
+    },
+    "GroupActionText.counterValue": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos sélectionnées sur %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos sélectionnées sur %lld"
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionError.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les décisions n'ont pas pu être enregistrées : %@. Aucune des %lld photos n'a été modifiée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les décisions n'ont pas pu être enregistrées : %@. Aucune des %lld photos n'a été modifiée."
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionError.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les décisions n'ont pas pu être enregistrées : %@. La photo n'a pas été modifiée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les décisions n'ont pas pu être enregistrées : %@. La photo n'a pas été modifiée."
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionResult.allMissingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune des %lld photos n'existe plus. Rien n'a été modifié."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune des %lld photos n'existe plus. Rien n'a été modifié."
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionResult.allMissingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La photo n'existe plus. Rien n'a été modifié."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La photo n'existe plus. Rien n'a été modifié."
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionResult.cleared": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Décision retirée de 1 photo."
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "[TEST en] %lld photos sélectionnées"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Décision retirée de %lld photos."
                 }
               }
             }
           }
         },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "1 photo sélectionnée"
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Décision retirée de 1 photo."
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photos sélectionnées"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Décision retirée de %lld photos."
                 }
               }
             }
@@ -181,62 +2965,2804 @@
         }
       }
     },
-    "InspectorFooter.settingsButton" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[TEST en] Réglages"
+    "GroupActionText.decisionResult.keep.changed": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 photo conservée."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos conservées."
+                }
+              }
+            }
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réglages"
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] 1 photo conservée."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] %lld photos conservées."
+                }
+              }
+            }
           }
         }
       }
     },
-    "RatingText.notesCleared" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "[TEST en] Notes retirées pour 1 photo."
+    "GroupActionText.decisionResult.maybe.changed": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 photo à revoir."
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "[TEST en] Notes retirées pour %lld photos."
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos à revoir."
                 }
               }
             }
           }
         },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Notes retirées pour 1 photo."
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] 1 photo à revoir."
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Notes retirées pour %lld photos."
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] %lld photos à revoir."
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "GroupActionText.decisionResult.reject.changed": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 photo rejetée."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos rejetées."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] 1 photo rejetée."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] %lld photos rejetées."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GroupActionText.escapeHelp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Échap : revenir à une seule photo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échap : revenir à une seule photo"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.allKeep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes : conservées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Toutes : conservées"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.allMaybe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes : à revoir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Toutes : à revoir"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.allReject": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes : rejetées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Toutes : rejetées"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.allUndecided": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes : sans décision"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Toutes : sans décision"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.mixedLead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décisions variées : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Décisions variées : %@"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.segmentKeep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "conservées %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] conservées %lld"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.segmentMaybe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à revoir %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] à revoir %lld"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.segmentReject": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rejetées %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] rejetées %lld"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.segmentUndecided": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans décision %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] sans décision %lld"
+          }
+        }
+      }
+    },
+    "GroupActionText.groupState.varied": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décisions variées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Décisions variées"
+          }
+        }
+      }
+    },
+    "GroupActionText.noAdvance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans effet d'avance automatique."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans effet d'avance automatique."
+          }
+        }
+      }
+    },
+    "GroupActionText.noManualCollection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune collection manuelle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune collection manuelle"
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.clearMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : les %lld photos n'avaient déjà aucune décision."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : les %lld photos n'avaient déjà aucune décision."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.clearOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : la photo n'avait déjà aucune décision."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : la photo n'avait déjà aucune décision."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.keep.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : les %lld photos étaient déjà conservées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : les %lld photos étaient déjà conservées."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.keep.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : la photo était déjà conservée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : la photo était déjà conservée."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.maybe.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : les %lld photos étaient déjà à revoir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : les %lld photos étaient déjà à revoir."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.maybe.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : la photo était déjà à revoir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : la photo était déjà à revoir."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.reject.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : les %lld photos étaient déjà rejetées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : les %lld photos étaient déjà rejetées."
+          }
+        }
+      }
+    },
+    "GroupActionText.nothingToChange.reject.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à changer : la photo était déjà rejetée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Rien à changer : la photo était déjà rejetée."
+          }
+        }
+      }
+    },
+    "GroupActionText.panelTitle": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] 1 photo sélectionnée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] %lld photos sélectionnées"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "1 photo sélectionnée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos sélectionnées"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GroupActionText.primaryTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo principale : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Photo principale : %@"
+          }
+        }
+      }
+    },
+    "GroupActionText.removeNeedsOnePhoto": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez une seule photo pour la retirer d'une collection."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélectionnez une seule photo pour la retirer d'une collection."
+          }
+        }
+      }
+    },
+    "GroupActionText.restored": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Décisions précédentes rétablies pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Décisions précédentes rétablies pour %lld photos."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Décisions précédentes rétablies pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Décisions précédentes rétablies pour %lld photos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GroupActionText.suffix.missingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos n'existent plus : ignorées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos n'existent plus : ignorées."
+          }
+        }
+      }
+    },
+    "GroupActionText.suffix.missingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo n'existe plus : ignorée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 photo n'existe plus : ignorée."
+          }
+        }
+      }
+    },
+    "GroupActionText.suffix.wasAlreadyMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld l'étaient déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld l'étaient déjà."
+          }
+        }
+      }
+    },
+    "GroupActionText.suffix.wasAlreadyOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 l'était déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 l'était déjà."
+          }
+        }
+      }
+    },
+    "GroupActionText.undoActionName": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ %@"
+          }
+        }
+      }
+    },
+    "GroupActionText.undoButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Annuler"
+          }
+        }
+      }
+    },
+    "GroupRatingSummary.mixedLead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes variées : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Notes variées : %@"
+          }
+        }
+      }
+    },
+    "GroupRatingSummary.reviewSegment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à vérifier : %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] à vérifier : %lld"
+          }
+        }
+      }
+    },
+    "GroupRatingSummary.starSegment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ : %lld"
+          }
+        }
+      }
+    },
+    "GroupRatingSummary.unratedSegment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans note : %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] sans note : %lld"
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.ambiguous": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le rattachement de cette note à l'image principale est ambigu. Rien n'a été écrit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le rattachement de cette note à l'image principale est ambigu. Rien n'a été écrit."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.brands": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type de HEIC non pris en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Type de HEIC non pris en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.depth": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur au-delà de 8 bits non prise en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Couleur au-delà de 8 bits non prise en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.discordant": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les notes du fichier se contredisent. Rien n'a été écrit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les notes du fichier se contredisent. Rien n'a été écrit."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.exifForm": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'Exif a une forme non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] L'Exif a une forme non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.exifNote": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.groups": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.itemInfo": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure du conteneur non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Structure du conteneur non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.itemTypes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.locations": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure du conteneur non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Structure du conteneur non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.metaChildren": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure du conteneur non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Structure du conteneur non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.notHEIF": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier n'est pas un HEIC."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce fichier n'est pas un HEIC."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.overflow": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est trop grand pour cette écriture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier est trop grand pour cette écriture."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.primary": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.properties": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce HEIC contient des éléments qui ne sont pas pris en charge."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.structure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure du conteneur non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Structure du conteneur non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.tooLarge": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier trop volumineux pour une écriture vérifiée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Fichier trop volumineux pour une écriture vérifiée."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.topLevel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure du conteneur non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Structure du conteneur non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.verification": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vérification prévue a échoué avant l'écriture. Rien n'a été écrit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La vérification prévue a échoué avant l'écriture. Rien n'a été écrit."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.xmpAttachment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le XMP de l'image principale n'est pas unique."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le XMP de l'image principale n'est pas unique."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.xmpForm": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le XMP a une forme non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le XMP a une forme non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.xmpNote": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une note du fichier est écrite sous une forme non comprise."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Une note du fichier est écrite sous une forme non comprise."
+          }
+        }
+      }
+    },
+    "HEICNoteRefusal.xmpShared": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le XMP de l'image principale est partagé avec une image qui n'en est pas une vue alternative."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le XMP de l'image principale est partagé avec une image qui n'en est pas une vue alternative."
+          }
+        }
+      }
+    },
+    "InspectorFooter.settingsButton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Réglages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.access": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "accès"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] accès"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.externalChange": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fichier changé"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] fichier changé"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.formatRefused": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "format refusé"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] format refusé"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.hierarchyNotWritten": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la hiérarchie n'est pas écrite"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] la hiérarchie n'est pas écrite"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.sidecarChanged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sidecar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] sidecar"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.simpleNameAbsorbed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le nom simple serait absorbé par la hiérarchie déjà présente"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] le nom simple serait absorbé par la hiérarchie déjà présente"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.structure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "structure"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] structure"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.unknown": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec d'écriture des mots-clés."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Échec d'écriture des mots-clés."
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.unreadable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lecture impossible"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] lecture impossible"
+          }
+        }
+      }
+    },
+    "KeywordWriteFailure.verificationFailed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vérification"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] vérification"
+          }
+        }
+      }
+    },
+    "NoteDifferenceContent.spoken": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. %@, %@. %@, %@. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@. %@, %@. %@, %@. %@"
+          }
+        }
+      }
+    },
+    "RatingLabel.manyStars": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld étoiles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld étoiles"
+          }
+        }
+      }
+    },
+    "RatingLabel.none": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sans note"
+          }
+        }
+      }
+    },
+    "RatingLabel.oneStar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 étoile"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 étoile"
+          }
+        }
+      }
+    },
+    "RatingLabel.unreadable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une valeur illisible"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] une valeur illisible"
+          }
+        }
+      }
+    },
+    "RatingSync.conflictSentence": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflit de note : Culling a « %@ » en attente, le fichier a « %@ ». Aucune des deux n'a été écrasée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conflit de note : Culling a « %@ » en attente, le fichier a « %@ ». Aucune des deux n'a été écrasée."
+          }
+        }
+      }
+    },
+    "RatingText.groupError.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note n'a pas été enregistrée. Aucune des %lld photos n'a été modifiée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note n'a pas été enregistrée. Aucune des %lld photos n'a été modifiée."
+          }
+        }
+      }
+    },
+    "RatingText.groupError.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La note n'a pas été enregistrée. La photo garde sa note précédente."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La note n'a pas été enregistrée. La photo garde sa note précédente."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.allMissingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune des %lld photos n'existe plus. Aucune note n'a été enregistrée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune des %lld photos n'existe plus. Aucune note n'a été enregistrée."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.allMissingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.noneChanged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune photo n'a changé de note."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Aucune photo n'a changé de note."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.ratedMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos notées %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %lld photos notées %@."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.ratedOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo notée %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] 1 photo notée %@."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.missingMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " %lld n'existent plus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  %lld n'existent plus."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.missingOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " 1 n'existe plus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  1 n'existe plus."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.wasAlreadyMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " %lld l'étaient déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  %lld l'étaient déjà."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.wasAlreadyOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " 1 l'était déjà."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  1 l'était déjà."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.wasAlreadyUnratedMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " %lld étaient déjà sans note."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  %lld étaient déjà sans note."
+          }
+        }
+      }
+    },
+    "RatingText.groupResult.suffix.wasAlreadyUnratedOne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " 1 était déjà sans note."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en]  1 était déjà sans note."
+          }
+        }
+      }
+    },
+    "RatingText.notesCleared": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Notes retirées pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Notes retirées pour %lld photos."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Notes retirées pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Notes retirées pour %lld photos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "RatingText.restored": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Notes précédentes rétablies pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Notes précédentes rétablies pour %lld photos."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Notes précédentes rétablies pour 1 photo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "[TEST en] Notes précédentes rétablies pour %lld photos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "RatingText.undoActionName": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@, %@"
+          }
+        }
+      }
+    },
+    "SemanticModelNotice.embeddedDamaged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle fourni avec l’application est endommagé. Réinstallez l’application."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le modèle fourni avec l’application est endommagé. Réinstallez l’application."
+          }
+        }
+      }
+    },
+    "SemanticModelNotice.reimportRequired": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce modèle est à réimporter. Il a été préparé pour une ancienne recette d’image. Importez la version mise à jour du modèle."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce modèle est à réimporter. Il a été préparé pour une ancienne recette d’image. Importez la version mise à jour du modèle."
+          }
+        }
+      }
+    },
+    "SemanticModelNotice.replacementDamaged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle remplaçant est endommagé. Ouvrez Réglages pour le remplacer. Vos photos déjà analysées sont conservées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le modèle remplaçant est endommagé. Ouvrez Réglages pour le remplacer. Vos photos déjà analysées sont conservées."
+          }
+        }
+      }
+    },
+    "ShortcutHint.accessibilityLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision, 1 à 5 noter, 0 sans note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Raccourcis : flèches pour parcourir, Espace pour agrandir, P conserver, R à revoir, X rejeter, U sans décision, 1 à 5 noter, 0 sans note"
+          }
+        }
+      }
+    },
+    "ShortcutHint.agrandir": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agrandir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] agrandir"
+          }
+        }
+      }
+    },
+    "ShortcutHint.noter": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] noter"
+          }
+        }
+      }
+    },
+    "ShortcutHint.parcourir": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "parcourir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] parcourir"
+          }
+        }
+      }
+    },
+    "ShortcutHint.sansNote": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] sans note"
+          }
+        }
+      }
+    },
+    "TechnicalChip.disclaimer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description des mesures, pas un verdict."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Description des mesures, pas un verdict."
+          }
+        }
+      }
+    },
+    "TechnicalChip.luminance.bright": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Plutôt claire" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Plutôt claire" } }
+      }
+    },
+    "TechnicalChip.luminance.dark": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Plutôt sombre" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Plutôt sombre" } }
+      }
+    },
+    "TechnicalChip.luminance.middle": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Intermédiaire" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Intermédiaire" } }
+      }
+    },
+    "TechnicalChip.luminanceLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luminosité"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Luminosité"
+          }
+        }
+      }
+    },
+    "TechnicalChip.luminanceLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La luminance moyenne décrit le niveau des codes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La luminance moyenne décrit le niveau des codes."
+          }
+        }
+      }
+    },
+    "TechnicalChip.sharpness.unavailable": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Indisponible" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Indisponible" } }
+      }
+    },
+    "TechnicalChip.sharpness.unevaluated": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Non évaluée" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Non évaluée" } }
+      }
+    },
+    "TechnicalChip.sharpnessAvailableLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indice technique disponible ; qualification de netteté non disponible dans cette version"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Indice technique disponible ; qualification de netteté non disponible dans cette version"
+          }
+        }
+      }
+    },
+    "TechnicalChip.tone.few": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Peu" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Peu" } }
+      }
+    },
+    "TechnicalChip.tone.large": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Nombreux" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Nombreux" } }
+      }
+    },
+    "TechnicalChip.tone.none": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Aucun" } }
+      }
+    },
+    "TechnicalChip.tone.some": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Modérés" } },
+        "en": { "stringUnit": { "state": "translated", "value": "[TEST en] Modérés" } }
+      }
+    },
+    "TechnicalChip.toneLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La part compte les pixels de cette zone de codes. Les seuils 29 et 225 ne sont pas les extrêmes 0 et 255."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La part compte les pixels de cette zone de codes. Les seuils 29 et 225 ne sont pas les extrêmes 0 et 255."
+          }
+        }
+      }
+    },
+    "TechnicalChip.versionLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage chips-v1."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Affichage chips-v1."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.absent": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de lecture pour cette photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Pas de lecture pour cette photo."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.analysisBitmapAnnounced": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier annonce %lld bits. Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier annonce %lld bits. Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.analysisBitmapLead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le bitmap obtenu n'est pas l'image d'analyse sRGB 8 bits. Aucun nombre n'est calculé."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.analysisRenderScope": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les indicateurs décrivent l'image d'analyse SDR sRGB en 8 bits, pas une scène HDR. Ils n'établissent pas si une carte de gain a participé au rendu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Les indicateurs décrivent l'image d'analyse SDR sRGB en 8 bits, pas une scène HDR. Ils n'établissent pas si une carte de gain a participé au rendu."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.analyzedSize": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image analysée %lld×%lld px."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Image analysée %lld×%lld px."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.automaticHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après un court arrêt sur la photo principale. Une lecture déjà enregistrée reste affichée. Ce n'est pas une décision de tri."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Après un court arrêt sur la photo principale. Une lecture déjà enregistrée reste affichée. Ce n'est pas une décision de tri."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.automaticToggle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculer à la sélection"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Calculer à la sélection"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.cancelAction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler la lecture"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Annuler la lecture"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.deepColorLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Cette photo dépasse le 8 bits sRGB. Ses indicateurs ne sont pas calculés."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.detailsTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détails du calcul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Détails du calcul"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.failedLead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo n'a pas pu être lue."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Cette photo n'a pas pu être lue."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.formula": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formule %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Formule %@."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.hdrRangeLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le bitmap obtenu reste en Rec. 2100. Aucun nombre n'est calculé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le bitmap obtenu reste en Rec. 2100. Aucun nombre n'est calculé."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.heifNotJpeg": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Image amenée en sRGB 8 bits. Ce n'est pas un JPEG sRGB."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.highlightCaption": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part des pixels dont la luminance est supérieure ou égale à 225."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Part des pixels dont la luminance est supérieure ou égale à 225."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.highlightLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tons clairs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Tons clairs"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.highlightLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tons clairs : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Tons clairs : %@"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.libraryUnavailable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La bibliothèque n'est pas lisible. Le tri reste disponible."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La bibliothèque n'est pas lisible. Le tri reste disponible."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.luminanceCaption": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niveau moyen des tons, entre 0 et 1. Ce n'est pas une preuve de bonne exposition."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Niveau moyen des tons, entre 0 et 1. Ce n'est pas une preuve de bonne exposition."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.luminanceLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luminance moyenne : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Luminance moyenne : %@"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.multipleImagesLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneur à plusieurs images non pris en charge pour cette analyse."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conteneur à plusieurs images non pris en charge pour cette analyse."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.notComparable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions de calcul différentes : ces indicateurs ne se comparent pas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Conditions de calcul différentes : ces indicateurs ne se comparent pas."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.orientationApplied": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orientation %lld. Redressement oui."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Orientation %lld. Redressement oui."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.orientationNone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redressement non."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Redressement non."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.parameters": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paramètres %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Paramètres %@."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.percent": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %%"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ %%"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.progress": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture technique en cours. %lld sur %lld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Lecture technique en cours. %lld sur %lld."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.readAction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les indicateurs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Lire les indicateurs"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.refusal.alreadyRunning": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une lecture est déjà en cours."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Une lecture est déjà en cours."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.refusal.empty": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez entre une et douze photos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Sélectionnez entre une et douze photos."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.refusal.tooMany": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Douze photos au plus. La sélection en compte %lld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Douze photos au plus. La sélection en compte %lld."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.rereadAction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculer les indicateurs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Recalculer les indicateurs"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.runningAction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture en cours…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Lecture en cours…"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.shadowCaption": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part des pixels dont la luminance est inférieure ou égale à 29."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Part des pixels dont la luminance est inférieure ou égale à 29."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.shadowLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tons sombres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Tons sombres"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.shadowLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tons sombres : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Tons sombres : %@"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.sharpnessCaption": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variance du laplacien sur l'image analysée. Cet indice suit les contours et le contenu. Ce n'est pas un verdict."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Variance du laplacien sur l'image analysée. Cet indice suit les contours et le contenu. Ce n'est pas un verdict."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.sharpnessLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netteté"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Netteté"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.stale": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette lecture ne correspond plus au fichier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Cette lecture ne correspond plus au fichier."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.summarySharpness": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netteté : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Netteté : %@"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.systemBranchLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce rendu d'analyse n'a pas été vérifié sur cette version du système. Aucun nombre n'est calculé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce rendu d'analyse n'a pas été vérifié sur cette version du système. Aucun nombre n'est calculé."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détails techniques"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Détails techniques"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.undeterminedLimit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] La profondeur, le type ou la carte de gain HDR n'ont pas pu être déterminés. Aucun indicateur n'est calculé."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.varianceLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variance : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Variance : %@"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.varianceUnavailable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variance : indisponible"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Variance : indisponible"
+          }
+        }
+      }
+    },
+    "TechnicalCopy.waiting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture technique en cours."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Lecture technique en cours."
+          }
+        }
+      }
+    },
+    "TechnicalCopy.withGainNote": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Une carte de gain est aussi présente. Sa présence n'est pas, à elle seule, le refus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] %@ Une carte de gain est aussi présente. Sa présence n'est pas, à elle seule, le refus."
+          }
+        }
+      }
+    },
+    "TechnicalFailure.changed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier a changé pendant la lecture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier a changé pendant la lecture."
+          }
+        }
+      }
+    },
+    "TechnicalFailure.missing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est introuvable."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Le fichier est introuvable."
+          }
+        }
+      }
+    },
+    "TechnicalFailure.tooLarge": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'image dépasse la taille que la lecture accepte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] L'image dépasse la taille que la lecture accepte."
+          }
+        }
+      }
+    },
+    "TechnicalFailure.unreadable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier n'a pas pu être décodé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce fichier n'a pas pu être décodé."
+          }
+        }
+      }
+    },
+    "TechnicalFailure.unsupported": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce format n'est pas pris en charge pour les indicateurs."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Ce format n'est pas pris en charge pour les indicateurs."
+          }
+        }
+      }
+    },
+    "TechnicalReading.statement": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variance du laplacien et proportions de tons. Ce n'est pas une décision."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Variance du laplacien et proportions de tons. Ce n'est pas une décision."
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

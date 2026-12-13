@@ -1198,7 +1198,7 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         guard let photo else { return }
         let note = band.shown.accessibilityLabel
         var parts = [photo.fileName]
-        if coupleBadge { parts.append(CapturePairText.badge) }
+        if coupleBadge { parts.append(CoreModelL10n.capturePair(.badge)) }
         parts.append(contentsOf: [
             note,
             DecisionMarkStyle.decisionText(mark.decision),
@@ -1519,7 +1519,7 @@ final class TileView: NSView {
         checkBadge.translatesAutoresizingMaskIntoConstraints = false
         checkBadge.isHidden = true
         addSubview(checkBadge)
-        coupleBadgeLabel.stringValue = CapturePairText.badge
+        coupleBadgeLabel.stringValue = CoreModelL10n.capturePair(.badge)
         coupleBadgeLabel.font = .systemFont(ofSize: 9, weight: .semibold)
         coupleBadgeLabel.textColor = Theme.nsPeach
         coupleBadgeLabel.isHidden = true
@@ -1848,7 +1848,7 @@ final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
         guard let photo else { return }
         let note = NoteBand(key: shownNoteKey).accessibilityLabel
         var parts = [photo.fileName]
-        if coupleBadge { parts.append(CapturePairText.badge) }
+        if coupleBadge { parts.append(CoreModelL10n.capturePair(.badge)) }
         parts.append(contentsOf: [
             note,
             DecisionMarkStyle.decisionText(shownDecision),

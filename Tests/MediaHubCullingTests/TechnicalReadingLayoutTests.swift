@@ -112,15 +112,15 @@ final class TechnicalReadingLayoutTests: XCTestCase {
     /// Le badge ajoute 12 pt de marge horizontale.
     private func assertTheLongestLabelsFitTheColumn() {
         let content = 340.0 - 40 - 20
-        let button = textWidth(TechnicalCopy.rereadAction, size: 12, weight: .medium) + 24
-        let running = textWidth(TechnicalCopy.runningAction, size: 12, weight: .medium) + 24
+        let button = textWidth(TechnicalL10n.rereadAction, size: 12, weight: .medium) + 24
+        let running = textWidth(TechnicalL10n.runningAction, size: 12, weight: .medium) + 24
         XCTAssertLessThanOrEqual(button, content, "« Recalculer les indicateurs » tient dans la colonne")
         XCTAssertLessThanOrEqual(running, content)
         let pairs = [
-            (TechnicalChipRules.luminanceChipLabel, "Plutôt sombre"),
-            (TechnicalCopy.shadowLabel, "Modérés"),
-            (TechnicalCopy.shadowLabel, "Nombreux"),
-            (TechnicalCopy.sharpnessLabel, "Non évaluée"),
+            (TechnicalL10n.luminanceChipLabel, "Plutôt sombre"),
+            (TechnicalL10n.shadowLabel, "Modérés"),
+            (TechnicalL10n.shadowLabel, "Nombreux"),
+            (TechnicalL10n.sharpnessLabel, "Non évaluée"),
         ]
         for (label, badge) in pairs {
             let row = 16 + 8 + textWidth(label, size: 12, weight: .regular)

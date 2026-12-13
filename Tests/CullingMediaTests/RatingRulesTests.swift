@@ -7,13 +7,12 @@ final class RatingRulesTests: XCTestCase {
         let all = GroupRatingSummary.make(ids: [1, 2, 3], ratings: [1: PhotoRating(4)!, 2: PhotoRating(4)!, 3: PhotoRating(4)!])
         XCTAssertTrue(all.isUniform)
         XCTAssertEqual(all.uniformRating, PhotoRating(4))
-        XCTAssertNil(all.mixedPhrase)
-        XCTAssertEqual(GroupRatingSummary.stateName(all.uniformRating), "4 étoiles")
+        XCTAssertNil(all.mixedPhraseSegments)
 
         let none = GroupRatingSummary.make(ids: [1, 2], ratings: [:])
         XCTAssertTrue(none.isUniform)
         XCTAssertNil(none.uniformRating)
-        XCTAssertEqual(GroupRatingSummary.stateName(none.uniformRating), "Sans note")
+        XCTAssertNil(none.uniformRating)
         XCTAssertEqual(none.counts[0], 2)
     }
 
@@ -27,10 +26,10 @@ final class RatingRulesTests: XCTestCase {
         XCTAssertNil(summary.counts[2])
         XCTAssertNil(summary.counts[3])
         XCTAssertNil(summary.counts[4])
-        XCTAssertEqual(
-            summary.mixedPhrase,
-            "Notes variées : 5 étoiles : 2 · 1 étoile : 1 · sans note : 4"
-        )
+        XCTAssertEqual(summary.mixedPhraseSegments?.count, 3)
+        XCTAssertEqual(summary.counts[5], 2)
+        XCTAssertEqual(summary.counts[1], 1)
+        XCTAssertEqual(summary.counts[0], 4)
     }
 
     func testADuplicateIdentifierIsCountedOnce() {

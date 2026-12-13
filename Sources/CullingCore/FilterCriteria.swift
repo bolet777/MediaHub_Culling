@@ -21,12 +21,13 @@ public enum DecisionChoice: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    public var title: String {
+    /// Clé catalogue `DecisionChoice.<cas>.title` (traduction dans l’application).
+    public var localizationKey: String {
         switch self {
-        case .keep: return "Conserver"
-        case .maybe: return "À revoir"
-        case .reject: return "Rejeter"
-        case .undecided: return "Sans décision"
+        case .keep: return "DecisionChoice.keep.title"
+        case .maybe: return "DecisionChoice.maybe.title"
+        case .reject: return "DecisionChoice.reject.title"
+        case .undecided: return "DecisionChoice.undecided.title"
         }
     }
 }
@@ -146,29 +147,17 @@ public struct FilterCriteria: Equatable, Sendable {
         return path[path.index(after: slash)...]
     }
 
-    // MARK: - Texte
-
-    /// « Décisions : Conserver, À revoir · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture ·
-    /// Nom : « tour » · Format : HEIC, JPEG ». Ordre fixe ; seulement les critères posés.
-    public var summary: String {
-        var parts: [String] = []
-        if !decisions.isEmpty {
-            parts.append("Décisions : " + DecisionChoice.allCases.filter(decisions.contains).map(\.title).joined(separator: ", "))
-        }
-        if let stars { parts.append("Étoiles : " + Self.starsTitle(stars)) }
-        if let keyword { parts.append("Mot-clé : " + keyword.joined(separator: " › ")) }
-        if !name.isEmpty { parts.append("Nom : « \(name) »") }
-        if !formats.isEmpty {
-            parts.append("Format : " + FileFormat.allCases.filter(formats.contains).map(\.title).joined(separator: ", "))
-        }
-        return parts.joined(separator: " · ")
+    /// Clé du libellé d’étoiles (`FilterCriteria.starsTitle.*`) ou `nil` sans filtre d’étoiles.
+    public var starsLocalizationKey: String? {
+        stars.map { Self.starsLocalizationKey($0) }
     }
 
-    public static func starsTitle(_ choice: NoteFilterChoice) -> String {
+    public static func starsLocalizationKey(_ choice: NoteFilterChoice) -> String {
         switch choice {
-        case .unrated: return "Sans note"
-        case let .atLeast(stars): return stars == 1 ? "Au moins 1 étoile" : "Au moins \(stars) étoiles"
-        case .review: return "À vérifier"
+        case .unrated: return "FilterCriteria.starsTitle.unrated"
+        case let .atLeast(stars):
+            return stars == 1 ? "FilterCriteria.starsTitle.atLeastOne" : "FilterCriteria.starsTitle.atLeastMany"
+        case .review: return "FilterCriteria.starsTitle.review"
         }
     }
 }

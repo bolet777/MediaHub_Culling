@@ -26,7 +26,8 @@ final class RatingLayoutTests: XCTestCase {
             selfRating(host, ids[0]) == 5 && selfRating(host, ids[2]) == 1
         }
         try host.select(rated + rest)
-        let phrase = GroupRatingSummary.make(ids: ids, ratings: host.model.ratings).mixedPhrase
+        let segments = GroupRatingSummary.make(ids: ids, ratings: host.model.ratings).mixedPhraseSegments
+        let phrase = segments.map(CoreModelL10n.groupRatingMixedPhrase)
         XCTAssertEqual(phrase, "Notes variées : 5 étoiles : 2 · 1 étoile : 1 · sans note : 4")
 
         let window = NSWindow(

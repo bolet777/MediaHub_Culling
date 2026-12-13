@@ -161,9 +161,11 @@ struct GroupActionPanel: View {
     }
 
     private var groupRatingCaption: String {
-        if let phrase = ratingSummary.mixedPhrase { return phrase }
+        if let segments = ratingSummary.mixedPhraseSegments {
+            return CoreModelL10n.groupRatingMixedPhrase(segments)
+        }
         if ratingSummary.counts[-1] != nil, ratingSummary.counts.count == 1 { return "À vérifier" }
-        return GroupRatingSummary.stateName(ratingSummary.uniformRating)
+        return CoreModelL10n.groupRatingStateName(ratingSummary.uniformRating)
     }
 
     /// Bouton primaire en évidence seulement si tout le groupe a cette décision.

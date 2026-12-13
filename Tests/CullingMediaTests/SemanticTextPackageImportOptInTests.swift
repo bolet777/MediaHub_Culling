@@ -102,9 +102,9 @@ private final class ImportStepRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var steps: [String] = []
 
-    func append(_ step: String) {
+    func append(_ step: SemanticModelImportStep) {
         lock.lock()
-        steps.append(step)
+        steps.append(step.rawValue)
         lock.unlock()
     }
 

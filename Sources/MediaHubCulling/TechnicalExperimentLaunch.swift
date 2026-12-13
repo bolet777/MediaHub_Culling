@@ -40,7 +40,7 @@ enum TechnicalExperimentLaunch {
             let payload: [String: Any] = [
                 "formula_id": TechnicalReading.formulaID,
                 "parameter_id": TechnicalReading.parameterID,
-                "statement": TechnicalReading.statement,
+                "statement": L10n.text(TechnicalReading.statementLocalizationKey),
                 "outside_denied": outsideDenied,
                 "resident_before": before,
                 "resident_after": after,

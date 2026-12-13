@@ -111,10 +111,20 @@ extension Catalog {
         }
     }
 
+    public func keywordStoredFailureReason(photoID: Int64, pathKey: String) throws -> String? {
+        try pool.read { db in
+            try String.fetchOne(
+                db,
+                sql: "SELECT failure_reason FROM cull_keyword WHERE asset_id = ? AND path_key = ?",
+                arguments: [photoID, pathKey]
+            )
+        }
+    }
+
     public func setKeywordRelation(
         pathKey: String, photoID: Int64, relation: SuiviRelation, failureReason: String?
     ) throws {
-        let reason = relation == .failed ? (failureReason ?? "vérification") : nil
+        let reason = relation == .failed ? (failureReason ?? "verificationFailed") : nil
         try pool.write { db in
             try db.execute(sql: """
                 UPDATE cull_keyword SET relation = ?, failure_reason = ?

@@ -69,7 +69,7 @@ extension AppModel {
             }
         case .couple:
             header.title = URL(fileURLWithPath: (jpeg ?? photo).fileName).deletingPathExtension().lastPathComponent
-            header.badge = CapturePairText.badge
+            header.badge = CoreModelL10n.capturePair(.badge)
             header.filesLabel = "2 fichiers"
             header.fileDetails = [jpeg, dng].compactMap { $0 }.map(InspectorHeaderModel.detail(of:))
             header.menuActions = [.showSeparately]
@@ -79,8 +79,8 @@ extension AppModel {
             header.menuActions = [.regroup]
         }
         if context == .couple || context == .separatedMember, let pair = pairContext?.pair {
-            if pair.jpegAssetID == nil { header.availabilityMessage = CapturePairText.missingJPEG }
-            else if pair.dngAssetID == nil { header.availabilityMessage = CapturePairText.missingDNG }
+            if pair.jpegAssetID == nil { header.availabilityMessage = CoreModelL10n.capturePair(.missingJPEG) }
+            else if pair.dngAssetID == nil { header.availabilityMessage = CoreModelL10n.capturePair(.missingDNG) }
         }
         return header
     }
@@ -317,9 +317,9 @@ struct InspectorHeader<Preview: View>: View {
 
     private func memberPicker(_ state: MemberPickerState) -> some View {
         HStack(spacing: 0) {
-            segment("JPEG", label: CapturePairText.viewJPEG, id: "member-picker-jpeg",
+            segment("JPEG", label: CoreModelL10n.capturePair(.viewJPEG), id: "member-picker-jpeg",
                     selected: state.consulted == .jpeg, enabled: state.jpegAvailable) { model.consultJPEG() }
-            segment("DNG", label: CapturePairText.viewDNG, id: "member-picker-dng",
+            segment("DNG", label: CoreModelL10n.capturePair(.viewDNG), id: "member-picker-dng",
                     selected: state.consulted == .dng, enabled: state.dngAvailable) { model.consultDNG() }
         }
         .padding(2)

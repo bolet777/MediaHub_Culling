@@ -19,11 +19,11 @@ final class CapturePairConsultationTests: XCTestCase {
         host.model.selectedPhotoID = jpeg
         let target = host.model.actionTargetPhotoIDs()
 
-        XCTAssertEqual(CapturePairText.viewJPEG, "Voir le JPEG")
-        XCTAssertEqual(CapturePairText.viewDNG, "Voir le DNG")
-        XCTAssertEqual(CapturePairText.separate, "Afficher séparément")
-        XCTAssertEqual(CapturePairText.regroup, "Revenir au regroupement")
-        XCTAssertEqual(CapturePairText.consultedDNG, "Consulté : DNG")
+        XCTAssertEqual(CoreModelL10n.capturePair(.viewJPEG), "Voir le JPEG")
+        XCTAssertEqual(CoreModelL10n.capturePair(.viewDNG), "Voir le DNG")
+        XCTAssertEqual(CoreModelL10n.capturePair(.separate), "Afficher séparément")
+        XCTAssertEqual(CoreModelL10n.capturePair(.regroup), "Revenir au regroupement")
+        XCTAssertEqual(CoreModelL10n.capturePair(.consultedDNG), "Consulté : DNG")
 
         host.model.consultDNG()
         XCTAssertEqual(host.model.selectedPhotoID, jpeg)
