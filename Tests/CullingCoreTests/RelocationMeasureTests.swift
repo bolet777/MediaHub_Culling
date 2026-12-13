@@ -7,6 +7,11 @@ import XCTest
 /// vérifiée. Ce n'est **pas** une validation de la performance de l'application : une machine, un disque, un état de
 /// cache, et aucun parcours de dossier (le coût du `stat` par fichier n'est pas mesuré ici).
 final class RelocationMeasureTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try CullingMeasureTestsGate.skipUnlessFullProfileOrMeasureOptIn()
+    }
+
     func testObservationOverheadAndReconciliationOfAThousandDeparturesAmongFiftyThousandPhotos() throws {
         let store = try TestCatalog()
         defer { store.remove() }

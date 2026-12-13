@@ -59,6 +59,7 @@ final class ThumbnailLoaderTests: XCTestCase {
     }
 
     func testMoreThanEightHundredThumbnailsStayWithinTheSharedByteBudget() async throws {
+        try CullingMeasureTestsGate.skipUnlessFullProfileOrMeasureOptIn()
         let probeCache = temporaryCache()
         defer { try? FileManager.default.removeItem(at: probeCache) }
         let probeFile = try library.addImage("probe.jpg", width: 16, height: 12)

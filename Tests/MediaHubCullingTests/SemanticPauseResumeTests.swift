@@ -6,14 +6,9 @@ import XCTest
 
 @MainActor
 final class SemanticPauseResumeTests: XCTestCase {
-    override func tearDown() {
-        let semaphore = DispatchSemaphore(value: 0)
-        Task {
-            await SemanticIndexingCooperativePause.shared.testing_reset()
-            await SemanticHeavyEncodingLimiter.shared.testing_reset()
-            semaphore.signal()
-        }
-        _ = semaphore.wait(timeout: .now() + 2)
+    override func tearDown() async throws {
+        await SemanticIndexingCooperativePause.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
     }
 
     func testNoAutoStartWhenUserPaused() async throws {
@@ -25,7 +20,7 @@ final class SemanticPauseResumeTests: XCTestCase {
         host.model.testingSemanticAutoStartDelay = 0.5
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 1)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
         XCTAssertNil(host.model.semanticRunToken)
     }
 

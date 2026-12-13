@@ -1,4 +1,5 @@
 import CullingCore
+import CullingTestSupport
 import XCTest
 
 /// Slice 007, T006 : **mesure**, pas test de performance. Elle chronomètre en mémoire la construction de
@@ -11,6 +12,11 @@ import XCTest
 /// Ce qu'elle **n'est pas** : une validation des performances de l'application (rendu de la barre latérale, lecture du
 /// catalogue, découverte, défilement), ni un chiffre sur une vraie bibliothèque.
 final class PeriodIndexMeasureTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try CullingMeasureTestsGate.skipUnlessFullProfileOrMeasureOptIn()
+    }
+
     /// Chemins synthétiques : 2000 à 2025, douze mois, sous-dossiers à diverses profondeurs, une part « hors structure »
     /// et une part « sans mois ». Déterministes (graine fixe).
     private func syntheticPhotos(count: Int) -> [Photo] {

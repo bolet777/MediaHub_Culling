@@ -124,8 +124,10 @@ extension AppModel {
         )
         guard !decision.shouldPause else { return }
         let delay = testingSemanticSystemAutoResumeDelay ?? Self.semanticSystemAutoResumeDelaySeconds
+        let clock = testingSemanticAutoStartClock ?? LiveAutoStartClock()
         semanticSystemAutoResumeTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            let target = clock.now().addingTimeInterval(delay)
+            try? await clock.sleep(until: target)
             guard let self, !Task.isCancelled else { return }
             self.semanticSystemAutoResumeFireIfNeeded()
         }

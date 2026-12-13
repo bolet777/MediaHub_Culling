@@ -7,13 +7,8 @@ import XCTest
 
 @MainActor
 final class AppModelSemanticIndexingTests: XCTestCase {
-    override func tearDown() {
-        let semaphore = DispatchSemaphore(value: 0)
-        Task {
-            await SemanticHeavyEncodingLimiter.shared.testing_reset()
-            semaphore.signal()
-        }
-        _ = semaphore.wait(timeout: .now() + 2)
+    override func tearDown() async throws {
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
     }
 
     func testUnconfiguredModelDoesNotStartIndexing() async throws {

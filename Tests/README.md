@@ -1,7 +1,51 @@
 # Tests
 
+## Slice 048 — profils et temps (clôture 2026-12-13)
+
+Shell **sans** `MEDIAHUB_*` exporté. `swift test` reste l’équivalent fonctionnel du profil **complet** (même décompte qu’`./Scripts/test.sh full`).
+
+### Quel profil lancer et quand
+
+| Moment | Profil | Pourquoi |
+|--------|--------|----------|
+| Pendant le travail (itérations courtes) | **`core`** ou **`fast`** | Retour en **~16 s** ou **~70 s** ; couvre catalogue + logique sans montage fenêtre lourd |
+| Avant de pousser une **série de changements applicatifs** (hors `Scripts/`) | **`integration`** | Modèle app et pipelines sans la couche layout (~5 min) |
+| Avant un **commit de fin de slice** ou après modification de **`Scripts/`** | **`full`** | Décompte identique à `swift test`, mesures et tests scripts inclus (~6 min) |
+| Disposition / chrome / clic fenêtre uniquement | **`ui`** | Sous-ensemble layout (séquentiel sur MediaHub) |
+
+| Profil | Commande | Rôle | Mural (mesuré) | passed | skipped |
+|--------|----------|------|---------------:|-------:|--------:|
+| **AVANT** (`swift test` série) | journal `test-profile-048-before-20261211-0724.log` | — | **~548 s** | **2191** | **81** |
+| **core** | `./Scripts/test.sh core` | catalogue / règles `CullingCore` | **~16 s** | **474** | **3** |
+| **fast** | `./Scripts/test.sh fast` | logique + présentation pure (sans `*ModelTests*` lourds ni inspecteur chrome) | **~70 s** | **1346** | **52** |
+| **integration** | `./Scripts/test.sh integration` | ancien « fast » : app sans fenêtre layout | **~283 s** | **1955** | **56** |
+| **ui** | `./Scripts/test.sh ui` | layout / chrome / interaction | **~429 s** (phase 1) | **2183** | **65** |
+| **full** | `./Scripts/test.sh full` | tout, 3 bundles parallèles | **~367 s** médiane ; **~382 s** clôture 2026-12-13 | **2191** | **81** |
+
+Le script nettoie toutes les `MEDIAHUB_*` et `CULLING_*`, puis réapplique uniquement les variables que vous avez exportées **avant** l’appel (ex. `CULLING_MEASURE_TESTS=1`).
+
+### Opt-in mesures (slice 048)
+
+Hors profil `full` / `swift test`, les tests ci‑dessous sont exclus par `--skip` ou sautés (`CULLING_TEST_PROFILE=fast|ui`) sauf si `CULLING_MEASURE_TESTS=1`. Les **seuils / assertions de durée** existants sont inchangés.
+
+| Suite / test | Variable | Ce qui est vérifié (inchangé) |
+|--------------|----------|------------------------------|
+| `TechnicalScaleProbeTests` | `CULLING_MEASURE_TESTS=1` | Décodage réduit 24/48 Mpx : nombres **affichés**, pas de seuil produit asserté |
+| `RelocationMeasureTests` | idem | 50 000 photos synthétiques catalogue : durées **affichées**, justesse des résultats |
+| `PeriodIndexMeasureTests` | idem | 50k/100k chemins : durées **affichées**, sommes vérifiées |
+| `ThumbnailLoaderTests.testMoreThanEightHundredThumbnailsStayWithinTheSharedByteBudget` | idem | Budget mémoire partagé sur >800 vignettes |
+| `InstallAppScriptTests` / `RunAppScriptTests` | `CULLING_SCRIPT_BUILD_TESTS=1` ou profils **integration** / **full** (sautés en **core** / **fast** / **ui**) | Comportement scripts Release / run-app (inchangé) |
+
+Groupe **série** fenêtre / focus (pas de parallèle intra-bundle dédié) : `FilterPanelInteractionTests`, `ContentSearchChromeTests`, `HeaderSnapshotTests` — le profil `ui` lance MediaHub avec `--no-parallel`.
+
 ```bash
-swift test                                  # tout
+swift test                                  # tout (profil complet, inchangé)
+./Scripts/test.sh core                      # CullingCore seul (~30 s)
+./Scripts/test.sh fast                      # logique / présentation (~90 s)
+./Scripts/test.sh integration               # modèle app sans layout (~5 min)
+./Scripts/test.sh ui                        # disposition / fenêtre hors écran
+./Scripts/test.sh full                      # complet, build + 3 bundles en parallèle
+CULLING_MEASURE_TESTS=1 ./Scripts/test.sh fast   # inclure les mesures dans fast
 swift test --filter CullingCoreTests        # catalogue, identité, relancement, états
 swift test --filter CullingMediaTests       # découverte, vignettes, aperçus
 swift test --filter MediaHubCullingTests    # clavier de la grille, focus, aperçu, modèle

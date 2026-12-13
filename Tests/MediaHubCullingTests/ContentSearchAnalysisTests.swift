@@ -6,14 +6,9 @@ import XCTest
 
 @MainActor
 final class ContentSearchAnalysisTests: XCTestCase {
-    override func tearDown() {
-        let semaphore = DispatchSemaphore(value: 0)
-        Task {
-            await BackgroundWorkAdmission.shared.testing_reset()
-            await SemanticHeavyEncodingLimiter.shared.testing_reset()
-            semaphore.signal()
-        }
-        _ = semaphore.wait(timeout: .now() + 2)
+    override func tearDown() async throws {
+        await BackgroundWorkAdmission.shared.testing_reset()
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
     }
 
     private func makeHost(

@@ -6,14 +6,9 @@ import XCTest
 
 @MainActor
 final class SemanticAutoStartTests: XCTestCase {
-    override func tearDown() {
-        let semaphore = DispatchSemaphore(value: 0)
-        Task {
-            await SemanticHeavyEncodingLimiter.shared.testing_reset()
-            await BackgroundWorkAdmission.shared.testing_reset()
-            semaphore.signal()
-        }
-        _ = semaphore.wait(timeout: .now() + 2)
+    override func tearDown() async throws {
+        await SemanticHeavyEncodingLimiter.shared.testing_reset()
+        await BackgroundWorkAdmission.shared.testing_reset()
     }
 
     func testAutoStartAfterDelayWhenConditionsOK() async throws {
@@ -43,7 +38,7 @@ final class SemanticAutoStartTests: XCTestCase {
         host.model.cancelSemanticAutoStartSchedule()
         host.model.scheduleSemanticAutoStartIfNeeded()
         try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartScheduleToken != nil }
-        try await Task.sleep(nanoseconds: 50_000_000)
+        await Task.yield()
         XCTAssertFalse(host.model.testingSemanticAutoStartDidFire)
         host.clock.advance(by: 2)
         try await host.waitUntil(timeout: 2) { host.model.testingSemanticAutoStartDidFire }
@@ -54,13 +49,15 @@ final class SemanticAutoStartTests: XCTestCase {
         defer { host.close() }
         try await host.open(photoCount: 2)
         await BackgroundWorkAdmission.shared.discoveryBegan()
-        defer { Task { await BackgroundWorkAdmission.shared.discoveryEnded() } }
         host.model.testingSemanticAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 1.2)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await host.waitUntil(timeout: 1) {
+            host.model.semanticIndexingStatus.phase == .idle && host.model.semanticRunToken == nil
+        }
         XCTAssertEqual(host.model.semanticIndexingStatus.phase, .idle)
         XCTAssertNil(host.model.semanticRunToken)
+        await BackgroundWorkAdmission.shared.discoveryEnded()
     }
 
     func testNoAutoStartWhenUserPaused() async throws {
@@ -72,7 +69,7 @@ final class SemanticAutoStartTests: XCTestCase {
         host.model.testingSemanticAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 2)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
         XCTAssertNil(host.model.semanticRunToken)
     }
 
@@ -83,7 +80,7 @@ final class SemanticAutoStartTests: XCTestCase {
         host.model.testingSemanticAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 2)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
         XCTAssertNil(host.model.semanticRunToken)
     }
 

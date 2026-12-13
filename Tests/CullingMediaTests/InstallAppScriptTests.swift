@@ -1,9 +1,15 @@
+import CullingTestSupport
 import XCTest
 
 /// `./Scripts/install-app.sh` installe une copie Release. Ces essais ne compilent
 /// pas, n'ouvrent pas l'application, ne lisent aucun catalogue réel et n'arrêtent
 /// aucun processus en dehors de doubles temporaires.
 final class InstallAppScriptTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try CullingScriptTestsGate.skipUnlessFullIntegrationUIOrOptIn()
+    }
+
     func testReleaseInstallReplacesOnlyTheBundleAndDoesNotForceStop() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

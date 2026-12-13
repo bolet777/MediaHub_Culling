@@ -44,13 +44,15 @@ extension AppModel {
         semanticAutoStartCountdownTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if clock.now() >= fireDate {
+                let now = clock.now()
+                if now >= fireDate {
                     self.semanticAutoStartScheduledFireDate = nil
                     self.semanticAutoStartCountdownTick &+= 1
                     return
                 }
                 self.semanticAutoStartCountdownTick &+= 1
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                let nextTick = min(fireDate, now.addingTimeInterval(1))
+                try? await clock.sleep(until: nextTick)
             }
         }
     }

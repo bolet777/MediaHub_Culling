@@ -12,6 +12,7 @@ final class TechnicalScaleProbeTests: XCTestCase {
     private var library: TemporaryLibrary!
 
     override func setUpWithError() throws {
+        try CullingMeasureTestsGate.skipUnlessFullProfileOrMeasureOptIn()
         library = try TemporaryLibrary()
     }
 

@@ -6,14 +6,9 @@ import XCTest
 
 @MainActor
 final class SemanticBackgroundRobustnessTests: XCTestCase {
-  override func tearDown() {
-    let semaphore = DispatchSemaphore(value: 0)
-    Task {
-      await SemanticIndexingCooperativePause.shared.testing_reset()
-      await SemanticHeavyEncodingLimiter.shared.testing_reset()
-      semaphore.signal()
-    }
-    _ = semaphore.wait(timeout: .now() + 2)
+  override func tearDown() async throws {
+    await SemanticIndexingCooperativePause.shared.testing_reset()
+    await SemanticHeavyEncodingLimiter.shared.testing_reset()
   }
 
   func testLibraryChangeCancelsIndexingAndClearsRun() async throws {

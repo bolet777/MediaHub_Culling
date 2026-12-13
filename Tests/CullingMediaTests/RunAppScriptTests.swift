@@ -1,9 +1,15 @@
+import CullingTestSupport
 import XCTest
 
 /// Le lancement habituel reste `./Scripts/run-app.sh`. Ces essais n'ouvrent pas
 /// l'application, ne lisent aucun catalogue réel et n'arrêtent aucun processus
 /// en dehors de doubles temporaires.
 final class RunAppScriptTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try CullingScriptTestsGate.skipUnlessFullIntegrationUIOrOptIn()
+    }
+
     func testTheHabitualCommandKeepsItsBundleAndDoesNotForceStop() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
