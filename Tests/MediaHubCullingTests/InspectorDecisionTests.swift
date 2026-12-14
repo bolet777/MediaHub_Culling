@@ -74,6 +74,38 @@ final class InspectorDecisionTests: XCTestCase {
         XCTAssertEqual(host.value("decision-group"), "Conservée")
     }
 
+    /// Prise JPEG + DNG dont seul le JPEG a une décision (celle que montre la vignette) : le bouton correspondant
+    /// reste actif et la ligne « Décisions variées » signale l'écart.
+    func testCoupleWithOnlyTheJpegDecidedKeepsItsButtonActive() async throws {
+        let host = try await InspectorTestHost.make()
+        defer { host.close() }
+        host.model.activationIsPointer = { true }
+        try await host.select(["IMG_2001.jpg"])
+        let targets = host.model.actionTargetPhotoIDs()
+        XCTAssertEqual(targets.count, 2)
+        let identity = try XCTUnwrap(host.model.selectedPhotoID)
+        let jpeg = try decisionID(host, "IMG_2001.jpg")
+        XCTAssertEqual(identity, jpeg, "l'identité de la prise est le JPEG")
+        try host.model.catalog?.setDecision(.keep, forPhoto: jpeg)
+        try await InspectorComparisonBench.wait("décision du JPEG seul") {
+            host.model.decisions[jpeg] == .keep && targets.filter { $0 != jpeg }.allSatisfy { host.model.decisions[$0] == nil }
+        }
+        try await host.settle()
+        XCTAssertEqual(host.value("decision-choice-keep"), DecisionChoiceCopy.selected, "le bouton de la prise est actif")
+        XCTAssertEqual(host.value("decision-choice-maybe"), DecisionChoiceCopy.notSelected)
+        XCTAssertEqual(host.value("decision-choice-reject"), DecisionChoiceCopy.notSelected)
+        XCTAssertEqual(host.label("group-state"), "Décisions variées : conservées 1 · sans décision 1", "l'écart reste dit")
+        XCTAssertNotNil(host.marker("decision-active-mark"), "le repère actif est dessiné")
+
+        try await host.click("decision-choice-keep")
+        try await InspectorComparisonBench.wait("les deux fichiers alignés") {
+            targets.allSatisfy { host.model.decisions[$0] == .keep }
+        }
+        try await host.settle()
+        XCTAssertNil(host.marker("group-state"), "décisions identiques : plus de ligne")
+        XCTAssertEqual(host.value("decision-choice-keep"), DecisionChoiceCopy.selected)
+    }
+
     func testCoupleFollowsTheGroupRulesForBothFiles() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }

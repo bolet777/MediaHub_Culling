@@ -33,6 +33,20 @@ struct CompactDecisionState: Equatable {
     static var title: String { L10n.text("CompactDecisionState.title") }
     static var clearLabel: String { L10n.text("CompactDecisionState.clearLabel") }
 
+    /// Une prise (couple JPEG + DNG) sélectionnée seule : si ses deux fichiers n'ont pas la même décision,
+    /// le bouton de la décision de la prise elle-même (celle du badge de la vignette) reste actif, et la ligne
+    /// « Décisions variées » signale l'écart. Une sélection de plusieurs entrées garde la règle de groupe.
+    static func make(
+        ids: [Int64], decisions: [Int64: PhotoDecision], coupleIdentity: Int64?
+    ) -> CompactDecisionState {
+        var state = make(ids: ids, decisions: decisions)
+        if state.active == nil, let identity = coupleIdentity, ids.contains(identity),
+           let own = decisions[identity] {
+            state.active = own
+        }
+        return state
+    }
+
     static func make(ids: [Int64], decisions: [Int64: PhotoDecision]) -> CompactDecisionState {
         let summary = GroupDecisionSummary.make(ids: ids, decisions: decisions)
         if summary.total > 0, summary.isUniform, let uniform = summary.uniformDecision {

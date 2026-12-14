@@ -45,6 +45,29 @@ final class InspectorModelsTests: XCTestCase {
         XCTAssertEqual(single.accessibleValue, "Rejetée")
     }
 
+    /// Prise JPEG + DNG sélectionnée seule : la décision de la prise reste visible quand l'autre fichier diffère.
+    func testSingleCoupleWithDifferingFilesKeepsTheIdentityDecisionActive() {
+        let jpegOnly = CompactDecisionState.make(ids: [1, 2], decisions: [1: .keep], coupleIdentity: 1)
+        XCTAssertEqual(jpegOnly.active, .keep, "le bouton de la décision de la prise est actif")
+        XCTAssertEqual(jpegOnly.variedSummary, "Décisions variées : conservées 1 · sans décision 1", "l'écart reste dit")
+        XCTAssertEqual(jpegOnly.accessibleValue, "Décisions variées")
+        XCTAssertTrue(jpegOnly.clearEnabled)
+
+        let opposed = CompactDecisionState.make(ids: [1, 2], decisions: [1: .maybe, 2: .reject], coupleIdentity: 1)
+        XCTAssertEqual(opposed.active, .maybe)
+
+        let dngOnly = CompactDecisionState.make(ids: [1, 2], decisions: [2: .keep], coupleIdentity: 1)
+        XCTAssertNil(dngOnly.active, "la prise n'a pas de décision : comme la vignette, aucun bouton actif")
+        XCTAssertNotNil(dngOnly.variedSummary)
+
+        let group = CompactDecisionState.make(ids: [1, 2, 3, 4], decisions: [1: .keep], coupleIdentity: nil)
+        XCTAssertNil(group.active, "plusieurs entrées : la règle de groupe ne change pas")
+
+        let agreeing = CompactDecisionState.make(ids: [1, 2], decisions: [1: .reject, 2: .reject], coupleIdentity: 1)
+        XCTAssertEqual(agreeing.active, .reject)
+        XCTAssertNil(agreeing.variedSummary)
+    }
+
     func testMemberPickerValue() {
         let jpeg = MemberPickerState(visible: true, consulted: .jpeg, jpegAvailable: true, dngAvailable: true)
         XCTAssertEqual(jpeg.accessibleValue, "Consulté : JPEG")

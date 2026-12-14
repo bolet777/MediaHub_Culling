@@ -410,6 +410,31 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertFalse(visible.contains("Garder"))
     }
 
+    /// Sélectionner une photo DÉJÀ marquée (sans appuyer sur le bouton) : l'état et le repère actif suivent.
+    func testSelectingAnAlreadyMarkedPhotoShowsItsChoiceAndMark() async throws {
+        let paths = ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"]
+        let expected: [DecisionAction] = [.keep, .maybe, .reject]
+        for (path, action) in zip(paths, expected) {
+            try host.select([path])
+            host.model.decide(action)
+        }
+        let ids = try paths.map { try host.id($0) }
+        await host.waitUntil {
+            ids.indices.allSatisfy { self.host.model.decisions[ids[$0]] == expected[$0].decision }
+        }
+        for _ in 0..<2 {
+            for (path, action) in zip(paths, expected) {
+                try host.select(["vrac/g.jpg"])
+                settle(view)
+                assertChoiceRow(in: view, marked: nil)
+                try host.select([path])
+                settle(view)
+                assertChoiceRow(in: view, marked: action)
+                XCTAssertEqual(host.model.selectedDecision, action.decision)
+            }
+        }
+    }
+
     func testAccessibilitySettingsKeepTheChoicesReadable() async throws {
         let path = "2024/03/b.jpg"
         try host.select([path])

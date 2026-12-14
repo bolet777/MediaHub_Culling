@@ -114,8 +114,18 @@ struct GroupActionPanel: View {
         GroupRatingSummary.make(ids: targetIDs, keys: model.displayedRatingKeys)
     }
 
+    /// L'identité d'une prise groupée sélectionnée seule (sa décision est celle de la vignette).
+    private var singleCoupleIdentity: Int64? {
+        guard model.selectionCount == 1, let id = model.selectedPhotoID,
+              model.browseEntries.contains(where: { $0.identity == id && $0.kind == .couple })
+        else { return nil }
+        return id
+    }
+
     private var decisionState: CompactDecisionState {
-        CompactDecisionState.make(ids: targetIDs, decisions: model.decisions)
+        CompactDecisionState.make(
+            ids: targetIDs, decisions: model.decisions, coupleIdentity: singleCoupleIdentity
+        )
     }
 
     /// Un groupe ou un couple : décision de groupe, note de groupe, jamais un statut d'écriture de fichier (FR-027).
