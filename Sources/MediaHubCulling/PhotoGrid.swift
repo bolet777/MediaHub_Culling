@@ -83,6 +83,62 @@ struct PhotoGrid: NSViewRepresentable {
     }
 }
 
+// MARK: - Ancre de défilement (slice 055)
+
+enum GridScrollAnchor: Equatable {
+    case primaryCentered(itemIndex: Int)
+    case topRow(itemIndex: Int, offsetInRow: CGFloat)
+}
+
+enum GridScrollRestoration {
+    static func capture(
+        primaryIndex: Int?,
+        photosCount: Int,
+        visibleRect: NSRect,
+        layout: NSCollectionViewLayout?,
+        visibleIndexPaths: [IndexPath]
+    ) -> GridScrollAnchor? {
+        guard let layout, photosCount > 0 else { return nil }
+        if let primaryIndex, primaryIndex < photosCount {
+            if let frame = layout.layoutAttributesForItem(at: IndexPath(item: primaryIndex, section: 0))?.frame,
+               visibleRect.intersects(frame) {
+                return .primaryCentered(itemIndex: primaryIndex)
+            }
+        }
+        let visible = visibleIndexPaths.filter { $0.item < photosCount }
+        guard let top = visible.min(by: { lhs, rhs in
+            let lf = layout.layoutAttributesForItem(at: lhs)?.frame ?? .zero
+            let rf = layout.layoutAttributesForItem(at: rhs)?.frame ?? .zero
+            if lf.minY != rf.minY { return lf.minY < rf.minY }
+            return lhs.item < rhs.item
+        }),
+              let frame = layout.layoutAttributesForItem(at: top)?.frame
+        else { return nil }
+        return .topRow(itemIndex: top.item, offsetInRow: visibleRect.minY - frame.minY)
+    }
+
+    static func targetOriginY(
+        anchor: GridScrollAnchor,
+        layout: NSCollectionViewLayout?,
+        visibleHeight: CGFloat,
+        contentHeight: CGFloat,
+        itemFrame: (Int) -> NSRect?
+    ) -> CGFloat? {
+        guard layout != nil else { return nil }
+        let maxY = max(0, contentHeight - visibleHeight)
+        func clamp(_ raw: CGFloat) -> CGFloat { min(max(0, raw), maxY) }
+        func frame(at index: Int) -> NSRect? { itemFrame(index) }
+        switch anchor {
+        case let .primaryCentered(itemIndex):
+            guard let rect = frame(at: itemIndex) else { return nil }
+            return clamp(rect.midY - visibleHeight / 2)
+        case let .topRow(itemIndex, offsetInRow):
+            guard let rect = frame(at: itemIndex) else { return nil }
+            return clamp(rect.minY + offsetInRow)
+        }
+    }
+}
+
 enum GridMove {
     case left, right, up, down
 
@@ -122,6 +178,32 @@ enum GridMetrics {
             width: side,
             height: image + noteBandGap + fileNameHeight + fileNameGap + noteBandHeight
         )
+    }
+
+    /// Hauteur d'une rangée (cellule + espacement vertical) pour les tolérances d'ancrage.
+    static func rowStride(forWidth width: CGFloat, displayMode: LibraryDisplayMode) -> CGFloat {
+        let cell = displayMode == .list ? PhotoListItem.rowHeight : itemSize(forWidth: width).height
+        return cell + spacing
+    }
+
+    static func estimatedItemFrame(
+        itemIndex: Int, width: CGFloat, displayMode: LibraryDisplayMode, columns: Int
+    ) -> NSRect {
+        let topInset: CGFloat = 4
+        if displayMode == .list {
+            let line = PhotoListItem.rowHeight
+            return NSRect(
+                x: inset, y: topInset + CGFloat(itemIndex) * line,
+                width: max(120, width - inset * 2), height: line
+            )
+        }
+        let cols = max(1, columns)
+        let size = itemSize(forWidth: width)
+        let row = itemIndex / cols
+        let col = itemIndex % cols
+        let x = inset + CGFloat(col) * (size.width + spacing)
+        let y = topInset + CGFloat(row) * (size.height + spacing)
+        return NSRect(x: x, y: y, width: size.width, height: size.height)
     }
 
     /// Indice de la cellule atteinte par une flèche. Sans sélection, toute
@@ -523,6 +605,19 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private(set) var coupleIdentities: Set<Int64> = []
     private var displayMode: LibraryDisplayMode = .thumbnails
     private var lastRevealToken = 0
+    private var scrollAnchor: GridScrollAnchor?
+    private var lastLayoutWidth: CGFloat?
+    private var lastLayoutColumns: Int?
+    private var isRestoringWidthAnchor = false
+    private var needsWidthAnchorRestore = false
+    /// Évite d'écraser l'ancre quand AppKit reclamp le scroll pendant un changement de largeur.
+    private var suppressScrollAnchorCapture = false
+    /// Ancre figée au début d'un changement de largeur (avant le reclamp AppKit).
+    private var widthRestoreAnchor: GridScrollAnchor?
+    /// Dernière ancre capturée hors transition de largeur (source de restauration).
+    private var lastStableScrollAnchor: GridScrollAnchor?
+    /// Vrai si le dernier `reflect` a fait défiler une nouvelle photo principale.
+    private var lastReflectRevealedPrimary = false
 
     /// Une grille n'impose aucune taille à SwiftUI : elle remplit la place donnée.
     override var intrinsicContentSize: NSSize {
@@ -652,11 +747,30 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             focusSoon()
         }
         reportVisiblePhotos()
+        let pendingWidthRestore = needsWidthAnchorRestore || widthLayoutDiffersFromLastStabilized
+        if lastReflectRevealedPrimary, let idx = primaryItemIndex {
+            let centered = GridScrollAnchor.primaryCentered(itemIndex: idx)
+            scrollAnchor = centered
+            lastStableScrollAnchor = centered
+            // La largeur a déjà changé dans ce même passage : la photo qui vient d'être choisie prime.
+            if pendingWidthRestore { widthRestoreAnchor = centered }
+            lastReflectRevealedPrimary = false
+        } else if !pendingWidthRestore {
+            // Ne pas écraser l'ancre pendant un recalcul de largeur : les cadres
+            // sont déjà à la nouvelle colonne mais le défilement est encore l'ancien.
+            captureScrollAnchor()
+        }
+        if pendingWidthRestore, widthRestoreAnchor != nil || scrollAnchor != nil {
+            finishWidthRestore()
+        } else {
+            abandonWidthTransitionIfNothingToRestore()
+        }
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         reportVisiblePhotos()
+        captureScrollAnchor()
     }
 
     private func reportVisiblePhotos() {
@@ -780,12 +894,17 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         }
         refreshSelectionChrome()
         guard reveal, primaryChanged, let id = state.primary,
-              let index = photos.firstIndex(where: { $0.id == id }) else { return }
+              let index = photos.firstIndex(where: { $0.id == id }) else {
+            lastReflectRevealedPrimary = false
+            return
+        }
         let path = IndexPath(item: index, section: 0)
         if isLaidOut {
             scrollIntoView(path)
+            lastReflectRevealedPrimary = true
         } else {
             pendingReveal = path
+            lastReflectRevealedPrimary = true
         }
     }
 
@@ -795,19 +914,219 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     /// La grille a une taille (largeur de la collection et hauteur de la zone visible) : défiler a un effet.
     private var isLaidOut: Bool { collectionView.bounds.width > 0 && contentView.bounds.height > 0 }
 
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        // La première mise à la taille (largeur nulle, aucune disposition stabilisée) n'est pas une transition :
+        // rien à ancrer, et le gel de la capture ne se lèverait jamais.
+        let widthChanging = abs(oldSize.width - bounds.width) > 0.5 && oldSize.width > 0 && lastLayoutWidth != nil
+        if widthChanging {
+            // Une transition déjà en cours garde son ancre. Sinon, on la lit maintenant, sur la disposition
+            // d'avant le changement : l'ancre mémorisée peut être périmée (un clic pose la photo principale
+            // par `reflect(reveal: false)` avant que SwiftUI ne rappelle `apply()` ni ne change la largeur).
+            if !needsWidthAnchorRestore {
+                widthRestoreAnchor = currentScrollAnchor() ?? scrollAnchor ?? lastStableScrollAnchor
+            }
+            needsWidthAnchorRestore = true
+            suppressScrollAnchorCapture = true
+        }
+        super.resizeSubviews(withOldSize: oldSize)
+    }
+
     override func layout() {
         super.layout()
         if let path = pendingReveal, isLaidOut {
             pendingReveal = nil
+            prepareCollectionContentHeight()
             collectionView.layoutSubtreeIfNeeded()
-            // Juste après sa création, la collection n'a pas encore la hauteur de son contenu : le défilement
-            // serait borné à la zone visible. On lui donne d'abord cette hauteur.
-            if let content = collectionView.collectionViewLayout?.collectionViewContentSize,
-               collectionView.frame.height < content.height {
-                collectionView.setFrameSize(NSSize(width: collectionView.frame.width, height: content.height))
-            }
             scrollIntoView(path)
+            captureScrollAnchor()
+            recordStabilizedLayout()
+            return
         }
+        if isLaidOut, !isRestoringWidthAnchor,
+           (widthRestoreAnchor != nil || scrollAnchor != nil), widthLayoutDiffersFromLastStabilized {
+            finishWidthRestore()
+            return
+        }
+        if lastLayoutWidth == nil {
+            recordStabilizedLayout()
+            if scrollAnchor == nil { captureScrollAnchor() }
+        }
+        abandonWidthTransitionIfNothingToRestore()
+    }
+
+    /// Une transition de largeur sans ancre exploitable ne doit jamais laisser la capture gelée.
+    private func abandonWidthTransitionIfNothingToRestore() {
+        guard needsWidthAnchorRestore || suppressScrollAnchorCapture,
+              widthRestoreAnchor == nil, scrollAnchor == nil, !isRestoringWidthAnchor, isLaidOut
+        else { return }
+        needsWidthAnchorRestore = false
+        suppressScrollAnchorCapture = false
+        recordStabilizedLayout()
+        captureScrollAnchor()
+    }
+
+    private var widthLayoutDiffersFromLastStabilized: Bool {
+        guard let lastLayoutWidth else { return false }
+        return abs(lastLayoutWidth - layoutWidth) > 0.5 || lastLayoutColumns != layoutColumnCount
+    }
+
+    private var layoutWidth: CGFloat {
+        let width = bounds.width
+        return width > 0 ? width : collectionView.bounds.width
+    }
+
+    private var layoutColumnCount: Int {
+        displayMode == .list ? 1 : GridMetrics.columns(forWidth: layoutWidth)
+    }
+
+    /// Exposé pour les tests (slice 055).
+    var scrollAnchorForTests: GridScrollAnchor? { scrollAnchor }
+
+    /// Un seul épilogue, que la restauration parte de `layout()` ou de `apply()`.
+    private func finishWidthRestore() {
+        guard !isRestoringWidthAnchor else { return }
+        performWidthAnchorRestore()
+        recordStabilizedLayout()
+        widthRestoreAnchor = nil
+        suppressScrollAnchorCapture = false
+        needsWidthAnchorRestore = false
+        captureScrollAnchor()
+    }
+
+    private func performWidthAnchorRestore() {
+        isRestoringWidthAnchor = true
+        defer { isRestoringWidthAnchor = false }
+        syncCollectionWidthToClip()
+        collectionView.collectionViewLayout?.invalidateLayout()
+        collectionView.layoutSubtreeIfNeeded()
+        prepareCollectionContentHeight()
+        collectionView.layoutSubtreeIfNeeded()
+        applyScrollAnchorRestoration()
+    }
+
+    private func syncCollectionWidthToClip() {
+        let clipWidth = contentView.bounds.width
+        guard clipWidth > 0 else { return }
+        if abs(collectionView.frame.width - clipWidth) > 0.5 {
+            collectionView.setFrameSize(NSSize(width: clipWidth, height: collectionView.frame.height))
+        }
+    }
+
+    private func prepareCollectionContentHeight() {
+        guard let layout = collectionView.collectionViewLayout else { return }
+        let contentHeight = documentContentHeight(layout: layout)
+        let width = max(contentView.bounds.width, collectionView.frame.width)
+        let height = max(collectionView.frame.height, contentHeight)
+        if abs(collectionView.frame.width - width) > 0.5 || collectionView.frame.height < contentHeight {
+            collectionView.setFrameSize(NSSize(width: width, height: height))
+        }
+    }
+
+    private func recordStabilizedLayout() {
+        lastLayoutWidth = layoutWidth
+        lastLayoutColumns = layoutColumnCount
+    }
+
+    private var primaryItemIndex: Int? {
+        primaryID.flatMap { id in photos.firstIndex { $0.id == id } }
+    }
+
+    /// Ancre lue sur la disposition et le défilement actuels (nil si la grille n'a pas encore de taille).
+    private func currentScrollAnchor() -> GridScrollAnchor? {
+        guard isLaidOut else { return nil }
+        return GridScrollRestoration.capture(
+            primaryIndex: primaryItemIndex,
+            photosCount: photos.count,
+            visibleRect: collectionView.visibleRect,
+            layout: collectionView.collectionViewLayout,
+            visibleIndexPaths: visibleIndexPathsFromLayout()
+        )
+    }
+
+    /// Cellules dont le cadre touche la zone visible, d'après la disposition : `indexPathsForVisibleItems`
+    /// peut retarder d'un passage de mise en page juste après un défilement ou un changement de largeur.
+    private func visibleIndexPathsFromLayout() -> [IndexPath] {
+        let rect = collectionView.visibleRect
+        guard let layout = collectionView.collectionViewLayout else { return [] }
+        return layout.layoutAttributesForElements(in: rect).compactMap { $0.indexPath }
+    }
+
+    private func captureScrollAnchor() {
+        guard !isRestoringWidthAnchor, !suppressScrollAnchorCapture, isLaidOut else { return }
+        let captured = currentScrollAnchor()
+        scrollAnchor = captured
+        if let captured { lastStableScrollAnchor = captured }
+    }
+
+    /// Hauteur du document : taille rapportée par la disposition, estimation par rangées,
+    /// et bas de la dernière cellule quand elle est déjà matérialisée.
+    private func documentContentHeight(layout: NSCollectionViewLayout) -> CGFloat {
+        let reported = layout.collectionViewContentSize.height
+        guard !photos.isEmpty else { return reported }
+        let columns = max(1, layoutColumnCount)
+        let rows = (photos.count + columns - 1) / columns
+        let rowStride = GridMetrics.rowStride(forWidth: layoutWidth, displayMode: displayMode)
+        let estimate = CGFloat(rows) * rowStride + 28
+        guard let last = photos.indices.last,
+              let frame = layout.layoutAttributesForItem(at: IndexPath(item: last, section: 0))?.frame
+        else { return max(reported, estimate) }
+        return max(reported, max(estimate, frame.maxY + 24))
+    }
+
+    private func itemFrameForAnchor(at index: Int) -> NSRect? {
+        guard photos.indices.contains(index) else { return nil }
+        let path = IndexPath(item: index, section: 0)
+        if let layout = collectionView.collectionViewLayout,
+           let frame = layout.layoutAttributesForItem(at: path)?.frame,
+           frame.height > 0 {
+            if displayMode == .list { return frame }
+            let estimated = GridMetrics.estimatedItemFrame(
+                itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount
+            )
+            if abs(frame.minY - estimated.minY) <= GridMetrics.rowStride(forWidth: layoutWidth, displayMode: displayMode) {
+                return frame
+            }
+        }
+        return GridMetrics.estimatedItemFrame(
+            itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount
+        )
+    }
+
+    private func applyScrollAnchorRestoration() {
+        guard let anchor = widthRestoreAnchor ?? scrollAnchor,
+              let layout = collectionView.collectionViewLayout
+        else { return }
+        prepareCollectionContentHeight()
+        collectionView.layoutSubtreeIfNeeded()
+        let visibleHeight = collectionView.visibleRect.height
+        var contentHeight = documentContentHeight(layout: layout)
+        let frameAt: (Int) -> NSRect? = { [unowned self] index in self.itemFrameForAnchor(at: index) }
+        switch anchor {
+        case .primaryCentered(let idx), .topRow(let idx, _):
+            if let frame = frameAt(idx) {
+                contentHeight = max(contentHeight, frame.maxY + 24)
+            }
+        }
+        if collectionView.frame.height < contentHeight {
+            collectionView.setFrameSize(NSSize(width: collectionView.frame.width, height: contentHeight))
+        }
+        let maxOriginY = max(0, contentHeight - visibleHeight)
+        func clampOrigin(_ y: CGFloat) -> CGFloat { min(max(0, y), maxOriginY) }
+        guard let targetY = GridScrollRestoration.targetOriginY(
+            anchor: anchor,
+            layout: layout,
+            visibleHeight: visibleHeight,
+            contentHeight: contentHeight,
+            itemFrame: frameAt
+        ) else { return }
+        let clampedY = clampOrigin(targetY)
+        if case .primaryCentered(let itemIndex) = anchor, let frame = frameAt(itemIndex) {
+            collectionView.scrollToVisible(frame)
+        }
+        var origin = contentView.bounds.origin
+        origin.y = clampedY
+        contentView.bounds.origin = origin
+        reflectScrolledClipView(contentView)
     }
 
     /// Fait défiler le minimum nécessaire pour que la cellule soit entièrement
