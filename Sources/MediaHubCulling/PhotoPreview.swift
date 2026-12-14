@@ -201,7 +201,7 @@ private struct PreviewBody: View {
             Image(systemName: effectiveState == .unavailable ? "externaldrive.badge.xmark" : "exclamationmark.triangle")
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(Theme.copper)
-            Text(effectiveState == .unavailable ? "Photo indisponible" : "Image illisible")
+            Text(effectiveState == .unavailable ? ViewerText.unavailableTitle : ViewerText.unreadableTitle)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
         }
@@ -210,14 +210,12 @@ private struct PreviewBody: View {
     private var message: String? {
         switch effectiveState {
         case .present:
-            if case .failed = phase { return "Ce fichier ne peut pas être affiché. Il reste dans la liste." }
+            if case .failed = phase { return ViewerText.goneMessage }
             return nil
         case .unreadable:
-            return "Ce fichier a une extension prise en charge mais ImageIO n'y trouve pas d'image. Il est conservé dans la liste."
+            return ViewerText.unreadableDetail
         case .unavailable:
-            return library.state == .inaccessible
-                ? "Photo indisponible : l'accès au dossier est refusé."
-                : "Photo indisponible : le dossier est absent."
+            return library.state == .inaccessible ? ViewerText.unavailableDenied : ViewerText.unavailableAbsent
         }
     }
 
@@ -322,7 +320,7 @@ private struct TechnicalMeasureLine: View {
                 .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(row.label) : \(row.value)")
+        .accessibilityLabel(Format.labelColon(row.label, row.value))
     }
 }
 

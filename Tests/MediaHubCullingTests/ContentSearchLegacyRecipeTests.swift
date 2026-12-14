@@ -29,8 +29,10 @@ final class ContentSearchLegacyRecipeTests: XCTestCase {
             "Analyser le contenu des photos de cette bibliothèque"
         )
         let blob = lines.joined(separator: " ").lowercased()
-        for word in ContentSearchText.forbiddenWords where word != "%" {
-            XCTAssertFalse(blob.contains(word.lowercased()), word)
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) where word != "%" {
+                XCTAssertFalse(blob.contains(word.lowercased()), "[\(lang)] \(word)")
+            }
         }
     }
 
@@ -38,8 +40,10 @@ final class ContentSearchLegacyRecipeTests: XCTestCase {
         let message = ContentSearchL10n.semanticNotice(.reimportRequired)
         XCTAssertTrue(message.contains("à réimporter"))
         let lowered = message.lowercased()
-        for word in ContentSearchText.forbiddenWords where word != "%" {
-            XCTAssertFalse(lowered.contains(word.lowercased()), word)
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) where word != "%" {
+                XCTAssertFalse(lowered.contains(word.lowercased()), "[\(lang)] \(word)")
+            }
         }
         XCTAssertEqual(ContentSearchText.importRefusalMessage(.legacyImageRecipe), message)
     }

@@ -66,7 +66,7 @@ final class ViewerCanvasView: NSView {
         setAccessibilityRole(.image)
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     // MARK: Géométrie
 

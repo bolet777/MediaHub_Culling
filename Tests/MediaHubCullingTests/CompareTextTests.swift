@@ -1,3 +1,4 @@
+import CullingTestSupport
 @testable import MediaHubCulling
 import XCTest
 
@@ -54,14 +55,25 @@ final class CompareTextTests: XCTestCase {
             CompareText.budgetRefusal(requested: 56_000_000, others: 48_000_000, total: 100_000_000),
             CompareText.paneName(left: true), CompareText.paneName(left: false),
         ]
-        for text in texts {
-            XCTAssertNil(CompareText.forbiddenWord(in: text), "mot de jugement dans « \(text) »")
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let words = ForbiddenJudgementWords.words(for: lang, domain: .compare)
+            for text in texts {
+                XCTAssertNil(
+                    ForbiddenJudgementScan.forbiddenWord(in: text, words: words),
+                    "[\(lang)] mot de jugement dans « \(text) »"
+                )
+            }
         }
-        // Le détecteur détecte bien, et seulement des mots entiers.
-        XCTAssertEqual(CompareText.forbiddenWord(in: "La meilleure photo"), "meilleure")
-        XCTAssertEqual(CompareText.forbiddenWord(in: "Photo floue"), "floue")
-        XCTAssertEqual(CompareText.forbiddenWord(in: "Qualité"), "qualité")
-        XCTAssertNil(CompareText.forbiddenWord(in: "Contrôle + Tab, Maintenant, Réseau"), "pas de faux positif sur des mots plus longs")
+        L10n.resetForTests()
+        let frWords = ForbiddenJudgementWords.words(for: "fr", domain: .compare)
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "La meilleure photo", words: frWords), "meilleure")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Photo floue", words: frWords), "floue")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Qualité", words: frWords), "qualité")
+        XCTAssertNil(
+            ForbiddenJudgementScan.forbiddenWord(in: "Contrôle + Tab, Maintenant, Réseau", words: frWords),
+            "pas de faux positif sur des mots plus longs"
+        )
     }
 
     func testFixedTextsMatchTheContract() {

@@ -1,3 +1,4 @@
+import CullingTestSupport
 import XCTest
 @testable import CullingCore
 
@@ -167,8 +168,8 @@ final class PeopleStateTests: XCTestCase {
         XCTAssertEqual(camille.sources, [.image, .sidecar])
         XCTAssertTrue(camille.hasZone)
         XCTAssertEqual(camille.schemas, [.mwg, .mp, .iptc])
-        XCTAssertEqual(camille.provenanceText, "image et sidecar · zone de visage")
-        XCTAssertEqual(info.people[1].provenanceText, "image · nom seul")
+        XCTAssertEqual(camille.provenanceLabel, "image et sidecar · zone de visage")
+        XCTAssertEqual(info.people[1].provenanceLabel, "image · nom seul")
         XCTAssertEqual(info.people.count, 3, "une personne par forme de comparaison")
     }
 

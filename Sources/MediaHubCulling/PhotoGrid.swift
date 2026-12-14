@@ -577,7 +577,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         scrollerStyle = .overlay
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     // MARK: Focus
 
@@ -1248,7 +1248,7 @@ final class NoteCellView: NSView {
         addSubview(mark)
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func layout() {
         super.layout()
@@ -1294,7 +1294,7 @@ final class FileNameLabel: NSTextField {
         setAccessibilityRole(.staticText)
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
@@ -1321,7 +1321,7 @@ final class DecisionMarkView: NSImageView {
         isHidden = true
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -1384,7 +1384,7 @@ final class NoteBandView: NSView {
     private(set) var shown = NoteBand.stars(0)
     var onStar: ((Int) -> Void)?
     private let stars = (0..<5).map { _ in NSImageView() }
-    private let review = NSTextField(labelWithString: "À vérifier")
+    private let review = NSTextField(labelWithString: PhotoGridChrome.reviewBandLabel)
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -1393,7 +1393,7 @@ final class NoteBandView: NSView {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
-        review.cell = FlushLabelCell(textCell: "À vérifier")
+        review.cell = FlushLabelCell(textCell: PhotoGridChrome.reviewBandLabel)
         review.font = .systemFont(ofSize: 11, weight: .medium)
         review.textColor = Theme.nsTextSecondary
         review.alignment = .left
@@ -1411,7 +1411,7 @@ final class NoteBandView: NSView {
     private static let starSide: CGFloat = 12
     private static let starGap: CGFloat = 3
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         starRank(at: convert(point, from: superview)) == nil ? nil : self
@@ -1539,7 +1539,7 @@ final class TileView: NSView {
         coupleBadgeLabel.isHidden = !visible
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func layout() {
         super.layout()
@@ -1631,9 +1631,9 @@ final class TileView: NSView {
         }
         checkBadge.isHidden = !secondary
         if inGroup, role == .primary {
-            setAccessibilityLabel("\(fileName), sélectionnée, photo principale")
+            setAccessibilityLabel(L10n.text("PhotoGrid.accessibility.primary", fileName))
         } else if secondary {
-            setAccessibilityLabel("\(fileName), sélectionnée")
+            setAccessibilityLabel(L10n.text("PhotoGrid.accessibility.selected", fileName))
         } else {
             setAccessibilityLabel(nil)
         }
@@ -1891,7 +1891,7 @@ final class ListRowView: NSView {
         addSubview(mark)
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
 
     override func layout() {
         super.layout()
@@ -1912,4 +1912,10 @@ final class ListRowView: NSView {
             width: max(0, bandX - gap - captionX), height: GridMetrics.fileNameHeight
         )
     }
+}
+
+/// Libellés AppKit de la grille, hors cellules SwiftUI.
+enum PhotoGridChrome {
+    static var reviewBandLabel: String { L10n.text("FilterCriteria.starsTitle.review") }
+    static var fatalInitCoder: String { L10n.text("PhotoGrid.fatalInitCoder") }
 }

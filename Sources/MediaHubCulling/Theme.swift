@@ -106,6 +106,18 @@ enum Format {
         L10n.photoCount(count)
     }
 
+    static func labelColon(_ label: String, _ value: String) -> String {
+        L10n.text("Format.labelColonValue", label, value)
+    }
+
+    static func middleDotPair(_ leading: String, _ trailing: String) -> String {
+        L10n.text("Format.middleDotPair", leading, trailing)
+    }
+
+    static func emDashPair(_ leading: String, _ trailing: String) -> String {
+        L10n.text("Format.emDashPair", leading, trailing)
+    }
+
     static func bytes(_ size: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }

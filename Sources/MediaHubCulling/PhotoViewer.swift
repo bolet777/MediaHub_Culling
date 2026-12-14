@@ -115,7 +115,7 @@ struct ViewerBar: View {
                 .buttonStyle(QuietButtonStyle())
                 .focusable(false)
                 .background(LayoutMarker(name: "viewer-back"))
-                .help("Revenir à la grille (Échap ou Espace)")
+                .help(CompareText.backHelp)
                 .accessibilityLabel(backAccessibility)
 
                 Text(title)
@@ -207,7 +207,7 @@ struct ViewerBar: View {
         .font(.system(size: 12))
         .foregroundStyle(Theme.textSecondary)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Décision : \(action.label)")
+        .accessibilityLabel(DecisionMarkStyle.decisionText(model.selectedDecision))
     }
 
     private func symbol(for level: ViewerLevel) -> String {

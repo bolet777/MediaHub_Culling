@@ -52,7 +52,7 @@ private struct ComparisonBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .focusable(false)
-            .help("Revenir à la grille (Échap ou Espace)")
+            .help(CompareText.backHelp)
             .accessibilityLabel(CompareText.backAccessibility(activeName: activeName))
 
             Text(CompareText.title)
@@ -168,7 +168,9 @@ private struct ComparisonPane: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Décision : \(decisionLabel.text)")
+                .accessibilityLabel(
+                    DecisionMarkStyle.decisionText(viewer.photoID.flatMap { model.decisions[$0] })
+                )
             }
             HStack(spacing: 6) {
                 Image(systemName: level.isProblemLevel ? "exclamationmark.triangle" : "magnifyingglass")

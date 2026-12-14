@@ -124,7 +124,7 @@ struct ContentSearchStatusLine: View {
 
     private func displayText(_ presentation: ContentSearchStatusLineModel) -> String {
         if let secondary = presentation.secondarySegment, !secondary.isEmpty, !presentation.primarySegment.isEmpty {
-            return "\(presentation.primarySegment) · \(secondary)"
+            return Format.middleDotPair(presentation.primarySegment, secondary)
         }
         if !presentation.primarySegment.isEmpty { return presentation.primarySegment }
         return presentation.secondarySegment ?? ""
@@ -242,7 +242,7 @@ struct ContentSearchStatusLine: View {
                         Button(ContentSearchText.Analysis.resumeDespiteSystemButton) {
                             model.confirmResumeSemanticAnalysisDespiteSystemConditions()
                         }
-                        Button("Annuler", role: .cancel) { model.cancelResumeDespiteSystemConfirmation() }
+                        Button(FilterBarText.cancel, role: .cancel) { model.cancelResumeDespiteSystemConfirmation() }
                     } message: {
                         Text(ContentSearchText.Analysis.resumeDespiteSystemWarning)
                     }

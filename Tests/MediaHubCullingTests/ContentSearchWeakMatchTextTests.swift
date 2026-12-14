@@ -1,4 +1,5 @@
 import CullingMedia
+import CullingTestSupport
 @testable import MediaHubCulling
 import XCTest
 
@@ -16,8 +17,10 @@ final class ContentSearchWeakMatchTextTests: XCTestCase {
             ContentSearchText.WeakMatch.bannerTitle + " "
             + ContentSearchText.WeakMatch.bannerSubtitle
         ).lowercased()
-        for word in ContentSearchText.forbiddenWords {
-            XCTAssertFalse(combined.contains(word.lowercased()), "mot interdit : \(word)")
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) {
+                XCTAssertFalse(combined.contains(word.lowercased()), "[\(lang)] mot interdit : \(word)")
+            }
         }
     }
 

@@ -18,7 +18,7 @@ public struct PeopleFixture {
 }
 
 public extension PhotoPeopleInfo {
-    var summary: [String] { people.map { "\($0.displayName) [\($0.provenanceText)]" } }
+    var summary: [String] { people.map { "\($0.displayName) [\($0.provenanceLabel)]" } }
 }
 
 public enum PeopleLibraryFixtures {

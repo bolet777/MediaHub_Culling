@@ -184,9 +184,6 @@ public struct PhotoPerson: Sendable, Equatable, Identifiable {
 
     public var id: String { nameKey }
 
-    /// « image · zone de visage », « sidecar · nom seul », « image et sidecar · zone de visage ».
-    public var provenanceText: String { "\(sources.text) · \(hasZone ? "zone de visage" : "nom seul")" }
-
     public init(nameKey: String, displayName: String, sources: KeywordSources, hasZone: Bool, schemas: [PersonSchema]) {
         self.nameKey = nameKey
         self.displayName = displayName

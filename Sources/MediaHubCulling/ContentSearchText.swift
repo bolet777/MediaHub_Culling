@@ -4,34 +4,31 @@ import Foundation
 
 /// Textes uniques de la recherche par contenu ([contracts/interface.md](specs/042-recherche-par-contenu/contracts/interface.md)).
 enum ContentSearchText {
-    static let forbiddenWords: [String] = [
-        "probabilité", "confiance", "certitude", "reconnu", "identifié", "correspond",
-        "pourcentage", "%", "score",
-    ]
-
-    static let encodeFailure = "La description n'a pas pu être préparée."
-    static let preparingModel = "Préparation du modèle…"
-    static let rankingInProgress = "Classement des photos analysées…"
-    static let rankingInProgressAccessibility = "Classement des photos analysées en cours"
-    static let waitingForExploration = "En attente de l'exploration de la bibliothèque"
-    static let analyzeButton = "Analyser"
-    static let analyzeButtonAccessibility =
-        "Lancer l'analyse des photos pas encore analysées dans cette vue"
-    static let truncatedDescription = "Description raccourcie pour le modèle."
-    static let limitsButton = "Limites"
-    static let limitsTitle = "Ce que la recherche par contenu ne fait pas"
-    static let limitsFieldAccessibility = "Limites de la recherche par contenu"
-    static let smartCollectionBlocked = "La recherche par contenu ne s'enregistre pas comme collection intelligente."
-    static let inspectorJPEGProvenance = "Proximité calculée sur le JPEG"
-    static let modelRemoveConfirmation =
-        "La copie importée sera retirée de cet ordinateur. Le modèle fourni avec l'application sera utilisé. Les photos déjà analysées sont conservées : elles ne sont pas effacées."
+    static var encodeFailure: String { L10n.text("ContentSearchText.encodeFailure") }
+    static var preparingModel: String { L10n.text("ContentSearchText.preparingModel") }
+    static var rankingInProgress: String { L10n.text("ContentSearchText.rankingInProgress") }
+    static var rankingInProgressAccessibility: String {
+        L10n.text("ContentSearchText.rankingInProgressAccessibility")
+    }
+    static var waitingForExploration: String { L10n.text("ContentSearchText.waitingForExploration") }
+    static var analyzeButton: String { L10n.text("ContentSearchText.analyzeButton") }
+    static var analyzeButtonAccessibility: String { L10n.text("ContentSearchText.analyzeButtonAccessibility") }
+    static var truncatedDescription: String { L10n.text("ContentSearchText.truncatedDescription") }
+    static var limitsButton: String { L10n.text("ContentSearchText.limitsButton") }
+    static var limitsTitle: String { L10n.text("ContentSearchText.limitsTitle") }
+    static var limitsFieldAccessibility: String { L10n.text("ContentSearchText.limitsFieldAccessibility") }
+    static var smartCollectionBlocked: String { L10n.text("ContentSearchText.smartCollectionBlocked") }
+    static var inspectorJPEGProvenance: String { L10n.text("ContentSearchText.inspectorJPEGProvenance") }
+    static var modelRemoveConfirmation: String { L10n.text("ContentSearchText.modelRemoveConfirmation") }
 
     enum Mode {
-        static let namePlaceholder = "Rechercher un fichier…"
-        static let contentPlaceholder = "Décrire ce que montre la photo…"
-        static func accessibilityLabel(mode: String) -> String { "Mode de recherche : \(mode)" }
-        static let name = "Nom"
-        static let content = "Contenu"
+        static var namePlaceholder: String { L10n.text("ContentSearchText.Mode.namePlaceholder") }
+        static var contentPlaceholder: String { L10n.text("ContentSearchText.Mode.contentPlaceholder") }
+        static func accessibilityLabel(mode: String) -> String {
+            L10n.text("ContentSearchText.Mode.accessibilityLabel", mode)
+        }
+        static var name: String { L10n.text("ContentSearchText.Mode.name") }
+        static var content: String { L10n.text("ContentSearchText.Mode.content") }
     }
 
     enum Chip {
@@ -40,145 +37,163 @@ enum ContentSearchText {
             let shortened = description.count > limit
                 ? String(description.prefix(limit)) + "…"
                 : description
-            return "Contenu : \(shortened)"
+            return L10n.text("ContentSearchText.Chip.title", shortened)
         }
 
         static func accessibilityLabel(fullDescription: String) -> String {
-            "Contenu : \(fullDescription). Retirer."
+            L10n.text("ContentSearchText.Chip.accessibilityLabel", fullDescription)
         }
     }
 
     enum Panel {
-        static let noModelTitle = "Le modèle n'est pas disponible"
-        static let noModelBody =
-            "Cette installation ne contient pas le modèle de recherche par contenu. Réinstallez l'application."
-        static let verifyingTitle = "Vérification du modèle"
-        static let verifyingBody =
-            "L'application vérifie le modèle fourni. Au premier lancement, cela prend moins d'une seconde."
-        static let verifyingAccessibility = "Vérification du modèle en cours"
-        static let embeddedDamagedTitle = "Le modèle fourni avec l'application est inutilisable"
-        static let importingTitle = "Import du modèle"
-        static let cancelImport = "Annuler"
-        static let importFailedTitle = "Le modèle n'a pas été importé"
-        static let retry = "Réessayer"
-        static let close = "Fermer"
-        static let damagedTitle = "Le modèle remplaçant est inutilisable"
-        static let damagedBody =
-            "Ouvrez Réglages pour le remplacer. Vos photos déjà analysées sont conservées."
-        static let analyzeTitle = "Analyser vos photos"
-        static let analyzeBody =
-            "Pour chercher, l'application doit d'abord regarder vos photos. Cela peut durer longtemps sur une grande bibliothèque et se fait sur cet ordinateur. Vous pouvez chercher dès les premières photos analysées."
-        static let analysisWaitingForExplorationTitle = "Analyse en attente"
-        static let analysisWaitingForExplorationBody =
-            "L'analyse du contenu démarrera dès que l'exploration de la bibliothèque sera terminée."
+        static var noModelTitle: String { L10n.text("ContentSearchText.Panel.noModelTitle") }
+        static var noModelBody: String { L10n.text("ContentSearchText.Panel.noModelBody") }
+        static var verifyingTitle: String { L10n.text("ContentSearchText.Panel.verifyingTitle") }
+        static var verifyingBody: String { L10n.text("ContentSearchText.Panel.verifyingBody") }
+        static var verifyingAccessibility: String { L10n.text("ContentSearchText.Panel.verifyingAccessibility") }
+        static var embeddedDamagedTitle: String { L10n.text("ContentSearchText.Panel.embeddedDamagedTitle") }
+        static var importingTitle: String { L10n.text("ContentSearchText.Panel.importingTitle") }
+        static var cancelImport: String { L10n.text("ContentSearchText.Panel.cancelImport") }
+        static var importFailedTitle: String { L10n.text("ContentSearchText.Panel.importFailedTitle") }
+        static var retry: String { L10n.text("ContentSearchText.Panel.retry") }
+        static var close: String { L10n.text("ContentSearchText.Panel.close") }
+        static var damagedTitle: String { L10n.text("ContentSearchText.Panel.damagedTitle") }
+        static var damagedBody: String { L10n.text("ContentSearchText.Panel.damagedBody") }
+        static var analyzeTitle: String { L10n.text("ContentSearchText.Panel.analyzeTitle") }
+        static var analyzeBody: String { L10n.text("ContentSearchText.Panel.analyzeBody") }
+        static var analysisWaitingForExplorationTitle: String {
+            L10n.text("ContentSearchText.Panel.analysisWaitingForExplorationTitle")
+        }
+        static var analysisWaitingForExplorationBody: String {
+            L10n.text("ContentSearchText.Panel.analysisWaitingForExplorationBody")
+        }
         static func explorationPhotosFound(_ count: Int) -> String {
             let number = count.formatted(.number.locale(AppLocale.formatting))
-            if count > 1 { return "\(number) photos trouvées" }
-            return "\(number) photo trouvée"
+            if count > 1 {
+                return L10n.text("ContentSearchText.Panel.explorationPhotosFound.many", number)
+            }
+            return L10n.text("ContentSearchText.Panel.explorationPhotosFound.one", number)
         }
-        static let analysisWaitingForExplorationAccessibility =
-            "Analyse du contenu en attente de la fin de l'exploration de la bibliothèque"
-        static let analyzeLibraryButton = "Analyser le contenu des photos de cette bibliothèque"
+        static var analysisWaitingForExplorationAccessibility: String {
+            L10n.text("ContentSearchText.Panel.analysisWaitingForExplorationAccessibility")
+        }
+        static var analyzeLibraryButton: String { L10n.text("ContentSearchText.Panel.analyzeLibraryButton") }
         static func analysisRunningTitle(done: String, total: String) -> String {
-            "Analyse en cours : \(done) sur \(total)"
+            L10n.text("ContentSearchText.Panel.analysisRunningTitle", done, total)
         }
-        static let analysisRunningBody = "Les premiers résultats seront disponibles dans un instant."
-        static let cancelAnalysis = "Annuler l'analyse"
-        static let nothingInViewTitle = "Aucune photo analysée dans cette vue"
-        static let nothingInViewBody =
-            "Les photos de cette vue n'ont pas encore de vecteur. La grille précédente reste affichée."
-        static let analyzeShort = "Analyser…"
-        static let tooLargeTitle = "Bibliothèque trop grande pour cette version"
-        static let tooLargeBody = "La recherche par contenu est limitée à 130 000 photos analysées."
-        static let offlineTitle = "Dossier indisponible"
-        static let offlineBody = "Reconnectez le dossier pour lancer l'analyse."
+        static var analysisRunningBody: String { L10n.text("ContentSearchText.Panel.analysisRunningBody") }
+        static var cancelAnalysis: String { L10n.text("ContentSearchText.Panel.cancelAnalysis") }
+        static var nothingInViewTitle: String { L10n.text("ContentSearchText.Panel.nothingInViewTitle") }
+        static var nothingInViewBody: String { L10n.text("ContentSearchText.Panel.nothingInViewBody") }
+        static var analyzeShort: String { L10n.text("ContentSearchText.Panel.analyzeShort") }
+        static var tooLargeTitle: String { L10n.text("ContentSearchText.Panel.tooLargeTitle") }
+        static var tooLargeBody: String { L10n.text("ContentSearchText.Panel.tooLargeBody") }
+        static var offlineTitle: String { L10n.text("ContentSearchText.Panel.offlineTitle") }
+        static var offlineBody: String { L10n.text("ContentSearchText.Panel.offlineBody") }
     }
 
     enum Header {
         static func truncated(showing: Int, eligible: Int, total: Int, unit: String) -> String {
             let showingText = showing.formatted(.number.locale(AppLocale.formatting))
             let eligibleText = eligible.formatted(.number.locale(AppLocale.formatting))
-            return "\(showingText) plus proches sur \(eligibleText)"
+            return L10n.text("ContentSearchText.Header.truncated", showingText, eligibleText)
         }
 
         static func allRanked(eligible: Int, total: Int, unit: String) -> String {
             if eligible == total {
-                return "Les \(total.formatted(.number.locale(AppLocale.formatting))) \(unit) de cette vue sont classées"
+                let totalText = total.formatted(.number.locale(AppLocale.formatting))
+                return L10n.text("ContentSearchText.Header.allRanked.allInView", totalText, unit)
             }
             let eligibleText = eligible.formatted(.number.locale(AppLocale.formatting))
             let totalText = total.formatted(.number.locale(AppLocale.formatting))
-            return "\(eligibleText) classées par proximité sur \(totalText)"
+            return L10n.text("ContentSearchText.Header.allRanked.partial", eligibleText, totalText)
         }
 
-        static func notAnalyzed(_ count: Int) -> String { "· \(count) non analysées" }
-        static let detailsButton = "Détails"
-        static let detailsAccessibility = "Détails de l'analyse et de la couverture"
+        static func notAnalyzed(_ count: Int) -> String {
+            L10n.text("ContentSearchText.Header.notAnalyzed", count)
+        }
+        static var detailsButton: String { L10n.text("ContentSearchText.Header.detailsButton") }
+        static var detailsAccessibility: String { L10n.text("ContentSearchText.Header.detailsAccessibility") }
         static func analysisProgress(done: String, total: String) -> String {
             ContentSearchText.Analysis.running(done: done, total: total)
         }
-        static func newlyAnalyzed(_ count: Int) -> String { "\(count) photos analysées depuis · Actualiser" }
-        static let refreshButton = "Actualiser"
+        static func newlyAnalyzed(_ count: Int) -> String {
+            L10n.text("ContentSearchText.Header.newlyAnalyzed", count)
+        }
+        static var refreshButton: String { L10n.text("ContentSearchText.Header.refreshButton") }
     }
 
     enum Analysis {
-        static let modelUnavailable = "Modèle de recherche non prêt."
-        static let modelUnavailableAccessibility = "Modèle de recherche non prêt"
-        static let catalogUnavailable = "Le catalogue photo n'est pas disponible."
-        static let catalogUnavailableAccessibility = "Catalogue photo indisponible"
-        static let libraryAccessLost = "Le dossier de la bibliothèque n'a pas pu être ouvert."
-        static let libraryAccessLostAccessibility = "Impossible d'ouvrir le dossier de la bibliothèque"
-        static let libraryOffline = "Bibliothèque indisponible — analyse impossible."
-        static let libraryOfflineAccessibility = "Bibliothèque indisponible, analyse impossible"
-        static let autoStartScheduled = "Démarrage automatique prévu"
-        static let autoStartAccessibility = "Démarrage automatique de l'analyse du contenu prévu"
-        static func autoStartCountdown(seconds: Int) -> String {
-            "L'analyse démarre dans \(seconds) s"
+        static var modelUnavailable: String { L10n.text("ContentSearchText.Analysis.modelUnavailable") }
+        static var modelUnavailableAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.modelUnavailableAccessibility")
         }
-        static let autoStartCancel = "Annuler"
-        static let autoStartCancelAccessibility = "Annuler le démarrage automatique de l'analyse"
-        static let etaUnavailable = "estimation indisponible"
-        static let etaBeyond24Hours = "plus de 24 h"
-        static let completeInView = "Analyse terminée — toutes les photos de cette vue sont prêtes."
-        static let completeAccessibility = "Analyse terminée pour toutes les photos de cette vue"
-        static let notStartedAccessibility = "Analyse non lancée"
+        static var catalogUnavailable: String { L10n.text("ContentSearchText.Analysis.catalogUnavailable") }
+        static var catalogUnavailableAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.catalogUnavailableAccessibility")
+        }
+        static var libraryAccessLost: String { L10n.text("ContentSearchText.Analysis.libraryAccessLost") }
+        static var libraryAccessLostAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.libraryAccessLostAccessibility")
+        }
+        static var libraryOffline: String { L10n.text("ContentSearchText.Analysis.libraryOffline") }
+        static var libraryOfflineAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.libraryOfflineAccessibility")
+        }
+        static var autoStartScheduled: String { L10n.text("ContentSearchText.Analysis.autoStartScheduled") }
+        static var autoStartAccessibility: String { L10n.text("ContentSearchText.Analysis.autoStartAccessibility") }
+        static func autoStartCountdown(seconds: Int) -> String {
+            L10n.text("ContentSearchText.Analysis.autoStartCountdown", seconds)
+        }
+        static var autoStartCancel: String { L10n.text("ContentSearchText.Analysis.autoStartCancel") }
+        static var autoStartCancelAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.autoStartCancelAccessibility")
+        }
+        static var etaUnavailable: String { L10n.text("ContentSearchText.Analysis.etaUnavailable") }
+        static var etaBeyond24Hours: String { L10n.text("ContentSearchText.Analysis.etaBeyond24Hours") }
+        static var completeInView: String { L10n.text("ContentSearchText.Analysis.completeInView") }
+        static var completeAccessibility: String { L10n.text("ContentSearchText.Analysis.completeAccessibility") }
+        static var notStartedAccessibility: String { L10n.text("ContentSearchText.Analysis.notStartedAccessibility") }
 
         static func running(done: String, total: String) -> String {
-            "Analyse en cours — \(done) sur \(total)"
+            L10n.text("ContentSearchText.Analysis.running", done, total)
         }
-        static let runningUnknownTotal = "Analyse en cours…"
+        static var runningUnknownTotal: String { L10n.text("ContentSearchText.Analysis.runningUnknownTotal") }
         static func notStarted(count: Int) -> String {
             notStarted(remaining: count)
         }
         static func notStarted(remaining: Int) -> String {
             let number = remaining.formatted(.number.locale(AppLocale.formatting))
-            let noun = remaining > 1 ? "photos restantes" : "photo restante"
-            return "Analyse non lancée — \(number) \(noun)"
+            if remaining > 1 {
+                return L10n.text("ContentSearchText.Analysis.notStarted.many", number)
+            }
+            return L10n.text("ContentSearchText.Analysis.notStarted.one", number)
         }
 
         static func pendingInView(count: Int) -> String {
-            let number = count.formatted(.number.locale(AppLocale.formatting))
             if count > 1 {
-                return "Pas encore \(number) photos analysées dans cette vue"
+                let number = count.formatted(.number.locale(AppLocale.formatting))
+                return L10n.text("ContentSearchText.Analysis.pendingInView.many", number)
             }
-            return "Pas encore une photo analysée dans cette vue"
+            return L10n.text("ContentSearchText.Analysis.pendingInView.one")
         }
         static func runningProgress(done: Int, total: Int, eta: ContentSearchAnalysisETA) -> String {
             let doneText = done.formatted(.number.locale(AppLocale.formatting))
             let totalText = total.formatted(.number.locale(AppLocale.formatting))
             let etaPart = eta.phrase
             if case .unavailable = eta {
-                return "Analyse en cours — \(doneText) sur \(totalText). Estimation indisponible."
+                return L10n.text("ContentSearchText.Analysis.runningProgress.unavailable", doneText, totalText)
             }
             if case .cappedBeyond24Hours = eta {
-                return "Analyse en cours — \(doneText) sur \(totalText). Plus de 24 h restantes."
+                return L10n.text("ContentSearchText.Analysis.runningProgress.beyond24Hours", doneText, totalText)
             }
-            return "Analyse en cours — \(doneText) sur \(totalText). Environ \(etaPart) restantes."
+            return L10n.text("ContentSearchText.Analysis.runningProgress.estimated", doneText, totalText, etaPart)
         }
         static func pausedByUser(done: Int, total: Int) -> String {
             if total > 0 {
                 let doneText = done.formatted(.number.locale(AppLocale.formatting))
                 let totalText = total.formatted(.number.locale(AppLocale.formatting))
-                return "Analyse en pause — \(doneText) sur \(totalText)"
+                return L10n.text("ContentSearchText.Analysis.pausedByUser.withProgress", doneText, totalText)
             }
             return paused
         }
@@ -186,12 +201,16 @@ enum ContentSearchText {
             let rounded = humanRoundedETA(seconds: seconds)
             if rounded.hours > 0 {
                 if rounded.minutes > 0 {
-                    return "\(rounded.hours) h \(String(format: "%02d", rounded.minutes))"
+                    return L10n.text(
+                        "ContentSearchText.Analysis.etaPhrase.hoursMinutes",
+                        rounded.hours,
+                        rounded.minutes
+                    )
                 }
-                return "\(rounded.hours) h"
+                return L10n.text("ContentSearchText.Analysis.etaPhrase.hoursOnly", rounded.hours)
             }
-            if rounded.minutes > 0 { return "\(rounded.minutes) min" }
-            return "\(max(1, rounded.minutes)) min"
+            if rounded.minutes > 0 { return L10n.text("ContentSearchText.Analysis.etaPhrase.minutes", rounded.minutes) }
+            return L10n.text("ContentSearchText.Analysis.etaPhrase.minutes", max(1, rounded.minutes))
         }
         private static func humanRoundedETA(seconds: TimeInterval) -> (hours: Int, minutes: Int) {
             let totalMinutes: Int
@@ -203,61 +222,73 @@ enum ContentSearchText {
             return (totalMinutes / 60, totalMinutes % 60)
         }
         static func systemPaused(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
-            let base = "Analyse en pause — \(shortReason(reason))"
-            guard let done, let total, total > 0 else { return base }
+            let reasonText = shortReason(reason)
+            guard let done, let total, total > 0 else {
+                return L10n.text("ContentSearchText.Analysis.systemPaused.base", reasonText)
+            }
             let doneText = done.formatted(.number.locale(AppLocale.formatting))
             let totalText = total.formatted(.number.locale(AppLocale.formatting))
-            return "\(base) — \(doneText) sur \(totalText)"
+            return L10n.text("ContentSearchText.Analysis.systemPaused.withProgress", reasonText, doneText, totalText)
         }
         static func throttledWithReason(reason: SystemThrottleReason, done: Int?, total: Int?) -> String {
-            let base = "Analyse ralentie — \(shortReason(reason))"
-            guard let done, let total, total > 0 else { return base }
+            let reasonText = shortReason(reason)
+            guard let done, let total, total > 0 else {
+                return L10n.text("ContentSearchText.Analysis.throttledWithReason.base", reasonText)
+            }
             let doneText = done.formatted(.number.locale(AppLocale.formatting))
             let totalText = total.formatted(.number.locale(AppLocale.formatting))
-            return "\(base) — \(doneText) sur \(totalText)"
+            return L10n.text(
+                "ContentSearchText.Analysis.throttledWithReason.withProgress",
+                reasonText,
+                doneText,
+                totalText
+            )
         }
         static func systemPausedAccessibility(reason: SystemThrottleReason) -> String {
-            "Analyse en pause : \(shortReason(reason))"
+            L10n.text("ContentSearchText.Analysis.systemPausedAccessibility", shortReason(reason))
         }
         static func libraryWideProgress(percent: Int) -> String {
-            "Analyse du contenu : \(percent) %"
+            L10n.text("ContentSearchText.Analysis.libraryWideProgress", percent)
         }
         static func libraryWideProgressAccessibility(percent: Int) -> String {
-            "Analyse du contenu, \(percent) pour cent"
+            L10n.text("ContentSearchText.Analysis.libraryWideProgressAccessibility", percent)
         }
         private static func shortReason(_ reason: SystemThrottleReason) -> String {
             switch reason {
             case .thermalFair, .thermalSerious, .thermalCritical, .higherPriorityWork:
-                return "l'ordinateur chauffe"
+                return L10n.text("ContentSearchText.Analysis.shortReason.thermal")
             case .batteryLow:
-                return "batterie faible"
+                return L10n.text("ContentSearchText.Analysis.shortReason.batteryLow")
             case .batteryPolicy:
-                return "sur batterie (réglage)"
+                return L10n.text("ContentSearchText.Analysis.shortReason.batteryPolicy")
             case .batteryPowerSaving:
-                return "mode économie d'énergie"
+                return L10n.text("ContentSearchText.Analysis.shortReason.batteryPowerSaving")
             }
         }
-        static let finished = "Analyse terminée"
-        static let paused = "Analyse en pause"
-        static let pausedAccessibility = "Analyse en pause"
-        static let runningAccessibility = "Analyse en cours"
-        static let throttled = "Analyse ralentie — l'ordinateur chauffe"
-        static let throttledAccessibility = "Analyse ralentie : l'ordinateur chauffe"
-        static let pausedBatteryLow = "Analyse en pause — batterie faible"
-        static let pausedThermal = "Analyse en pause — l'ordinateur chauffe"
-        static let pausedBatteryPolicy = "Analyse en pause — sur batterie (réglage)"
-        static let pausedPowerSaving = "Analyse en pause — mode économie d'énergie"
+        static var finished: String { L10n.text("ContentSearchText.Analysis.finished") }
+        static var paused: String { L10n.text("ContentSearchText.Analysis.paused") }
+        static var pausedAccessibility: String { L10n.text("ContentSearchText.Analysis.pausedAccessibility") }
+        static var runningAccessibility: String { L10n.text("ContentSearchText.Analysis.runningAccessibility") }
+        static var throttled: String { L10n.text("ContentSearchText.Analysis.throttled") }
+        static var throttledAccessibility: String { L10n.text("ContentSearchText.Analysis.throttledAccessibility") }
+        static var pausedBatteryLow: String { L10n.text("ContentSearchText.Analysis.pausedBatteryLow") }
+        static var pausedThermal: String { L10n.text("ContentSearchText.Analysis.pausedThermal") }
+        static var pausedBatteryPolicy: String { L10n.text("ContentSearchText.Analysis.pausedBatteryPolicy") }
+        static var pausedPowerSaving: String { L10n.text("ContentSearchText.Analysis.pausedPowerSaving") }
         static func pausedProgress(done: String, total: String) -> String {
-            "Analyse en pause — \(done) sur \(total)"
+            L10n.text("ContentSearchText.Analysis.pausedProgress", done, total)
         }
-        static let pauseButton = "Mettre en pause"
-        static let pauseButtonAccessibility = "Mettre l'analyse en pause"
-        static let resumeButton = "Reprendre"
-        static let resumeButtonAccessibility = "Reprendre l'analyse"
-        static let resumeDespiteSystemButton = "Reprendre quand même"
-        static let resumeDespiteSystemAccessibility = "Reprendre l'analyse malgré les conditions système"
-        static let resumeDespiteSystemWarning =
-            "L'analyse peut réchauffer l'ordinateur ou vider la batterie plus vite."
+        static var pauseButton: String { L10n.text("ContentSearchText.Analysis.pauseButton") }
+        static var pauseButtonAccessibility: String { L10n.text("ContentSearchText.Analysis.pauseButtonAccessibility") }
+        static var resumeButton: String { L10n.text("ContentSearchText.Analysis.resumeButton") }
+        static var resumeButtonAccessibility: String { L10n.text("ContentSearchText.Analysis.resumeButtonAccessibility") }
+        static var resumeDespiteSystemButton: String { L10n.text("ContentSearchText.Analysis.resumeDespiteSystemButton") }
+        static var resumeDespiteSystemAccessibility: String {
+            L10n.text("ContentSearchText.Analysis.resumeDespiteSystemAccessibility")
+        }
+        static var resumeDespiteSystemWarning: String {
+            L10n.text("ContentSearchText.Analysis.resumeDespiteSystemWarning")
+        }
 
         static func message(for reason: SystemThrottleReason) -> String {
             systemPaused(reason: reason, done: nil, total: nil)
@@ -272,18 +303,22 @@ enum ContentSearchText {
     }
 
     static func lowShareMessage(percent: Int) -> String {
-        "Seulement \(percent) % des photos de cette vue sont analysées pour la recherche."
+        L10n.text("ContentSearchText.lowShareMessage", percent)
     }
 
     enum StatusLine {
-        static let detailsMenu = "Détails ▾"
-        static let clearContentSearch = "Tout effacer"
-        static let clearContentSearchAccessibility = "Tout effacer la recherche par contenu"
-        static let openSettings = "Ouvrir les réglages"
-        static let openSettingsAccessibility = "Ouvrir les réglages pour le modèle de recherche"
-        static let modelBlocked = "Le modèle de recherche n'est pas prêt."
-        static let retrySearch = "Réessayer"
-        static let retrySearchAccessibility = "Relancer la recherche par contenu"
+        static var detailsMenu: String { L10n.text("ContentSearchText.StatusLine.detailsMenu") }
+        static var clearContentSearch: String { L10n.text("ContentSearchText.StatusLine.clearContentSearch") }
+        static var clearContentSearchAccessibility: String {
+            L10n.text("ContentSearchText.StatusLine.clearContentSearchAccessibility")
+        }
+        static var openSettings: String { L10n.text("ContentSearchText.StatusLine.openSettings") }
+        static var openSettingsAccessibility: String {
+            L10n.text("ContentSearchText.StatusLine.openSettingsAccessibility")
+        }
+        static var modelBlocked: String { L10n.text("ContentSearchText.StatusLine.modelBlocked") }
+        static var retrySearch: String { L10n.text("ContentSearchText.StatusLine.retrySearch") }
+        static var retrySearchAccessibility: String { L10n.text("ContentSearchText.StatusLine.retrySearchAccessibility") }
     }
 
     /// Texte posé sur la grille tant que le classement n'est pas affiché. `nil` une fois le résultat montré.
@@ -294,42 +329,42 @@ enum ContentSearchText {
     }
 
     enum Details {
-        static let analyzed = "analysées"
-        static let pending = "pas encore analysées"
-        static let stale = "à réanalyser (fichier modifié)"
-        static let unsupported = "non pris en charge"
-        static let failed = "échec d'analyse"
-        static let coupleDNG = "pas de vecteur propre (DNG d'un couple)"
-        static let legacyRecipe = "analyse ancienne (à refaire)"
-        static let limitsLink = "Limites de la recherche…"
-        static let analysisSettingsLink = "Réglages d'analyse…"
-        static let popoverTitle = "Détails de l'analyse et de la couverture"
+        static var analyzed: String { L10n.text("ContentSearchText.Details.analyzed") }
+        static var pending: String { L10n.text("ContentSearchText.Details.pending") }
+        static var stale: String { L10n.text("ContentSearchText.Details.stale") }
+        static var unsupported: String { L10n.text("ContentSearchText.Details.unsupported") }
+        static var failed: String { L10n.text("ContentSearchText.Details.failed") }
+        static var coupleDNG: String { L10n.text("ContentSearchText.Details.coupleDNG") }
+        static var legacyRecipe: String { L10n.text("ContentSearchText.Details.legacyRecipe") }
+        static var limitsLink: String { L10n.text("ContentSearchText.Details.limitsLink") }
+        static var analysisSettingsLink: String { L10n.text("ContentSearchText.Details.analysisSettingsLink") }
+        static var popoverTitle: String { L10n.text("ContentSearchText.Details.popoverTitle") }
     }
 
     enum Legacy {
-        static let needsReanalysis = "Analyse sur l’ancienne recette — à refaire"
-        static let needsReanalysisExplanation =
-            "Ces photos ne serviront pas à la recherche par contenu tant qu’elles n’auront pas été réanalysées avec la recette actuelle."
+        static var needsReanalysis: String { L10n.text("ContentSearchText.Legacy.needsReanalysis") }
+        static var needsReanalysisExplanation: String {
+            L10n.text("ContentSearchText.Legacy.needsReanalysisExplanation")
+        }
         static func analyzedWithCurrentRecipe(_ count: Int) -> String {
-            "\(count) photos analysées avec la recette actuelle"
+            L10n.text("ContentSearchText.Legacy.analyzedWithCurrentRecipe", count)
         }
         static func stillOnPreviousRecipe(_ count: Int) -> String {
-            "\(count) photos encore sur l’ancienne analyse"
+            L10n.text("ContentSearchText.Legacy.stillOnPreviousRecipe", count)
         }
     }
 
     enum Limits {
-        static let approximate =
-            "Les relations sont approximatives (une personne près d'un canoë rouge)."
-        static let noCounting = "Les nombres ne sont pas comptés."
-        static let negation = "La négation est ignorée."
-        static let names = "Les noms propres de personnes sont inconnus."
-        static let textInImage = "Le texte présent dans l'image n'est pas lu de façon fiable."
-        static let metadata = "Les dates, lieux et réglages ne sont pas pris en compte."
+        static var approximate: String { L10n.text("ContentSearchText.Limits.approximate") }
+        static var noCounting: String { L10n.text("ContentSearchText.Limits.noCounting") }
+        static var negation: String { L10n.text("ContentSearchText.Limits.negation") }
+        static var names: String { L10n.text("ContentSearchText.Limits.names") }
+        static var textInImage: String { L10n.text("ContentSearchText.Limits.textInImage") }
+        static var metadata: String { L10n.text("ContentSearchText.Limits.metadata") }
     }
 
     enum Sort {
-        static let proximity = "Proximité"
+        static var proximity: String { L10n.text("ContentSearchText.Sort.proximity") }
     }
 
     enum WeakMatch {
@@ -345,39 +380,34 @@ enum ContentSearchText {
     }
 
     enum Settings {
-        static let advancedTitle = "Avancé"
-        static let embedded = "Modèle fourni avec l'application"
-        static let replacement = "Modèle remplaçant (importé)"
-        static let replaceButton = "Remplacer le modèle…"
-        static let replaceAccessibility = "Remplacer le modèle"
-        static let restoreButton = "Rétablir le modèle fourni avec l'application"
-        static let restoreAccessibility = "Rétablir le modèle fourni avec l'application"
-        static let removeDuplicate = "Retirer la copie en double"
-        static let removeDuplicateAccessibility = "Retirer la copie en double du modèle"
-        static let removePrevious = "Retirer l'ancien modèle importé"
-        static let removePreviousAccessibility = "Retirer l'ancien modèle importé"
-        static let replaceConfirmationTitle = "Remplacer le modèle ?"
-        static let replaceConfirmation =
-            "Le modèle choisi sera utilisé à la place de celui fourni avec l'application. Les photos déjà analysées sont conservées : elles ne sont pas effacées. Une nouvelle analyse peut être nécessaire si le modèle n'est pas le même."
-        static let restoreConfirmationTitle = "Rétablir le modèle fourni avec l'application ?"
-        static let restoreConfirmation =
-            "La copie importée sera retirée de cet ordinateur. Le modèle fourni avec l'application sera utilisé. Les photos déjà analysées sont conservées : elles ne sont pas effacées."
-        static let redundantNotice =
-            "Une copie du même modèle est encore sur cet ordinateur. Vous pouvez la retirer. Les photos déjà analysées sont conservées."
-        static let differentPackageNotice =
-            "Un ancien modèle importé est encore sur cet ordinateur. La recherche utilise le modèle fourni avec l'application. Les photos déjà analysées sont conservées."
-        static let removeCopyConfirmation =
-            "Retirer cette copie de cet ordinateur ? Les photos déjà analysées sont conservées : elles ne sont pas effacées."
-        static let autoAnalyzeToggle = "Analyser automatiquement"
-        static let autoAnalyzeHelp =
-            "Après environ 45 secondes sans autre tâche en cours, l’analyse du contenu démarre pour la bibliothèque affichée. "
-            + "Vous pouvez toujours lancer ou interrompre l’analyse manuellement."
-        static let autoAnalyzeAccessibility =
-            "Analyser automatiquement le contenu des photos de la bibliothèque affichée après un court délai"
-        static let skipOnBatteryToggle = "Ne pas analyser sur batterie"
-        static let skipOnBatteryHelp =
-            "Sur batterie, l'analyse ne démarre pas et s'arrête si vous débranchez l'ordinateur. Branché sur secteur, seule la chaleur peut ralentir ou interrompre l'analyse."
-        static let skipOnBatteryAccessibility = "Ne pas analyser le contenu des photos sur batterie"
+        static var advancedTitle: String { L10n.text("ContentSearchText.Settings.advancedTitle") }
+        static var embedded: String { L10n.text("ContentSearchText.Settings.embedded") }
+        static var replacement: String { L10n.text("ContentSearchText.Settings.replacement") }
+        static var replaceButton: String { L10n.text("ContentSearchText.Settings.replaceButton") }
+        static var replaceAccessibility: String { L10n.text("ContentSearchText.Settings.replaceAccessibility") }
+        static var restoreButton: String { L10n.text("ContentSearchText.Settings.restoreButton") }
+        static var restoreAccessibility: String { L10n.text("ContentSearchText.Settings.restoreAccessibility") }
+        static var removeDuplicate: String { L10n.text("ContentSearchText.Settings.removeDuplicate") }
+        static var removeDuplicateAccessibility: String {
+            L10n.text("ContentSearchText.Settings.removeDuplicateAccessibility")
+        }
+        static var removePrevious: String { L10n.text("ContentSearchText.Settings.removePrevious") }
+        static var removePreviousAccessibility: String {
+            L10n.text("ContentSearchText.Settings.removePreviousAccessibility")
+        }
+        static var replaceConfirmationTitle: String { L10n.text("ContentSearchText.Settings.replaceConfirmationTitle") }
+        static var replaceConfirmation: String { L10n.text("ContentSearchText.Settings.replaceConfirmation") }
+        static var restoreConfirmationTitle: String { L10n.text("ContentSearchText.Settings.restoreConfirmationTitle") }
+        static var restoreConfirmation: String { L10n.text("ContentSearchText.Settings.restoreConfirmation") }
+        static var redundantNotice: String { L10n.text("ContentSearchText.Settings.redundantNotice") }
+        static var differentPackageNotice: String { L10n.text("ContentSearchText.Settings.differentPackageNotice") }
+        static var removeCopyConfirmation: String { L10n.text("ContentSearchText.Settings.removeCopyConfirmation") }
+        static var autoAnalyzeToggle: String { L10n.text("ContentSearchText.Settings.autoAnalyzeToggle") }
+        static var autoAnalyzeHelp: String { L10n.text("ContentSearchText.Settings.autoAnalyzeHelp") }
+        static var autoAnalyzeAccessibility: String { L10n.text("ContentSearchText.Settings.autoAnalyzeAccessibility") }
+        static var skipOnBatteryToggle: String { L10n.text("ContentSearchText.Settings.skipOnBatteryToggle") }
+        static var skipOnBatteryHelp: String { L10n.text("ContentSearchText.Settings.skipOnBatteryHelp") }
+        static var skipOnBatteryAccessibility: String { L10n.text("ContentSearchText.Settings.skipOnBatteryAccessibility") }
     }
 
     static func migrationNotice(_ notice: EmbeddedSemanticMigration.Notice) -> String {
@@ -392,42 +422,42 @@ enum ContentSearchText {
     }
 
     enum Import {
-        static let verify = "Vérification…"
-        static let copy = "Copie…"
-        static let textCheck = "Contrôle du texte…"
+        static var verify: String { L10n.text("ContentSearchText.Import.verify") }
+        static var copy: String { L10n.text("ContentSearchText.Import.copy") }
+        static var textCheck: String { L10n.text("ContentSearchText.Import.textCheck") }
     }
 
     /// Refus d'import en mots simples ([contracts/modele-texte.md](../specs/042-recherche-par-contenu/contracts/modele-texte.md)).
     static func importRefusalMessage(_ refusal: SemanticModelImportRefusal) -> String {
         switch refusal {
         case .manifestMissing:
-            return "Ce dossier ne contient pas un modèle complet."
+            return L10n.text("ContentSearchText.importRefusal.manifestMissing")
         case .manifestInvalid:
-            return "Ce dossier ne contient pas un modèle complet."
+            return L10n.text("ContentSearchText.importRefusal.manifestInvalid")
         case .artifactMissing, .compiledModelTreeIncomplete:
-            return "Il manque un fichier du modèle."
+            return L10n.text("ContentSearchText.importRefusal.artifactMissing")
         case .artifactHashMismatch:
-            return "Un fichier du modèle ne correspond pas à son empreinte. Il est peut-être endommagé."
+            return L10n.text("ContentSearchText.importRefusal.artifactHashMismatch")
         case .artifactPathNotConfined, .compiledModelSymlinkEscape:
-            return "Le dossier du modèle contient un chemin qui sort du dossier. Il n'est pas importé."
+            return L10n.text("ContentSearchText.importRefusal.artifactPathNotConfined")
         case .vectorSpaceMismatch, .pairingMismatch:
-            return "Ce modèle ne correspond pas à l'analyse déjà faite sur vos photos."
+            return L10n.text("ContentSearchText.importRefusal.vectorSpaceMismatch")
         case .legacyImageRecipe:
             return ContentSearchL10n.semanticNotice(.reimportRequired)
         case let .insufficientDisk(requiredBytes):
             let mo = max(1, Int((Double(requiredBytes) / 1_000_000.0).rounded()))
-            return "Il n'y a pas assez de place pour copier le modèle (\(mo) Mo nécessaires)."
+            return L10n.text("ContentSearchText.importRefusal.insufficientDisk", mo)
         case .selfCheckFailed:
-            return "Le modèle de texte ne donne pas les résultats attendus."
+            return L10n.text("ContentSearchText.importRefusal.selfCheckFailed")
         case .modelLoadFailed:
-            return "Le modèle ne peut pas être chargé sur cet ordinateur."
+            return L10n.text("ContentSearchText.importRefusal.modelLoadFailed")
         case .cancelled:
             return ""
         }
     }
 
     static func readableFailure(_ error: Error) -> String {
-        "La recherche n'a pas abouti."
+        L10n.text("ContentSearchText.readableFailure")
     }
 
     /// Tous les textes exposés à l'interface ou à l'accessibilité (contrôle V-21).
@@ -524,9 +554,6 @@ enum ContentSearchText {
             Settings.skipOnBatteryHelp,
             Settings.skipOnBatteryAccessibility,
             lowShareMessage(percent: 6),
-            Header.truncated(showing: 200, eligible: 300, total: 400, unit: "photos"),
-            Header.allRanked(eligible: 3, total: 3, unit: "photos"),
-            Header.allRanked(eligible: 2, total: 5, unit: "prises de vue"),
             Header.analysisProgress(done: "1", total: "9"),
             Header.newlyAnalyzed(4),
             WeakMatch.bannerTitle,

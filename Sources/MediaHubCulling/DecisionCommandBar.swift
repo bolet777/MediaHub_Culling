@@ -372,7 +372,7 @@ enum FileWriteCopy {
             )
         }
         if !failed.isEmpty {
-            let detail = failed.map { "\($0.0) — \(parts($0.1).why)" }.joined(separator: " ")
+            let detail = failed.map { Format.emDashPair($0.0, parts($0.1).why) }.joined(separator: " ")
             lines.append(
                 failed.count == 1
                     ? L10n.text("FileWriteCopy.groupBalance.failedOne", detail)

@@ -153,10 +153,11 @@
     "Sources/MediaHubCulling/AppModel+SemanticIndexing.swift": 0,
     "Sources/MediaHubCulling/AppModel+SemanticPause.swift": 0,
     "Sources/MediaHubCulling/AppModel+SemanticThroughput.swift": 0,
+    "Sources/MediaHubCulling/AppShellText.swift": 0,
     "Sources/MediaHubCulling/CollectionMembershipPanel.swift": 0,
     "Sources/MediaHubCulling/CollectionSidebar.swift": 0,
     "Sources/MediaHubCulling/CompareController.swift": 0,
-    "Sources/MediaHubCulling/CompareText.swift": 5,
+    "Sources/MediaHubCulling/CompareText.swift": 0,
     "Sources/MediaHubCulling/ContentSearchAnalysisPresentation.swift": 0,
     "Sources/MediaHubCulling/ContentSearchController.swift": 0,
     "Sources/MediaHubCulling/ContentSearchCorpusCache.swift": 0,
@@ -172,7 +173,7 @@
     "Sources/MediaHubCulling/ContentSearchStatePanel.swift": 0,
     "Sources/MediaHubCulling/ContentSearchStatusLine.swift": 0,
     "Sources/MediaHubCulling/ContentSearchStatusLineModel.swift": 0,
-    "Sources/MediaHubCulling/ContentSearchText.swift": 137,
+    "Sources/MediaHubCulling/ContentSearchText.swift": 0,
     "Sources/MediaHubCulling/CoreModelL10n.swift": 0,
     "Sources/MediaHubCulling/DecisionCommandBar.swift": 0,
     "Sources/MediaHubCulling/DecisionMarkStyle.swift": 0,
@@ -198,17 +199,17 @@
     "Sources/MediaHubCulling/LaunchRestore.swift": 0,
     "Sources/MediaHubCulling/LibraryWindow.swift": 0,
     "Sources/MediaHubCulling/ManualCollectionSection.swift": 0,
-    "Sources/MediaHubCulling/MediaHubCullingApp.swift": 40,
+    "Sources/MediaHubCulling/MediaHubCullingApp.swift": 0,
     "Sources/MediaHubCulling/NoteCompactPresentation.swift": 0,
     "Sources/MediaHubCulling/NoteFilterSection.swift": 0,
     "Sources/MediaHubCulling/PeopleSection.swift": 0,
     "Sources/MediaHubCulling/PeriodTree.swift": 0,
     "Sources/MediaHubCulling/PersonPanel.swift": 0,
-    "Sources/MediaHubCulling/PhotoComparison.swift": 2,
-    "Sources/MediaHubCulling/PhotoDragSupport.swift": 6,
-    "Sources/MediaHubCulling/PhotoGrid.swift": 11,
-    "Sources/MediaHubCulling/PhotoPreview.swift": 5,
-    "Sources/MediaHubCulling/PhotoViewer.swift": 1,
+    "Sources/MediaHubCulling/PhotoComparison.swift": 0,
+    "Sources/MediaHubCulling/PhotoDragSupport.swift": 0,
+    "Sources/MediaHubCulling/PhotoGrid.swift": 0,
+    "Sources/MediaHubCulling/PhotoPreview.swift": 0,
+    "Sources/MediaHubCulling/PhotoViewer.swift": 0,
     "Sources/MediaHubCulling/PickSyncText.swift": 0,
     "Sources/MediaHubCulling/PreviewController.swift": 0,
     "Sources/MediaHubCulling/RatingText.swift": 0,
@@ -224,9 +225,9 @@
     "Sources/MediaHubCulling/TechnicalReadingSession.swift": 0,
     "Sources/MediaHubCulling/Theme.swift": 0,
     "Sources/MediaHubCulling/ViewScope.swift": 0,
-    "Sources/MediaHubCulling/ViewerCanvas.swift": 1,
+    "Sources/MediaHubCulling/ViewerCanvas.swift": 0,
     "Sources/MediaHubCulling/ViewerController.swift": 0,
-    "Sources/MediaHubCulling/ViewerText.swift": 18
+    "Sources/MediaHubCulling/ViewerText.swift": 0
   },
   "exemptions": [
     {
@@ -243,13 +244,6 @@
       "justification": "Messages MetadataReader.unreadable internes au parseur sidecar/XMP ; non exposés tels quels à l'écran.",
       "files": [
         "Sources/CullingMedia/MetadataReader.swift"
-      ]
-    },
-    {
-      "id": "technical_forbidden_word_list",
-      "justification": "Liste de contrôle linguistique (TechnicalForbiddenWords), pas du texte utilisateur.",
-      "files": [
-        "Sources/CullingMedia/TechnicalJob.swift"
       ]
     },
     {
@@ -282,6 +276,16 @@
       "justification": "Jeton interne de specimen d'analyse (TechnicalAnalysisConversion), non UI.",
       "files": [
         "Sources/CullingMedia/TechnicalAnalysisConversion.swift"
+      ]
+    },
+    {
+      "id": "semantic_bundle_tokenizer_diagnostics",
+      "justification": "Erreurs SemanticTextBundle / MSigLIPTokenizer / auto-contrôle SemanticTextEncoding : interceptées dans AppModel+ContentSearchModel et mappées vers ContentSearchText.importRefusal.* ; localizedDescription jamais affiché.",
+      "files": [
+        "Sources/CullingMedia/MSigLIPTokenizer.swift",
+        "Sources/CullingMedia/SemanticTextBundle.swift",
+        "Sources/CullingMedia/SemanticModelBundle.swift",
+        "Sources/CullingMedia/SemanticTextEncoding.swift"
       ]
     }
   ]

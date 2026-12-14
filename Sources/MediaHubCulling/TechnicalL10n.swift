@@ -27,8 +27,6 @@ enum TechnicalL10n {
     static var highlightLabel: String { L10n.text("TechnicalCopy.highlightLabel") }
     static var luminanceChipLabel: String { L10n.text("TechnicalChip.luminanceLabel") }
 
-    static var forbiddenWords: [String] { TechnicalForbiddenWords.list }
-
     static func readingActionTitle(_ action: TechnicalReadingAction) -> String {
         L10n.text(action.localizationKey)
     }

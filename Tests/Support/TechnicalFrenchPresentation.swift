@@ -128,10 +128,9 @@ public enum TechnicalCopy {
     public static let highlightCaption = "Part des pixels dont la luminance est supérieure ou égale à 225."
     public static let libraryUnavailable = "La bibliothèque n'est pas lisible. Le tri reste disponible."
 
-    public static let forbiddenWords = [
-        "mauvaise", "ratée", "floue", "mal exposée", "sous-exposée", "surexposée",
-        "meilleure", "garder", "rejeter", "conserver", "bouchée", "bouché", "brûlée", "brûlé",
-    ]
+    public static var forbiddenWords: [String] {
+        ForbiddenJudgementWords.words(for: "fr", domain: .technical)
+    }
 
     public static func refusal(_ refusal: TechnicalJobRules.Refusal) -> String {
         switch refusal {

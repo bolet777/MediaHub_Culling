@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mesure les littéraux français (heuristique alignée sur LocalizationLiteralScanner) et écrit le JSON cliquet."""
+"""Mesure les littéraux UI (structurel) + libellés FR (lexical), aligné sur LocalizationLiteralScanner."""
 from __future__ import annotations
 
 import json
@@ -11,15 +11,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 FRENCH_HINT = re.compile(r"[àâäéèêëïîôùûüçœæÀÂÄÉÈÊËÏÎÔÙÛÜÇŒÆ]")
 FRENCH_WORD = re.compile(
-    r"\b(le|la|les|des|une|un|pour|dans|avec|sans|photo|photos|étoile|étoiles|note|notes|"
-    r"décision|conserver|rejet|rejetée|fichier|bibliothèque|mot-clé|collection|erreur|aucune|aucun|"
-    r"vous|votre|afficher|retirer|enregistrer|supprimer|annuler|créer|modifier|ouvrir|fermer|"
-    r"chargement|recherche|personnes|période|relocalisation|comparaison|format|structure|"
-    r"vérification|accès|lecture|écrit|écrite|sidecar|hiérarchie)\b",
+    r"\b(le|la|les|des|de|du|une|un|pour|dans|avec|sans|sur|est|pas|plus|et|ou|nom|seul|zone|"
+    r"image|fichier|dossier|photo|photos|étoile|étoiles|note|notes|décision|conserver|rejet|"
+    r"rejetée|bibliothèque|mot-clé|collection|erreur|aucune|aucun|vous|votre|afficher|retirer|"
+    r"enregistrer|supprimer|annuler|créer|modifier|ouvrir|fermer|chargement|recherche|personnes|"
+    r"période|relocalisation|comparaison|format|structure|vérification|accès|lecture|écrit|écrite|"
+    r"sidecar|hiérarchie|visage)\b",
     re.I,
 )
 STRING_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 L10N_CALL = re.compile(r"L10n\.(text|plural|photoCount)\s*\(")
+STRUCTURAL_CALL_END = re.compile(
+    r"(?:Button|Text|Label|Toggle|Section|Picker|Menu|TextField|SecureField|Link|"
+    r"DisclosureGroup|GroupBox|LabeledContent|Stepper|ProgressView)\s*\(\s*$",
+    re.I,
+)
+STRUCTURAL_MODIFIER_END = re.compile(
+    r"\.(help|accessibilityLabel|accessibilityHint|accessibilityValue|navigationTitle)\s*\(\s*$",
+    re.I,
+)
+STRUCTURAL_ASSIGN_END = re.compile(
+    r"(?:\.|\b)(?:prompt|message|title|messageText|informativeText|placeholderString|toolTip|stringValue)\s*=\s*$",
+    re.I,
+)
+STRUCTURAL_A11Y_SETTER = re.compile(r"setAccessibilityLabel\s*\(\s*$", re.I)
 
 LOT_A = {
     "Sources/MediaHubCulling/DecisionCommandBar.swift",
@@ -48,11 +63,6 @@ EXEMPTIONS = [
             "Messages MetadataReader.unreadable internes au parseur sidecar/XMP ; non exposés tels quels à l'écran."
         ),
         "files": ["Sources/CullingMedia/MetadataReader.swift"],
-    },
-    {
-        "id": "technical_forbidden_word_list",
-        "justification": "Liste de contrôle linguistique (TechnicalForbiddenWords), pas du texte utilisateur.",
-        "files": ["Sources/CullingMedia/TechnicalJob.swift"],
     },
     {
         "id": "keyword_failure_legacy_db_values",
@@ -86,6 +96,20 @@ EXEMPTIONS = [
         "justification": "Jeton interne de specimen d'analyse (TechnicalAnalysisConversion), non UI.",
         "files": ["Sources/CullingMedia/TechnicalAnalysisConversion.swift"],
     },
+    {
+        "id": "semantic_bundle_tokenizer_diagnostics",
+        "justification": (
+            "Erreurs SemanticTextBundle / MSigLIPTokenizer / auto-contrôle SemanticTextEncoding : "
+            "interceptées dans AppModel+ContentSearchModel et mappées vers ContentSearchText.importRefusal.* ; "
+            "localizedDescription jamais affiché."
+        ),
+        "files": [
+            "Sources/CullingMedia/MSigLIPTokenizer.swift",
+            "Sources/CullingMedia/SemanticTextBundle.swift",
+            "Sources/CullingMedia/SemanticModelBundle.swift",
+            "Sources/CullingMedia/SemanticTextEncoding.swift",
+        ],
+    },
 ]
 
 
@@ -112,13 +136,22 @@ def strip_comments(source: str) -> str:
     return "".join(out)
 
 
+def french_word_hits(text: str) -> int:
+    return len(FRENCH_WORD.findall(text))
+
+
 def looks_french(literal: str) -> bool:
     if len(literal) < 2:
         return False
     unescaped = literal.replace('\\"', '"').replace("\\n", "\n")
     if FRENCH_HINT.search(unescaped):
         return True
-    return FRENCH_WORD.search(unescaped) is not None
+    hits = french_word_hits(unescaped)
+    if hits == 0:
+        return False
+    if " " not in unescaped:
+        return True
+    return len(unescaped) > 6 and hits >= 2
 
 
 def is_technical_id(literal: str) -> bool:
@@ -137,6 +170,40 @@ def is_l10n_arg(source: str, start: int) -> bool:
     if L10N_CALL.search(window):
         return True
     if "localizationKey" in window or window.endswith("catalogKey)"):
+        return True
+    return False
+
+
+def is_interpolation_only(literal: str) -> bool:
+    if "\\(" not in literal:
+        return False
+    stripped = re.sub(r"\\\([^)]*\)", "", literal).strip()
+    if not stripped:
+        return True
+    allowed = set(" :·|,.-–—")
+    return all(ch in allowed for ch in stripped)
+
+
+def is_structural_ui(source: str, opening_quote: int) -> bool:
+    window = source[max(0, opening_quote - 280) : opening_quote]
+    if STRUCTURAL_CALL_END.search(window):
+        return True
+    if STRUCTURAL_MODIFIER_END.search(window):
+        return True
+    if STRUCTURAL_ASSIGN_END.search(window):
+        return True
+    if STRUCTURAL_A11Y_SETTER.search(window):
+        return True
+    return False
+
+
+def is_exempt_literal(literal: str, source: str, opening_quote: int) -> bool:
+    if is_interpolation_only(literal):
+        return True
+    window = source[max(0, opening_quote - 120) : opening_quote]
+    if "Text(verbatim:" in window or re.search(r"Text\s*\(\s*verbatim\s*:", window):
+        return True
+    if re.search(r"(systemImage|systemName)\s*:\s*$", window):
         return True
     return False
 
@@ -165,13 +232,21 @@ def count_file(path: Path, exempt: bool) -> int:
     count = 0
     for match in STRING_LITERAL.finditer(text):
         literal = match.group(1)
-        if not looks_french(literal) or is_technical_id(literal):
+        if not literal:
             continue
-        if is_l10n_arg(text, match.start(1)):
+        content_start = match.start(1)
+        opening_quote = content_start - 1
+        if is_exempt_literal(literal, text, opening_quote):
             continue
-        if is_technical_ctx(text, match.start(1)):
+        if is_l10n_arg(text, content_start):
             continue
-        count += 1
+        if is_technical_ctx(text, content_start):
+            continue
+        if is_structural_ui(text, opening_quote):
+            count += 1
+            continue
+        if looks_french(literal) and not is_technical_id(literal):
+            count += 1
     return count
 
 

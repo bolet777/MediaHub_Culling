@@ -1,3 +1,4 @@
+import CullingTestSupport
 @testable import MediaHubCulling
 import XCTest
 
@@ -82,18 +83,30 @@ final class ViewerTextTests: XCTestCase {
             texts.append(ViewerText.indication(for: level))
             if let help = ViewerText.help(for: level, imageFitsZone: true) { texts.append(help) }
         }
-        for text in texts {
-            XCTAssertNil(ViewerText.forbiddenWord(in: text), "mot de jugement dans « \(text) »")
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let words = ForbiddenJudgementWords.words(for: lang, domain: .viewer)
+            for text in texts {
+                XCTAssertNil(
+                    ForbiddenJudgementScan.forbiddenWord(in: text, words: words),
+                    "[\(lang)] mot de jugement dans « \(text) »"
+                )
+            }
         }
+        L10n.resetForTests()
     }
 
     func testTheForbiddenWordDetectorIsNotBlind() {
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Cette photo est nette"), "nette")
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Le net"), "net")
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Image FLOUE"), "floue")
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Netteté vérifiée"), "netteté vérifiée")
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Rendu HD"), "HD")
-        XCTAssertEqual(ViewerText.forbiddenWord(in: "Bonne qualité"), "qualité")
-        XCTAssertNil(ViewerText.forbiddenWord(in: "Internet et planète"), "un mot entier, pas un morceau de mot")
+        let words = ForbiddenJudgementWords.words(for: "fr", domain: .viewer)
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Cette photo est nette", words: words), "nette")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Le net", words: words), "net")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Image FLOUE", words: words), "floue")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Netteté vérifiée", words: words), "netteté vérifiée")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Rendu HD", words: words), "HD")
+        XCTAssertEqual(ForbiddenJudgementScan.forbiddenWord(in: "Bonne qualité", words: words), "qualité")
+        XCTAssertNil(
+            ForbiddenJudgementScan.forbiddenWord(in: "Internet et planète", words: words),
+            "un mot entier, pas un morceau de mot"
+        )
     }
 }

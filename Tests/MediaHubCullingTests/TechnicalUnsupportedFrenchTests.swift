@@ -1,5 +1,6 @@
 import CullingCore
 import CullingMedia
+import CullingTestSupport
 import XCTest
 
 @testable import MediaHubCulling
@@ -25,8 +26,10 @@ final class TechnicalUnsupportedFrenchTests: XCTestCase {
         }
         XCTAssertFalse(detailText.isEmpty)
         let lower = (detailText + " " + L10n.text("TechnicalCopy.failedLead")).lowercased()
-        for word in TechnicalL10n.forbiddenWords {
-            XCTAssertFalse(lower.contains(word), word)
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            for word in ForbiddenJudgementWords.words(for: lang, domain: .technical) {
+                XCTAssertFalse(lower.contains(word), word)
+            }
         }
         XCTAssertTrue(detailText.localizedCaseInsensitiveContains("pris en charge"))
     }

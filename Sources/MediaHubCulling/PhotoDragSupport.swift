@@ -6,14 +6,16 @@ import SwiftUI
 /// Textes du glissement vers une collection. Purs : aucune fenêtre, aucun catalogue.
 enum PhotoDragText {
     static func preview(_ count: Int) -> String {
-        count <= 1 ? "1 photo" : "\(count) photos"
+        count <= 1 ? L10n.text("PhotoDragText.previewOne") : L10n.text("PhotoDragText.previewMany", count)
     }
 
-    static let acceptHint = "Déposer dans cette collection"
-    static let refuseHint = "Dépôt refusé"
-    static let smartRefusal = "Cette collection est intelligente : on n'y range pas de photo. Rien n'a été ajouté."
-    static let incompatibleRefusal = "Ce dépôt n'est pas possible. Rien n'a été ajouté."
-    static let incompatibleBanner = "Pas ici"
+    static var acceptHint: String { L10n.text("PhotoDragText.acceptHint") }
+    static var refuseHint: String { L10n.text("PhotoDragText.refuseHint") }
+    static var smartRefusal: String { L10n.text("PhotoDragText.smartRefusal") }
+    static var incompatibleRefusal: String { L10n.text("PhotoDragText.incompatibleRefusal") }
+    static var incompatibleBanner: String { L10n.text("PhotoDragText.incompatibleBanner") }
+
+    static var fatalInitCoder: String { L10n.text("PhotoDragText.fatalInitCoder") }
 }
 
 /// Surbrillance d'une ligne pendant le glissement. L'icône porte l'information ; la couleur la renforce.
@@ -161,7 +163,7 @@ final class SidebarDragView: NSView {
         registerForDraggedTypes([PhotoDragPasteboard.type])
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+    required init?(coder: NSCoder) { fatalError(PhotoDragText.fatalInitCoder) }
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)

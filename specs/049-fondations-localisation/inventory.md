@@ -21,7 +21,7 @@ Fichiers lot **A** à plafond **0** : `DecisionCommandBar.swift`, `RatingText.sw
 | Fichiers avec plafond > 0 | **37** / 227 | **10** / 227 |
 | **051**, lot **B** | **296** | **0** |
 | **051**, lot **D** | **175** | **0** |
-| **052**, lots **C + E + G** | **226** | **226** |
+| **052**, lots **C + E + G** | **226** | **0** |
 
 L'estimation initiale d'environ 261 restants était indicative. La mesure des plafonds après la [phase 2](../051-migration-textes-phase2/verification.md) donne 226 ; aucun plafond hors B/D n'a changé. Principaux restes : `ContentSearchText.swift` (**137**), `MediaHubCullingApp.swift` (**40** — lot G), `ViewerText.swift` (**18** — lot E).
 

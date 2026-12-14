@@ -1,6 +1,6 @@
 import Foundation
 
-/// Heuristique slice 050 — littéraux français dans les sources (hors commentaires).
+/// Cliquet slice 052 — littéraux dans l'UI (structurel, indépendant de la langue) + retours de libellés (heuristique FR).
 public enum LocalizationLiteralScanner {
     private static let frenchHint = try! NSRegularExpression(
         pattern: #"[àâäéèêëïîôùûüçœæÀÂÄÉÈÊËÏÎÔÙÛÜÇŒÆ]"#,
@@ -8,7 +8,7 @@ public enum LocalizationLiteralScanner {
     )
     private static let frenchWord = try! NSRegularExpression(
         pattern:
-            #"\b(le|la|les|des|une|un|pour|dans|avec|sans|photo|photos|étoile|étoiles|note|notes|décision|conserver|rejet|rejetée|fichier|bibliothèque|mot-clé|collection|erreur|aucune|aucun|vous|votre|afficher|retirer|enregistrer|supprimer|annuler|créer|modifier|ouvrir|fermer|chargement|recherche|personnes|période|relocalisation|comparaison|format|structure|vérification|accès|lecture|écrit|écrite|sidecar|hiérarchie)\b"#,
+            #"\b(le|la|les|des|de|du|une|un|pour|dans|avec|sans|sur|est|pas|plus|et|ou|nom|seul|zone|image|fichier|dossier|photo|photos|étoile|étoiles|note|notes|décision|conserver|rejet|rejetée|bibliothèque|mot-clé|collection|erreur|aucune|aucun|vous|votre|afficher|retirer|enregistrer|supprimer|annuler|créer|modifier|ouvrir|fermer|chargement|recherche|personnes|période|relocalisation|comparaison|format|structure|vérification|accès|lecture|écrit|écrite|sidecar|hiérarchie|visage)\b"#,
         options: [.caseInsensitive]
     )
 
@@ -22,36 +22,70 @@ public enum LocalizationLiteralScanner {
         options: []
     )
 
+    private static let structuralCallEnd = try! NSRegularExpression(
+        pattern:
+            #"(?:Button|Text|Label|Toggle|Section|Picker|Menu|TextField|SecureField|Link|DisclosureGroup|GroupBox|LabeledContent|Stepper|ProgressView)\s*\(\s*$"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let structuralModifierEnd = try! NSRegularExpression(
+        pattern:
+            #"\.(help|accessibilityLabel|accessibilityHint|accessibilityValue|navigationTitle)\s*\(\s*$"#,
+        options: []
+    )
+
+    private static let structuralAssignmentEnd = try! NSRegularExpression(
+        pattern:
+            #"(?:\.|\b)(?:prompt|message|title|messageText|informativeText|placeholderString|toolTip|stringValue)\s*=\s*$"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let structuralAccessibilitySetter = try! NSRegularExpression(
+        pattern: #"setAccessibilityLabel\s*\(\s*$"#,
+        options: []
+    )
+
     private static let technicalContexts = [
         try! NSRegularExpression(pattern: #"\.accessibilityIdentifier\s*\("#, options: []),
         try! NSRegularExpression(pattern: #"LayoutMarker\s*\([^)]*name:\s*"#, options: []),
         try! NSRegularExpression(pattern: #"NSLocalizedString\s*\("#, options: []),
         try! NSRegularExpression(pattern: #"#"[A-Za-z0-9._-]+""#, options: []),
+        try! NSRegularExpression(pattern: #"(systemImage|systemName)\s*:\s*$"#, options: []),
     ]
 
-    /// Compte les occurrences de littéraux français (une même chaîne peut compter plusieurs fois si répétée).
-    public static func frenchLiteralCount(inFile text: String, path: String, exempt: Bool) -> Int {
-        if exempt { return 0 }
+    /// Nombre de littéraux à risque (structurel ou libellé FR hors exemptions).
+    public static func visibleLiteralCount(inFile text: String, path: String, exempt: Bool) -> Int {
+        violations(inFile: text, path: path, exempt: exempt).count
+    }
+
+    /// Détail des littéraux signalés : `fichier:relative:extrait`.
+    public static func violations(inFile text: String, path: String, exempt: Bool) -> [String] {
+        if exempt { return [] }
         let stripped = stripComments(from: text)
         let ns = stripped as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
-        var count = 0
+        var results: [String] = []
         stringLiteral.enumerateMatches(in: stripped, options: [], range: fullRange) { match, _, _ in
             guard let match, match.numberOfRanges >= 2 else { return }
-            let literalRange = match.range(at: 1)
-            let literal = ns.substring(with: literalRange)
-            guard looksLikeFrench(literal), !isTechnicalIdentifier(literal) else { return }
-            let literalAbsStart = literalRange.location
-            if isDirectL10nArgument(in: stripped, literalStart: literalAbsStart) { return }
-            if isTechnicalContext(in: stripped, around: literalRange.location) { return }
-            count += 1
+            let contentRange = match.range(at: 1)
+            let literal = ns.substring(with: contentRange)
+            guard shouldConsiderLiteral(literal, in: stripped, contentRange: contentRange, ns: ns) else { return }
+            let line = stripped.lineNumber(at: contentRange.location)
+            let preview = literal.count > 40 ? String(literal.prefix(40)) + "…" : literal
+            results.append("\(path):\(line): «\(preview)»")
         }
-        return count
+        return results
+    }
+
+    /// Ancien compteur lexical seul (mesures historiques).
+    public static func frenchLiteralCount(inFile text: String, path: String, exempt: Bool) -> Int {
+        visibleLiteralCount(inFile: text, path: path, exempt: exempt)
     }
 
     public static func countFile(at url: URL, exempt: Bool) throws -> Int {
         let text = try String(contentsOf: url, encoding: .utf8)
-        return frenchLiteralCount(inFile: text, path: url.path, exempt: exempt)
+        let rel = url.lastPathComponent
+        return visibleLiteralCount(inFile: text, path: rel, exempt: exempt)
     }
 
     public static func scanRoots(_ roots: [URL], repoRoot: URL, exemptFiles: Set<String>) throws -> [String: Int] {
@@ -64,7 +98,8 @@ public enum LocalizationLiteralScanner {
                 guard file.pathExtension == "swift" else { continue }
                 let rel = file.path.replacingOccurrences(of: repoRoot.path + "/", with: "")
                 let exempt = exemptFiles.contains(rel)
-                let c = try countFile(at: file, exempt: exempt)
+                let text = try String(contentsOf: file, encoding: .utf8)
+                let c = visibleLiteralCount(inFile: text, path: rel, exempt: exempt)
                 result[rel] = c
             }
         }
@@ -72,6 +107,52 @@ public enum LocalizationLiteralScanner {
     }
 
     // MARK: - Helpers
+
+    private static func shouldConsiderLiteral(
+        _ literal: String, in source: String, contentRange: NSRange, ns: NSString
+    ) -> Bool {
+        guard !literal.isEmpty else { return false }
+        let contentStart = contentRange.location
+        let openingQuote = contentStart - 1
+        if isExemptLiteral(literal, in: source, beforeOpeningQuote: openingQuote) { return false }
+        if isDirectL10nArgument(in: source, literalStart: contentStart) { return false }
+        if isTechnicalContext(in: source, around: contentStart) { return false }
+        if isStructuralUIContext(in: source, openingQuoteIndex: openingQuote) { return true }
+        return looksLikeFrench(literal) && !isTechnicalIdentifier(literal)
+    }
+
+    private static func isExemptLiteral(_ literal: String, in source: String, beforeOpeningQuote: Int) -> Bool {
+        if isInterpolationOnlyLiteral(literal) { return true }
+        let windowStart = max(0, beforeOpeningQuote - 120)
+        let window = (source as NSString).substring(with: NSRange(location: windowStart, length: beforeOpeningQuote - windowStart))
+        if window.contains("Text(verbatim:") || window.contains("Text(verbatim :") { return true }
+        if window.contains("verbatim:") && window.range(of: #"Text\s*\(\s*verbatim\s*:"#, options: .regularExpression) != nil {
+            return true
+        }
+        return false
+    }
+
+    private static func isInterpolationOnlyLiteral(_ literal: String) -> Bool {
+        let trimmed = literal.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains("\\(") else { return false }
+        var without = trimmed.replacingOccurrences(of: #"\\\([^)]*\)"#, with: "", options: .regularExpression)
+        without = without.trimmingCharacters(in: .whitespacesAndNewlines)
+        if without.isEmpty { return true }
+        // Séparateurs entre segments dynamiques (ex. `\(label) : \(value)`).
+        let separators = CharacterSet(charactersIn: " :·|,.-–—")
+        return without.unicodeScalars.allSatisfy { separators.contains($0) }
+    }
+
+    private static func isStructuralUIContext(in source: String, openingQuoteIndex: Int) -> Bool {
+        let windowStart = max(0, openingQuoteIndex - 280)
+        let window = (source as NSString).substring(with: NSRange(location: windowStart, length: openingQuoteIndex - windowStart))
+        let range = NSRange(window.startIndex..., in: window)
+        if structuralCallEnd.firstMatch(in: window, range: range) != nil { return true }
+        if structuralModifierEnd.firstMatch(in: window, range: range) != nil { return true }
+        if structuralAssignmentEnd.firstMatch(in: window, range: range) != nil { return true }
+        if structuralAccessibilitySetter.firstMatch(in: window, range: range) != nil { return true }
+        return false
+    }
 
     private static func stripComments(from source: String) -> String {
         var out = ""
@@ -105,7 +186,19 @@ public enum LocalizationLiteralScanner {
             .replacingOccurrences(of: "\\n", with: "\n")
         let range = NSRange(unescaped.startIndex..., in: unescaped)
         if frenchHint.firstMatch(in: unescaped, range: range) != nil { return true }
-        return frenchWord.firstMatch(in: unescaped, range: range) != nil
+        let frenchWordHits = frenchWordHitCount(in: unescaped)
+        guard frenchWordHits > 0 else { return false }
+        if !unescaped.contains(" ") { return true }
+        return unescaped.count > 6 && frenchWordHits >= 2
+    }
+
+    private static func frenchWordHitCount(in text: String) -> Int {
+        let range = NSRange(text.startIndex..., in: text)
+        var hits = 0
+        frenchWord.enumerateMatches(in: text, options: [], range: range) { _, _, _ in
+            hits += 1
+        }
+        return hits
     }
 
     private static func isTechnicalIdentifier(_ literal: String) -> Bool {
@@ -141,7 +234,13 @@ public enum LocalizationLiteralScanner {
         if window.contains("String(format:") { return true }
         if window.contains("String(format :") { return true }
         if window.contains("localizedDescription") { return true }
-        if window.contains("rawValue") && window.contains("CaseIterable") { return false }
         return false
+    }
+}
+
+private extension String {
+    func lineNumber(at utf16Offset: Int) -> Int {
+        let head = (self as NSString).substring(to: min(utf16Offset, (self as NSString).length))
+        return head.split(separator: "\n", omittingEmptySubsequences: false).count
     }
 }

@@ -1,4 +1,5 @@
 import CullingMedia
+import CullingTestSupport
 import XCTest
 @testable import MediaHubCulling
 
@@ -77,27 +78,36 @@ final class ContentSearchTextTests: XCTestCase {
         }
     }
 
+    private var contentSearchUserFacingStrings: [String] {
+        ContentSearchText.allUserFacingStrings + ContentSearchTextTestSamples.extraUserFacingStrings
+    }
+
     func testForbiddenWordsAbsent() {
-        let lowered = ContentSearchText.allUserFacingStrings.map { $0.lowercased() }
-        let percentAllowed: Set<String> = [
-            ContentSearchText.lowShareMessage(percent: 6).lowercased(),
-            ContentSearchText.Analysis.libraryWideProgress(percent: 12).lowercased(),
-        ]
-        for word in ContentSearchText.forbiddenWords where word != "%" {
-            XCTAssertFalse(
-                lowered.contains { $0.contains(word.lowercased()) },
-                "mot interdit « \(word) » trouvé"
-            )
+        for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let lowered = contentSearchUserFacingStrings.map { $0.lowercased() }
+            let percentAllowed: Set<String> = [
+                ContentSearchText.lowShareMessage(percent: 6).lowercased(),
+                ContentSearchText.Analysis.libraryWideProgress(percent: 12).lowercased(),
+            ]
+            let forbidden = ForbiddenJudgementWords.words(for: lang, domain: .contentSearch)
+            for word in forbidden where word != "%" {
+                XCTAssertFalse(
+                    lowered.contains { $0.contains(word.lowercased()) },
+                    "[\(lang)] mot interdit « \(word) » trouvé"
+                )
+            }
+            for text in lowered where !percentAllowed.contains(text) {
+                XCTAssertFalse(text.contains("%"), "[\(lang)] pourcentage hors part analysée : \(text)")
+            }
         }
-        for text in lowered where !percentAllowed.contains(text) {
-            XCTAssertFalse(text.contains("%"), "pourcentage hors part analysée : \(text)")
-        }
+        L10n.resetForTests()
     }
 
     func testNoDecimalProximityScoresInStrings() {
         let pattern = #"\d+[.,]\d+"#
         let regex = try! NSRegularExpression(pattern: pattern)
-        for text in ContentSearchText.allUserFacingStrings {
+        for text in contentSearchUserFacingStrings {
             let range = NSRange(text.startIndex..<text.endIndex, in: text)
             XCTAssertNil(regex.firstMatch(in: text, range: range), "nombre décimal dans « \(text) »")
         }

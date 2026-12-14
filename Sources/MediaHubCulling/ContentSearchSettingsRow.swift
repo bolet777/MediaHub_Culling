@@ -52,7 +52,7 @@ struct ContentSearchSettingsRow: View {
         ) {
             Button(ContentSearchText.Settings.replaceButton) { model.confirmSemanticModelReplacement() }
                 .accessibilityLabel(ContentSearchText.Settings.replaceAccessibility)
-            Button("Annuler", role: .cancel) { model.cancelSemanticModelReplacement() }
+            Button(FilterBarText.cancel, role: .cancel) { model.cancelSemanticModelReplacement() }
         } message: {
             Text(ContentSearchText.Settings.replaceConfirmation)
         }
@@ -68,7 +68,7 @@ struct ContentSearchSettingsRow: View {
                 model.confirmSemanticModelRestore()
             }
             .accessibilityLabel(ContentSearchText.Settings.restoreAccessibility)
-            Button("Annuler", role: .cancel) { model.cancelSemanticModelRestore() }
+            Button(FilterBarText.cancel, role: .cancel) { model.cancelSemanticModelRestore() }
         } message: {
             Text(ContentSearchText.Settings.restoreConfirmation)
         }
@@ -95,7 +95,7 @@ struct ContentSearchSettingsRow: View {
                     ? ContentSearchText.Settings.removeDuplicateAccessibility
                     : ContentSearchText.Settings.removePreviousAccessibility
             )
-            Button("Annuler", role: .cancel) { model.cancelRedundantImportRemoval() }
+            Button(FilterBarText.cancel, role: .cancel) { model.cancelRedundantImportRemoval() }
         } message: {
             Text(ContentSearchText.Settings.removeCopyConfirmation)
         }

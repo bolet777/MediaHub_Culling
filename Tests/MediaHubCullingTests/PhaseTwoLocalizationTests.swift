@@ -4,6 +4,16 @@ import XCTest
 @testable import MediaHubCulling
 
 final class PhaseTwoLocalizationTests: XCTestCase {
+    func testFormatPunctuationJoinersFrench() {
+        AppLocale.useFrenchForTests()
+        L10n.resetForTests()
+        defer { L10n.resetForTests() }
+
+        XCTAssertEqual(Format.labelColon("Exposition", "1/60 s"), "Exposition : 1/60 s")
+        XCTAssertEqual(Format.middleDotPair("Analyse terminée", "toutes les photos prêtes"), "Analyse terminée · toutes les photos prêtes")
+        XCTAssertEqual(Format.emDashPair("photo.dng", "format non pris en charge"), "photo.dng — format non pris en charge")
+    }
+
     func testCaptureAndFileCountsInflectIndependently() {
         XCTAssertEqual(FilterBarText.captureCount(entries: 1, files: 1), "1 prise de vue · 1 fichier")
         XCTAssertEqual(FilterBarText.captureCount(entries: 1, files: 2), "1 prise de vue · 2 fichiers")

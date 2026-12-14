@@ -27,7 +27,7 @@ struct MediaHubCullingApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Ajouter un dossier…") { model.addFolder() }
+                Button(AppShellText.addFolderMenu) { model.addFolder() }
                     .keyboardShortcut("o", modifiers: .command)
                 Button(model.notesWriteMenuTitle) { model.performNotesWriteMenu() }
                     .help(FileWriteCopy.notesHelp)
@@ -40,7 +40,7 @@ struct MediaHubCullingApp: App {
             // Édition › Tout sélectionner. Le premier répondeur décide : un champ sélectionne son texte,
             // la grille sélectionne le résultat affiché. Le brouillon de filtres n'entre pas dans ce résultat.
             CommandGroup(replacing: .textEditing) {
-                Button("Tout sélectionner") { EditSelectionCommand.selectAll() }
+                Button(AppShellText.selectAllMenu) { EditSelectionCommand.selectAll() }
                     .keyboardShortcut("a", modifiers: .command)
             }
         }
@@ -116,18 +116,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// sandbox ; l'application ne parcourt aucun disque de sa propre initiative.
 @MainActor
 enum FolderPicker {
-    static func chooseFolder(message: String = "Choisissez le dossier de photos à ajouter. Culling le lit. L'écriture des notes dans les fichiers compatibles pourra être activée ensuite, sans modifier les pixels ni les autres métadonnées.") -> URL? {
+    static func chooseFolder(message: String = AppShellText.chooseFolderMessage) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.prompt = "Ajouter"
+        panel.prompt = AppShellText.chooseFolderPanelPrompt
         panel.message = message
         return panel.runModal() == .OK ? panel.url : nil
     }
 
-    static var grantContext = (name: "cette bibliothèque", directory: URL?.none)
+    static var grantContext = (name: AppShellText.grantContextLibrary, directory: URL?.none)
 
     static func chooseWriteFolder() -> URL? {
         let panel = NSOpenPanel()
@@ -135,8 +135,8 @@ enum FolderPicker {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.title = "Enregistrer les étoiles dans vos photos ?"
-        panel.prompt = "Autoriser l'écriture"
+        panel.title = AppShellText.chooseWriteFolderTitle
+        panel.prompt = AppShellText.authorizeWritePrompt
         panel.message = FileWriteCopy.grantPanel(libraryName: grantContext.name)
         if let directory = grantContext.directory, FileManager.default.fileExists(atPath: directory.path) {
             panel.directoryURL = directory
@@ -153,7 +153,7 @@ enum NotesWriteAlert {
         alert.informativeText = FileWriteCopy.notesPrompt(libraryName: libraryName)
         alert.alertStyle = .informational
         alert.addButton(withTitle: FileWriteCopy.activateButton)
-        alert.addButton(withTitle: "Pas maintenant")
+        alert.addButton(withTitle: AppShellText.notNowButton)
         alert.buttons[0].keyEquivalent = "\r"
         alert.buttons[1].keyEquivalent = "\u{1b}"
         alert.window.setAccessibilityHelp(FileWriteCopy.notesHelp)
@@ -169,11 +169,11 @@ enum NotesWriteAlert {
 enum KeywordsWriteAlert {
     static func confirm(libraryName: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Enregistrer les mots-clés dans les photos ?"
-        alert.informativeText = "Les mots-clés ajoutés dans Culling seront aussi écrits dans les fichiers compatibles de « \(libraryName) », y compris ceux déjà en attente. Aucun fichier n'est créé à côté des photos."
+        alert.messageText = AppShellText.keywordsWriteTitle
+        alert.informativeText = AppShellText.keywordsWritePrompt(libraryName: libraryName)
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "Activer l'écriture")
-        alert.addButton(withTitle: "Pas maintenant")
+        alert.addButton(withTitle: AppShellText.activateWriteButton)
+        alert.addButton(withTitle: AppShellText.notNowButton)
         alert.buttons[0].keyEquivalent = "\r"
         alert.buttons[1].keyEquivalent = "\u{1b}"
         return alert.runModal() == .alertFirstButtonReturn
@@ -187,7 +187,7 @@ enum DecisionsWriteAlert {
         alert.informativeText = FileWriteCopy.decisionsPrompt(libraryName: libraryName)
         alert.alertStyle = .informational
         alert.addButton(withTitle: FileWriteCopy.activateDecisionsButton)
-        alert.addButton(withTitle: "Pas maintenant")
+        alert.addButton(withTitle: AppShellText.notNowButton)
         alert.buttons[0].keyEquivalent = "\r"
         alert.buttons[1].keyEquivalent = "\u{1b}"
         alert.window.setAccessibilityHelp(FileWriteCopy.decisionsHelp)
@@ -816,7 +816,7 @@ final class AppModel: ObservableObject {
         } catch {
             catalog = nil
             access = nil
-            fatalError = "Le catalogue de MediaHubCulling n'a pas pu être ouvert : \(error.localizedDescription)"
+            fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
             isRestoring = false
         }
         let center = NotificationCenter.default
@@ -919,7 +919,7 @@ final class AppModel: ObservableObject {
     }
 
     var selectedNoteCaption: String {
-        guard let id = selectedPhotoID else { return "Sans note" }
+        guard let id = selectedPhotoID else { return DecisionRatingCopy.state(nil) }
         return NoteFilterText.caption(displayedNote(for: id))
     }
 
@@ -1269,10 +1269,10 @@ final class AppModel: ObservableObject {
             let outcome = try catalog.associateKeyword(
                 pathKey: pathKey, displayPath: displayPath, photoIDs: ids, libraryID: library
             )
-            keywordNotice = outcome.missing.isEmpty ? nil : "Une photo de la cible n'est plus là. Les autres ont reçu le mot-clé."
+            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
             if askWrite { considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey) }
         } catch {
-            keywordNotice = "L'association n'a pas été enregistrée."
+            keywordNotice = AppShellText.keywordAssociationNotSaved
         }
     }
 
@@ -1281,14 +1281,14 @@ final class AppModel: ObservableObject {
         do {
             let outcome = try catalog.createAndAssociateKeyword(rawName: raw, photoIDs: keywordTargetIDs, libraryID: library)
             let components = outcome.displayPath.components(separatedBy: KeywordNormalization.componentSeparator)
-            keywordNotice = outcome.missing.isEmpty ? nil : "Une photo de la cible n'est plus là. Les autres ont reçu le mot-clé."
+            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
             if askWrite {
                 considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey)
             }
         } catch KeywordAssociationError.emptyName {
             keywordNotice = nil
         } catch {
-            keywordNotice = "L'association n'a pas été enregistrée."
+            keywordNotice = AppShellText.keywordAssociationNotSaved
         }
     }
 
@@ -1303,11 +1303,11 @@ final class AppModel: ObservableObject {
             var current = libraries.first(where: { $0.id == libraryID }) ?? library
             if current.writeBookmark == nil || writeGrantInvalid.contains(current.id) {
                 if writeGrantDeclined.contains(current.id) {
-                    keywordNotice = "L'ajout est enregistré dans Culling. L'écriture dans les photos n'est pas autorisée."
+                    keywordNotice = AppShellText.keywordSavedWriteNotAllowed
                     return
                 }
                 guard claimWriteBookmark(for: current) else {
-                    keywordNotice = "L'ajout est enregistré dans Culling. L'écriture dans les photos n'est pas autorisée."
+                    keywordNotice = AppShellText.keywordSavedWriteNotAllowed
                     return
                 }
                 guard let refreshed = libraries.first(where: { $0.id == libraryID }) else { return }
@@ -1324,7 +1324,7 @@ final class AppModel: ObservableObject {
                 if let updated = try? catalog.library(id: libraryID) {
                     libraries = libraries.map { $0.id == libraryID ? updated : $0 }
                 }
-                keywordNotice = "L'ajout reste dans Culling. L'écriture dans les photos n'est pas activée."
+                keywordNotice = AppShellText.keywordSavedWriteNotEnabled
             }
         }
     }
@@ -1413,7 +1413,7 @@ final class AppModel: ObservableObject {
             }
         }
         if verified + pending + failed > 0 {
-            keywordNotice = "\(verified) écrits, \(pending) en attente, \(failed) en échec."
+            keywordNotice = AppShellText.keywordWriteStatus(verified: verified, pending: pending, failed: failed)
         }
     }
 
@@ -1520,7 +1520,7 @@ final class AppModel: ObservableObject {
         } catch CatalogError.withdrawnOnDifferentVolume {
             notice = LibraryText.volumeRefusal
         } catch {
-            notice = "Le dossier n'a pas pu être ajouté : \(error.localizedDescription)"
+            notice = AppShellText.folderAddFailed(cause: error.localizedDescription)
         }
     }
 
@@ -1850,7 +1850,7 @@ final class AppModel: ObservableObject {
             }
             relocationDraft = RelocationDraft(preview: preview, choice: nil, refusal: nil)
         } catch {
-            notice = "Le rapprochement n'a pas pu être préparé : \(error.localizedDescription). Rien n'a été modifié."
+            notice = AppShellText.relocationPrepareFailed(cause: error.localizedDescription)
         }
     }
 
@@ -1895,7 +1895,7 @@ final class AppModel: ObservableObject {
                 relocationDraft = updated
             }
         } catch {
-            notice = "Le rapprochement a échoué : \(error.localizedDescription). Rien n'a été modifié."
+            notice = AppShellText.relocationFailed(cause: error.localizedDescription)
         }
     }
 
@@ -1906,7 +1906,7 @@ final class AppModel: ObservableObject {
             try catalog.refuseRelocationProposal(departureID: departureID, candidatePhotoID: candidatePhotoID)
             refreshRelocationProposals()
         } catch {
-            notice = "Le refus n'a pas pu être enregistré : \(error.localizedDescription). Rien n'a été modifié."
+            notice = AppShellText.relocationRefusalSaveFailed(cause: error.localizedDescription)
         }
     }
 
@@ -1972,7 +1972,7 @@ final class AppModel: ObservableObject {
             case let .refused(reason): relocationUndoRefusal = reason
             }
         } catch {
-            notice = "L'annulation du rapprochement a échoué : \(error.localizedDescription). Rien n'a été modifié."
+            notice = AppShellText.relocationUndoFailed(cause: error.localizedDescription)
         }
     }
 
@@ -1984,7 +1984,7 @@ final class AppModel: ObservableObject {
         do {
             try catalog.updateVolumeUUID(current, forLibrary: libraryID)
         } catch {
-            notice = "L'identité du volume n'a pas pu être mise à jour : \(error.localizedDescription)"
+            notice = AppShellText.volumeIdentityUpdateFailed(cause: error.localizedDescription)
             return
         }
         relocationNotice = nil
@@ -2261,8 +2261,8 @@ final class AppModel: ObservableObject {
                 record, photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
             ) {
             case .fresh: jpegState = .written
-            case .changed: jpegState = .refused("Le JPEG a changé depuis son écriture.")
-            case .unconfirmed: jpegState = .refused("L'état du JPEG n'est pas confirmé.")
+            case .changed: jpegState = .refused(AppShellText.jpegChangedSinceWrite)
+            case .unconfirmed: jpegState = .refused(AppShellText.jpegStateUnconfirmed)
             }
         } else if let record = fileWrites[jpeg], record.kind == .failed {
             jpegState = .refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
@@ -2326,7 +2326,7 @@ final class AppModel: ObservableObject {
             ids = try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey)
         } catch {
             // Pas de filtre à moitié appliqué : la grille reste telle quelle.
-            keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
+            keywordError = AppShellText.filterApplyFailed(cause: error.localizedDescription)
             return false
         }
         // Vue exclusive : un filtre ou une collection intelligente remplace toute autre vue.
@@ -2660,17 +2660,17 @@ final class AppModel: ObservableObject {
             switch error {
             case .notFound:
                 collectionDraft = nil
-                keywordError = "Cette collection n'existe plus."
+                keywordError = AppShellText.collectionGone
                 refreshCollectionsNow()
                 requestGridFocus()
             case .emptyRule:
                 collectionDraft = nil
-                keywordError = "La collection n'a pas pu être enregistrée : aucun mot-clé à enregistrer."
+                keywordError = AppShellText.collectionSaveNoKeywords
                 requestGridFocus()
             case .photoNotFound, .photoInOtherLibrary, .notManual:
                 // Rien n'a été créé : la photo a disparu entre l'ouverture de la feuille et la validation.
                 collectionDraft = nil
-                keywordError = "La collection n'a pas été créée : \(CollectionText.message(for: error)) Rien n'a été créé."
+                keywordError = AppShellText.collectionCreateFailed(cause: CollectionText.message(for: error))
                 refreshCollectionsNow()
                 requestGridFocus()
             case .emptyName, .nameTooLong, .nameTaken:
@@ -2680,9 +2680,9 @@ final class AppModel: ObservableObject {
             collectionDraft = nil
             switch draft.mode {
             case .create, .createManual:
-                keywordError = "La collection n'a pas pu être enregistrée : \(error.localizedDescription) Rien n'a été créé ; vos photos et vos décisions ne sont pas touchées."
+                keywordError = AppShellText.collectionSaveFailed(cause: error.localizedDescription)
             case .rename:
-                keywordError = "La collection n'a pas pu être renommée : \(error.localizedDescription) Son nom n'a pas changé."
+                keywordError = AppShellText.collectionRenameFailed(cause: error.localizedDescription)
             }
             requestGridFocus()
         }
@@ -2715,7 +2715,7 @@ final class AppModel: ObservableObject {
             do {
                 ids = Set(try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey))
             } catch {
-                keywordError = "La collection n'a pas pu être ouverte : \(error.localizedDescription)"
+                keywordError = AppShellText.collectionOpenFailed(cause: error.localizedDescription)
                 return false
             }
         }
@@ -2771,7 +2771,7 @@ final class AppModel: ObservableObject {
         if isContentSearchActive, contentSearchSessionSort == .proximity {
             return ContentSearchText.Sort.proximity
         }
-        return sortDirection == .ascending ? "Croissant" : "Décroissant"
+        return sortDirection == .ascending ? L10n.text("AppModel.croissant") : L10n.text("AppModel.decroissant")
     }
 
     /// Vrai pendant le calcul ou quand le résultat faible est atténué ([046](../specs/046-rien-ne-ressort/contracts/interface.md)).
@@ -2878,7 +2878,7 @@ final class AppModel: ObservableObject {
         do {
             return Set(try catalog.photoIDs(inLibrary: libraryID, withKeyword: pathKey))
         } catch {
-            keywordError = "Le filtre n'a pas pu être appliqué : \(error.localizedDescription)"
+            keywordError = AppShellText.filterApplyFailed(cause: error.localizedDescription)
             return nil
         }
     }
@@ -3284,7 +3284,7 @@ final class AppModel: ObservableObject {
         } catch CatalogError.libraryNotFound {
             // Déjà absente : le résultat voulu est atteint.
         } catch {
-            notice = "La bibliothèque « \(library.name) » n'a pas pu être retirée : \(error.localizedDescription) Elle reste dans la liste."
+            notice = AppShellText.libraryRemoveFailed(name: library.name, cause: error.localizedDescription)
             requestGridFocus()
             return
         }
@@ -3438,7 +3438,7 @@ final class AppModel: ObservableObject {
         } catch CollectionError.notFound {
             // Déjà disparue : le résultat voulu est atteint.
         } catch {
-            keywordError = "La collection « \(collection.name) » n'a pas pu être supprimée : \(error.localizedDescription) Elle est conservée."
+            keywordError = AppShellText.collectionDeleteFailed(name: collection.name, cause: error.localizedDescription)
             requestGridFocus()
             return
         }
@@ -3524,7 +3524,7 @@ final class AppModel: ObservableObject {
             ids = try catalog.photoIDs(inCollection: id)
         } catch {
             // Pas de vue à moitié appliquée : la grille reste telle quelle.
-            keywordError = "La collection n'a pas pu être affichée : \(error.localizedDescription)"
+            keywordError = AppShellText.collectionDisplayFailed(cause: error.localizedDescription)
             return
         }
         replaceScope(with: .manualCollection(id: id, memberIDs: Set(ids)))
@@ -3553,9 +3553,9 @@ final class AppModel: ObservableObject {
             refreshMembershipNow()
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            keywordError = "La photo n'a pas pu être ajoutée à la collection : \(CollectionText.message(for: error)) Rien n'a été modifié."
+            keywordError = AppShellText.photoAddToCollectionFailed(cause: CollectionText.message(for: error))
         } catch {
-            keywordError = "La photo n'a pas pu être ajoutée à la collection : \(error.localizedDescription) Rien n'a été modifié."
+            keywordError = AppShellText.photoAddToCollectionFailed(cause: error.localizedDescription)
         }
     }
 
@@ -3578,10 +3578,10 @@ final class AppModel: ObservableObject {
             }
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            keywordError = "La photo n'a pas pu être retirée de la collection : \(CollectionText.message(for: error)) Rien n'a été modifié."
+            keywordError = AppShellText.photoRemoveFromCollectionFailed(cause: CollectionText.message(for: error))
             return
         } catch {
-            keywordError = "La photo n'a pas pu être retirée de la collection : \(error.localizedDescription) Rien n'a été modifié."
+            keywordError = AppShellText.photoRemoveFromCollectionFailed(cause: error.localizedDescription)
             return
         }
         if inActiveView, removed { selectedPhotoID = neighbor }
@@ -3637,7 +3637,7 @@ final class AppModel: ObservableObject {
         } catch CollectionError.notFound {
             // Déjà supprimée : le résultat voulu est atteint.
         } catch {
-            keywordError = "Les photos introuvables n'ont pas pu être oubliées : \(error.localizedDescription) Elles sont conservées."
+            keywordError = AppShellText.forgetMissingFailed(cause: error.localizedDescription)
         }
         refreshCollectionsNow()
         requestGridFocus()
@@ -3679,7 +3679,7 @@ final class AppModel: ObservableObject {
             ids = try catalog.photoIDs(inLibrary: libraryID, withPerson: nameKey)
         } catch {
             // Pas de vue à moitié appliquée : la grille reste telle quelle.
-            keywordError = "La personne n'a pas pu être affichée : \(error.localizedDescription)"
+            keywordError = AppShellText.personDisplayFailed(cause: error.localizedDescription)
             return
         }
         let person = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
@@ -3795,7 +3795,7 @@ final class AppModel: ObservableObject {
         } catch {
             // Ni alerte, ni avance, ni changement de l'état affiché : la photo
             // garde la décision que le catalogue contient.
-            decisionError = "La décision n'a pas pu être enregistrée : \(error.localizedDescription) La photo garde sa décision précédente."
+            decisionError = AppShellText.decisionSaveFailed(cause: error.localizedDescription)
         }
     }
 
@@ -3833,7 +3833,7 @@ final class AppModel: ObservableObject {
             }
             switch result {
             case .photoNotFound:
-                decisionError = "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+                decisionError = AppShellText.notePhotoGone
             case .changed, .unchanged:
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
@@ -3844,7 +3844,7 @@ final class AppModel: ObservableObject {
                 }
             }
         } catch {
-            decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
+            decisionError = AppShellText.noteSaveFailed
         }
     }
 
@@ -3965,7 +3965,7 @@ final class AppModel: ObservableObject {
         if announce {
             let name = fileName ?? photos.first { $0.id == assetID }.map {
                 URL(fileURLWithPath: $0.relativePath).lastPathComponent
-            } ?? "Cette photo"
+            } ?? AppShellText.defaultPhotoName
             decisionError = FileWriteCopy.blocked(fileName: name, reason: reason, detail: detail ?? writeDiagnostics[assetID])
         }
         guard let catalog else { return }
@@ -4429,14 +4429,14 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.releaseRatings([photoID])
             if result.missing.contains(photoID), result.changed.isEmpty {
-                decisionError = "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
+                decisionError = AppShellText.notePhotoGone
             } else {
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
                 abandonUnstartedWrites([photoID])
             }
         } catch {
-            decisionError = "La note n'a pas été enregistrée. La photo garde sa note précédente."
+            decisionError = AppShellText.noteSaveFailed
         }
     }
 
@@ -4505,9 +4505,7 @@ final class AppModel: ObservableObject {
                 registerGroupRatingUndo(stars: nil, previous: result.previous)
             }
             groupResult = GroupResult(
-                text: result.changed.isEmpty
-                    ? "Aucune photo n'a changé de note."
-                    : "\(result.changed.count) \(result.changed.count == 1 ? "photo reprend" : "photos reprennent") la note du fichier. Aucun fichier n'a été modifié.",
+                text: AppShellText.releaseRatingGroupResult(changed: result.changed.count),
                 undoAvailable: !result.changed.isEmpty
             )
         } catch {
@@ -4885,7 +4883,7 @@ final class AppModel: ObservableObject {
             }
         case let .catalogFailed(read, message):
             keywordFreshness = .stale(.readStopped(read: read))
-            keywordError = "La lecture des mots-clés s'est arrêtée : \(message). Les \(read) photos déjà lues gardent leurs mots-clés ; vos décisions ne sont pas touchées."
+            keywordError = AppShellText.keywordReadStopped(message: message, read: read)
         case .cancelled:
             // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
             keywordFreshness = .stale(.readStopped(read: 0))
@@ -4933,7 +4931,7 @@ final class AppModel: ObservableObject {
         case let .failed(reason):
             let message = ContentSearchL10n.discoveryFailureMessage(reason)
             keywordFreshness = .stale(.discoveryFailed(message))
-            notice = "La découverte des photos a échoué : \(message)"
+            notice = AppShellText.discoveryFailed(message: message)
         case .completed:
             relocationNotice = RelocationNotice(relocation)
             refreshRelocationProposals()
@@ -5348,7 +5346,7 @@ final class AppModel: ObservableObject {
             decisionError = nil
             refreshPickNotice()
         } catch {
-            decisionError = "La décision de l'image n'a pas été reprise."
+            decisionError = AppShellText.imageDecisionNotRestored
         }
     }
 

@@ -31,68 +31,58 @@ enum ViewerLevel: Equatable {
 /// Textes de la vue agrandie (`contracts/vue-agrandie.md`, section 3). **Pur** : aucun accès à AppKit, testé
 /// comme texte. La slice **permet de regarder** ; elle ne juge pas : aucun mot de jugement (FR-019).
 enum ViewerText {
-    static let backToGrid = "Retour à la grille"
-    static let provisional = "Vignette provisoire"
-    static let loadingFull = "Chargement de la pleine résolution…"
-    static let actual = "100 % : 1 pixel de l'image = 1 pixel physique de l'écran."
-    static let actualSmallerThanZone = "L'image est plus petite que la zone : elle n'est pas agrandie."
-    static let alreadyActual = "Cette photo est déjà à 100 %."
-    static let zoomUnavailable = "Cette photo n'a pas de pleine résolution à afficher."
-    static let fullFailed = "100 % indisponible : la pleine résolution n'a pas pu être lue."
-    static let fittedHelp = "Image réduite à la taille de la fenêtre. Passez à 100 % (Z) pour examiner les détails."
-    static let scaleHelp = "100 % est relatif à l'affichage du système ; en mode d'échelle non natif, le panneau peut rééchantillonner."
-    static let loadingFit = "Chargement de l'image…"
+    static var backToGrid: String { L10n.text("ViewerText.backToGrid") }
+    static var provisional: String { L10n.text("ViewerText.provisional") }
+    static var loadingFull: String { L10n.text("ViewerText.loadingFull") }
+    static var actual: String { L10n.text("ViewerText.actual") }
+    static var actualSmallerThanZone: String { L10n.text("ViewerText.actualSmallerThanZone") }
+    static var alreadyActual: String { L10n.text("ViewerText.alreadyActual") }
+    static var zoomUnavailable: String { L10n.text("ViewerText.zoomUnavailable") }
+    static var fullFailed: String { L10n.text("ViewerText.fullFailed") }
+    static var fittedHelp: String { L10n.text("ViewerText.fittedHelp") }
+    static var scaleHelp: String { L10n.text("ViewerText.scaleHelp") }
+    static var loadingFit: String { L10n.text("ViewerText.loadingFit") }
 
-    // Textes existants de l'aperçu, repris tels quels.
-    static let unreadableTitle = "Image illisible"
-    static let unreadableDetail = "Ce fichier a une extension prise en charge mais ImageIO n'y trouve pas d'image. Il est conservé dans la liste."
-    static let unavailableTitle = "Photo indisponible"
-    static let unavailableAbsent = "Photo indisponible : le dossier est absent."
-    static let unavailableDenied = "Photo indisponible : l'accès au dossier est refusé."
-    static let goneMessage = "Ce fichier ne peut pas être affiché. Il reste dans la liste."
-
-    /// Mots qui jugeraient la photo : jamais dans l'interface de cette slice.
-    static let forbiddenWords = ["net", "nette", "flou", "floue", "netteté vérifiée", "HD", "qualité"]
-
-    private static let french = AppLocale.formatting
-
-    private static func grouped(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = french
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = true
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
-    }
+    static var unreadableTitle: String { L10n.text("ViewerText.unreadableTitle") }
+    static var unreadableDetail: String { L10n.text("ViewerText.unreadableDetail") }
+    static var unavailableTitle: String { L10n.text("ViewerText.unavailableTitle") }
+    static var unavailableAbsent: String { L10n.text("ViewerText.unavailableAbsent") }
+    static var unavailableDenied: String { L10n.text("ViewerText.unavailableDenied") }
+    static var goneMessage: String { L10n.text("ViewerText.goneMessage") }
 
     /// « IMG_1015.jpg · 12 sur 240 »
     static func nameAndPosition(name: String, position: Int, count: Int) -> String {
-        "\(name) · \(grouped(position)) sur \(grouped(count))"
+        L10n.text("ViewerText.nameAndPosition", name, L10n.number(position), L10n.number(count))
     }
 
     /// « 6 000 × 4 000 px » (image **orientée**).
     static func dimensions(width: Int, height: Int) -> String {
-        "\(grouped(width)) × \(grouped(height)) px"
+        L10n.text("ViewerText.dimensions", L10n.number(width), L10n.number(height))
     }
 
     /// « Ajusté : 38 % »
-    static func fitted(percent: Int) -> String { "Ajusté : \(percent) %" }
+    static func fitted(percent: Int) -> String { L10n.text("ViewerText.fitted", percent) }
 
     /// « 100 % indisponible : image trop grande (108 millions de pixels, limite 100 millions). »
-    /// Le nombre de pixels est arrondi **vers le haut**, la limite **vers le bas** : on ne lit jamais
-    /// « 100 millions, limite 100 millions » pour un refus.
     static func refusedTooLarge(pixels: Int, limit: Int) -> String {
         let shown = Int((Double(pixels) / 1_000_000).rounded(.up))
         let allowed = Int((Double(limit) / 1_000_000).rounded(.down))
-        return "100 % indisponible : image trop grande (\(millions(shown)) de pixels, limite \(millions(allowed)))."
+        return L10n.text(
+            "ViewerText.refusedTooLarge",
+            millionsLabel(shown),
+            millionsLabel(allowed)
+        )
     }
 
-    private static func millions(_ value: Int) -> String {
-        value <= 1 ? "\(value) million" : "\(grouped(value)) millions"
+    private static func millionsLabel(_ value: Int) -> String {
+        value <= 1
+            ? L10n.text("ViewerText.millions.one", value)
+            : L10n.text("ViewerText.millions.many", L10n.number(value))
     }
 
     /// Libellé VoiceOver du bouton : « Retour à la grille, photo 12 sur 240 »
     static func backAccessibility(position: Int, count: Int) -> String {
-        "\(backToGrid), photo \(grouped(position)) sur \(grouped(count))"
+        L10n.text("ViewerText.backAccessibility", backToGrid, L10n.number(position), L10n.number(count))
     }
 
     /// Texte de l'indication de niveau.
@@ -101,11 +91,12 @@ enum ViewerText {
         case .loading: return loadingFit
         case .provisional: return provisional
         case let .fitted(percent): return fitted(percent: percent)
-        case let .scaled(percent): return "\(percent) %"
+        case let .scaled(percent): return L10n.text("ViewerText.scaledPercent", percent)
         case .loadingFull: return loadingFull
-        case .actual: return "100 %"
+        case .actual: return L10n.text("ViewerText.actualShort")
         case let .actualRefused(pixels, limit): return refusedTooLarge(pixels: pixels, limit: limit)
-        case let .actualRefusedBudget(requested, others, total): return CompareText.budgetRefusal(requested: requested, others: others, total: total)
+        case let .actualRefusedBudget(requested, others, total):
+            return CompareText.budgetRefusal(requested: requested, others: others, total: total)
         case .actualFailed: return fullFailed
         case .unreadable: return unreadableTitle
         case .unavailable: return unavailableTitle
@@ -132,14 +123,5 @@ enum ViewerText {
         case .unreadable, .unavailable, .gone: return zoomUnavailable
         default: return nil
         }
-    }
-
-    /// Le mot interdit trouvé dans `text`, s'il y en a un (mot entier, sans tenir compte de la casse).
-    static func forbiddenWord(in text: String) -> String? {
-        for word in forbiddenWords {
-            let pattern = "(?<![\\p{L}])" + NSRegularExpression.escapedPattern(for: word) + "(?![\\p{L}])"
-            if text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil { return word }
-        }
-        return nil
     }
 }

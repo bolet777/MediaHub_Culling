@@ -1,10 +1,9 @@
 <!--
 Sync Impact Report
-Version: 2.10.0 → 2.11.0 (MINOR : principe VII localisation interface)
-Principes modifiés : aucun sens existant changé
-Sections ajoutées : VII (textes visibles et localisation)
-Sections retirées : aucune
-Clause transitoire : tolérance textes non migrés jusqu'à clôture slice 050 ; scripts shell hors périmètre du principe VII
+Version: 2.11.0 → 2.11.1 (PATCH : fin clause transitoire principe VII)
+Principes modifiés : VII — retrait tolérance migration slice 050
+Sections ajoutées : aucune
+Sections retirées : clause transitoire (l.291-292)
 À retirer avant un commit de cette constitution.
 -->
 
@@ -288,9 +287,6 @@ langue.
 Les pluriels et accords DOIVENT utiliser les variations du catalogue, pas la
 concaténation de fragments traduits.
 
-Jusqu'à la clôture de la slice 050, les textes existants non migrés sont
-tolérés ; tout texte ajouté ou modifié passe par le catalogue.
-
 Les messages des scripts shell d'assemblage ou d'installation restent hors
 du périmètre de ce principe.
 
@@ -377,4 +373,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.11.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13
+**Version**: 2.11.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13

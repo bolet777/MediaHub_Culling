@@ -308,13 +308,6 @@ public enum TechnicalReadingAction: Equatable, Sendable {
     public var isEnabled: Bool { self != .running }
 }
 
-public enum TechnicalForbiddenWords {
-    public static let list = [
-        "mauvaise", "ratée", "floue", "mal exposée", "sous-exposée", "surexposée",
-        "meilleure", "garder", "rejeter", "conserver", "bouchée", "bouché", "brûlée", "brûlé",
-    ]
-}
-
 public enum TechnicalReadingActionRules {
     public static func action(selectedIDs: [Int64], readyIDs: Set<Int64>, busy: Bool) -> TechnicalReadingAction {
         if busy { return .running }
