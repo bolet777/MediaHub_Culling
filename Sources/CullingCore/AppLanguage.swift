@@ -6,8 +6,7 @@ public enum AppLanguage: String, Sendable, CaseIterable {
     case en
 
     /// Langues livrées dans le binaire / déclarées dans `CFBundleLocalizations`.
-    /// Ajouter `.en` ici quand la slice 054 remplace les valeurs `[TEST en]`.
-    public static let shippedLanguages: [AppLanguage] = [.fr]
+    public static let shippedLanguages: [AppLanguage] = [.fr, .en]
 
     public var languageCode: String { rawValue }
 
@@ -23,7 +22,7 @@ public enum AppLanguage: String, Sendable, CaseIterable {
 
     /// Résout la langue depuis les préférences système (parmi les langues livrées, repli `fr`),
     /// puis applique `AppLocale`. En debug seulement, `CULLING_FORCE_LANGUAGE` peut forcer
-    /// une langue du catalogue sans la livrer (ex. `en` pour prévisualiser les `[TEST en]`).
+    /// `fr` ou `en` sans tenir compte des préférences du Mac.
     public static func bootstrapForRunningApp(bundle: Bundle = .main) {
         if let forced = forcedLanguageFromEnvironment() {
             apply(forced)

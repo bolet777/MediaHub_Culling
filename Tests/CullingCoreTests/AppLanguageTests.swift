@@ -38,6 +38,17 @@ final class AppLanguageTests: XCTestCase {
         assertResolves(preferred: [], shipped: shipped, expected: .fr)
     }
 
+    func testProductionShippedLanguagesResolveRegionalPreferences() {
+        XCTAssertEqual(AppLanguage.shippedLanguages, [.fr, .en])
+        let shipped = AppLanguage.shippedLanguages
+        assertResolves(preferred: ["en-US"], shipped: shipped, expected: .en)
+        assertResolves(preferred: ["en-GB"], shipped: shipped, expected: .en)
+        assertResolves(preferred: ["fr-CA"], shipped: shipped, expected: .fr)
+        assertResolves(preferred: ["de"], shipped: shipped, expected: .fr)
+        assertResolves(preferred: ["en-US", "fr-FR"], shipped: shipped, expected: .en)
+        assertResolves(preferred: ["fr-FR", "en-US"], shipped: shipped, expected: .fr)
+    }
+
     func testResolutionFrenchOnlyShipped() {
         let shipped: [AppLanguage] = [.fr]
         assertResolves(preferred: ["en-US", "fr-FR"], shipped: shipped, expected: .fr)

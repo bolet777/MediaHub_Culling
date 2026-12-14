@@ -267,7 +267,10 @@ main() {
     <key>CFBundleIconFile</key><string>MediaHubCulling</string>
     <key>CFBundleDevelopmentRegion</key><string>fr</string>
     <key>CFBundleLocalizations</key>
-    <array><string>fr</string></array>
+    <array>
+        <string>fr</string>
+        <string>en</string>
+    </array>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CullingBuildReference</key><string>$reference</string>

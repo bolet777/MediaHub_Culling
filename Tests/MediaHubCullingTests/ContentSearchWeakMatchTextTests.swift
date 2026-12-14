@@ -13,15 +13,17 @@ final class ContentSearchWeakMatchTextTests: XCTestCase {
             ContentSearchText.WeakMatch.bannerSubtitle,
             "Les photos ci-dessous sont les plus proches de votre description."
         )
-        let combined = (
-            ContentSearchText.WeakMatch.bannerTitle + " "
-            + ContentSearchText.WeakMatch.bannerSubtitle
-        ).lowercased()
         for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let combined = (
+                ContentSearchText.WeakMatch.bannerTitle + " "
+                + ContentSearchText.WeakMatch.bannerSubtitle
+            ).lowercased()
             for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) {
                 XCTAssertFalse(combined.contains(word.lowercased()), "[\(lang)] mot interdit : \(word)")
             }
         }
+        L10n.resetForTests()
     }
 
     func testButtonsAccessibility() {

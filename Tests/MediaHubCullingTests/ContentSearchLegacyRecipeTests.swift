@@ -28,24 +28,30 @@ final class ContentSearchLegacyRecipeTests: XCTestCase {
             ContentSearchText.Panel.analyzeLibraryButton,
             "Analyser le contenu des photos de cette bibliothèque"
         )
-        let blob = lines.joined(separator: " ").lowercased()
         for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let spoken = ContentSearchDetailsFormatting.legacyHeaderLines(coverage: coverage)
+                .joined(separator: " ")
+                .lowercased()
             for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) where word != "%" {
-                XCTAssertFalse(blob.contains(word.lowercased()), "[\(lang)] \(word)")
+                XCTAssertFalse(spoken.contains(word.lowercased()), "[\(lang)] \(word)")
             }
         }
+        L10n.resetForTests()
     }
 
     func testReimportMessageUsesPlainWords() {
         let message = ContentSearchL10n.semanticNotice(.reimportRequired)
         XCTAssertTrue(message.contains("à réimporter"))
-        let lowered = message.lowercased()
+        XCTAssertEqual(ContentSearchText.importRefusalMessage(.legacyImageRecipe), message)
         for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let lowered = ContentSearchL10n.semanticNotice(.reimportRequired).lowercased()
             for word in ForbiddenJudgementWords.words(for: lang, domain: .contentSearch) where word != "%" {
                 XCTAssertFalse(lowered.contains(word.lowercased()), "[\(lang)] \(word)")
             }
         }
-        XCTAssertEqual(ContentSearchText.importRefusalMessage(.legacyImageRecipe), message)
+        L10n.resetForTests()
     }
 }
 

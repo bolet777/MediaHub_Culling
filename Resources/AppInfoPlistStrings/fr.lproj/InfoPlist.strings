@@ -1,2 +1,2 @@
-/* Réservé slice 053 — non embarqué dans le .app tant que les scripts ne copient pas ce dossier. */
+/* Embarqué dans le .app par Scripts/embed-localization-bundle.sh (fr.lproj). */
 "CFBundleDisplayName" = "MediaHub Culling";

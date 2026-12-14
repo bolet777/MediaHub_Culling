@@ -40,11 +40,11 @@ final class LocalizationCatalogSpecifierTests: XCTestCase {
 
         switch renderKind(key: key, localization: loc) {
         case .photoCount:
-            return [1, 2, 5].map { L10n.photoCount($0) }
+            return [0, 1, 2, 5, 1_000].map { L10n.photoCount($0) }
         case .topLevelPlural:
-            return [1, 2, 5].map { L10n.plural(key, count: $0) }
+            return [0, 1, 2, 5, 1_000].map { L10n.plural(key, count: $0) }
         case let .substitutionPlural(maxIndex):
-            return [1, 2, 5].map { count in
+            return [0, 1, 2, 5, 1_000].map { count in
                 let trailing = trailingSubstitutionArguments(maxIndex: maxIndex, count: count, localization: loc)
                 return applyPlural(key: key, count: count, trailing: trailing)
             }

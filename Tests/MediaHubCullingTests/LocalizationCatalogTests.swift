@@ -30,9 +30,9 @@ final class LocalizationCatalogTests: XCTestCase {
         L10n.resetForTests()
         L10n.locale = Locale(identifier: "en")
 
-        XCTAssertTrue(Format.photoCount(2).hasPrefix("[TEST en]"))
-        XCTAssertEqual(DecisionAction.keep.label, "[TEST en] Conserver")
-        XCTAssertTrue(GroupActionText.panelTitle(count: 3).contains("[TEST en]"))
+        XCTAssertEqual(Format.photoCount(2), "2 photos")
+        XCTAssertEqual(DecisionAction.keep.label, "Keep")
+        XCTAssertEqual(GroupActionText.panelTitle(count: 3), "3 photos selected")
     }
 
     func testCatalogCompletenessForDeclaredFrench() throws {
@@ -47,8 +47,15 @@ final class LocalizationCatalogTests: XCTestCase {
             }
             for lang in declared {
                 XCTAssertNotNil(localizations[lang], "Clé \(key) sans langue \(lang)")
-                let text = localizedSample(in: localizations[lang])
-                XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, key)
+                let units = stringUnits(in: localizations[lang])
+                XCTAssertFalse(units.isEmpty, "\(key) / \(lang) sans fragment")
+                for (path, text) in units {
+                    XCTAssertFalse(
+                        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(key) [\(path)] / \(lang) est vide"
+                    )
+                    XCTAssertFalse(text.hasPrefix("[TEST"), "\(key) [\(path)] / \(lang) encore en fixture")
+                }
             }
         }
     }
@@ -64,13 +71,20 @@ final class LocalizationCatalogTests: XCTestCase {
                 XCTFail("Clé plurielle sans entrée : \(key)")
                 continue
             }
-            for lang in declared {
-                guard let plural = pluralRule(in: localizations[lang]) else {
-                    XCTFail("\(key) : pluriel absent pour \(lang)")
-                    continue
+            let categorySets = declared.map { lang in
+                pluralCategorySets(in: localizations[lang])
+            }
+            for (lang, sets) in zip(declared, categorySets) {
+                XCTAssertFalse(sets.isEmpty, "\(key) : pluriel absent pour \(lang)")
+                for categories in sets {
+                    XCTAssertTrue(categories.contains("one"), "\(key) / \(lang)")
+                    XCTAssertTrue(categories.contains("other"), "\(key) / \(lang)")
                 }
-                XCTAssertNotNil(plural["one"], "\(key) / \(lang)")
-                XCTAssertNotNil(plural["other"], "\(key) / \(lang)")
+            }
+            if let reference = categorySets.first {
+                for sets in categorySets.dropFirst() {
+                    XCTAssertEqual(sets, reference, "\(key) : variations de pluriel différentes")
+                }
             }
         }
         XCTAssertFalse(pluralKeys.isEmpty)
@@ -88,34 +102,50 @@ final class LocalizationCatalogTests: XCTestCase {
     func testArgumentSpecifierParityAcrossDeclaredLanguages() throws {
         let strings = try catalogStrings()
         let declared = declaredProductLanguages()
-        let specifierPattern = try NSRegularExpression(pattern: #"%[@lldf\d\$]*[@lldf]|%\d+\$[@lldf]"#)
-
         for (key, value) in strings {
             guard let entry = value as? [String: Any],
                   let localizations = entry["localizations"] as? [String: Any] else { continue }
-            var perLanguage: [String: [String]] = [:]
-            for lang in declared {
-                let sample = localizedSample(in: localizations[lang])
-                perLanguage[lang] = extractSpecifiers(sample, pattern: specifierPattern)
-            }
-            let reference = perLanguage[declared[0]] ?? []
+            let referenceLang = declared[0]
+            let reference = specifierMultisets(in: localizations[referenceLang])
             for lang in declared.dropFirst() {
                 XCTAssertEqual(
-                    perLanguage[lang], reference,
-                    "\(key) : spécificateurs différents entre \(declared[0]) et \(lang)"
+                    specifierMultisets(in: localizations[lang]), reference,
+                    "\(key) : spécificateurs différents entre \(referenceLang) et \(lang)"
                 )
             }
         }
     }
 
-    private func extractSpecifiers(_ text: String, pattern: NSRegularExpression) -> [String] {
-        let range = NSRange(text.startIndex..., in: text)
+    /// Même nombre et mêmes spécificateurs par fragment. L'ordre d'apparition peut changer
+    /// quand l'anglais réordonne les mots (`%1$@` reste `%1$@`).
+    private func specifierMultisets(in localization: Any?) -> [String: [String]] {
+        Dictionary(uniqueKeysWithValues: stringUnits(in: localization).map { path, text in
+            (path, specifiers(in: text))
+        })
+    }
+
+    private func specifiers(in text: String) -> [String] {
         var found: [String] = []
-        pattern.enumerateMatches(in: text, range: range) { match, _, _ in
-            guard let match, let r = Range(match.range, in: text) else { return }
-            found.append(String(text[r]))
+        var index = text.startIndex
+        while index < text.endIndex {
+            guard text[index] == "%" else {
+                index = text.index(after: index)
+                continue
+            }
+            let rest = text[index...]
+            if rest.hasPrefix("%%") {
+                found.append("%%")
+                index = text.index(index, offsetBy: 2)
+                continue
+            }
+            if let range = rest.range(of: #"^%(\d+\$)?(lld|d|@|f)"#, options: .regularExpression) {
+                found.append(String(text[range]))
+                index = range.upperBound
+                continue
+            }
+            index = text.index(after: index)
         }
-        return found
+        return found.sorted()
     }
 
     func testResolveStringsBundleFindsEmbeddedCatalogInFakeApp() throws {
@@ -188,6 +218,34 @@ final class LocalizationCatalogTests: XCTestCase {
         }.sorted()
     }
 
+    private func stringUnits(in node: Any?, path: String = "") -> [(String, String)] {
+        guard let dict = node as? [String: Any] else { return [] }
+        var found: [(String, String)] = []
+        if let unit = dict["stringUnit"] as? [String: Any], let value = unit["value"] as? String {
+            found.append((path.isEmpty ? "value" : path, value))
+        }
+        for key in dict.keys.sorted() where key != "stringUnit" {
+            let child = path.isEmpty ? key : "\(path).\(key)"
+            found.append(contentsOf: stringUnits(in: dict[key], path: child))
+        }
+        return found
+    }
+
+    private func pluralCategorySets(in localization: Any?) -> [Set<String>] {
+        var sets: [Set<String>] = []
+        func walk(_ node: Any) {
+            guard let dict = node as? [String: Any] else { return }
+            if let plural = (dict["variations"] as? [String: Any])?["plural"] as? [String: Any] {
+                sets.append(Set(plural.keys))
+            }
+            for key in dict.keys.sorted() where key != "stringUnit" {
+                walk(dict[key] as Any)
+            }
+        }
+        if let localization { walk(localization) }
+        return sets.sorted { $0.sorted().joined() < $1.sorted().joined() }
+    }
+
     private func pluralRule(in localization: Any?) -> [String: Any]? {
         guard let loc = localization as? [String: Any] else { return nil }
         if let plural = (loc["variations"] as? [String: Any])?["plural"] as? [String: Any] {
@@ -202,23 +260,6 @@ final class LocalizationCatalogTests: XCTestCase {
             }
         }
         return nil
-    }
-
-    private func localizedSample(in localization: Any?) -> String {
-        guard let loc = localization as? [String: Any] else { return "" }
-        if let unit = loc["stringUnit"] as? [String: Any],
-           let value = unit["value"] as? String { return value }
-        if let plural = pluralRule(in: loc),
-           let other = plural["other"] as? [String: Any],
-           let unit = other["stringUnit"] as? [String: Any],
-           let value = unit["value"] as? String { return value }
-        if let subs = loc["substitutions"] as? [String: Any],
-           let count = subs["count"] as? [String: Any],
-           let plural = (count["variations"] as? [String: Any])?["plural"] as? [String: Any],
-           let other = plural["other"] as? [String: Any],
-           let unit = other["stringUnit"] as? [String: Any],
-           let value = unit["value"] as? String { return value }
-        return ""
     }
 
     private func keysReferencedInSource() throws -> Set<String> {

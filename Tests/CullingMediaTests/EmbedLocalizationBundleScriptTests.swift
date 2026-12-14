@@ -65,6 +65,7 @@ final class EmbedLocalizationBundleScriptTests: XCTestCase {
 
         let dest = app.appendingPathComponent("Contents/Resources/MediaHubCulling_MediaHubCulling.bundle")
         XCTAssertTrue(FileManager.default.fileExists(atPath: dest.path))
+        try assertInfoPlistStringsEmbedded(in: app)
 
         try? FileManager.default.removeItem(at: stage)
     }
@@ -98,6 +99,42 @@ final class EmbedLocalizationBundleScriptTests: XCTestCase {
                 atPath: app.appendingPathComponent("Contents/Resources/MediaHubCulling_MediaHubCulling.bundle").path
             )
         )
+        try assertInfoPlistStringsEmbedded(in: app)
         try? FileManager.default.removeItem(at: stage)
+    }
+
+    private func assertInfoPlistStringsEmbedded(in app: URL) throws {
+        let resources = app.appendingPathComponent("Contents/Resources")
+        var parsed: [String: [String: String]] = [:]
+        for lang in ["fr", "en"] {
+            let file = resources.appendingPathComponent("\(lang).lproj/InfoPlist.strings")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), lang)
+            parsed[lang] = try infoPlistPairs(at: file)
+        }
+        let french = try XCTUnwrap(parsed["fr"])
+        let english = try XCTUnwrap(parsed["en"])
+        XCTAssertEqual(Set(french.keys), Set(english.keys))
+        XCTAssertEqual(french["CFBundleDisplayName"], "MediaHub Culling")
+        XCTAssertEqual(english["CFBundleDisplayName"], "MediaHub Culling")
+        for key in french.keys where key.contains("UsageDescription") {
+            let fr = try XCTUnwrap(french[key])
+            let en = try XCTUnwrap(english[key])
+            XCTAssertFalse(fr.isEmpty, key)
+            XCTAssertFalse(en.isEmpty, key)
+        }
+    }
+
+    private func infoPlistPairs(at file: URL) throws -> [String: String] {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let pattern = try NSRegularExpression(pattern: #""([^"]+)"\s*=\s*"([^"]*)"\s*;"#)
+        var pairs: [String: String] = [:]
+        let range = NSRange(text.startIndex..., in: text)
+        pattern.enumerateMatches(in: text, range: range) { match, _, _ in
+            guard let match,
+                  let keyRange = Range(match.range(at: 1), in: text),
+                  let valueRange = Range(match.range(at: 2), in: text) else { return }
+            pairs[String(text[keyRange])] = String(text[valueRange])
+        }
+        return pairs
     }
 }

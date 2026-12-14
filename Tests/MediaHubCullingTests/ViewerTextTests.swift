@@ -66,25 +66,25 @@ final class ViewerTextTests: XCTestCase {
     }
 
     func testNoTextEverJudgesThePhoto() {
-        var texts: [String] = [
-            ViewerText.backToGrid, ViewerText.provisional, ViewerText.loadingFull, ViewerText.actual,
-            ViewerText.actualSmallerThanZone, ViewerText.alreadyActual, ViewerText.zoomUnavailable,
-            ViewerText.fullFailed, ViewerText.fittedHelp, ViewerText.scaleHelp, ViewerText.loadingFit,
-            ViewerText.unreadableTitle, ViewerText.unreadableDetail, ViewerText.unavailableTitle,
-            ViewerText.unavailableAbsent, ViewerText.unavailableDenied, ViewerText.goneMessage,
-            ViewerText.refusedTooLarge(pixels: 108_000_000, limit: 100_000_000),
-            ViewerText.fitted(percent: 38), ViewerText.backAccessibility(position: 1, count: 2),
-        ]
         let levels: [ViewerLevel] = [
             .loading, .provisional, .fitted(percent: 38), .loadingFull, .actual, .actualFailed, .unreadable,
             .unavailable(denied: true), .gone,
         ]
-        for level in levels {
-            texts.append(ViewerText.indication(for: level))
-            if let help = ViewerText.help(for: level, imageFitsZone: true) { texts.append(help) }
-        }
         for lang in ForbiddenJudgementWords.declaredLanguages() {
             L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            var texts: [String] = [
+                ViewerText.backToGrid, ViewerText.provisional, ViewerText.loadingFull, ViewerText.actual,
+                ViewerText.actualSmallerThanZone, ViewerText.alreadyActual, ViewerText.zoomUnavailable,
+                ViewerText.fullFailed, ViewerText.fittedHelp, ViewerText.scaleHelp, ViewerText.loadingFit,
+                ViewerText.unreadableTitle, ViewerText.unreadableDetail, ViewerText.unavailableTitle,
+                ViewerText.unavailableAbsent, ViewerText.unavailableDenied, ViewerText.goneMessage,
+                ViewerText.refusedTooLarge(pixels: 108_000_000, limit: 100_000_000),
+                ViewerText.fitted(percent: 38), ViewerText.backAccessibility(position: 1, count: 2),
+            ]
+            for level in levels {
+                texts.append(ViewerText.indication(for: level))
+                if let help = ViewerText.help(for: level, imageFitsZone: true) { texts.append(help) }
+            }
             let words = ForbiddenJudgementWords.words(for: lang, domain: .viewer)
             for text in texts {
                 XCTAssertNil(

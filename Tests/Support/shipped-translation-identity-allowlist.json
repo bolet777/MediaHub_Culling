@@ -1,4 +1,166 @@
 {
-  "_comment": "Clés dont la valeur anglaise livrée peut rester identique au français (nombres seuls, sigles, noms propres produit, etc.).",
-  "keys": []
+  "_comment": "Une valeur anglaise identique au français est admise seulement si elle figure ici. keys reste pour une clé entière ; values vise le fragment exact (jeton %#@count@ inclus) afin qu'une phrase plurielle non traduite ne passe pas.",
+  "keys": [],
+  "values": [
+    {
+      "value": "%#@count@",
+      "reason": "Jeton de substitution du catalogue, identique par construction."
+    },
+    {
+      "value": "%2$@ collection",
+      "reason": "Collection est le terme du glossaire, identique."
+    },
+    {
+      "value": "%2$@ collections",
+      "reason": "Collections est le pluriel du terme du glossaire, identique."
+    },
+    {
+      "value": "%2$@ photo",
+      "reason": "Le nombre est déjà formaté ; photo est le même mot."
+    },
+    {
+      "value": "%2$@ photos",
+      "reason": "Le nombre est déjà formaté ; photos est le même mot."
+    },
+    {
+      "value": "%@ %%",
+      "reason": "Pourcent littéral, sans mot à traduire."
+    },
+    {
+      "value": "%@ %@",
+      "reason": "Deux valeurs sans mot à traduire."
+    },
+    {
+      "value": "%@ %@, %@",
+      "reason": "Mois, année et compte, sans mot à traduire."
+    },
+    {
+      "value": "%@ (%@)",
+      "reason": "Valeur et parenthèse, sans mot à traduire."
+    },
+    {
+      "value": "%@ · %@",
+      "reason": "Paire au point médian, séparateur figé."
+    },
+    {
+      "value": "%@ × %@ px",
+      "reason": "Dimensions, sans mot à traduire."
+    },
+    {
+      "value": "%@ — %@",
+      "reason": "Paire au tiret cadratin, séparateur figé."
+    },
+    {
+      "value": "%@ →",
+      "reason": "Valeur suivie d'une flèche."
+    },
+    {
+      "value": "%@, %@",
+      "reason": "Deux valeurs séparées par une virgule."
+    },
+    {
+      "value": "%@. %@",
+      "reason": "Deux phrases, sans mot à traduire."
+    },
+    {
+      "value": "%@. %@, %@. %@, %@. %@",
+      "reason": "Énoncé de champs, sans mot à traduire."
+    },
+    {
+      "value": "%lld / 5",
+      "reason": "Fraction de note, sans mot à traduire."
+    },
+    {
+      "value": "%lld h",
+      "reason": "Durée en heures : h reste l'abréviation."
+    },
+    {
+      "value": "%lld h %02lld",
+      "reason": "Durée : h reste l'abréviation."
+    },
+    {
+      "value": "%lld million",
+      "reason": "million ne prend pas de s en anglais ; la forme « one » est identique."
+    },
+    {
+      "value": "%lld min",
+      "reason": "Durée en minutes : min reste l'abréviation."
+    },
+    {
+      "value": "%lld photos",
+      "reason": "photos est le même mot."
+    },
+    {
+      "value": "+%@",
+      "reason": "Débordement de compteur."
+    },
+    {
+      "value": ", active",
+      "reason": "Le mot est le même, suite d'une phrase."
+    },
+    {
+      "value": "1 photo",
+      "reason": "photo est le même mot."
+    },
+    {
+      "value": "Active",
+      "reason": "Le mot est le même."
+    },
+    {
+      "value": "COLLECTIONS",
+      "reason": "Titre de section du glossaire, identique en capitales."
+    },
+    {
+      "value": "Collection %@, %@",
+      "reason": "Collection est le terme du glossaire, identique."
+    },
+    {
+      "value": "Culling",
+      "reason": "Nom du produit."
+    },
+    {
+      "value": "DNG + JPG",
+      "reason": "Noms de formats, non traduits."
+    },
+    {
+      "value": "Format",
+      "reason": "Le mot est le même."
+    },
+    {
+      "value": "Image",
+      "reason": "Le mot est le même."
+    },
+    {
+      "value": "Inaccessible",
+      "reason": "Le mot est le même."
+    },
+    {
+      "value": "MediaHubCulling",
+      "reason": "Nom du produit, sans espace."
+    },
+    {
+      "value": "OK",
+      "reason": "Bouton de dialogue, identique."
+    },
+    {
+      "value": "Sidecar",
+      "reason": "Terme du glossaire, identique."
+    },
+    {
+      "value": "image",
+      "reason": "Le mot est le même, dans une phrase en minuscules."
+    },
+    {
+      "value": "photos",
+      "reason": "Le mot anglais est le même."
+    },
+    {
+      "value": "sidecar",
+      "reason": "Terme du glossaire, identique, dans une phrase en minuscules."
+    },
+    {
+      "value": "structure",
+      "reason": "Le mot est le même."
+    }
+  ]
 }

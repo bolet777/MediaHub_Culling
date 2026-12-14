@@ -109,7 +109,6 @@ final class PhaseTwoLocalizationTests: XCTestCase {
         AppLanguage.apply(.en)
         defer { L10n.resetForTests() }
         let result = LibraryActivityText.exploring(found: 1_234)
-        XCTAssertTrue(result.hasPrefix("[TEST en]"), result)
-        XCTAssertTrue(result.contains("1,234"), result)
+        XCTAssertEqual(result, "Exploring the library… 1,234 photos found")
     }
 }

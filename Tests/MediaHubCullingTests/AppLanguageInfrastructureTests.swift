@@ -10,10 +10,63 @@ final class AppLanguageInfrastructureTests: XCTestCase {
         AppLanguage.apply(.en)
         defer { L10n.resetForTests() }
 
-        XCTAssertTrue(Format.photoCount(2).hasPrefix("[TEST en]"))
-        XCTAssertEqual(DecisionAction.keep.label, "[TEST en] Conserver")
-        XCTAssertEqual(PeriodText.monthName(3), "March")
+        XCTAssertEqual(Format.photoCount(0), "0 photos")
+        XCTAssertEqual(Format.photoCount(1), "1 photo")
+        XCTAssertEqual(Format.photoCount(2), "2 photos")
+        XCTAssertEqual(Format.photoCount(5), "5 photos")
+        XCTAssertEqual(Format.photoCount(1_000), "1,000 photos")
+        XCTAssertEqual(DecisionAction.keep.label, "Keep")
+        XCTAssertEqual(DecisionAction.maybe.label, "To review")
+        XCTAssertEqual(DecisionAction.reject.label, "Reject")
+        XCTAssertEqual(DecisionAction.clear.label, "Undecided")
+        XCTAssertEqual(GroupActionText.panelTitle(count: 1), "1 photo selected")
+        XCTAssertEqual(GroupActionText.panelTitle(count: 3), "3 photos selected")
+        XCTAssertEqual(
+            LibraryActivityText.exploring(found: 1_234),
+            "Exploring the library… 1,234 photos found"
+        )
+        let months = (1...12).map { PeriodText.monthName($0) }
+        XCTAssertEqual(months, [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ])
         XCTAssertEqual(Format.bytes(1_234_567), "1.2 MB")
+        XCTAssertEqual(Format.bytes(1_500_000_000), "1.5 GB")
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 15, minute: 4))!
+        XCTAssertEqual(PreviewInfoLine.date(date), "Dec 7, 2026")
+        let relocation = RelocationText.date(date)
+        XCTAssertTrue(relocation.hasPrefix("Dec 7, 2026"), relocation)
+        XCTAssertNotEqual(relocation, PreviewInfoLine.date(date))
+    }
+
+    func testEnglishRatingGroupSentencesForOneAndFivePhotos() throws {
+        L10n.resetForTests()
+        AppLanguage.apply(.en)
+        defer { L10n.resetForTests() }
+        let stars = try XCTUnwrap(PhotoRating(3))
+        XCTAssertEqual(
+            RatingText.groupResult(stars: stars, total: 2, changed: 1, already: 1, missing: 0),
+            "1 photo rated 3 stars. 1 already had that rating."
+        )
+        XCTAssertEqual(
+            RatingText.groupResult(stars: stars, total: 10, changed: 5, already: 5, missing: 0),
+            "5 photos rated 3 stars. 5 already had that rating."
+        )
+        XCTAssertEqual(
+            RatingText.groupResult(stars: nil, total: 2, changed: 1, already: 1, missing: 0),
+            "Ratings removed for 1 photo. 1 already had no rating."
+        )
+        XCTAssertEqual(
+            RatingText.groupResult(stars: nil, total: 10, changed: 5, already: 5, missing: 0),
+            "Ratings removed for 5 photos. 5 already had no rating."
+        )
+        XCTAssertEqual(
+            RatingText.groupResult(stars: stars, total: 3, changed: 1, already: 1, missing: 1),
+            "1 photo rated 3 stars. 1 already had that rating. 1 no longer exists."
+        )
     }
 
     func testFormatBytesFrenchRegression() {
@@ -62,6 +115,20 @@ final class AppLanguageInfrastructureTests: XCTestCase {
         #endif
     }
 
+    func testPersonNameSortEnglishUsesLocaleOrder() {
+        let names = ["Zoo", "apple", "äpple"]
+        AppLocale.useFrenchForTests()
+        let french = names.sorted { AppLocaleSorting.personDisplayNameAscending($0, $1) }
+        XCTAssertEqual(french, ["apple", "Zoo", "äpple"])
+
+        L10n.resetForTests()
+        AppLanguage.apply(.en)
+        defer { L10n.resetForTests() }
+        let english = names.sorted { AppLocaleSorting.personDisplayNameAscending($0, $1) }
+        XCTAssertEqual(english, ["apple", "äpple", "Zoo"])
+        XCTAssertNotEqual(english, french)
+    }
+
     func testShippedLanguagesCatalogAndBundleDeclarationsAlign() throws {
         let shipped = Set(AppLanguage.shippedLanguages.map(\.languageCode))
         let catalog = try catalogLanguages()
@@ -73,6 +140,10 @@ final class AppLanguageInfrastructureTests: XCTestCase {
             let declared = bundleLocalizationsDeclared(in: source)
             XCTAssertTrue(shipped.isSubset(of: declared), "\(script) : shipped \(shipped) ⊄ plist \(declared)")
             XCTAssertTrue(declared.isSubset(of: catalog), "\(script) : plist \(declared) ⊄ catalogue \(catalog)")
+            XCTAssertTrue(
+                source.contains("<key>CFBundleDevelopmentRegion</key><string>fr</string>"),
+                "\(script) : la région de développement reste fr"
+            )
         }
     }
 
@@ -87,18 +158,33 @@ final class AppLanguageInfrastructureTests: XCTestCase {
                 guard let entry = value as? [String: Any],
                       let localizations = entry["localizations"] as? [String: Any]
                 else { continue }
-                let refText = localizedSample(in: localizations[reference])
-                let locText = localizedSample(in: localizations[lang])
-                guard !refText.isEmpty, !locText.isEmpty else { continue }
-                XCTAssertFalse(
-                    locText.hasPrefix("[TEST"),
-                    "\(key) / \(lang) encore en fixture : \(locText.prefix(40))"
+                let refUnits = Dictionary(
+                    uniqueKeysWithValues: stringUnits(in: localizations[reference])
                 )
-                if allowlist.contains(key) { continue }
-                XCTAssertNotEqual(
-                    locText, refText,
-                    "\(key) / \(lang) identique au français sans être dans l'allowlist"
+                let locUnits = Dictionary(
+                    uniqueKeysWithValues: stringUnits(in: localizations[lang])
                 )
+                XCTAssertEqual(
+                    Set(locUnits.keys), Set(refUnits.keys),
+                    "\(key) / \(lang) : fragments différents du français"
+                )
+                for path in refUnits.keys.sorted() {
+                    guard let locText = locUnits[path], let refText = refUnits[path] else { continue }
+                    XCTAssertFalse(
+                        locText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(key) [\(path)] / \(lang) est vide"
+                    )
+                    XCTAssertFalse(
+                        locText.hasPrefix("[TEST"),
+                        "\(key) [\(path)] / \(lang) encore en fixture : \(locText.prefix(40))"
+                    )
+                    guard locText == refText else { continue }
+                    let allowed = allowlist.keys.contains(key) || allowlist.values.contains(locText)
+                    XCTAssertTrue(
+                        allowed,
+                        "\(key) [\(path)] / \(lang) identique au français sans allowlist : \(locText)"
+                    )
+                }
             }
         }
     }
@@ -126,13 +212,33 @@ final class AppLanguageInfrastructureTests: XCTestCase {
         return langs
     }
 
-    private func translationIdentityAllowlist() throws -> Set<String> {
+    private struct TranslationIdentityAllowlist {
+        var keys: Set<String>
+        var values: Set<String>
+    }
+
+    private func translationIdentityAllowlist() throws -> TranslationIdentityAllowlist {
         let url = repositoryRoot()
             .appendingPathComponent("Tests/Support/shipped-translation-identity-allowlist.json")
         let data = try Data(contentsOf: url)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let keys = json?["keys"] as? [String] ?? []
-        return Set(keys)
+        let valueEntries = json?["values"] as? [[String: Any]] ?? []
+        let values = valueEntries.compactMap { $0["value"] as? String }
+        return TranslationIdentityAllowlist(keys: Set(keys), values: Set(values))
+    }
+
+    private func stringUnits(in node: Any?, path: String = "") -> [(String, String)] {
+        guard let dict = node as? [String: Any] else { return [] }
+        var found: [(String, String)] = []
+        if let unit = dict["stringUnit"] as? [String: Any], let value = unit["value"] as? String {
+            found.append((path.isEmpty ? "value" : path, value))
+        }
+        for key in dict.keys.sorted() where key != "stringUnit" {
+            let child = path.isEmpty ? key : "\(path).\(key)"
+            found.append(contentsOf: stringUnits(in: dict[key], path: child))
+        }
+        return found
     }
 
     private func bundleLocalizationsDeclared(in script: String) -> Set<String> {
@@ -150,17 +256,6 @@ final class AppLanguageInfrastructureTests: XCTestCase {
             codes.insert(String(block[r]))
         }
         return codes
-    }
-
-    private func localizedSample(in localization: Any?) -> String {
-        guard let loc = localization as? [String: Any] else { return "" }
-        if let unit = loc["stringUnit"] as? [String: Any],
-           let value = unit["value"] as? String { return value }
-        if let plural = (loc["variations"] as? [String: Any])?["plural"] as? [String: Any],
-           let other = plural["other"] as? [String: Any],
-           let unit = other["stringUnit"] as? [String: Any],
-           let value = unit["value"] as? String { return value }
-        return ""
     }
 
     private func repositoryRoot() -> URL {

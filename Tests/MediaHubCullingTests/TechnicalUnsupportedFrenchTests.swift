@@ -14,23 +14,27 @@ final class TechnicalUnsupportedFrenchTests: XCTestCase {
     }
 
     func testUnsupportedFailureNoticeIsNonEmptyAndAvoidsForbiddenWords() {
-        let (_, detail, unsupported) = TechnicalL10n.failureNotice(
-            code: "unsupported",
-            payload: nil,
-            legacyDetail: L10n.text("TechnicalFailure.unsupported")
-        )
-        XCTAssertTrue(unsupported)
-        guard let detailText = detail else {
-            XCTFail("détail attendu pour unsupported")
-            return
-        }
-        XCTAssertFalse(detailText.isEmpty)
-        let lower = (detailText + " " + L10n.text("TechnicalCopy.failedLead")).lowercased()
         for lang in ForbiddenJudgementWords.declaredLanguages() {
+            L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let (_, detail, unsupported) = TechnicalL10n.failureNotice(
+                code: "unsupported",
+                payload: nil,
+                legacyDetail: L10n.text("TechnicalFailure.unsupported")
+            )
+            XCTAssertTrue(unsupported)
+            guard let detailText = detail else {
+                XCTFail("détail attendu pour unsupported")
+                return
+            }
+            XCTAssertFalse(detailText.isEmpty)
+            if lang == "fr" {
+                XCTAssertTrue(detailText.localizedCaseInsensitiveContains("pris en charge"))
+            }
+            let lower = (detailText + " " + L10n.text("TechnicalCopy.failedLead")).lowercased()
             for word in ForbiddenJudgementWords.words(for: lang, domain: .technical) {
-                XCTAssertFalse(lower.contains(word), word)
+                XCTAssertFalse(lower.contains(word), "[\(lang)] \(word)")
             }
         }
-        XCTAssertTrue(detailText.localizedCaseInsensitiveContains("pris en charge"))
+        L10n.resetForTests()
     }
 }

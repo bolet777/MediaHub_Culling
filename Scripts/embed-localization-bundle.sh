@@ -40,3 +40,17 @@ if cp -cR "$bundle" "$dest" 2>/dev/null; then
 else
     ditto "$bundle" "$dest"
 fi
+
+script_dir=$(cd "$(dirname "$0")" && pwd)
+info_src="$script_dir/../Resources/AppInfoPlistStrings"
+for lang in fr en; do
+    src="$info_src/${lang}.lproj"
+    if [ ! -d "$src" ]; then
+        echo "embed-localization-bundle.sh : InfoPlist.strings absent : $src" >&2
+        exit 1
+    fi
+    info_dest="$stage_app/Contents/Resources/${lang}.lproj"
+    rm -rf "$info_dest"
+    mkdir -p "$info_dest"
+    cp "$src/InfoPlist.strings" "$info_dest/InfoPlist.strings"
+done

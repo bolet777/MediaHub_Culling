@@ -1,5 +1,26 @@
 # Tests
 
+## Slice 054 — anglais américain livré (fr et en), **close avec réserves** le 2026-12-14
+
+Langues livrées : `fr`, `en`. `AppLanguage.shippedLanguages = [.fr, .en]`. La région de développement reste `fr`. Pas de réglage de langue dans l'application.
+
+Les tests MediaHub forcent le français avant chaque test (`LocalizationTestSupport` : `AppLocale.useFrenchForTests()` + `L10n.resetForTests()`). Un test anglais applique la langue après ce réglage, puis la remet :
+
+```swift
+L10n.resetForTests()
+AppLanguage.apply(.en)
+defer { L10n.resetForTests() }
+```
+
+Forcer l'application lancée (debug) :
+
+```bash
+CULLING_FORCE_LANGUAGE=en ./Scripts/run-app.sh
+CULLING_FORCE_LANGUAGE=fr ./Scripts/run-app.sh
+```
+
+Sans variable, un Mac en anglais (`en-US`, `en-GB`) affiche l'anglais. Un Mac en français, ou dans une autre langue, affiche le français. `fr` en tête des préférences gagne sur `en`.
+
 ## Slice 053 — infrastructure multilingue (français seul livré, **close avec réserves** 2026-12-13)
 
 | Mécanisme | Rôle |
@@ -8,17 +29,11 @@
 | `AppLanguageInfrastructureTests` | Non-régression `Format.bytes` et mois, tri, garde-fous livraison / catalogue / scripts |
 | `LocalizationTestSupport` | Avant chaque test MediaHub : `AppLocale.useFrenchForTests()` + `L10n.resetForTests()` |
 
-**Prévisualiser l’anglais catalogue** (`[TEST en]`) en développement, sans livrer `en` :
-
-```bash
-CULLING_FORCE_LANGUAGE=en ./Scripts/run-app.sh
-```
-
 `run-app.sh` utilise `open --env CULLING_FORCE_LANGUAGE=…` en configuration **debug** (défaut). `open` ne relie pas le terminal à l’application : le journal de langue n’y apparaît pas.
 
 Vérifier la langue active dans **Console.app** (macOS) : filtre sur le processus **MediaHubCulling**, message debug `Langue d'affichage : …` (via `NSLog`, clés `DebugBootstrap.*`). Exemple attendu si forcé : `Langue d'affichage : en (forcée)`.
 
-Variable ignorée en **build Release** (`CULLING_CONFIGURATION=release` → message dans `run-app.sh` ; non lue dans le binaire Release). Formats et textes suivent alors `en_US` / catalogue `en`.
+Variable ignorée en **build Release** (`CULLING_CONFIGURATION=release` → message dans `run-app.sh` ; non lue dans le binaire Release). La langue suit alors les préférences du Mac parmi `fr` et `en`.
 
 Couverture phrase retirée du test mixte 051 (formats anglais + texte français) : `Exploration de la bibliothèque… 1,234 photos trouvées` — remplacée en 053 par `AppLanguage` unifié ; le français utilise l’espace fine `1 234` (`PhaseTwoLocalizationTests.testFrenchExploringFormatsThousandsWithNarrowSpace`).
 

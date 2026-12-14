@@ -20,8 +20,32 @@ public enum ForbiddenJudgementWords {
         switch language {
         case "fr":
             return frenchWords(domain)
+        case "en":
+            return englishWords(domain)
         default:
             return []
+        }
+    }
+
+    private static func englishWords(_ domain: Domain) -> [String] {
+        switch domain {
+        case .viewer:
+            return ["sharp", "sharpness", "blurry", "blur", "HD", "quality", "best", "worst", "bad", "good"]
+        case .compare:
+            return [
+                "sharp", "sharpness", "blurry", "blur", "HD", "quality",
+                "best", "worst", "bad", "good", "recommended", "winner",
+            ]
+        case .contentSearch:
+            return [
+                "probability", "confidence", "certainty", "recognized", "identified", "correspond",
+                "percentage", "%", "score", "best", "worst", "bad", "good", "blurry", "quality",
+            ]
+        case .technical:
+            return [
+                "bad", "blurry", "sharp", "underexposed", "overexposed",
+                "best", "worst", "quality", "blown", "clipped", "keep", "reject",
+            ]
         }
     }
 

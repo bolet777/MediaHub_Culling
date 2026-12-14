@@ -47,16 +47,16 @@ final class CompareTextTests: XCTestCase {
     }
 
     func testNoTextOfTheSliceJudgesOrRecommendsAPhoto() {
-        let texts: [String] = [
-            CompareText.title, CompareText.backToGrid, CompareText.activeLabel, CompareText.inactiveAccessibility,
-            CompareText.removedFromList, CompareText.advanceDisabled, CompareText.advanceDisabledHelp, CompareText.help,
-            CompareText.helpDetail, CompareText.markedUnavailableNote,
-            CompareText.markBannerGrid(name: "a.jpg"), CompareText.markBannerViewer(name: "a.jpg", unavailable: true),
-            CompareText.budgetRefusal(requested: 56_000_000, others: 48_000_000, total: 100_000_000),
-            CompareText.paneName(left: true), CompareText.paneName(left: false),
-        ]
         for lang in ForbiddenJudgementWords.declaredLanguages() {
             L10n.locale = Locale(identifier: lang == "fr" ? "fr_FR" : "en_US")
+            let texts: [String] = [
+                CompareText.title, CompareText.backToGrid, CompareText.activeLabel, CompareText.inactiveAccessibility,
+                CompareText.removedFromList, CompareText.advanceDisabled, CompareText.advanceDisabledHelp, CompareText.help,
+                CompareText.helpDetail, CompareText.markedUnavailableNote,
+                CompareText.markBannerGrid(name: "a.jpg"), CompareText.markBannerViewer(name: "a.jpg", unavailable: true),
+                CompareText.budgetRefusal(requested: 56_000_000, others: 48_000_000, total: 100_000_000),
+                CompareText.paneName(left: true), CompareText.paneName(left: false),
+            ]
             let words = ForbiddenJudgementWords.words(for: lang, domain: .compare)
             for text in texts {
                 XCTAssertNil(

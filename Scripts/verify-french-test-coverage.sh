@@ -34,6 +34,8 @@ filter_phrases() {
     [[ "$phrase" == *'displayText'* ]] && continue
     [[ "$phrase" == *'TechnicalCopy'* ]] && continue
     [[ ${#phrase} -lt 4 ]] && continue
+    # Fixtures anglaises `[TEST en] …` : ce ne sont pas des phrases françaises.
+    [[ "$phrase" == '[TEST '* ]] && continue
     echo "$phrase"
   done
 }
