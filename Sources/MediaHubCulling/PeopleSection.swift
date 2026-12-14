@@ -339,28 +339,18 @@ struct PersonBar: View {
             name: person.displayName, shown: model.displayedPhotoCount,
             total: model.libraryPhotoCount, partial: model.isFilterResultPartial
         )
-        HStack(spacing: 8) {
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .accessibilityLabel(PeopleText.barAccessibility(
-                    name: person.displayName, shown: model.displayedPhotoCount,
-                    total: model.libraryPhotoCount, partial: model.isFilterResultPartial
-                ))
-            Button { model.leavePerson() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text(PeopleText.leave)
-                }
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .accessibilityLabel(L10n.text("PersonBar.quitterPersonne", person.displayName))
+        ScopeBar(
+            systemImage: "person",
+            text: text,
+            textAccessibility: PeopleText.barAccessibility(
+                name: person.displayName, shown: model.displayedPhotoCount,
+                total: model.libraryPhotoCount, partial: model.isFilterResultPartial
+            )
+        ) {
+            ScopeExitButton(
+                title: PeopleText.leave,
+                accessibilityLabel: L10n.text("PersonBar.quitterPersonne", person.displayName)
+            ) { model.leavePerson() }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 3)
-        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 }

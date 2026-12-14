@@ -217,6 +217,7 @@
     "Sources/MediaHubCulling/RejectCrossInlay.swift": 0,
     "Sources/MediaHubCulling/RelocationProposalViews.swift": 0,
     "Sources/MediaHubCulling/RelocationSheet.swift": 0,
+    "Sources/MediaHubCulling/ScopeBar.swift": 0,
     "Sources/MediaHubCulling/SemanticIndexingCoordinator.swift": 0,
     "Sources/MediaHubCulling/SemanticModelFolderPicker.swift": 0,
     "Sources/MediaHubCulling/SidebarChrome.swift": 0,

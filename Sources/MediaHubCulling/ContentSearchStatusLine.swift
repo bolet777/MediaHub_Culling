@@ -6,6 +6,8 @@ struct ContentSearchStatusLine: View {
     @ObservedObject var model: AppModel
     var includeOuterBanner: Bool = true
     var includeNominalRow: Bool = true
+    /// La rangée des pastilles a déjà « Tout effacer » : ne pas le redessiner ici.
+    var nominalOmitsClear: Bool = false
 
     var body: some View {
         if let presentation = model.contentSearchStatusLineModel {
@@ -70,33 +72,87 @@ struct ContentSearchStatusLine: View {
     }
 
     private func weakMatchBanner(_ presentation: ContentSearchL10n.WeakMatchPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ViewThatFits(in: .horizontal) {
+            weakMatchWide(presentation)
+            weakMatchNarrow(presentation)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.separator, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ContentSearchText.WeakMatch.bannerAccessibility)
+        .background(LayoutMarker(
+            name: "content-search-weak-banner",
+            label: ContentSearchText.WeakMatch.bannerTitle,
+            value: presentation.bannerSubtitle ?? ""
+        ))
+    }
+
+    private func weakMatchWide(_ presentation: ContentSearchL10n.WeakMatchPresentation) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            weakMatchIcon
+            weakMatchCopy(presentation)
+                .frame(minWidth: 140, alignment: .leading)
+            Spacer(minLength: 8)
+            if presentation.showDespiteWeakMatchButton {
+                weakMatchButton
+            }
+        }
+    }
+
+    private func weakMatchNarrow(_ presentation: ContentSearchL10n.WeakMatchPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                weakMatchIcon
+                weakMatchCopy(presentation)
+            }
+            if presentation.showDespiteWeakMatchButton {
+                weakMatchButton
+            }
+        }
+    }
+
+    private var weakMatchIcon: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .accessibilityHidden(true)
+            Rectangle()
+                .fill(Theme.separator)
+                .frame(width: 1, height: 28)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func weakMatchCopy(_ presentation: ContentSearchL10n.WeakMatchPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(presentation.bannerTitle ?? "")
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(Theme.peach)
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
             if let subtitle = presentation.bannerSubtitle {
                 Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
-            if presentation.showDespiteWeakMatchButton {
-                Button(ContentSearchText.WeakMatch.showDespiteButton) {
-                    model.setContentSearchShowDespiteWeakMatch()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.peach)
-                .frame(minHeight: 28, alignment: .leading)
-                .accessibilityLabel(ContentSearchText.WeakMatch.showDespiteAccessibility)
-                .background(LayoutMarker(name: "content-search-show-despite", label: ContentSearchText.WeakMatch.showDespiteButton))
-            }
         }
-        .font(.system(size: 12.5))
-        .foregroundStyle(Theme.textSecondary)
-        .frame(maxHeight: 56, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(ContentSearchText.WeakMatch.bannerAccessibility)
-        .background(LayoutMarker(name: "content-search-weak-banner", label: ContentSearchText.WeakMatch.bannerTitle))
+    }
+
+    private var weakMatchButton: some View {
+        Button(ContentSearchText.WeakMatch.showDespiteButton) {
+            model.setContentSearchShowDespiteWeakMatch()
+        }
+        .buttonStyle(QuietButtonStyle())
+        .focusable(false)
+        .fixedSize()
+        .accessibilityLabel(ContentSearchText.WeakMatch.showDespiteAccessibility)
+        .background(LayoutMarker(name: "content-search-show-despite", label: ContentSearchText.WeakMatch.showDespiteButton))
     }
 
     private func nominalRow(_ presentation: ContentSearchStatusLineModel) -> some View {
@@ -108,10 +164,7 @@ struct ContentSearchStatusLine: View {
                     .frame(width: 14, height: 14)
                     .accessibilityHidden(true)
             }
-            Text(displayText(presentation))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .foregroundStyle(presentation.showsTransientSpinner ? Theme.peach : Theme.textSecondary)
+            statusLabel(presentation)
             Spacer(minLength: 4)
             statusActions(presentation)
         }
@@ -120,6 +173,41 @@ struct ContentSearchStatusLine: View {
         .accessibilityElement(children: .contain)
         .background(LayoutMarker(name: "content-search-status-line", label: presentation.accessibilitySummary))
         .accessibilityLabel(presentation.accessibilitySummary)
+    }
+
+    @ViewBuilder
+    private func statusLabel(_ presentation: ContentSearchStatusLineModel) -> some View {
+        let finished = ContentSearchText.Analysis.finished
+        let tint = presentation.showsTransientSpinner ? Theme.peach : Theme.textSecondary
+        if presentation.secondarySegment == finished, !presentation.primarySegment.isEmpty {
+            Text(presentation.primarySegment)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(tint)
+            finishedMark
+            Text(finished)
+                .lineLimit(1)
+                .foregroundStyle(tint)
+        } else if presentation.primarySegment == finished
+            || (presentation.primarySegment.isEmpty && presentation.secondarySegment == finished)
+        {
+            finishedMark
+            Text(finished)
+                .lineLimit(1)
+                .foregroundStyle(tint)
+        } else {
+            Text(displayText(presentation))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(tint)
+        }
+    }
+
+    private var finishedMark: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.textSecondary)
+            .accessibilityHidden(true)
     }
 
     private func displayText(_ presentation: ContentSearchStatusLineModel) -> String {
@@ -132,7 +220,7 @@ struct ContentSearchStatusLine: View {
 
     @ViewBuilder
     private func statusActions(_ presentation: ContentSearchStatusLineModel) -> some View {
-        let actions = presentation.actions
+        let actions = presentation.actions.filter { nominalOmitsClear ? $0 != .clearContentSearch : true }
         let overflow = actions.filter { $0 != .details }
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 6) {

@@ -330,28 +330,18 @@ struct PeriodBar: View {
         let text = PeriodText.bar(
             selection, shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: partial
         )
-        HStack(spacing: 8) {
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .help(PeriodText.tooltip(selection))
-                .accessibilityLabel(PeriodText.barAccessibility(
-                    selection, shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: partial
-                ))
-            Button { model.leavePeriod() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text(PeriodText.leave)
-                }
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .accessibilityLabel(L10n.text("PeriodBar.quitterPeriodeRevenirTouteBibliotheque"))
+        ScopeBar(
+            systemImage: "folder",
+            text: text,
+            textAccessibility: PeriodText.barAccessibility(
+                selection, shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: partial
+            ),
+            help: PeriodText.tooltip(selection)
+        ) {
+            ScopeExitButton(
+                title: PeriodText.leave,
+                accessibilityLabel: L10n.text("PeriodBar.quitterPeriodeRevenirTouteBibliotheque")
+            ) { model.leavePeriod() }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 3)
-        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 }

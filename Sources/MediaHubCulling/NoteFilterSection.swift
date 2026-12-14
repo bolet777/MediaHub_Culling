@@ -181,24 +181,18 @@ struct NoteFilterBar: View {
     let choice: NoteFilterChoice
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(NoteFilterText.bar(choice, shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .background(LayoutMarker(
-                    name: "note-filter-bar",
-                    label: NoteFilterText.bar(choice, shown: model.displayedPhotoCount, total: model.libraryPhotoCount)
-                ))
-            Button {
-                model.clearNoteFilter()
-            } label: {
-                Text(L10n.text("NoteFilterBar.retirerFiltre"))
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .layoutPriority(1)
+        let text = NoteFilterText.bar(choice, shown: model.displayedPhotoCount, total: model.libraryPhotoCount)
+        ScopeBar(
+            systemImage: "star",
+            text: text,
+            textAccessibility: text,
+            textMarker: "note-filter-bar",
+            textMarkerLabel: text
+        ) {
+            ScopeExitButton(
+                title: L10n.text("NoteFilterBar.retirerFiltre"),
+                accessibilityLabel: L10n.text("NoteFilterBar.retirerFiltre")
+            ) { model.clearNoteFilter() }
             .background(LayoutMarker(name: "note-filter-clear", label: L10n.text("NoteFilterBar.retirerFiltre")))
             .accessibilityIdentifier("note-filter-clear")
             .help(L10n.text("NoteFilterBar.retirerFiltre"))

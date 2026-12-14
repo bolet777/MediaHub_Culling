@@ -144,7 +144,7 @@ struct KeywordFilterBar: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, hasContent ? 10 : 0)
+        .padding(.bottom, hasContent ? 6 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "keyword-filter-bar"))
         .accessibilityIdentifier("keyword-filter-bar")
@@ -209,26 +209,16 @@ struct KeywordFilterBar: View {
             name: collection.collection.name, shown: model.displayedPhotoCount,
             total: model.libraryPhotoCount, partial: model.isFilterResultPartial
         )
-        return HStack(spacing: 8) {
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .accessibilityLabel(text)
-            Button { model.leaveCollection() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text(CollectionText.leave)
-                }
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .accessibilityLabel(L10n.text("KeywordFilterBar.quitterCollection", collection.collection.name))
+        return ScopeBar(
+            systemImage: "square.stack",
+            text: text,
+            textAccessibility: text
+        ) {
+            ScopeExitButton(
+                title: CollectionText.leave,
+                accessibilityLabel: L10n.text("KeywordFilterBar.quitterCollection", collection.collection.name)
+            ) { model.leaveCollection() }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 3)
-        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func activeFilter(_ filter: KeywordFilter) -> some View {
@@ -236,26 +226,16 @@ struct KeywordFilterBar: View {
             filter, shown: model.displayedPhotoCount, total: model.libraryPhotoCount,
             partial: model.isFilterResultPartial
         )
-        return HStack(spacing: 8) {
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .accessibilityLabel(text)
-            Button { model.clearKeywordFilter() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text(L10n.text("KeywordFilterBar.retirerFiltre"))
-                }
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .accessibilityLabel(L10n.text("KeywordFilterBar.removeFilterAccessibility", filter.displayText))
+        return ScopeBar(
+            systemImage: "tag",
+            text: text,
+            textAccessibility: text
+        ) {
+            ScopeExitButton(
+                title: L10n.text("KeywordFilterBar.retirerFiltre"),
+                accessibilityLabel: L10n.text("KeywordFilterBar.removeFilterAccessibility", filter.displayText)
+            ) { model.clearKeywordFilter() }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 3)
-        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 
     /// Annonce vocale, sans prendre le focus.

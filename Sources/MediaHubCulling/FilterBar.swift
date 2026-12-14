@@ -622,7 +622,8 @@ struct FilterChips: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let statusActions = model.contentSearchStatusLineModel?.actions.filter { $0 != .clearContentSearch } ?? []
+        HStack(alignment: .center, spacing: 8) {
             FlowLayout(spacing: 8, rowSpacing: 6) {
                 ForEach(model.filterChips, id: \.self) { chip in
                     chipView(chip)
@@ -630,8 +631,16 @@ struct FilterChips: View {
             }
             .frame(maxWidth: model.isContentSearchActive ? nil : .infinity, alignment: .leading)
             if model.isContentSearchActive {
-                ContentSearchStatusLine(model: model, includeOuterBanner: false, includeNominalRow: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ContentSearchStatusLine(
+                    model: model, includeOuterBanner: false, includeNominalRow: true, nominalOmitsClear: true
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !statusActions.isEmpty {
+                    Rectangle()
+                        .fill(Theme.separator)
+                        .frame(width: 1, height: 14)
+                        .accessibilityHidden(true)
+                }
             }
             Button { model.clearAllFilters() } label: {
                 Text(FilterBarText.clearAll)
@@ -642,7 +651,6 @@ struct FilterChips: View {
             .buttonStyle(.plain)
             .focusable(false)
             .fixedSize()
-            .padding(.top, 5)
             .background(LayoutMarker(name: "filters-clear-all", label: FilterBarText.clearAll))
             .accessibilityLabel(L10n.text("FilterChips.toutEffacerRetirerTousFiltres"))
             .help(L10n.text("FilterChips.retireFiltresSansQuitterVue"))

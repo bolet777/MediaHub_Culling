@@ -444,7 +444,11 @@ private struct LibraryContent: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(refresh)
             }
+            // La rangée se mesure parfois plus haute que ses boutons (passage étroit) et laisse un vide
+            // sous le champ. La hauteur visible des contrôles tient dans 40 pt ; le menu déroulant est une
+            // superposition, il n'a pas besoin de cette place.
             FilterSearchRow(model: model)
+                .frame(height: 40, alignment: .top)
             if let panel = model.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
@@ -457,7 +461,7 @@ private struct LibraryContent: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 10)
-        .padding(.bottom, 12)
+        .padding(.bottom, 8)
         .background(LayoutMarker(name: "library-header"))
         .accessibilityIdentifier("library-header")
         .anchorPreference(key: FilterPanelAnchorKey.self, value: .bounds) { FilterPanelAnchors(header: $0) }

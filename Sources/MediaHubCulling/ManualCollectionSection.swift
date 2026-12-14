@@ -200,38 +200,31 @@ struct ManualCollectionBar: View {
         let text = ManualCollectionText.bar(
             name: summary.collection.name, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
         )
-        HStack(spacing: 8) {
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .accessibilityLabel(text)
-            Button { model.leaveCollection() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
-                    Text(CollectionText.leave)
+        ScopeBar(
+            systemImage: "folder",
+            text: text,
+            textAccessibility: text
+        ) {
+            HStack(spacing: 8) {
+                ScopeExitButton(
+                    title: CollectionText.leave,
+                    accessibilityLabel: L10n.text("ManualCollectionBar.quitterCollection", summary.collection.name)
+                ) { model.leaveCollection() }
+                Button { model.removeSelectedPhotoFromActiveCollection() } label: {
+                    Text(ManualCollectionText.removeFromCollection)
                 }
+                .buttonStyle(QuietButtonStyle())
+                .focusable(false)
+                .fixedSize()
+                .disabled(model.selectionCount >= 2 || model.selectedPhotoID == nil || !model.displayedPhotos.contains { $0.id == model.selectedPhotoID })
+                .help(model.selectionCount >= 2
+                      ? GroupActionText.removeNeedsOnePhoto
+                      : (model.actionTargetPhotoIDs().count >= 2
+                         ? CoreModelL10n.capturePair(.removeCouple)
+                         : ManualCollectionText.removeFromCollection))
+                .accessibilityLabel(L10n.text("ManualCollectionBar.retirerPhotoSelectionneeCollection", summary.collection.name))
             }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .accessibilityLabel(L10n.text("ManualCollectionBar.quitterCollection", summary.collection.name))
-            Button { model.removeSelectedPhotoFromActiveCollection() } label: {
-                Text(ManualCollectionText.removeFromCollection)
-            }
-            .buttonStyle(QuietButtonStyle())
-            .focusable(false)
-            .disabled(model.selectionCount >= 2 || model.selectedPhotoID == nil || !model.displayedPhotos.contains { $0.id == model.selectedPhotoID })
-            .help(model.selectionCount >= 2
-                  ? GroupActionText.removeNeedsOnePhoto
-                  : (model.actionTargetPhotoIDs().count >= 2
-                     ? CoreModelL10n.capturePair(.removeCouple)
-                     : ManualCollectionText.removeFromCollection))
-            .accessibilityLabel(L10n.text("ManualCollectionBar.retirerPhotoSelectionneeCollection", summary.collection.name))
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 3)
-        .background(Theme.selectedRow.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
     }
 }
 
