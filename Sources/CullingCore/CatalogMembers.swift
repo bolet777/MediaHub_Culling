@@ -303,9 +303,9 @@ extension Catalog {
         let items = try Row.fetchAll(db, sql: """
             SELECT * FROM cull_collection WHERE library_id = ? AND kind = 'manual'
             """, arguments: [libraryID]).compactMap(collection(from:))
-        let french = AppLocale.formatting
+        let locale = AppLocale.formatting
         let sorted = items.sorted { lhs, rhs in
-            let order = lhs.name.compare(rhs.name, options: [.caseInsensitive], range: nil, locale: french)
+            let order = lhs.name.compare(rhs.name, options: [.caseInsensitive], range: nil, locale: locale)
             if order != .orderedSame { return order == .orderedAscending }
             return lhs.id < rhs.id
         }

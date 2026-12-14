@@ -293,8 +293,9 @@ public struct PhotoPeopleInfo: Sendable, Equatable {
             )
         }
         return people.sorted {
-            let lhs = $0.displayName.lowercased(), rhs = $1.displayName.lowercased()
-            return lhs != rhs ? lhs < rhs : $0.nameKey < $1.nameKey
+            if AppLocaleSorting.personDisplayNameAscending($0.displayName, $1.displayName) { return true }
+            if AppLocaleSorting.personDisplayNameAscending($1.displayName, $0.displayName) { return false }
+            return $0.nameKey < $1.nameKey
         }
     }
 }
@@ -318,8 +319,9 @@ public struct LibraryPerson: Sendable, Equatable, Identifiable {
     public static func sort(_ people: [LibraryPerson]) -> [LibraryPerson] {
         people.sorted {
             if $0.photoCount != $1.photoCount { return $0.photoCount > $1.photoCount }
-            let lhs = $0.displayName.lowercased(), rhs = $1.displayName.lowercased()
-            return lhs != rhs ? lhs < rhs : $0.nameKey < $1.nameKey
+            if AppLocaleSorting.personDisplayNameAscending($0.displayName, $1.displayName) { return true }
+            if AppLocaleSorting.personDisplayNameAscending($1.displayName, $0.displayName) { return false }
+            return $0.nameKey < $1.nameKey
         }
     }
 }

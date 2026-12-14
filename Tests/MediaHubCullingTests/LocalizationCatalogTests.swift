@@ -174,7 +174,7 @@ final class LocalizationCatalogTests: XCTestCase {
     }
 
     private func declaredProductLanguages() -> [String] {
-        ["fr"]
+        AppLanguage.shippedLanguages.map(\.languageCode)
     }
 
     private func discoverPluralKeys(in strings: [String: Any]) throws -> [String] {

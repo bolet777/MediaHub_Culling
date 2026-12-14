@@ -199,7 +199,9 @@ final class LocalizationCatalogSpecifierTests: XCTestCase {
             .appendingPathComponent("Sources/MediaHubCulling/Resources/Localizable.xcstrings")
     }
 
-    private func declaredProductLanguages() -> [String] { ["fr"] }
+    private func declaredProductLanguages() -> [String] {
+        AppLanguage.shippedLanguages.map(\.languageCode)
+    }
 
     private func localizedSample(in localization: Any?) -> String {
         guard let loc = localization as? [String: Any] else { return "" }

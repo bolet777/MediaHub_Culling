@@ -17,6 +17,38 @@
         }
       }
     },
+    "DebugBootstrap.displayLanguage": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue d'affichage : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] Langue d'affichage : %@"
+          }
+        }
+      }
+    },
+    "DebugBootstrap.displayLanguageForced": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(forcée)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[TEST en] (forcée)"
+          }
+        }
+      }
+    },
     "AppModel.coveragePhotos": {
       "localizations": {
         "fr": {

@@ -5,6 +5,11 @@ import XCTest
 /// Les règles pures des personnes (slice 006) : consolidation, validation de zone, état d'une photo,
 /// liste de la bibliothèque. Aucune base, aucun fichier.
 final class PeopleStateTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLocale.useFrenchForTests()
+    }
+
     private func person(
         _ value: String, _ schema: PersonSchema = .mwg, _ container: KeywordContainer = .image, ord: Int = 0,
         region: RawRegion? = nil, isRegion: Bool? = nil

@@ -1,5 +1,27 @@
 # Tests
 
+## Slice 053 — infrastructure multilingue (français seul livré, **close avec réserves** 2026-12-13)
+
+| Mécanisme | Rôle |
+|-----------|------|
+| `AppLanguage` / `AppLanguageTests` | Résolution système, repli `fr`, locales de présentation |
+| `AppLanguageInfrastructureTests` | Non-régression `Format.bytes` et mois, tri, garde-fous livraison / catalogue / scripts |
+| `LocalizationTestSupport` | Avant chaque test MediaHub : `AppLocale.useFrenchForTests()` + `L10n.resetForTests()` |
+
+**Prévisualiser l’anglais catalogue** (`[TEST en]`) en développement, sans livrer `en` :
+
+```bash
+CULLING_FORCE_LANGUAGE=en ./Scripts/run-app.sh
+```
+
+`run-app.sh` utilise `open --env CULLING_FORCE_LANGUAGE=…` en configuration **debug** (défaut). `open` ne relie pas le terminal à l’application : le journal de langue n’y apparaît pas.
+
+Vérifier la langue active dans **Console.app** (macOS) : filtre sur le processus **MediaHubCulling**, message debug `Langue d'affichage : …` (via `NSLog`, clés `DebugBootstrap.*`). Exemple attendu si forcé : `Langue d'affichage : en (forcée)`.
+
+Variable ignorée en **build Release** (`CULLING_CONFIGURATION=release` → message dans `run-app.sh` ; non lue dans le binaire Release). Formats et textes suivent alors `en_US` / catalogue `en`.
+
+Couverture phrase retirée du test mixte 051 (formats anglais + texte français) : `Exploration de la bibliothèque… 1,234 photos trouvées` — remplacée en 053 par `AppLanguage` unifié ; le français utilise l’espace fine `1 234` (`PhaseTwoLocalizationTests.testFrenchExploringFormatsThousandsWithNarrowSpace`).
+
 ## Slice 051 — migration textes phase 2 (lots B et D, close avec réserves 2026-12-13)
 
 - `LocalizationLiteralCeilingTests` : les 27 fichiers B/D sont à zéro ; total de **697 à 226**.

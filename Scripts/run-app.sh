@@ -18,6 +18,9 @@
 #       reconstruit seulement .build/app-test (essais automatisés). Ne lance rien
 #       et ne touche pas à l'application de développement.
 #
+# CULLING_FORCE_LANGUAGE=en (build Debug seulement) force la langue d'affichage
+# pour prévisualiser le catalogue anglais sans livrer en ; voir Tests/README.md.
+#
 # CULLING_BUNDLE_ID et CULLING_SIGN_IDENTITY sont ignorés : une variable
 # restante ne change ni la copie, ni la signature, ni le catalogue.
 #
@@ -360,7 +363,17 @@ PLIST
         exit 0
     fi
 
-    open "$app_dir"
+    config_lc="$(printf '%s' "$config" | tr '[:upper:]' '[:lower:]')"
+    if [ -n "${CULLING_FORCE_LANGUAGE:-}" ]; then
+        if [ "$config_lc" = "release" ]; then
+            echo "run-app.sh : CULLING_FORCE_LANGUAGE est ignorée en configuration Release." >&2
+            open "$app_dir"
+        else
+            open --env CULLING_FORCE_LANGUAGE="$CULLING_FORCE_LANGUAGE" "$app_dir"
+        fi
+    else
+        open "$app_dir"
+    fi
     pid=""
     i=0
     while [ "$i" -lt 20 ]; do

@@ -224,7 +224,7 @@ extension Catalog {
                 names.append(name)
             }
         }
-        return names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        return names.sorted { AppLocaleSorting.caseInsensitiveAscending($0, $1) }
     }
 
     private static func candidateInfo(_ photoID: Int64, path: String, db: Database) throws -> RelocationCandidateInfo {

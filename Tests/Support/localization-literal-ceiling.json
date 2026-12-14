@@ -1,5 +1,6 @@
 {
   "ceilings": {
+    "Sources/CullingCore/AppLanguage.swift": 0,
     "Sources/CullingCore/AppLocale.swift": 0,
     "Sources/CullingCore/Bibliotheque.swift": 0,
     "Sources/CullingCore/CapturePair.swift": 0,

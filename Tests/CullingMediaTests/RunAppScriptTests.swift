@@ -19,6 +19,9 @@ final class RunAppScriptTests: XCTestCase {
         XCTAssertTrue(source.contains(".build/app/$app_name.app"))
         XCTAssertTrue(source.contains("CFBundleDevelopmentRegion"))
         XCTAssertTrue(source.contains("CULLING_BUILD_BIN=\"$build_bin\""))
+        XCTAssertTrue(source.contains("open --env CULLING_FORCE_LANGUAGE="))
+        XCTAssertTrue(source.contains("CULLING_FORCE_LANGUAGE est ignorée en configuration Release"))
+        XCTAssertTrue(source.contains("config_lc=\"$(printf"))
         let code = source.split(separator: "\n").map(String.init).filter { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             return !trimmed.hasPrefix("#")

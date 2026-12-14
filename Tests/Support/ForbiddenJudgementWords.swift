@@ -1,3 +1,4 @@
+import CullingCore
 import Foundation
 
 /// Mots de jugement interdits dans l'interface, par langue déclarée du produit.
@@ -11,7 +12,9 @@ public enum ForbiddenJudgementWords {
     }
 
     /// Langues du catalogue produit (aligné sur `LocalizationCatalogTests`).
-    public static func declaredLanguages() -> [String] { ["fr"] }
+    public static func declaredLanguages() -> [String] {
+        AppLanguage.shippedLanguages.map(\.languageCode)
+    }
 
     public static func words(for language: String, domain: Domain) -> [String] {
         switch language {

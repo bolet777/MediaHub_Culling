@@ -96,10 +96,20 @@ final class PhaseTwoLocalizationTests: XCTestCase {
         XCTAssertEqual(PeriodText.outsideTitle, "Hors structure")
     }
 
-    func testNumberFormattingUsesAppLocaleSeparatelyFromFrenchText() {
-        let original = AppLocale.formatting
-        defer { AppLocale.formatting = original }
-        AppLocale.formatting = Locale(identifier: "en_US")
-        XCTAssertEqual(LibraryActivityText.exploring(found: 1_234), "Exploration de la bibliothèque… 1,234 photos trouvées")
+    func testFrenchExploringFormatsThousandsWithNarrowSpace() {
+        L10n.resetForTests()
+        XCTAssertEqual(
+            LibraryActivityText.exploring(found: 1_234),
+            "Exploration de la bibliothèque… 1\u{202F}234 photos trouvées"
+        )
+    }
+
+    func testEnglishLanguageUnifiesCatalogAndNumberFormatting() {
+        L10n.resetForTests()
+        AppLanguage.apply(.en)
+        defer { L10n.resetForTests() }
+        let result = LibraryActivityText.exploring(found: 1_234)
+        XCTAssertTrue(result.hasPrefix("[TEST en]"), result)
+        XCTAssertTrue(result.contains("1,234"), result)
     }
 }

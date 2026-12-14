@@ -10,8 +10,22 @@ enum CullingMain {
         if TechnicalExperimentLaunch.isRequested {
             TechnicalExperimentLaunch.runAndExit()
         }
+        AppLanguage.bootstrapForRunningApp()
+        #if DEBUG
+        logDisplayLanguageAtStartup()
+        #endif
         MediaHubCullingApp.main()
     }
+
+    #if DEBUG
+    private static func logDisplayLanguageAtStartup() {
+        let envForce = ProcessInfo.processInfo.environment["CULLING_FORCE_LANGUAGE"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        var line = L10n.text("DebugBootstrap.displayLanguage", AppLanguage.current.languageCode)
+        if envForce { line += " " + L10n.text("DebugBootstrap.displayLanguageForced") }
+        NSLog("%@", line)
+    }
+    #endif
 }
 
 struct MediaHubCullingApp: App {

@@ -8,15 +8,22 @@ enum L10n {
     /// Bundle qui contient le catalogue compilé. Injecté dans les tests.
     static var bundle: Bundle = resolveStringsBundle(main: .main)
 
-    /// Locale de lecture des chaînes. Par défaut français jusqu'à la slice 051.
-    static var locale: Locale = Locale(identifier: "fr_FR")
+    /// Locale de lecture des chaînes — dérivée de `AppLanguage`.
+    static var locale: Locale {
+        get { AppLanguage.current.presentationLocale }
+        set {
+            if let lang = AppLanguage.resolvingLocalizationCode(newValue.identifier) {
+                AppLanguage.apply(lang)
+            }
+        }
+    }
 
     /// En debug, déclencher une assertion si un `.app` n'a pas de bundle de localisation (désactivé dans certains tests).
     static var assertOnMissingLocalizationInApp = true
 
     static func resetForTests() {
         bundle = resolveStringsBundle(main: .main)
-        locale = Locale(identifier: "fr_FR")
+        AppLocale.useFrenchForTests()
     }
 
     /// Libellé simple sans pluriel.

@@ -119,6 +119,6 @@ enum Format {
     }
 
     static func bytes(_ size: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+        size.formatted(.byteCount(style: .file).locale(AppLocale.formatting))
     }
 }

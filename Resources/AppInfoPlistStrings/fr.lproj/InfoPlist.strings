@@ -1,0 +1,2 @@
+/* Réservé slice 053 — non embarqué dans le .app tant que les scripts ne copient pas ce dossier. */
+"CFBundleDisplayName" = "MediaHub Culling";
