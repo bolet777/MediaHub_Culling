@@ -142,4 +142,31 @@ final class ContentSearchNoWriteTests: XCTestCase {
         XCTAssertEqual(after.catalogRows, before.catalogRows, "lignes cull_* et src_* inchangées")
         XCTAssertEqual(after.semanticRows, before.semanticRows, "lignes ai_* inchangées")
     }
+
+    func testSimilarPhotoSearchLeavesPhotosAndCatalogUnchanged() async throws {
+        let host = try await Host.make()
+        defer { host.close() }
+        host.model.startSemanticIndexing()
+        try await Host.waitUntil {
+            host.model.semanticIndexingStatus.phase == .idle
+        }
+        let before = try host.snapshot()
+        let reference = try XCTUnwrap(host.model.photos.first)
+
+        host.model.beginSimilarPhotoSearch(entryIdentity: reference.id)
+        try await Host.waitUntil {
+            switch host.model.similarPhotoSearchState {
+            case .result, .noComparableCandidate, .referenceNeedsAnalysis, .failed:
+                return true
+            default:
+                return false
+            }
+        }
+        host.model.removeSimilarPhotoSearch()
+        let after = try host.snapshot()
+
+        XCTAssertEqual(after.folder, before.folder, "octets et dates des photos inchangés")
+        XCTAssertEqual(after.catalogRows, before.catalogRows, "lignes cull_* et src_* inchangées")
+        XCTAssertEqual(after.semanticRows, before.semanticRows, "lignes ai_* inchangées")
+    }
 }

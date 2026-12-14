@@ -51,6 +51,10 @@ struct PhotoGrid: NSViewRepresentable {
     var coupleIdentities: Set<Int64> = []
     /// Photos actuellement à l'écran, pour lire d'abord leur décision de fichier.
     var onVisiblePhotos: ([Int64]) -> Void = { _ in }
+    /// Le libellé visible vient du bridge afin que l'appelant le fournisse via son point d'accès L10n.
+    var findSimilarPhotosMenuTitle: () -> String? = { nil }
+    /// Menu contextuel : l'identité est celle de la cellule sous le clic droit.
+    var onFindSimilarPhotos: (Int64) -> Void = { _ in }
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -75,6 +79,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onPhotoDragBegan = onPhotoDragBegan
         nsView.onPhotoDragFinished = onPhotoDragFinished
         nsView.onVisiblePhotos = onVisiblePhotos
+        nsView.findSimilarPhotosMenuTitle = findSimilarPhotosMenuTitle
+        nsView.onFindSimilarPhotos = onFindSimilarPhotos
         nsView.collectionView.groupUndoManager = undoManager
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
@@ -260,6 +266,8 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     var onPhotoDragFinished: (() -> Void)?
     var onSelectAll: (() -> Void)?
     var onReduceSelection: (() -> Void)?
+    var findSimilarPhotosMenuTitle: () -> String? = { nil }
+    var onFindSimilarPhotos: ((Int64) -> Void)?
     var usesModelSelection = false
     var currentSelection: () -> SelectionState = { .empty }
     var photoIDAt: (IndexPath) -> Int64? = { _ in nil }
@@ -274,6 +282,30 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     /// Le menu Édition interroge le premier répondeur, pas `NSWindow.undoManager`.
     /// Un champ de saisie a son propre gestionnaire : ⌘Z n'annule pas le groupe.
     override var undoManager: UndoManager? { groupUndoManager ?? super.undoManager }
+
+    /// Construit le menu depuis la cellule atteinte et enferme son identité dans
+    /// l'élément de menu. La sélection peut changer ensuite sans changer la cible.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let path = indexPathForItem(at: point),
+              let photoID = photoIDAt(path),
+              let title = findSimilarPhotosMenuTitle(),
+              !title.isEmpty
+        else { return nil }
+        let menu = NSMenu()
+        let item = NSMenuItem(
+            title: title, action: #selector(findSimilarPhotosFromContextMenu(_:)), keyEquivalent: ""
+        )
+        item.target = self
+        item.representedObject = NSNumber(value: photoID)
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func findSimilarPhotosFromContextMenu(_ sender: NSMenuItem) {
+        guard let photoID = (sender.representedObject as? NSNumber)?.int64Value else { return }
+        onFindSimilarPhotos?(photoID)
+    }
 
     /// ⌘A arrive ici avant le menu quand la grille est le premier répondeur.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -603,6 +635,14 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onPhotoDragBegan: ((PhotoDrag.Payload) -> Void)?
     var onPhotoDragFinished: (() -> Void)?
     var onVisiblePhotos: (([Int64]) -> Void)?
+    var findSimilarPhotosMenuTitle: () -> String? {
+        get { collectionView.findSimilarPhotosMenuTitle }
+        set { collectionView.findSimilarPhotosMenuTitle = newValue }
+    }
+    var onFindSimilarPhotos: ((Int64) -> Void)? {
+        get { collectionView.onFindSimilarPhotos }
+        set { collectionView.onFindSimilarPhotos = newValue }
+    }
     private var appliedState = SelectionState.empty
     private var primaryID: Int64?
 

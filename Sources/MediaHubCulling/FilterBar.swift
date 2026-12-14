@@ -78,13 +78,13 @@ enum FilterBarText {
         case .keyword: return (filters.keyword ?? []).joined(separator: " › ")
         case .name: return L10n.text("FilterBarText.nom", filters.name)
         case let .format(format): return format.title
-        case .content: return ""
+        case .content, .similarPhoto: return ""
         }
     }
 
     static func chipLabel(_ chip: AppModel.FilterChip, filters: FilterCriteria) -> String {
         switch chip {
-        case .content:
+        case .content, .similarPhoto:
             return ""
         default:
             return L10n.text("FilterBarText.retirerFiltre", chipTitle(chip, filters: filters))
@@ -629,7 +629,7 @@ struct FilterChips: View {
                     chipView(chip)
                 }
             }
-            .frame(maxWidth: model.isContentSearchActive ? nil : .infinity, alignment: .leading)
+            .frame(maxWidth: model.isProximitySearchActive ? nil : .infinity, alignment: .leading)
             if model.isContentSearchActive {
                 ContentSearchStatusLine(
                     model: model, includeOuterBanner: false, includeNominalRow: true, nominalOmitsClear: true
@@ -641,6 +641,10 @@ struct FilterChips: View {
                         .frame(width: 1, height: 14)
                         .accessibilityHidden(true)
                 }
+            }
+            if model.isSimilarPhotoSearchActive {
+                SimilarPhotoSearchStatusLine(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button { model.clearAllFilters() } label: {
                 Text(FilterBarText.clearAll)
@@ -659,12 +663,22 @@ struct FilterChips: View {
     }
 
     private func chipView(_ chip: AppModel.FilterChip) -> some View {
-        let title = chip == .content
-            ? (model.contentSearchChipText ?? "")
-            : FilterBarText.chipTitle(chip, filters: model.filters)
-        let accessibility = chip == .content
-            ? ContentSearchText.Chip.accessibilityLabel(fullDescription: model.contentSearchController?.activeQueryText ?? "")
-            : FilterBarText.chipLabel(chip, filters: model.filters)
+        let title: String
+        let accessibility: String
+        switch chip {
+        case .content:
+            title = model.contentSearchChipText ?? ""
+            accessibility = ContentSearchText.Chip.accessibilityLabel(
+                fullDescription: model.contentSearchController?.activeQueryText ?? ""
+            )
+        case .similarPhoto:
+            let name = model.similarPhotoReferenceName ?? ""
+            title = SimilarPhotoSearchText.chipTitle(fileName: name)
+            accessibility = SimilarPhotoSearchText.chipAccessibilityLabel(fileName: name)
+        default:
+            title = FilterBarText.chipTitle(chip, filters: model.filters)
+            accessibility = FilterBarText.chipLabel(chip, filters: model.filters)
+        }
         return Button { model.removeFilterChip(chip) } label: {
             HStack(spacing: 7) {
                 Text(title)
@@ -684,7 +698,7 @@ struct FilterChips: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .background(LayoutMarker(name: chip == .content ? "content-search-chip" : "filter-chip", label: title))
+        .background(LayoutMarker(name: chip == .content ? "content-search-chip" : chip == .similarPhoto ? "similar-photo-chip" : "filter-chip", label: title))
         .accessibilityLabel(accessibility)
         .help(accessibility)
     }
@@ -942,7 +956,7 @@ extension AppModel {
 
     var sortMenuChoices: [PresentationChoice] {
         var choices: [PresentationChoice] = []
-        if isContentSearchActive {
+        if isProximitySearchActive {
             choices.append(
                 PresentationChoice(
                     id: .relevance, title: ContentSearchText.Sort.proximity,
@@ -964,14 +978,14 @@ extension AppModel {
     }
 
     private var contentSearchSessionSortSelectedAscending: Bool {
-        if isContentSearchActive {
+        if isProximitySearchActive {
             return contentSearchSessionSort == .pathAscending
         }
         return sortDirection == .ascending
     }
 
     private var contentSearchSessionSortSelectedDescending: Bool {
-        if isContentSearchActive {
+        if isProximitySearchActive {
             return contentSearchSessionSort == .pathDescending
         }
         return sortDirection == .descending

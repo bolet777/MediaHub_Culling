@@ -447,7 +447,7 @@ final class AppModel: ObservableObject {
     /// Brouillon du mode Contenu : ne lance pas de recherche à la frappe.
     @Published private(set) var contentSearchDraftText = ""
     /// Tri de session pendant une recherche active ; `nil` hors recherche.
-    @Published private(set) var contentSearchSessionSort: ContentSearchSessionSortOrder?
+    @Published var contentSearchSessionSort: ContentSearchSessionSortOrder?
     @Published var isContentSearchDetailsPresented = false
     @Published var isContentSearchLimitsPresented = false
     /// Incrémenté pour ouvrir la feuille Réglages de l'inspecteur (bandeau modèle 047).
@@ -741,6 +741,9 @@ final class AppModel: ObservableObject {
     var semanticServices: SemanticIndexingServices
     var contentSearchController: ContentSearchController?
     private var contentSearchStateSink: AnyCancellable?
+    var similarPhotoSearchController: SimilarPhotoSearchController?
+    var similarPhotoSearchStateSink: AnyCancellable?
+    var similarPhotoRankedScope: (generation: UInt64, entryIDs: Set<Int64>)?
     private var librarySubscription: CatalogSubscription?
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
@@ -2042,7 +2045,7 @@ final class AppModel: ObservableObject {
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
     /// Un couple n'est une entrée que si ses deux membres sont dans ce résultat.
-    private func recomputeDisplayedPhotos() {
+    func recomputeDisplayedPhotos() {
         let scoped: [Photo]
         switch currentScope {
         case .library:
@@ -2072,6 +2075,9 @@ final class AppModel: ObservableObject {
         let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
         publishedPhotos = entries.compactMap { byID[$0.identity] }
         applyContentSearchRankingIfNeeded(
+            entries: entries, displayed: &publishedPhotos, result: &publishedEntries
+        )
+        applySimilarPhotoRankingIfNeeded(
             entries: entries, displayed: &publishedPhotos, result: &publishedEntries
         )
         browseEntries = publishedEntries
@@ -2604,7 +2610,7 @@ final class AppModel: ObservableObject {
 
     var offersSmartCollectionSave: Bool { combinationToSave != nil }
 
-    var canSaveCollection: Bool { offersSmartCollectionSave && !isContentSearchActive }
+    var canSaveCollection: Bool { offersSmartCollectionSave && !isProximitySearchActive }
 
     var smartCollectionSaveHelp: String {
         if isContentSearchActive { return ContentSearchText.smartCollectionBlocked }
@@ -2788,6 +2794,7 @@ final class AppModel: ObservableObject {
         case name
         case format(FileFormat)
         case content
+        case similarPhoto
     }
 
     /// Chips des critères actifs, dans l'ordre fixe de la barre.
@@ -2798,6 +2805,7 @@ final class AppModel: ObservableObject {
         if !filters.name.isEmpty { chips.append(.name) }
         chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
         if contentSearchController?.isActive == true { chips.append(.content) }
+        if isSimilarPhotoSearchActive { chips.append(.similarPhoto) }
         return chips
     }
 
@@ -2805,7 +2813,7 @@ final class AppModel: ObservableObject {
 
     /// Libellé d'accessibilité du bouton « Trier » pendant une recherche par contenu.
     var sortMenuAccessibilityValue: String {
-        if isContentSearchActive, contentSearchSessionSort == .proximity {
+        if isProximitySearchActive, contentSearchSessionSort == .proximity {
             return ContentSearchText.Sort.proximity
         }
         return sortDirection == .ascending ? L10n.text("AppModel.croissant") : L10n.text("AppModel.decroissant")
@@ -2983,6 +2991,10 @@ final class AppModel: ObservableObject {
     private func submitContentSearchFromField() {
         let trimmed = contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if isSimilarPhotoSearchActive {
+            similarPhotoSearchController?.removeActiveSearch()
+            similarPhotoRankedScope = nil
+        }
         contentSearchSessionSort = .proximity
         validateContentSearch(description: trimmed)
         contentSearchDraftText = trimmed
@@ -3017,6 +3029,9 @@ final class AppModel: ObservableObject {
         case .content:
             removeContentSearchChip()
             return
+        case .similarPhoto:
+            removeSimilarPhotoSearch()
+            return
         }
         // Slice 026 : l'effet immédiat est écrit ; le reste du brouillon est abandonné, sans être réécrit.
         if filterPanel.isPresent {
@@ -3028,8 +3043,14 @@ final class AppModel: ObservableObject {
     /// « Tout effacer » : retire les filtres, **pas la vue** (collection, personne, période restent).
     func clearAllFilters() {
         let hadContentSearch = contentSearchController?.isActive == true
-        guard !filters.isEmpty || !filterSearchText.isEmpty || hadContentSearch else { return }
+        let hadSimilarPhotoSearch = isSimilarPhotoSearchActive
+        guard !filters.isEmpty || !filterSearchText.isEmpty || hadContentSearch || hadSimilarPhotoSearch else { return }
         if hadContentSearch { contentSearchController?.removeActiveSearch() }
+        if hadSimilarPhotoSearch {
+            similarPhotoSearchController?.removeActiveSearch()
+            similarPhotoRankedScope = nil
+        }
+        contentSearchSessionSort = nil
         discardFilters()
         recomputeDisplayedPhotos()
         requestGridFocus()
@@ -3092,7 +3113,7 @@ final class AppModel: ObservableObject {
         openPresentationMenu = nil
         let sessionPath: ContentSearchSessionSortOrder =
             direction == .ascending ? .pathAscending : .pathDescending
-        if isContentSearchActive {
+        if isProximitySearchActive {
             let orderChanged = contentSearchSessionSort != sessionPath
             contentSearchSessionSort = sessionPath
             let persistChanged = direction != sortDirection
@@ -3121,7 +3142,7 @@ final class AppModel: ObservableObject {
     /// Premier choix du menu « Trier » pendant une recherche active. N'écrit pas `librarySortDirection`.
     func setContentSearchProximitySort() {
         openPresentationMenu = nil
-        guard isContentSearchActive else {
+        guard isProximitySearchActive else {
             requestGridFocus()
             return
         }
@@ -5720,6 +5741,10 @@ final class AppModel: ObservableObject {
     }
 
     func validateContentSearch(description: String) {
+        if isSimilarPhotoSearchActive {
+            similarPhotoSearchController?.removeActiveSearch()
+            similarPhotoRankedScope = nil
+        }
         installContentSearchController()
         guard let controller = contentSearchController else { return }
         contentSearchSessionSort = .proximity
@@ -5787,6 +5812,8 @@ final class AppModel: ObservableObject {
         contentSearchClearFrozenCorpusToken()
         contentSearchClearCorpusRuntimeState()
         contentSearchController?.libraryWillChange()
+        similarPhotoSearchWillChangeLibrary()
+        contentSearchSessionSort = nil
     }
 
     func rankContentSearch(input: ContentSearchRankingInput) async throws -> ContentSearchRankingOutput {

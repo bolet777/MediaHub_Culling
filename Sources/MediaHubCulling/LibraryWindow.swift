@@ -452,7 +452,7 @@ private struct LibraryContent: View {
             if let panel = model.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
-            if !model.filters.isEmpty || model.isContentSearchActive {
+            if !model.filters.isEmpty || model.isProximitySearchActive {
                 FilterChips(model: model)
             }
             if model.isContentSearchActive {
@@ -717,7 +717,11 @@ struct PhotoArea: View {
                 onPhotoDragFinished: { model.finishPhotoDrag() },
                 undoManager: model.undoManager,
                 coupleIdentities: model.coupleIdentities,
-                onVisiblePhotos: { model.noteVisiblePhotos($0) }
+                onVisiblePhotos: { model.noteVisiblePhotos($0) },
+                findSimilarPhotosMenuTitle: {
+                    SimilarPhotoSearchText.contextMenuTitle
+                },
+                onFindSimilarPhotos: { model.beginSimilarPhotoSearch(entryIdentity: $0) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

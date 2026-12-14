@@ -8,6 +8,7 @@ public enum ForbiddenJudgementWords {
         case viewer
         case compare
         case contentSearch
+        case similarPhotoSearch
         case technical
     }
 
@@ -36,7 +37,7 @@ public enum ForbiddenJudgementWords {
                 "sharp", "sharpness", "blurry", "blur", "HD", "quality",
                 "best", "worst", "bad", "good", "recommended", "winner",
             ]
-        case .contentSearch:
+        case .contentSearch, .similarPhotoSearch:
             return [
                 "probability", "confidence", "certainty", "recognized", "identified", "correspond",
                 "percentage", "%", "score", "best", "worst", "bad", "good", "blurry", "quality",
@@ -58,7 +59,7 @@ public enum ForbiddenJudgementWords {
                 "meilleure", "meilleur", "gagnante", "gagnant", "recommandée", "recommandé",
                 "net", "nette", "flou", "floue", "netteté vérifiée", "qualité", "HD",
             ]
-        case .contentSearch:
+        case .contentSearch, .similarPhotoSearch:
             return [
                 "probabilité", "confiance", "certitude", "reconnu", "identifié", "correspond",
                 "pourcentage", "%", "score",

@@ -5,6 +5,14 @@ public enum SearchCut {
     public static let limit = 200
 }
 
+/// Nombre maximal de résultats d’une recherche par photo (slice 059, FR-010).
+///
+/// Cette coupe est distincte de `SearchCut` afin que la recherche par contenu
+/// conserve son défaut historique de 200 entrées.
+public enum SimilarPhotoSearchCut {
+    public static let limit = 30
+}
+
 /// Plafond de la matrice résidente de vecteurs servis (FR-019).
 public enum SearchCorpusLimit {
     public static let rows = 130_000
@@ -56,8 +64,8 @@ public struct CoverageReport: Sendable, Equatable {
         return eligible + sum == entriesInView
     }
 
-    public static func shownCount(eligible: Int) -> Int {
-        min(eligible, SearchCut.limit)
+    public static func shownCount(eligible: Int, limit: Int = SearchCut.limit) -> Int {
+        min(eligible, max(0, limit))
     }
 }
 

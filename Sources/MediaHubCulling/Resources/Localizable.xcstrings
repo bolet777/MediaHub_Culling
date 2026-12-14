@@ -19317,6 +19317,182 @@
         }
       }
     },
+    "SimilarPhotoSearch.chipAccessibilityLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la recherche de photos semblables à %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove search for photos similar to %@"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.chipTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semblables à : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Similar to: %@"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.contextMenuTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher des photos semblables"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find Similar Photos"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.failed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La recherche de photos semblables a échoué."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The similar photo search failed."
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.noComparableCandidate": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune autre photo déjà analysée à comparer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other analyzed photo is available to compare."
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.openAnalysis": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir l’analyse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Analysis"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.partialCoverage": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les photos déjà analysées sont comparées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only photos already analyzed are compared."
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.referenceNeedsAnalysis": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo doit d’abord être analysée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo must be analyzed first."
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.resultCount.many": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ photos comparées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ photos compared"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.resultCount.one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ photo comparée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ photo compared"
+          }
+        }
+      }
+    },
+    "SimilarPhotoSearch.searching": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de photos semblables…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding similar photos…"
+          }
+        }
+      }
+    },
     "ShortcutHint.accessibilityLabel": {
       "localizations": {
         "fr": {

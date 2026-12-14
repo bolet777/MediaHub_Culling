@@ -1,5 +1,21 @@
 # Tests
 
+## Slice 059 — recherche de photos semblables (en cours)
+
+Tests synthétiques et d’intégration ciblés :
+
+```bash
+swift test --filter SimilarPhoto
+swift test --filter PhotoGridContextMenu
+swift test --filter 'ContentRanking|ExactScan'
+```
+
+Les vecteurs synthétiques valident l’ordre exact, la coupe à 30, les couples,
+la péremption et les générations sans juger l’utilité visuelle. L’essai
+graphique court de `specs/059-rechercher-photos-semblables/quickstart.md`
+reste distinct : variantes d’une même scène, puis sujets différents, avant
+toute proposition de réglage.
+
 ## Slice 055 — ancrage du défilement grille, **close** le 2026-12-14
 
 Pour la grille, tester aussi la chaîne réelle (`PhotoGrid` dans un `HStack` SwiftUI, `GridAnchorHostedTests`) en plus de `PhotoGridView` seule (`GridAnchorTests`).

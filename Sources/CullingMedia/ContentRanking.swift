@@ -11,9 +11,11 @@ public enum ContentRanking {
         queryVector: [Float],
         context: SemanticEmbeddingServeContext,
         space: SemanticVectorSpace,
+        limit: Int = SearchCut.limit,
         scanEntryLimit: Int? = nil
     ) throws -> (ranked: [RankedEntry], coverage: CoverageReport) {
         precondition(queryVector.count == space.dimension)
+        precondition(limit >= 0)
 
         var ineligible: [IneligibleReason: Int] = [:]
         var eligibleItems: [(entry: BrowseEntry, row: Int)] = []
@@ -39,7 +41,7 @@ public enum ContentRanking {
         }
 
         let eligibleCount = eligibleItems.count
-        let shown = CoverageReport.shownCount(eligible: eligibleCount)
+        let shown = CoverageReport.shownCount(eligible: eligibleCount, limit: limit)
         let coverage = CoverageReport(
             entriesInView: entries.count,
             eligible: eligibleCount,

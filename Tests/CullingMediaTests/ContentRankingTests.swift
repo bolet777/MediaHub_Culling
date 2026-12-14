@@ -82,6 +82,67 @@ final class ContentRankingTests: XCTestCase {
         XCTAssertEqual(Set(ranked.map(\.rank)), Set(1...10))
     }
 
+    func testDefaultCutRemainsTwoHundredAndInjectedSimilarPhotoCutIsThirty() throws {
+        let space = SemanticVectorSpace.testMockV1
+        let library = try store.addLibrary()
+        let photos = try store.insertPhotos(205, inLibrary: library.id)
+        let index = try SemanticIndex.create(catalog: store.catalog, activeVectorSpace: space)
+        let catalogID = try store.catalog.catalogInstanceID()
+        for (offset, photo) in photos.enumerated() {
+            try commit(
+                index: index,
+                photo: photo,
+                space: space,
+                catalogID: catalogID,
+                seed: UInt8(offset % 250)
+            )
+        }
+        let corpus = try SemanticSearchCorpus.build(
+            index: index, catalogInstanceID: catalogID, libraryID: library.id, vectorSpace: space
+        )
+        let entries = photos.map { BrowseEntry(identity: $0.id, kind: .single, memberIDs: [$0.id]) }
+        let photosByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        let query = try Array(
+            SemanticVectorFP16.decodeFloat32(try SemanticTestSupport.mockValidVector(seed: 17))
+        )
+        let context = SemanticTestSupport.serveContext(space: space, library: library)
+
+        let content = try ContentRanking.rank(
+            entries: entries,
+            corpus: corpus,
+            index: index,
+            photosByID: photosByID,
+            pairs: [],
+            queryVector: query,
+            context: context,
+            space: space
+        )
+        let similar = try ContentRanking.rank(
+            entries: entries,
+            corpus: corpus,
+            index: index,
+            photosByID: photosByID,
+            pairs: [],
+            queryVector: query,
+            context: context,
+            space: space,
+            limit: SimilarPhotoSearchCut.limit
+        )
+
+        XCTAssertEqual(SearchCut.limit, 200)
+        XCTAssertEqual(content.ranked.count, 200)
+        XCTAssertEqual(content.coverage.shown, 200)
+        XCTAssertEqual(SimilarPhotoSearchCut.limit, 30)
+        XCTAssertEqual(similar.ranked.count, 30)
+        XCTAssertEqual(similar.coverage.shown, 30)
+        XCTAssertEqual(
+            similar.ranked.map(\.entryIdentity),
+            Array(content.ranked.prefix(30)).map(\.entryIdentity),
+            "la limite injectée ne change pas l’ordre exact"
+        )
+        XCTAssertEqual(similar.ranked.map(\.rank), Array(1...30))
+    }
+
     private func commit(
         index: SemanticIndex,
         photo: Photo,

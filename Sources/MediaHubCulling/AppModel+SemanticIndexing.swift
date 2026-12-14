@@ -2,7 +2,7 @@ import CullingCore
 import CullingMedia
 import Foundation
 
-private struct SemanticServedReadResult: Sendable {
+struct SemanticServedReadResult: Sendable {
   var vector: Data
   var sourceBinding: SemanticSourceBinding
 }
@@ -235,6 +235,11 @@ extension AppModel {
 
   /// Lecture servie (`nil` si photo absente, bibliothèque masquée, vecteur invalide, etc.).
   func servedSemanticEmbedding(assetID: Int64) async throws -> Data? {
+    try await servedSemanticEmbeddingRecord(assetID: assetID)?.vector
+  }
+
+  /// Même lecture sûre, avec la liaison de source nécessaire pour figer une référence.
+  func servedSemanticEmbeddingRecord(assetID: Int64) async throws -> SemanticServedReadResult? {
     guard let catalog else { return nil }
     let catalogForRead = catalog
     let expectedCatalogInstanceID = try catalogForRead.catalogInstanceID()
@@ -265,7 +270,7 @@ extension AppModel {
     guard let photo = try currentCatalog.photo(id: assetID), photo.state == .present else { return nil }
     guard context.visibleLibraryIDs.contains(photo.libraryId) else { return nil }
     guard read.sourceBinding.matches(photo: photo) else { return nil }
-    return read.vector
+    return read
   }
 
   /// Bascule d'espace actif : enregistre le nouvel espace et invalide les `valid` de l'ancien.
