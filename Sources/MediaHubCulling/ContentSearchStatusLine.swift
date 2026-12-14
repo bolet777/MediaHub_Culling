@@ -8,6 +8,9 @@ struct ContentSearchStatusLine: View {
     var includeNominalRow: Bool = true
     /// La rangée des pastilles a déjà « Tout effacer » : ne pas le redessiner ici.
     var nominalOmitsClear: Bool = false
+    @State private var compactOverflowPresented = false
+    @State private var containerWidth: CGFloat = 0
+    @State private var inlineWidth: CGFloat = 0
 
     var body: some View {
         if let presentation = model.contentSearchStatusLineModel {
@@ -165,8 +168,8 @@ struct ContentSearchStatusLine: View {
                     .accessibilityHidden(true)
             }
             statusLabel(presentation)
-            Spacer(minLength: 4)
             statusActions(presentation)
+                .frame(maxWidth: .infinity, minHeight: 28, alignment: .trailing)
         }
         .font(.system(size: 12.5))
         .frame(minHeight: 24, maxHeight: 28, alignment: .center)
@@ -222,14 +225,62 @@ struct ContentSearchStatusLine: View {
     private func statusActions(_ presentation: ContentSearchStatusLineModel) -> some View {
         let actions = presentation.actions.filter { nominalOmitsClear ? $0 != .clearContentSearch : true }
         let overflow = actions.filter { $0 != .details }
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 6) {
-                ForEach(actions, id: \.self) { action in
-                    inlineAction(action)
+        let useCompact = inlineWidth > 0 && containerWidth + 1 < inlineWidth
+        GeometryReader { proxy in
+            Color.clear
+                .preference(key: StatusLineContainerWidthKey.self, value: proxy.size.width)
+                .overlay(alignment: .trailing) {
+                    Group {
+                        if useCompact {
+                            compactDetailsButton
+                                .popover(isPresented: $compactOverflowPresented, arrowEdge: .bottom) {
+                                    ContentSearchStatusCompactOverflowMenu(
+                                        model: model, overflow: overflow,
+                                        onDismiss: { compactOverflowPresented = false }
+                                    )
+                                }
+                                .popover(isPresented: $model.isContentSearchDetailsPresented, arrowEdge: .bottom) {
+                                    ContentSearchDetailsPopover(model: model)
+                                }
+                        } else {
+                            inlineActions(actions)
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
+        }
+        .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
+        .overlay(alignment: .leading) {
+            if inlineWidth == 0 {
+                inlineActions(actions)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: StatusLineInlineWidthKey.self, value: proxy.size.width)
+                        }
+                    }
             }
-            HStack(alignment: .center, spacing: 6) {
-                compactDetailsMenu(overflow: overflow)
+        }
+        .onPreferenceChange(StatusLineContainerWidthKey.self) { width in
+            guard abs(width - containerWidth) > 0.5 else { return }
+            containerWidth = width
+        }
+        .onPreferenceChange(StatusLineInlineWidthKey.self) { width in
+            guard width > 0, abs(width - inlineWidth) > 0.5 else { return }
+            inlineWidth = width
+        }
+        .onChange(of: actions) { _, _ in
+            inlineWidth = 0
+        }
+    }
+
+    private func inlineActions(_ actions: [ContentSearchStatusAction]) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            ForEach(actions, id: \.self) { action in
+                inlineAction(action)
             }
         }
     }
@@ -247,29 +298,19 @@ struct ContentSearchStatusLine: View {
         }
     }
 
-    private func compactDetailsMenu(overflow: [ContentSearchStatusAction]) -> some View {
-        Menu {
-            Button(ContentSearchText.Header.detailsAccessibility) { model.isContentSearchDetailsPresented = true }
-            if !overflow.isEmpty {
-                Divider()
-                ForEach(overflow, id: \.self) { action in
-                    Button(title(for: action)) { perform(action) }
-                        .accessibilityLabel(ContentSearchStatusLineComposer.accessibilityLabel(for: action))
-                }
-            }
+    private var compactDetailsButton: some View {
+        Button {
+            compactOverflowPresented = true
         } label: {
             Text(ContentSearchText.StatusLine.detailsMenu)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.peach)
                 .frame(minWidth: 28, minHeight: 28)
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel(ContentSearchText.Header.detailsAccessibility)
         .background(LayoutMarker(name: "content-search-details-menu", label: ContentSearchText.StatusLine.detailsMenu))
-        .popover(isPresented: $model.isContentSearchDetailsPresented, arrowEdge: .bottom) {
-            ContentSearchDetailsPopover(model: model)
-        }
     }
 
     private func detailsTrigger(title: String, marker: String) -> some View {
@@ -286,18 +327,7 @@ struct ContentSearchStatusLine: View {
     }
 
     private func title(for action: ContentSearchStatusAction) -> String {
-        switch action {
-        case .pause: return ContentSearchText.Analysis.pauseButton
-        case .resume: return ContentSearchText.Analysis.resumeButton
-        case .resumeDespiteSystem: return ContentSearchText.Analysis.resumeDespiteSystemButton
-        case .cancelAutoStart: return ContentSearchText.Analysis.autoStartCancel
-        case .analyze: return ContentSearchText.analyzeButton
-        case .refresh: return ContentSearchText.Header.refreshButton
-        case .details: return ContentSearchText.Header.detailsButton
-        case .clearContentSearch: return ContentSearchText.StatusLine.clearContentSearch
-        case .openSettings: return ContentSearchText.StatusLine.openSettings
-        case .retrySearch: return ContentSearchText.StatusLine.retrySearch
-        }
+        ContentSearchStatusLineActions.title(for: action)
     }
 
     private func marker(for action: ContentSearchStatusAction) -> String {
@@ -347,6 +377,49 @@ struct ContentSearchStatusLine: View {
     }
 
     private func perform(_ action: ContentSearchStatusAction) {
+        ContentSearchStatusLineActions.perform(action, model: model)
+    }
+}
+
+/// Actions du repli « Détails ▾ » (hors `NSPopUpButton`, qui repassait dans le layout).
+struct ContentSearchStatusCompactOverflowMenu: View {
+    @ObservedObject var model: AppModel
+    var overflow: [ContentSearchStatusAction]
+    var onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button(ContentSearchText.Header.detailsAccessibility) {
+                onDismiss()
+                model.isContentSearchDetailsPresented = true
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Theme.peach)
+            .frame(minHeight: 28, alignment: .leading)
+            if !overflow.isEmpty {
+                Divider()
+                ForEach(overflow, id: \.self) { action in
+                    Button(ContentSearchStatusLineActions.title(for: action)) {
+                        onDismiss()
+                        ContentSearchStatusLineActions.perform(action, model: model)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.peach)
+                    .frame(minHeight: 28, alignment: .leading)
+                    .accessibilityLabel(ContentSearchStatusLineComposer.accessibilityLabel(for: action))
+                }
+            }
+        }
+        .padding(10)
+        .frame(minWidth: 180, alignment: .leading)
+    }
+}
+
+enum ContentSearchStatusLineActions {
+    @MainActor
+    static func perform(_ action: ContentSearchStatusAction, model: AppModel) {
         switch action {
         case .pause: model.pauseSemanticAnalysis()
         case .resume: model.resumeSemanticAnalysis()
@@ -359,5 +432,37 @@ struct ContentSearchStatusLine: View {
         case .openSettings: model.requestInspectorSettingsForContentSearchModel()
         case .retrySearch: model.retryActiveContentSearch()
         }
+    }
+
+    static func title(for action: ContentSearchStatusAction) -> String {
+        switch action {
+        case .pause: return ContentSearchText.Analysis.pauseButton
+        case .resume: return ContentSearchText.Analysis.resumeButton
+        case .resumeDespiteSystem: return ContentSearchText.Analysis.resumeDespiteSystemButton
+        case .cancelAutoStart: return ContentSearchText.Analysis.autoStartCancel
+        case .analyze: return ContentSearchText.analyzeButton
+        case .refresh: return ContentSearchText.Header.refreshButton
+        case .details: return ContentSearchText.Header.detailsButton
+        case .clearContentSearch: return ContentSearchText.StatusLine.clearContentSearch
+        case .openSettings: return ContentSearchText.StatusLine.openSettings
+        case .retrySearch: return ContentSearchText.StatusLine.retrySearch
+        }
+    }
+}
+
+/// Largeur disponible et largeur idéale de la rangée d'actions. Une seule branche
+/// est montée : mesurer les deux à chaque passage, comme `ViewThatFits`, invalide
+/// la fenêtre pendant le défilement.
+private struct StatusLineContainerWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct StatusLineInlineWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
