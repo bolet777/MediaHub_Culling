@@ -40,7 +40,7 @@ Note : une passe `fast` isolée a échoué sur `SemanticIndexerParallelTests.tes
 
 ## Essais manuels
 
-2026-12-13, essais manuels de Cyril via `./Scripts/run-app.sh`, distincts des tests automatisés : […ce qui a été regardé et le résultat…]
+2026-12-13, essais manuels de Cyril via ./Scripts/run-app.sh, distincts des tests automatisés : (1) Mac en français, sans variable : rendu identique à avant (tailles de fichiers, dates, arbre des périodes, tris) ; (2) simulation d'un Mac en anglais via -AppleLanguages '(en)' : l'app reste entièrement en français ; (3) CULLING_FORCE_LANGUAGE=en : aperçu des valeurs [TEST en], formats anglais, aucune clé brute. Résultat : aucun défaut constaté.
 
 ## Réserves
 
