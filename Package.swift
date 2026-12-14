@@ -44,7 +44,13 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         // Fabrique d'images et de dossiers temporaires, réservée aux tests.
-        .target(name: "CullingTestSupport", dependencies: ["CullingCore", "CullingMedia"], path: "Tests/Support"),
+        // Les deux JSON sont lus par chemin dans le dépôt (cliquet de localisation), pas comme ressources du paquet.
+        .target(
+            name: "CullingTestSupport",
+            dependencies: ["CullingCore", "CullingMedia"],
+            path: "Tests/Support",
+            exclude: ["localization-literal-ceiling.json", "shipped-translation-identity-allowlist.json"]
+        ),
         .testTarget(
             name: "CullingCoreTests",
             dependencies: ["CullingCore", "CullingTestSupport", .product(name: "GRDB", package: "GRDB.swift")]
