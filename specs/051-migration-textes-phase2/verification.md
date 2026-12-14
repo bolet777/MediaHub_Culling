@@ -27,7 +27,7 @@ Les valeurs attendues en français des assertions existantes n'ont pas changé. 
 
 ## Manuel (Cyril)
 
-**2026-12-13** — Essais manuels via `./Scripts/run-app.sh`, distincts des tests automatisés ci-dessus : non consignés à la clôture de ce commit.
+**2026-12-13**, essais manuels de Cyril via `./Scripts/run-app.sh` (passage commun 051 et 052), distincts des tests automatisés ci-dessus : panneau « Filtres », barre latérale et arbre des périodes, inspecteur (mots-clés, statuts de lecture), note sur un format non écrivable, rapprochement et historique. Aucun défaut constaté.
 
 ## Clôture
 
