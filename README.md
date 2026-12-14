@@ -1,177 +1,195 @@
-# MediaHubCulling
-Trier et retrouver ses photos, avec une assistance IA facultative
+<p align="center">
+  <img src="Resources/AppIcon/MediaHubCulling-diaphragme.png" width="112" alt="MediaHub Culling icon">
+</p>
 
-## Status
+<h1 align="center">MediaHub Culling</h1>
 
-Architecture study, Spec Kit working frame, thirteen closed slices.
-[001-browse-library](specs/001-browse-library/spec.md): choose a folder, browse
-its photos in a grid, preview one, find the library again after a relaunch.
-[002-photo-decisions](specs/002-photo-decisions/spec.md): keep, review or reject a
-photo (buttons or `P` `R` `X` `U`), see it on the grid, find it after a relaunch,
-optional "go to next photo". Closed on 2026-12-01: covered by 143 automated tests and
-by the user's own manual trials, kept separate in
-[verification](specs/002-photo-decisions/verification.md). Open limits: real rendering
-of the write-error banner, VoiceOver, and photo identity, which is path-based and not
-durable yet.
-[003-photo-keywords](specs/003-photo-keywords/spec.md), milestone 1, stories 2 and 3 (read-only):
-keywords of images and `.xmp` sidecars are read in the background after discovery,
-stored in the private catalog and shown for the selected photo, with their source
-(image, sidecar or both). A keyword list with search and counters filters the grid by
-one keyword (children included), with a visible, removable filter bar. No metadata is
-ever written. "Actualiser" (⌘R) re-reads keywords after another tool changed the files, keeping the grid, the selection, the active filter and every sorting decision; it says when the displayed data may be old. The slice was closed on 2026-12-01. Covered by
-331 automated tests in total (2 skipped by design). The user validated milestone 1 and story 2 by hand on 2026-12-01
-(the first trial of story 2 had failed on a layout defect, since fixed). The refresh (story 3) was accepted by the user on the basis of the automated tests; its manual
-procedure ([quickstart](specs/003-photo-keywords/quickstart.md), section 5) was **not run**, so it is not claimed as manually validated.
-[004-smart-collections](specs/004-smart-collections/spec.md): a keyword filter can be
-saved as a smart collection of the displayed library ("Enregistrer comme collection…"),
-listed in the sidebar with its rule and count, shown in one click (exactly the filter's photos),
-renamed and deleted with a confirmation. A collection stores a rule, never photos; deleting one
-touches no file and no sorting decision. Closed on 2026-12-01: covered by 397 automated tests (2 skipped by design) and by five manual
-checks the user performed and passed the same day (add the demo folder, create the collection
-with 8 photos, reopen it with navigation and `P`, keep it after quit and relaunch, rename then
-delete without losing photos or decisions), kept separate in
-[verification](specs/004-smart-collections/verification.md). The optional refresh trial (8 to 7 photos)
-was **not** done by hand. `Scripts/demo-library.sh`
-prepares a throwaway demo folder under `/tmp`.
-[005-manual-collections](specs/005-manual-collections/spec.md): a photo can be put, one at a time,
-into manual collections of its library (a "Collections" block in the right panel, a "COLLECTIONS" sidebar
-section above the smart ones), shown in one click (exactly its members), removed (the neighbor photo is
-selected), renamed and deleted with a confirmation. A membership moves no file and changes no decision.
-Photos that vanish from the folder stay listed as missing, with their old path, and can be forgotten after
-a confirmation; nothing is matched automatically (a renamed file is a new photo), and a file replaced in
-place keeps its memberships (declared limit). **Closed on 2026-12-01: covered by 486 automated tests
-(3 skipped by design) and by seven manual checks the user performed and passed the same day
-(create and add three photos, keyboard after the menu, open and leave, remove with the neighbor
-selected, persistence after relaunch, rename, delete without losing photos or decisions)**, kept
-separate in [verification](specs/005-manual-collections/verification.md). The optional missing-photo
-scenario was **not** tried by hand. `Scripts/demo-library.sh --vanish`
-changes three named photos of a demo folder it created, to try the missing-photo case.
-[006-people-from-metadata](specs/006-people-from-metadata/spec.md): the names of people already written in
-the files (MWG and Microsoft face regions, IPTC "person shown") are read in the background with the keywords,
-from the image and from its `.xmp` sidecar, with their source. A "PERSONNES" sidebar section lists them with
-counters, one click shows exactly their photos, and a "Personnes" block in the right panel shows the names of
-the selected photo. A keyword is never a person; no recognition is done, no file is written, and no face
-geometry is stored. JPEG, TIFF and PNG are read fully; HEIC loses the MWG names (reported as "Lecture des noms
-de personnes potentiellement incomplète", never as "no person"); GIF and WebP are read through their sidecars
-only. **Closed on 2026-12-02: covered by 606 automated tests (5 skipped by design), checked by 16 mutations,
-and by five manual checks the user performed and passed the same day**, kept separate in
-[verification](specs/006-people-from-metadata/verification.md). The people refresh was **not** tried by hand;
-compatibility with real digiKam files is **not** verified (synthetic fixtures only); HEIF is only tested
-through an adapted fixture. `Scripts/demo-library.sh --people` prepares the demo folder (`--people-refresh`
-changes two named files, once).
-[007-year-month-navigation](specs/007-year-month-navigation/spec.md): a collapsible tree under the
-displayed library lists the **years** (most recent first) and, inside each year, the **months** (January first)
-of a library stored as `YYYY/MM` folders; one click shows exactly the photos of a year, a month, "Sans mois"
-(in a year folder, outside a valid month folder) or "Hors structure" (everything else), and the counters add up
-to the library total. **Select the parent folder that contains the years** (`Photos/` holding `2023/`, `2024/`):
-the year is never guessed from the name of the chosen folder, so choosing `Photos/2024` puts everything under
-"Hors structure". A year is exactly four ASCII digits from `0001` to `9999` and a month two digits from `01` to
-`12`, read from the **folder names only**: this is a folder classification, never the shooting date. No table, no
-migration, no file read or written. The people, collection and filter views now share one view-switching path
-(`ViewScope`), checked by characterisation tests run before the refactor. **Closed on 2026-12-02: 694 automated tests
-(7 skipped by design), 16 of 16 mutations detected, a 50,000-path measure of the index with its conditions, and
-five manual checks the user performed and passed the same day** (tree and counters, period selection, selection
-and decisions, view exclusivity, refresh and relaunch), kept separate in [verification](specs/007-year-month-navigation/verification.md). VoiceOver was **not** verified and a real
-volume unmount was **not** tried. `Scripts/demo-library.sh --years` prepares the
-demo folder (`--years-refresh` adds four files, once).
-[008-photo-relocation](specs/008-photo-relocation/spec.md): when a photo file is renamed or moved inside
-a library, its decisions and collections follow it, without reading file contents. **Delivery 1 was validated manually
-by the user on 2026-12-02 (scenario details not recorded); delivery 2 (proposals to confirm, remembered refusals,
-manual attachment) was validated by four manual checks the user performed on 2026-12-02. The slice is closed and committed locally.** Matching is **automatic only on APFS**
-(file identifier + size + modification time to the nanosecond, a single link, a known volume, a valid earlier
-observation, complete discovery, no ambiguity or conflict); a file replaced at the same path (new identifier), or a
-file that disappeared, is **set aside** with its decisions kept, never applied to another image. A "Rapprochements"
-sheet lists what was found, with an explanation, and can undo a match without moving any file (it refuses rather
-than overwrite a later change). The suspect-folder guard is a heuristic added to, not replacing, the complete-discovery
-checks. Delivery 2 shows a **proposal** (same size and modification time, or same path) for cases that are not
-automatic, never as proof of identity; nothing is applied until the user confirms on a screen that lists both
-photos, their decisions and what would happen, with **no preselected choice**; two different decisions require an
-explicit choice, a refusal is remembered, an undo refuses rather than overwrite a later change, and a set-aside photo
-can be attached by hand. 830 automated tests (10 skipped by design), 17 + 31 + 24 mutations detected (the last 24 cover a correction made after delivery 2: "Forget" can no longer silently remove the collections of a set-aside photo, and truncated lists now show exact totals and "Show more"); **delivery 2 validated by four manual checks the
-user performed on 2026-12-02 (kept separate from the tests)**; reserves kept: pagination not checked graphically, VoiceOver, file systems other than APFS, really unmounted volumes, content-detection limits and end-to-end performance not measured; same-identifier content changes and editor safe-saves are documented
-limits ([verification](specs/008-photo-relocation/verification.md)). `Scripts/demo-library.sh --relocation` prepares the
-demo folder (`--relocation-move … rangement|remplacement|copie|retouche` changes it, once per step).
-[009-photo-viewer](specs/009-photo-viewer/spec.md): open a photo large in place of the grid (Space or double-click;
-← / → move through the displayed grid, Esc or Space come back), switch between **fitted** and **100 %** with `Z` (one image pixel =
-one physical screen pixel, full resolution decoded on demand and never an enlarged thumbnail; 100 % is refused with
-figures above 100 megapixels), pan, and keep deciding with `P` `R` `X` `U` on the photo shown. **Implemented and tested on 2026-12-02: 944 automated tests
-(17 skipped by design), six mutations detected; the user performed five manual checks and passed them the same day (open and return, navigation, zoom and panning, small images and orientations, decisions and unreadable files; no further detail given, kept separate from the tests). The slice is closed and committed locally.**
-Reserves kept: Retina zoom exactness not measured by hand, memory use, colour (the sidebar look is not validated), non-integer display scales, VoiceOver, macOS full screen, real photos, end-to-end performance;
-a truncated JPEG is shown without a warning ([verification](specs/009-photo-viewer/verification.md)). `Scripts/demo-library.sh --viewer` prepares the demo folder (`--viewer-move … disparition|grande`
-changes it, once per step).
-[010-photo-comparison](specs/010-photo-comparison/spec.md): compare two shots side by side. `C` marks the selected photo (Esc cancels the mark),
-`C` on another photo opens two panes; one pane is **active** (border and the word "Active") and it is the selected photo: `P` `R` `X` `U`, `Z`, panning and the
-arrows act on it only, Tab or a click switches the active pane (the click moves and zooms nothing), the arrows replace the active photo skipping the other one.
-No automatic advance while comparing (the option keeps its value and is greyed). Both panes share a memory budget of 100 megapixels: a second 100 % that would exceed it is refused
-with figures, before any decoding. **Implemented and tested automatically on 2026-12-02: 1,041 tests (26 skipped by design), four mutations detected, memory measured on a
-64 GB machine (peaks of about 730 to 950 MB for two 48-megapixel images; the pixel budget is not a guarantee of real memory). The user performed five manual checks and passed them the same day (open and leave, zoom and pane activation, decisions without automatic advance, independence of the valid pane, layout at the minimum width; no further detail given, kept separate from the tests; the disappearance and large-image steps are not claimed as tried by hand). The slice is closed and committed locally.** Not verified: real rendering, colour, non-integer display scales, VoiceOver, narrow panes, real photos
-([verification](specs/010-photo-comparison/verification.md)). `Scripts/demo-library.sh --compare` prepares the demo folder (`--compare-move … disparition|grandes` changes it, once per step).
-[011-multi-selection](specs/011-multi-selection/spec.md): select several photos (click, ⌘-click, ⇧-click, ⌘A), then apply one decision or add them to a manual collection in one transaction. The primary photo stays the one the preview shows. Grouped removal, shift+arrows and "new collection from the selection" are deferred. **Implemented and tested on 2026-12-02: 1,128 automated tests (30 skipped by design), three mutations detected. The user performed five manual checks and passed them the same day (multiple selection, grouped decisions and undo, adding to collections without duplicates, view transitions, a vanished photo; no further detail given, kept separate from the tests). The slice is closed and committed locally.** Not verified: the 20,000-photo measurement (not run), VoiceOver, non-integer display scales, real photos. Undo with ⌘Z works while the grid is first responder; a text field keeps its own undo, and the Annuler button is the explicit control ([verification](specs/011-multi-selection/verification.md)). `Scripts/demo-library.sh --selection` prepares the demo folder (`--selection-move … disparition` deletes `vue-37-a-supprimer.jpg`, once).
-[012-large-library-performance](specs/012-large-library-performance/spec.md): no new feature; large libraries cost less. The grid decides in linear time what to update (full reload only past a bound or when the order changes, keeping the selection, the primary photo and the scroll position), the photo list is published only when it differs, discovery writes in growing batches and keyword reading writes in batches (one transaction per batch, one savepoint per photo, so a photo is still whole or absent). Progress now counts validated writes, and cancelling a reading abandons the unsaved batch (read again next time). **Closed on 2026-12-02: 1,214 automated tests (37 skipped by design), three mutations detected, before / after measurements on synthetic data (rediscovery at 20,000 photos: 1,000 transactions and 1,000 publications → 44 and 0). A decision made during a batch write waits longer than before (p95 2.5 → 17.9 ms at 5,000 photos; published, still under the threshold). The indexing comparison was reduced to 5,000 photos; the 20,000-photo reference was interrupted past 120 seconds. The user performed four manual checks and passed them the same day (refresh in the same view, open and refresh, library change during indexing, decisions during reading; kept separate from the tests and the measurements). No trial on a real photo library. The slice is closed and committed locally** ([verification](specs/012-large-library-performance/verification.md), [measures](specs/012-large-library-performance/measures-after.md)). `Scripts/demo-library.sh --performance` prepares a large demo folder.
-[013-technical-reading](specs/013-technical-reading/spec.md): technical indicators on one to twelve selected photos (Laplacian variance, mean luminance, dark and light tone proportions). Native Swift calculations, not a Facet run and not an AI analysis, and not a sorting decision. JPEG and PNG only. **Closed on 2026-12-03: 1,242 automated tests on 2026-12-02 (37 skipped by design), targeted tests for the compact panel on 2026-12-03. The user accepted the panel and passed the five manual checks the same day, kept separate from the tests. Replacing a file and seeing the old numbers drop is not claimed as tried by hand. No trial on a real photo library** ([verification](specs/013-technical-reading/verification.md)).
-The study is in [docs/README.md](docs/README.md) (in French).
+<p align="center">
+  <strong>Sort your photos. Keep the best. Find the rest.</strong><br>
+  A native macOS application with on-device AI content search.
+</p>
 
-## Build, test and try (macOS 14+, Xcode command line tools)
+<p align="center">
+  macOS 14+ · Swift · SwiftUI &amp; AppKit · French &amp; English
+</p>
+
+---
+
+MediaHub Culling helps you browse photo folders, compare shots, and decide which ones to keep. Ratings, keywords, collections, and filters help you organize your selection. Content search lets you find photos by describing what they show, without tagging them first.
+
+The interface features a dark theme with terracotta accents. Your photos stay in their folders, and the application stores its catalog locally.
+
+**Actively developed.** Features and validation limitations are documented in the [specifications](specs/README.md). Building the application with content search requires a model package prepared separately from the repository.
+
+## Features
+
+| Goal | Features |
+| :--- | :--- |
+| Browse a photo library | Multiple folder-based libraries, grid and list views, ascending or descending sorting, and year/month navigation for folders organized as `YYYY/MM`. |
+| Pick the best shots | **Keep**, **Review**, and **Reject** decisions, 1–5 star ratings, multiple selection, and batch actions. |
+| Inspect the details | Large photo viewer, zoom up to 100%, panning, and side-by-side comparison of two photos. |
+| Organize your selection | Manual collections, drag-and-drop into collections, and filter-based smart collections. |
+| Use existing metadata | Read keywords and people's names from images and `.xmp` sidecars, and manage keywords in the inspector. |
+| Refine results | Combine filters for decisions, ratings, keywords, filenames, and formats. |
+| Find a scene | On-device content search, such as “dog on a beach,” with results ranked by similarity. |
+| Browse DNG + JPEG pairs | Group unambiguous pairs, inspect either file, or display them separately. |
+
+**Rejecting a photo does not delete it.** Culling decisions and star ratings are separate pieces of information.
+
+## A simple workflow
+
+1. **Add a folder** as a library. For year/month navigation, choose the parent folder containing the year folders.
+2. **Browse and compare** photos using the keyboard or inspector controls.
+3. **Decide and rate**, one photo at a time or across a selection.
+4. **Filter and organize** your results into collections.
+5. **Search by content** when the local model is available and photos have been analyzed.
+
+Libraries, collections, and decisions persist across launches. After another tool changes your files, use **Refresh** (`⌘R`) to rescan the library and reread its metadata.
+
+## Content search, on your Mac
+
+**Name** mode filters files by filename. **Content** mode lets you describe what you are looking for and press **Return** to search.
+
+The application uses an mSigLIP model converted to Core ML. Images and search descriptions are processed locally, without sending photos to a remote service. The index persists across launches, and background analysis includes progress reporting, pause, and resume mechanisms.
+
+Search respects the current view and active filters. Results are ranked by similarity; a match is a suggestion. When no clear match stands out, the application says so and lets you show the closest photos anyway.
+
+- **Analyzed formats:** JPEG, PNG, HEIC, and HEIF.
+- **DNG + JPEG pairs:** the JPEG is used to analyze the pair.
+- **Coverage:** results depend on which photos have already been analyzed and which formats are supported.
+
+The model is embedded when the application bundle is assembled, using a local package **not included in the Git repository**. See [model package preparation](specs/045-modele-embarque/quickstart.md) and the [semantic search study](docs/05-recherche-semantique/README.md).
+
+## Catalog and original files
+
+Decisions, ratings, and collections are stored in a private SQLite catalog. Creating a collection or adding a photo to one does not move any files.
+
+Writing certain metadata back to images requires explicit authorization. Granting access to a folder does not, by itself, authorize metadata changes.
+
+| Information | File writing support |
+| :--- | :--- |
+| Star ratings | JPEG, PNG, classic TIFF, HEIC, and HEIF, subject to file structure and metadata checks. |
+| Culling decisions | `digiKam:PickLabel` synchronization for compatible JPEG files. |
+| Keywords | Compatible JPEG, PNG, TIFF, and HEIC/HEIF files, subject to the application's checks. |
+| DNG | Changes remain in the catalog; the DNG file is not modified. |
+| Collections | Catalog only. |
+
+If a file is unsupported or writing is refused, the change remains in the catalog with an explicit status. No new `.xmp` sidecars are created. Compatibility with other software depends on the format and metadata field; see the limitations in the [specifications](specs/README.md).
+
+## Build and run
+
+### Requirements
+
+- **macOS 14 or later**, the project's declared minimum deployment target.
+- A Swift toolchain compatible with the **Swift tools 5.9** package manifest and Apple's development tools.
+- Git and network access to fetch the repository and Swift dependencies during setup.
+- For the application with content search: a complete, verified **v2 semantic model package**.
+
+The minimum macOS target does not imply that every image variant and workflow has been validated on every system version. Feature-specific limitations are recorded in `specs/`.
 
 ```bash
-swift test               # automated tests, synthetic images in temporary folders
-./Scripts/run-app.sh     # builds and opens the development app
-./Scripts/install-app.sh # Release build, installs the .app (default: /Applications)
-./Scripts/install-app.sh --destination <dossier>
+git clone https://github.com/bolet777/MediaHub_Culling.git
+cd MediaHub_Culling
+swift build
 ```
 
-`./Scripts/run-app.sh` is the habitual development launch. It rebuilds
-`.build/app/MediaHubCulling.app` (`com.mediahub.MediaHubCulling`), asks the
-running instance of that copy to quit when it is not writing, then opens the
-rebuilt bundle. The catalog, folder permissions, libraries, collections and
-decisions stay in that bundle's sandbox container. This command installs
-nothing in `/Applications`. `.build/app-test/` remains available for automated
-checks (`./Scripts/run-app.sh --isolated` builds it and does not launch it); it
-is not the everyday app.
+### Prepare the local model
 
-`./Scripts/install-app.sh` is the separate Release install. It compiles with
-`-c release`, builds the icon, and assembles `MediaHubCulling.app` (binary,
-`Info.plist`, `MediaHubCulling.icns`, sandbox entitlements and signature).
-The default folder is `/Applications`; `--destination <dossier>` chooses
-another existing folder and writes `<dossier>/MediaHubCulling.app`. An existing
-bundle is moved aside to `MediaHubCulling.app.previous` in that same folder and
-removed only after the new bundle is in place; if the replacement fails, the
-previous bundle is put back. A running copy of that installed bundle is asked
-to quit, then sent `SIGTERM`, and never force-stopped. If it is writing its
-catalog, or does not exit, the script stops and leaves the installed bundle
-unchanged. The sandbox container, catalog, bookmarks and preferences are not
-deleted or reset. The development app in `.build/app` is neither quit nor
-replaced. A failed compile quits nothing and replaces nothing.
+Follow the [preparation instructions](specs/045-modele-embarque/quickstart.md) to produce or copy a complete v2 package: image encoder, text encoder, tokenizer, and integrity manifests. The application does not download this package automatically.
 
-The application icon keeps the transparent copper diaphragm in
-[Resources/AppIcon/MediaHubCulling-diaphragme.png](Resources/AppIcon/MediaHubCulling-diaphragme.png),
-a byte copy of `MediaHub_Culling-diaphragme-1024.png`. A transparent icon was
-previously filled by macOS with its light gray plate. `./Scripts/build-icon.sh`
-leaves that PNG unchanged, paints a separate opaque dark bronze ground behind
-it (full square, no rounded mask and no border), and writes
-`Resources/AppIcon/MediaHubCulling.icns`. `./Scripts/run-app.sh` and
-`./Scripts/install-app.sh` run that step and copy the `.icns` into the bundle
-(`CFBundleIconFile`). To replace the
-drawing, put the new transparent PNG at both the source path and the resource
-path, then run `./Scripts/build-icon.sh`.
+The expected source directory is `.vendor/semantic-msiglip-paquet-v2/`. To use another location:
 
-The manual walkthroughs are
-[specs/001-browse-library/quickstart.md](specs/001-browse-library/quickstart.md) and
-[specs/002-photo-decisions/quickstart.md](specs/002-photo-decisions/quickstart.md).
+```bash
+export MEDIAHUB_SEMANTIC_MODEL_SOURCE="/path/to/model-package-v2"
+```
 
-## Working frame
+**Without a valid package, the normal launch and installation scripts stop before replacing the application.** Building the Swift code alone and running ordinary tests do not require the model weights.
 
-| Role | Location |
-|---|---|
-| Architecture study | [docs/README.md](docs/README.md) |
-| Durable rules | [.specify/memory/constitution.md](.specify/memory/constitution.md) |
-| Slices | [specs/README.md](specs/README.md) |
-| Reference mockup | [Maquette/maquette2.png](Maquette/maquette2.png) |
+### Launch the development application
 
-Spec Kit commands are invoked in the Cursor chat, not in the terminal:
-`/speckit-constitution`, `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`,
-`/speckit-analyze`, `/speckit-implement`.
+```bash
+./Scripts/run-app.sh
+```
 
-Each finished, tested and manually validated slice gets its own dedicated local
-commit before the next one starts (builds, caches, catalogs and personal data
-excluded; no push without an explicit request).
+This command builds and opens `.build/app/MediaHubCulling.app`. It preserves that application's catalog and preferences and does not install anything in `/Applications`.
+
+To assemble the bundle without opening it, or prepare the isolated bundle used for verification:
+
+```bash
+./Scripts/run-app.sh --build
+./Scripts/run-app.sh --isolated
+```
+
+The `--isolated` mode produces `.build/app-test/MediaHubCulling.app`, without an embedded model or automatic launch. This bundle is separate from the regular development application.
+
+### Install a Release build
+
+```bash
+./Scripts/install-app.sh
+
+# Or choose another existing directory
+./Scripts/install-app.sh --destination "/path/to/directory"
+```
+
+The script assembles and signs `MediaHubCulling.app`, then installs it in `/Applications` by default. It preserves the existing catalog, folder permissions, and preferences.
+
+## Keyboard shortcuts
+
+These shortcuts apply when the grid or photo viewer has focus, outside text fields.
+
+| Key | Action |
+| :--- | :--- |
+| `P` | Keep |
+| `R` | Review |
+| `X` | Reject |
+| `U` | Clear the decision |
+| `1`–`5` | Set a star rating |
+| `0` | Clear the rating |
+| `Space` / double-click | Open the photo viewer |
+| `Esc` / `Space` | Return from the photo viewer |
+| `←` / `→` | Browse photos |
+| `Z` | Toggle between fit-to-view and 100% |
+| `C`, then `C` on another photo | Compare two photos |
+| `Tab` while comparing | Switch the active pane |
+| `⌘A` | Select all displayed photos |
+| `⌘R` | Refresh the library |
+
+During comparison, decisions and zoom apply to the **active pane**. Automatic advance is disabled in this view.
+
+## Development and verification
+
+| Module | Responsibility |
+| :--- | :--- |
+| `CullingCore` | Domain model, SQLite catalog via GRDB, and folder access. |
+| `CullingMedia` | Discovery, metadata, image handling, controlled file writes, and semantic search. |
+| `CullingMediaBlas` | Vector computation using Accelerate. |
+| `MediaHubCulling` | SwiftUI interface, AppKit grid, and workflow coordination. |
+| `SemanticPackageTool` | Semantic package verification and integrity marker generation. |
+
+```bash
+swift test
+
+# Available verification profiles
+./Scripts/test.sh core
+./Scripts/test.sh fast
+./Scripts/test.sh integration
+./Scripts/test.sh ui
+./Scripts/test.sh full
+```
+
+Tests use temporary images and folders among other fixtures. Tests with real model weights, measurements, and certain system checks are opt-in and documented separately. Verification reports distinguish automated tests from hands-on checks in the application.
+
+| Documentation | Contents |
+| :--- | :--- |
+| [Architecture](docs/README.md) | Study, technical decisions, and implementation plan. |
+| [Features and progress](specs/README.md) | Specifications, walkthroughs, and verification reports. |
+| [Semantic search](docs/05-recherche-semantique/README.md) | Local model, indexing, and search experience. |
+| [Project rules](.specify/memory/constitution.md) | Development and validation principles. |
+
+To report a problem, open an [issue](https://github.com/bolet777/MediaHub_Culling/issues) with your macOS version, the affected file format, steps to reproduce, and expected behavior.
+
+## License
+
+The project's source code is distributed under the [MIT License](LICENSE).
+
+Dependencies and the semantic model have their own terms. The repository records unresolved requirements for redistributing the embedded model: an application containing it is not presented as cleared for public or commercial distribution. See the [third-party notices](Resources/NOTICE-SemanticIndexing.txt) and [embedded model verification report](specs/045-modele-embarque/verification.md).
