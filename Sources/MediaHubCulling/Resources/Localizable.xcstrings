@@ -20693,6 +20693,38 @@
         }
       }
     },
+    "AppShellText.showThumbnailFileNamesMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les noms de fichier sous les vignettes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show file names under thumbnails"
+          }
+        }
+      }
+    },
+    "AppShellText.keepInspectorVisibleMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas cacher l'inspecteur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't hide the inspector"
+          }
+        }
+      }
+    },
     "AppShellText.authorizeWritePrompt": {
       "localizations": {
         "fr": {

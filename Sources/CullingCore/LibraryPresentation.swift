@@ -36,22 +36,59 @@ public enum LibraryPresentationMenu: Equatable, Sendable {
 public struct LibraryPresentationPreference: Equatable, Sendable {
     public static let sortDefaultsKey = "librarySortDirection"
     public static let displayDefaultsKey = "libraryDisplayMode"
+    /// Noms sous les vignettes (grille seulement). Absent : affichés.
+    public static let thumbnailFileNamesDefaultsKey = "libraryThumbnailFileNames"
+    /// Ne pas cacher la colonne inspecteur (340 pt). Absent : vrai.
+    public static let inspectorDefaultsKey = "libraryShowInspector"
 
     public var sortDirection: LibrarySortDirection
     public var displayMode: LibraryDisplayMode
+    public var showsThumbnailFileNames: Bool
+    public var keepInspectorVisible: Bool
 
-    public init(sortDirection: LibrarySortDirection, displayMode: LibraryDisplayMode) {
+    public init(
+        sortDirection: LibrarySortDirection,
+        displayMode: LibraryDisplayMode,
+        showsThumbnailFileNames: Bool = true,
+        keepInspectorVisible: Bool = true
+    ) {
         self.sortDirection = sortDirection
         self.displayMode = displayMode
+        self.showsThumbnailFileNames = showsThumbnailFileNames
+        self.keepInspectorVisible = keepInspectorVisible
     }
 
-    public static let fallback = LibraryPresentationPreference(sortDirection: .ascending, displayMode: .thumbnails)
+    public static let fallback = LibraryPresentationPreference(
+        sortDirection: .ascending, displayMode: .thumbnails,
+        showsThumbnailFileNames: true, keepInspectorVisible: true
+    )
 
     public static func read(sortStored: Any?, modeStored: Any?) -> LibraryPresentationPreference {
         LibraryPresentationPreference(
             sortDirection: LibrarySortDirection.read(stored: sortStored),
             displayMode: LibraryDisplayMode.read(stored: modeStored)
         )
+    }
+
+    public static func read(
+        sortStored: Any?,
+        modeStored: Any?,
+        thumbnailNamesStored: Any?,
+        inspectorStored: Any?
+    ) -> LibraryPresentationPreference {
+        LibraryPresentationPreference(
+            sortDirection: LibrarySortDirection.read(stored: sortStored),
+            displayMode: LibraryDisplayMode.read(stored: modeStored),
+            showsThumbnailFileNames: boolPreference(stored: thumbnailNamesStored, default: true),
+            keepInspectorVisible: boolPreference(stored: inspectorStored, default: true)
+        )
+    }
+
+    /// Absent ou d'un autre type : `default`. `UserDefaults` renvoie un `NSNumber` pour un booléen.
+    public static func boolPreference(stored: Any?, default defaultValue: Bool) -> Bool {
+        guard let value = stored else { return defaultValue }
+        if let number = value as? NSNumber { return number.boolValue }
+        return value as? Bool ?? defaultValue
     }
 }
 

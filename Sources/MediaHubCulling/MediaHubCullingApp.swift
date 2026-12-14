@@ -57,6 +57,21 @@ struct MediaHubCullingApp: App {
                 Button(AppShellText.selectAllMenu) { EditSelectionCommand.selectAll() }
                     .keyboardShortcut("a", modifiers: .command)
             }
+            // Présentation (menu système « View ») : options hors barre de filtres (slice 058).
+            CommandGroup(after: .toolbar) {
+                Toggle(isOn: Binding(
+                    get: { model.showThumbnailFileNames },
+                    set: { model.setShowThumbnailFileNames($0) }
+                )) {
+                    Text(AppShellText.showThumbnailFileNamesMenu)
+                }
+                Toggle(isOn: Binding(
+                    get: { model.keepInspectorVisible },
+                    set: { model.setKeepInspectorVisible($0) }
+                )) {
+                    Text(AppShellText.keepInspectorVisibleMenu)
+                }
+            }
         }
     }
 }
@@ -650,6 +665,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var sortDirection: LibrarySortDirection
     /// Vignettes ou liste. La même préférence pour toutes les bibliothèques.
     @Published private(set) var displayMode: LibraryDisplayMode
+    /// Noms sous les vignettes (grille). Préférence d'application ; absent = affiché.
+    @Published private(set) var showThumbnailFileNames: Bool
+    /// Ne pas cacher l'inspecteur : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
+    @Published private(set) var keepInspectorVisible: Bool
     /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
     @Published private(set) var presentationRevealToken = 0
     /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
@@ -811,10 +830,14 @@ final class AppModel: ObservableObject {
         )
         let presentation = LibraryPresentationPreference.read(
             sortStored: preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey),
-            modeStored: preferences.object(forKey: LibraryPresentationPreference.displayDefaultsKey)
+            modeStored: preferences.object(forKey: LibraryPresentationPreference.displayDefaultsKey),
+            thumbnailNamesStored: preferences.object(forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey),
+            inspectorStored: preferences.object(forKey: LibraryPresentationPreference.inspectorDefaultsKey)
         )
         sortDirection = presentation.sortDirection
         displayMode = presentation.displayMode
+        showThumbnailFileNames = presentation.showsThumbnailFileNames
+        keepInspectorVisible = presentation.keepInspectorVisible
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -3122,6 +3145,20 @@ final class AppModel: ObservableObject {
         preferences.set(mode.rawValue, forKey: LibraryPresentationPreference.displayDefaultsKey)
         presentationRevealToken &+= 1
         requestGridFocus()
+    }
+
+    /// Masque ou affiche les noms sous les vignettes. La liste et l'accessibilité des cellules gardent le nom.
+    func setShowThumbnailFileNames(_ visible: Bool) {
+        guard visible != showThumbnailFileNames else { return }
+        showThumbnailFileNames = visible
+        preferences.set(visible, forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey)
+    }
+
+    /// Préférence « Ne pas cacher l'inspecteur » : coché = colonne toujours visible ; décoché = colonne absente.
+    func setKeepInspectorVisible(_ visible: Bool) {
+        guard visible != keepInspectorVisible else { return }
+        keepInspectorVisible = visible
+        preferences.set(visible, forKey: LibraryPresentationPreference.inspectorDefaultsKey)
     }
 
     /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.

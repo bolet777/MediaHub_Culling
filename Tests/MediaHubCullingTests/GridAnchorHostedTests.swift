@@ -12,6 +12,7 @@ private final class HostedGridState: ObservableObject {
     @Published var selected: Int64?
     @Published var selection: SelectionState = .empty
     @Published var displayMode: LibraryDisplayMode = .thumbnails
+    @Published var keepInspectorVisible = true
 
     func select(_ id: Int64?) {
         selected = id
@@ -38,7 +39,7 @@ private struct HostedGridRoot: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            if state.selected != nil {
+            if state.keepInspectorVisible {
                 Rectangle().fill(Color.gray).frame(width: 1)
                 Color.clear.frame(width: 340)
             }
@@ -143,19 +144,26 @@ final class GridAnchorHostedTests: XCTestCase {
 
         guard let frameAfter = itemFrame(grid, index) else { return XCTFail("pas de frame après") }
         let visibleAfter = grid.collectionView.visibleRect
-        XCTAssertLessThan(
-            grid.collectionView.bounds.width, columnsBefore - 300,
-            "l'inspecteur doit avoir réduit la grille (avant \(columnsBefore), après \(grid.collectionView.bounds.width))"
+        XCTAssertEqual(
+            grid.collectionView.bounds.width, columnsBefore, accuracy: 1,
+            "avec « Ne pas cacher l'inspecteur », la largeur de la grille ne change pas au clic"
         )
         XCTAssertTrue(
             visibleAfter.intersects(frameAfter),
             "photo \(index) \(frameAfter) hors zone \(visibleAfter) (largeur \(grid.collectionView.bounds.width))"
         )
-        let rowStride = GridMetrics.rowStride(forWidth: grid.bounds.width, displayMode: mode)
-        XCTAssertLessThanOrEqual(
-            abs(frameAfter.midY - visibleAfter.midY), rowStride,
-            "photo \(index) non centrée : écart \(abs(frameAfter.midY - visibleAfter.midY)) (zone \(visibleAfter))"
-        )
+        if mode == .thumbnails {
+            let rowStride = GridMetrics.rowStride(forWidth: grid.bounds.width, displayMode: mode)
+            XCTAssertLessThanOrEqual(
+                abs(frameAfter.midY - visibleAfter.midY), rowStride,
+                "photo \(index) non centrée : écart \(abs(frameAfter.midY - visibleAfter.midY)) (zone \(visibleAfter))"
+            )
+        } else {
+            XCTAssertTrue(
+                visibleAfter.intersects(frameAfter),
+                "photo \(index) doit rester visible en liste (zone \(visibleAfter))"
+            )
+        }
     }
 
     /// 5 colonnes → 3 colonnes (le cas rapporté par Cyril) : 1 100 pt - 341 pt.
@@ -176,7 +184,7 @@ final class GridAnchorHostedTests: XCTestCase {
         runFirstClickScenario(width: 1_100, mode: .thumbnails, index: 640)
     }
 
-    /// Le clic ouvre l'inspecteur, puis la sélection disparaît : la grille s'élargit, la photo reste en vue.
+    /// Désactiver « Ne pas cacher l'inspecteur » élargit la grille ; la photo visible reste en vue.
     func testInspectorDisappearingKeepsPrimaryVisible() {
         runFirstClickScenario(width: 1_100, mode: .thumbnails)
         guard let grid = findGrid(in: hosting) else { return XCTFail("PhotoGridView introuvable") }
@@ -185,11 +193,11 @@ final class GridAnchorHostedTests: XCTestCase {
         guard let frameBefore = itemFrame(grid, index), before.intersects(frameBefore) else {
             return XCTFail("précondition : la photo est visible avec l'inspecteur")
         }
-        state.select(nil)
+        state.keepInspectorVisible = false
         pump()
         let after = grid.collectionView.visibleRect
         guard let frameAfter = itemFrame(grid, index) else { return XCTFail("pas de frame") }
-        XCTAssertGreaterThan(grid.collectionView.bounds.width, 1_000, "l'inspecteur doit avoir disparu")
+        XCTAssertGreaterThan(grid.collectionView.bounds.width, 1_000, "la colonne inspecteur doit disparaître")
         XCTAssertTrue(
             after.intersects(frameAfter),
             "photo \(index) \(frameAfter) hors zone \(after) après disparition de l'inspecteur"

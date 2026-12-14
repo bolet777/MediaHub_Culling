@@ -25,6 +25,8 @@ struct PhotoGrid: NSViewRepresentable {
     var selection: SelectionState = .empty
     /// Vignettes ou liste. La liste reste cette collection, en une colonne.
     var displayMode: LibraryDisplayMode = .thumbnails
+    /// Noms sous l'image en mode vignettes. La liste ignore ce réglage.
+    var showThumbnailFileNames: Bool = true
     /// Change quand le sens ou le mode change, pour ramener la photo principale à l'écran.
     var revealToken: Int = 0
     @Binding var selectedID: Int64?
@@ -77,7 +79,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.apply(
             photos: photos, libraryID: libraryID, rootURL: rootURL,
             thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
-            decisions: decisions, noteKeys: noteKeys, displayMode: displayMode, revealToken: revealToken,
+            decisions: decisions, noteKeys: noteKeys, displayMode: displayMode,
+            showThumbnailFileNames: showThumbnailFileNames, revealToken: revealToken,
             coupleIdentities: coupleIdentities
         )
     }
@@ -169,25 +172,36 @@ enum GridMetrics {
         return max(1, Int(floor((available + spacing) / (targetWidth + spacing))))
     }
 
-    static func itemSize(forWidth width: CGFloat) -> NSSize {
+    /// Effet réel du réglage « noms sous les vignettes » sur la disposition courante.
+    static func layoutShowsFileNames(mode: LibraryDisplayMode, preference: Bool) -> Bool {
+        mode == .thumbnails && preference
+    }
+
+    static func itemSize(forWidth width: CGFloat, showsFileNames: Bool = true) -> NSSize {
         let available = max(width - 2 * inset, targetWidth)
         let columns = CGFloat(self.columns(forWidth: width))
         let side = floor((available - (columns - 1) * spacing) / columns)
         let image = floor(side * 0.75)
+        let nameBlock = showsFileNames ? fileNameHeight + fileNameGap : 0
         return NSSize(
             width: side,
-            height: image + noteBandGap + fileNameHeight + fileNameGap + noteBandHeight
+            height: image + noteBandGap + nameBlock + noteBandHeight
         )
     }
 
     /// Hauteur d'une rangée (cellule + espacement vertical) pour les tolérances d'ancrage.
-    static func rowStride(forWidth width: CGFloat, displayMode: LibraryDisplayMode) -> CGFloat {
-        let cell = displayMode == .list ? PhotoListItem.rowHeight : itemSize(forWidth: width).height
+    static func rowStride(
+        forWidth width: CGFloat, displayMode: LibraryDisplayMode, showsFileNames: Bool = true
+    ) -> CGFloat {
+        let cell = displayMode == .list
+            ? PhotoListItem.rowHeight
+            : itemSize(forWidth: width, showsFileNames: showsFileNames).height
         return cell + spacing
     }
 
     static func estimatedItemFrame(
-        itemIndex: Int, width: CGFloat, displayMode: LibraryDisplayMode, columns: Int
+        itemIndex: Int, width: CGFloat, displayMode: LibraryDisplayMode, columns: Int,
+        showsFileNames: Bool = true
     ) -> NSRect {
         let topInset: CGFloat = 4
         if displayMode == .list {
@@ -198,7 +212,7 @@ enum GridMetrics {
             )
         }
         let cols = max(1, columns)
-        let size = itemSize(forWidth: width)
+        let size = itemSize(forWidth: width, showsFileNames: showsFileNames)
         let row = itemIndex / cols
         let col = itemIndex % cols
         let x = inset + CGFloat(col) * (size.width + spacing)
@@ -604,10 +618,12 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private(set) var noteKeys: [Int64: Int] = [:]
     private(set) var coupleIdentities: Set<Int64> = []
     private var displayMode: LibraryDisplayMode = .thumbnails
+    private var showThumbnailFileNames = true
     private var lastRevealToken = 0
     private var scrollAnchor: GridScrollAnchor?
     private var lastLayoutWidth: CGFloat?
     private var lastLayoutColumns: Int?
+    private var lastLayoutShowsFileNames: Bool?
     private var isRestoringWidthAnchor = false
     private var needsWidthAnchorRestore = false
     /// Évite d'écraser l'ancre quand AppKit reclamp le scroll pendant un changement de largeur.
@@ -706,6 +722,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         decisions newDecisions: [Int64: PhotoDecision] = [:],
         noteKeys newNoteKeys: [Int64: Int] = [:],
         displayMode newMode: LibraryDisplayMode = .thumbnails,
+        showThumbnailFileNames newShowsNames: Bool = true,
         revealToken: Int = 0,
         coupleIdentities newCouples: Set<Int64> = []
     ) {
@@ -714,8 +731,18 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         thumbnails = newThumbnails
         let rootChanged = rootURL != newRoot
         rootURL = newRoot
-        let modeChanged = displayMode != newMode
+        let oldMode = displayMode
+        let oldShowsNames = showThumbnailFileNames
+        let modeChanged = oldMode != newMode
         displayMode = newMode
+        showThumbnailFileNames = newShowsNames
+        let namesLayoutEffectChanged = GridMetrics.layoutShowsFileNames(mode: oldMode, preference: oldShowsNames)
+            != GridMetrics.layoutShowsFileNames(mode: newMode, preference: newShowsNames)
+        if namesLayoutEffectChanged, !needsWidthAnchorRestore {
+            widthRestoreAnchor = currentScrollAnchor() ?? scrollAnchor ?? lastStableScrollAnchor
+            needsWidthAnchorRestore = true
+            suppressScrollAnchorCapture = true
+        }
         // Avant tout rechargement : une cellule configurée ici lit déjà les
         // décisions et la bande à jour.
         let previousDecisions = decisions
@@ -733,6 +760,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             // L'accès au dossier vient de s'ouvrir ou de se fermer : les
             // cellules doivent refaire leur demande de vignette.
             if rootChanged, !reloaded { collectionView.reloadData() }
+            if namesLayoutEffectChanged, !reloaded {
+                collectionView.collectionViewLayout?.invalidateLayout()
+                refreshVisibleThumbnailNameVisibility()
+            }
             refreshDecisionBadges(from: previousDecisions)
             refreshNoteBands(from: previousNotes)
         }
@@ -967,7 +998,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     private var widthLayoutDiffersFromLastStabilized: Bool {
         guard let lastLayoutWidth else { return false }
-        return abs(lastLayoutWidth - layoutWidth) > 0.5 || lastLayoutColumns != layoutColumnCount
+        let namesChanged = lastLayoutShowsFileNames.map { $0 != layoutShowsFileNames } ?? false
+        return abs(lastLayoutWidth - layoutWidth) > 0.5
+            || lastLayoutColumns != layoutColumnCount
+            || namesChanged
     }
 
     private var layoutWidth: CGFloat {
@@ -977,6 +1011,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     private var layoutColumnCount: Int {
         displayMode == .list ? 1 : GridMetrics.columns(forWidth: layoutWidth)
+    }
+
+    private var layoutShowsFileNames: Bool {
+        GridMetrics.layoutShowsFileNames(mode: displayMode, preference: showThumbnailFileNames)
     }
 
     /// Exposé pour les tests (slice 055).
@@ -1024,6 +1062,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     private func recordStabilizedLayout() {
         lastLayoutWidth = layoutWidth
+        lastLayoutShowsFileNames = layoutShowsFileNames
         lastLayoutColumns = layoutColumnCount
     }
 
@@ -1065,7 +1104,9 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         guard !photos.isEmpty else { return reported }
         let columns = max(1, layoutColumnCount)
         let rows = (photos.count + columns - 1) / columns
-        let rowStride = GridMetrics.rowStride(forWidth: layoutWidth, displayMode: displayMode)
+        let rowStride = GridMetrics.rowStride(
+            forWidth: layoutWidth, displayMode: displayMode, showsFileNames: layoutShowsFileNames
+        )
         let estimate = CGFloat(rows) * rowStride + 28
         guard let last = photos.indices.last,
               let frame = layout.layoutAttributesForItem(at: IndexPath(item: last, section: 0))?.frame
@@ -1081,14 +1122,18 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
            frame.height > 0 {
             if displayMode == .list { return frame }
             let estimated = GridMetrics.estimatedItemFrame(
-                itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount
+                itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount,
+                showsFileNames: layoutShowsFileNames
             )
-            if abs(frame.minY - estimated.minY) <= GridMetrics.rowStride(forWidth: layoutWidth, displayMode: displayMode) {
+            if abs(frame.minY - estimated.minY) <= GridMetrics.rowStride(
+                forWidth: layoutWidth, displayMode: displayMode, showsFileNames: layoutShowsFileNames
+            ) {
                 return frame
             }
         }
         return GridMetrics.estimatedItemFrame(
-            itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount
+            itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount,
+            showsFileNames: layoutShowsFileNames
         )
     }
 
@@ -1258,6 +1303,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             role: selectionRole(for: photo.id), grouped: appliedState.count >= 2
         )
         cell.setCoupleBadge(coupleIdentities.contains(photo.id))
+        (cell as? PhotoItem)?.syncFileNameVisibility(showThumbnailFileNames)
         cell.onStarClick = { [weak self] rank in
             self?.applyStarClick(photoID: photo.id, rank: rank)
         }
@@ -1291,7 +1337,15 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
             let width = max(120, collectionView.bounds.width - GridMetrics.inset * 2)
             return NSSize(width: width, height: PhotoListItem.rowHeight)
         }
-        return GridMetrics.itemSize(forWidth: collectionView.bounds.width)
+        return GridMetrics.itemSize(
+            forWidth: collectionView.bounds.width, showsFileNames: layoutShowsFileNames
+        )
+    }
+
+    private func refreshVisibleThumbnailNameVisibility() {
+        for path in collectionView.indexPathsForVisibleItems() {
+            (collectionView.item(at: path) as? PhotoItem)?.syncFileNameVisibility(showThumbnailFileNames)
+        }
     }
 
     func collectionView(
@@ -1383,6 +1437,10 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
     func starFrameInCell(rank: Int) -> NSRect? {
         guard let frame = band.starFrame(rank: rank) else { return nil }
         return view.convert(frame, from: band)
+    }
+
+    func syncFileNameVisibility(_ visible: Bool) {
+        (view as? NoteCellView)?.showsFileNames = visible
     }
 
     func decisionBadgeFrameInCell() -> NSRect? {
@@ -1554,6 +1612,10 @@ final class NoteCellView: NSView {
     let caption: FileNameLabel
     let band: NoteBandView
     let mark: DecisionMarkView
+    /// Présentation seule : le nom reste dans le libellé accessible de la vignette.
+    var showsFileNames = true {
+        didSet { guard oldValue != showsFileNames else { return }; needsLayout = true }
+    }
 
     init(tile: TileView, caption: FileNameLabel, band: NoteBandView, mark: DecisionMarkView) {
         self.tile = tile
@@ -1572,15 +1634,20 @@ final class NoteCellView: NSView {
     override func layout() {
         super.layout()
         let bandHeight = GridMetrics.noteBandHeight
-        let nameHeight = GridMetrics.fileNameHeight
-        let nameGap = GridMetrics.fileNameGap
+        let nameHeight = showsFileNames ? GridMetrics.fileNameHeight : 0
+        let nameGap = showsFileNames ? GridMetrics.fileNameGap : 0
         let imageGap = GridMetrics.noteBandGap
         let belowImage = bandHeight + nameGap + nameHeight + imageGap
         let imageHeight = max(0, bounds.height - belowImage)
         band.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bandHeight)
-        caption.frame = NSRect(
-            x: 0, y: bandHeight + nameGap, width: bounds.width, height: nameHeight
-        )
+        caption.isHidden = !showsFileNames
+        if showsFileNames {
+            caption.frame = NSRect(
+                x: 0, y: bandHeight + nameGap, width: bounds.width, height: nameHeight
+            )
+        } else {
+            caption.frame = .zero
+        }
         tile.frame = NSRect(x: 0, y: belowImage, width: bounds.width, height: imageHeight)
         // Collé au bord droit de la photo, centré verticalement dans la bande.
         let side = DecisionMarkView.side

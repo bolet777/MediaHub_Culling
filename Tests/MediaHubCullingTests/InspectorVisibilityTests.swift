@@ -41,14 +41,14 @@ final class InspectorVisibilityTests: XCTestCase {
     func testTheColumnFollowsTheRealSelectionAndKeepsItsMemory() async throws {
         XCTAssertEqual(host.model.photos.count, SelectionTestHost.paths.count)
         XCTAssertNil(host.model.selectedPhotoID, "le démarrage ne choisit pas une photo pour garder l'inspecteur")
-        assertColumnHidden("démarrage")
-        let wide = try await settledGridWidth()
+        try await assertColumnEmpty("démarrage")
+        let narrow = try await settledGridWidth()
 
         try host.select(["2024/03/a.jpg"])
         let selectedID = try host.id("2024/03/a.jpg")
         try await assertColumnShown("une photo", width: 340)
-        let narrow = try await settledGridWidth()
-        XCTAssertEqual(wide - narrow, 341, accuracy: 2, "la grille prend la place de la colonne et du séparateur")
+        let afterSelect = try await settledGridWidth()
+        XCTAssertEqual(afterSelect, narrow, accuracy: 2, "la sélection ne change pas la largeur")
         XCTAssertEqual(host.model.selectionCount, 1)
         XCTAssertEqual(host.model.selectedPhotoID, selectedID)
 
@@ -65,10 +65,10 @@ final class InspectorVisibilityTests: XCTestCase {
         host.model.applySelectionGesture(.emptyArea(commandOrShiftHeld: false))
         XCTAssertNil(host.model.selectedPhotoID)
         XCTAssertEqual(host.model.selectionCount, 0)
-        assertColumnHidden("désélection complète")
+        try await assertColumnEmpty("désélection complète")
         XCTAssertFalse(host.model.automaticTechnicalReading, "la case mémorisée ne revient pas à sa valeur d'origine")
-        let cleared = try await settledGridWidth()
-        XCTAssertEqual(cleared, wide, accuracy: 2)
+        let afterClear = try await settledGridWidth()
+        XCTAssertEqual(afterClear, narrow, accuracy: 2)
 
         try host.select(["2024/03/a.jpg"])
         try await assertColumnShown("retour", width: 340)
@@ -100,11 +100,11 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertFalse(host.model.displayedPhotos.contains { $0.id == selectedID })
         XCTAssertNil(host.model.selectedPhotoID, "le filtre ne choisit pas une autre photo")
         XCTAssertEqual(host.model.selectionCount, 0)
-        assertColumnHidden("filtre qui retire la dernière photo")
+        try await assertColumnEmpty("filtre qui retire la dernière photo")
         host.model.toggleFormatFilter(.png)
         XCTAssertEqual(host.model.photos.count, SelectionTestHost.paths.count)
         XCTAssertNil(host.model.selectedPhotoID, "retirer le filtre ne restaure pas la sélection")
-        assertColumnHidden("filtre retiré")
+        try await assertColumnEmpty("filtre retiré")
 
         let firstLibrary = try XCTUnwrap(host.model.selectedLibraryID)
         await host.model.add(folder: host.other.root)
@@ -113,7 +113,7 @@ final class InspectorVisibilityTests: XCTestCase {
         }
         XCTAssertGreaterThan(host.model.photos.count, 0)
         XCTAssertNil(host.model.selectedPhotoID, "changer de bibliothèque ne sélectionne rien")
-        assertColumnHidden("autre bibliothèque")
+        try await assertColumnEmpty("autre bibliothèque")
 
         host.model.select(libraryID: firstLibrary)
         await host.waitUntil {
@@ -122,7 +122,14 @@ final class InspectorVisibilityTests: XCTestCase {
                 && self.host.model.activeRun == nil
         }
         XCTAssertNil(host.model.selectedPhotoID)
-        assertColumnHidden("retour à la première bibliothèque")
+        try await assertColumnEmpty("retour à la première bibliothèque")
+
+        host.model.setKeepInspectorVisible(false)
+        assertColumnHidden("préférence : ne pas garder l'inspecteur")
+        try host.select(["2024/03/a.jpg"])
+        assertColumnHidden("inspecteur masqué malgré la sélection")
+        host.model.setKeepInspectorVisible(true)
+        try await assertColumnShown("préférence réactivée", width: 340)
 
         try host.select(["vrac/e.jpg"])
         let unavailableID = try host.id("vrac/e.jpg")
@@ -146,15 +153,15 @@ final class InspectorVisibilityTests: XCTestCase {
 
     func testGridAndListUseTheFreedWidthAndResizingSettlesWithoutLosingTheSelection() async throws {
         window.setContentSize(NSSize(width: 1020, height: 640))
-        let wide = try await settledGridWidth()
+        try await assertColumnEmpty("fenêtre étroite, sans sélection")
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
-        assertColumnHidden("fenêtre étroite, sans sélection")
+        let narrow = try await settledGridWidth()
 
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
         let selection = host.model.selection
-        let narrow = try await settledGridWidth()
-        XCTAssertEqual(wide - narrow, 341, accuracy: 2)
+        let withSelection = try await settledGridWidth()
+        XCTAssertEqual(withSelection, narrow, accuracy: 2)
         try await assertColumnShown("fenêtre étroite, deux photos", width: 340)
         view.layoutSubtreeIfNeeded()
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5, "la colonne ne grandit pas la fenêtre minimale")
@@ -187,7 +194,7 @@ final class InspectorVisibilityTests: XCTestCase {
             window.setContentSize(size)
             _ = try await settledGridWidth()
             XCTAssertNil(host.model.selectedPhotoID, "un redimensionnement ne sélectionne pas \(size)")
-            assertColumnHidden("sans sélection, \(Int(size.width))")
+            try await assertColumnEmpty("sans sélection, \(Int(size.width))")
         }
     }
 
@@ -200,16 +207,30 @@ final class InspectorVisibilityTests: XCTestCase {
         ]
     }
 
+    private func assertColumnEmpty(
+        _ context: String, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        try await waitUntil("\(context) : colonne vide sans sélection") {
+            self.flush()
+            guard self.host.model.keepInspectorVisible else { return false }
+            return self.columnFrame() != nil && self.marker("inspector-empty-selection", in: self.view) != nil
+        }
+        let column = try XCTUnwrap(columnFrame(), context, file: file, line: line)
+        XCTAssertEqual(column.width, 340, accuracy: 2, context, file: file, line: line)
+        XCTAssertNotNil(marker("inspector-empty-selection", in: view), context, file: file, line: line)
+        XCTAssertNil(marker("inspector-row-technical", in: view), context, file: file, line: line)
+    }
+
     private func assertColumnHidden(_ context: String, file: StaticString = #filePath, line: UInt = #line) {
         view.layoutSubtreeIfNeeded()
+        XCTAssertFalse(host.model.keepInspectorVisible, "\(context) : la colonne vide attend `keepInspectorVisible`", file: file, line: line)
         XCTAssertNil(marker("inspector-row-technical", in: view), context, file: file, line: line)
+        XCTAssertNil(marker("inspector-empty-selection", in: view), context, file: file, line: line)
         XCTAssertNil(marker("inspector-empty-technical", in: view), context, file: file, line: line)
         XCTAssertNil(marker("technical-reading-action", in: view), context, file: file, line: line)
         XCTAssertNil(marker("technical-reading-automatic", in: view), context, file: file, line: line)
-        let shown = texts(in: view).joined(separator: "\n")
-        XCTAssertFalse(shown.contains("Aucune photo sélectionnée"), "\(context)\n\(shown)", file: file, line: line)
-        XCTAssertFalse(shown.contains(TechnicalL10n.readAction), context, file: file, line: line)
-        XCTAssertFalse(shown.contains(TechnicalL10n.automaticToggle), context, file: file, line: line)
+        XCTAssertFalse(texts(in: view).joined(separator: "\n").contains(TechnicalL10n.readAction), context, file: file, line: line)
+        XCTAssertFalse(texts(in: view).joined(separator: "\n").contains(TechnicalL10n.automaticToggle), context, file: file, line: line)
         XCTAssertNil(columnFrame(), "\(context) : la colonne de 340 pt est encore là", file: file, line: line)
     }
 
@@ -259,7 +280,9 @@ final class InspectorVisibilityTests: XCTestCase {
 
     /// Cadre de la colonne dans les coordonnées de la fenêtre hébergée.
     private func columnFrame() -> CGRect? {
-        guard let anchor = marker("inspector-row-technical", in: view) else { return nil }
+        let anchor = marker("inspector-row-technical", in: view)
+            ?? marker("inspector-empty-selection", in: view)
+        guard let anchor else { return nil }
         var current: NSView? = anchor
         while let candidate = current {
             if abs(candidate.bounds.width - 340) < 2 { return candidate.convert(candidate.bounds, to: view) }

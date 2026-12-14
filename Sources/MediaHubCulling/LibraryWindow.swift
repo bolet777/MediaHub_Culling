@@ -4,7 +4,7 @@ import SwiftUI
 /// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
 /// lorsqu'une photo est sélectionnée (`contracts/parcours-bibliotheque.md`),
 /// avec les décisions de la slice 002 (`contracts/decisions-photo.md`).
-/// Sans sélection, la colonne de droite et son séparateur sont absents.
+/// Sans sélection, la colonne de droite reste visible si « Ne pas cacher l'inspecteur » est coché (slice 058).
 /// Aucune autre commande des slices suivantes n'est présentée.
 struct LibraryWindow: View {
     @ObservedObject var model: AppModel
@@ -37,7 +37,7 @@ struct LibraryWindow: View {
                             LibraryContent(model: model, library: library)
                             // La sélection réelle, pas l'image décodée : une photo
                             // indisponible garde l'inspecteur. Rien n'est choisi à sa place.
-                            if model.selectedPhoto != nil {
+                            if model.keepInspectorVisible {
                                 Rectangle().fill(Theme.separator).frame(width: 1)
                                 PhotoPreview(model: model, library: library, fold: $inspectorFold)
                                     .frame(width: 340)
@@ -49,7 +49,7 @@ struct LibraryWindow: View {
                                     }
                             }
                         }
-                        .animation(nil, value: model.selectedPhoto != nil)
+                        .animation(nil, value: model.keepInspectorVisible)
                         // Les boutons de la fenêtre sont au-dessus de la barre latérale.
                         // Le centre et l'aperçu montent dans cette bande.
                         Rectangle().fill(Theme.separator).frame(height: 1)
@@ -693,6 +693,7 @@ struct PhotoArea: View {
                 noteKeys: model.displayedRatingKeys,
                 selection: model.selection,
                 displayMode: model.displayMode,
+                showThumbnailFileNames: model.showThumbnailFileNames,
                 revealToken: model.presentationRevealToken,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },

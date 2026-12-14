@@ -54,6 +54,16 @@ final class GridMetricsTests: XCTestCase {
                 + GridMetrics.fileNameGap + GridMetrics.noteBandHeight
         )
     }
+
+    func testItemHeightDropsTheFileNameBandWhenNamesAreHidden() {
+        let width: CGFloat = 800
+        let hidden = GridMetrics.itemSize(forWidth: width, showsFileNames: false)
+        let shown = GridMetrics.itemSize(forWidth: width, showsFileNames: true)
+        XCTAssertEqual(
+            hidden.height,
+            shown.height - GridMetrics.fileNameHeight - GridMetrics.fileNameGap
+        )
+    }
 }
 
 /// La grille dans une vraie fenêtre (hors écran, sans souris) : focus,

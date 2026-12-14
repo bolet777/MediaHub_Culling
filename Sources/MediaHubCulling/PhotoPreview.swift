@@ -20,6 +20,9 @@ struct PhotoPreview: View {
                 // absent reconstruit le message d'erreur, sans changer de sélection.
                 .id("\(photo.id)-\(photo.state.rawValue)-\(library.state.rawValue)")
                 .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            InspectorEmptySelectionPlaceholder()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -27,6 +30,21 @@ struct PhotoPreview: View {
     private var currentLibrary: Bibliotheque {
         if let live = model.selectedLibrary, live.id == library.id { return live }
         return library
+    }
+}
+
+/// Colonne ouverte sans sélection (slice 058, « Ne pas cacher l'inspecteur »).
+private struct InspectorEmptySelectionPlaceholder: View {
+    private var message: String { L10n.text("NoteCompactPresentation.aucunePhotoSelectionnee") }
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.textSecondary)
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(message)
+            .background(LayoutMarker(name: "inspector-empty-selection", label: message))
     }
 }
 

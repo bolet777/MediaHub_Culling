@@ -54,6 +54,8 @@ final class LibraryOrderTests: XCTestCase {
         XCTAssertEqual(read.sortDirection, .descending)
         XCTAssertEqual(read.displayMode, .list)
         XCTAssertEqual(LibraryPresentationPreference.read(sortStored: nil, modeStored: nil), .fallback)
+        XCTAssertFalse(LibraryPresentationPreference.boolPreference(stored: NSNumber(booleanLiteral: false), default: true))
+        XCTAssertTrue(LibraryPresentationPreference.boolPreference(stored: NSNumber(booleanLiteral: true), default: false))
     }
 
     func testReversingTwentyThousandPathsDoesNotRequireImages() {

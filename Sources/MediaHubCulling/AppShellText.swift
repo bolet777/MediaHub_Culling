@@ -4,6 +4,8 @@ import Foundation
 /// Menus, panneaux système, notices et erreurs de l'enveloppe applicative (`MediaHubCullingApp`).
 enum AppShellText {
     static var addFolderMenu: String { L10n.text("AppShellText.addFolderMenu") }
+    static var showThumbnailFileNamesMenu: String { L10n.text("AppShellText.showThumbnailFileNamesMenu") }
+    static var keepInspectorVisibleMenu: String { L10n.text("AppShellText.keepInspectorVisibleMenu") }
     static var selectAllMenu: String { L10n.text("AppShellText.selectAllMenu") }
     static var chooseFolderMessage: String { L10n.text("AppShellText.chooseFolderMessage") }
     /// Bouton par défaut du panneau d'ajout de dossier (`NSOpenPanel.prompt`).
