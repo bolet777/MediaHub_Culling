@@ -21,27 +21,27 @@ final class SemanticAutoStartTests: XCTestCase {
             library: XCTUnwrap(try host.model.catalog?.library(id: XCTUnwrap(host.model.selectedLibraryID))),
             vectorSpace: .testMockV1
         ))
-        host.model.testingSemanticAutoStartDidFire = false
-        host.model.testingSemanticIndexingStartCount = 0
-        host.model.testingSemanticAutoStartDelay = 0
+        host.model.semanticSession.testingAutoStartDidFire = false
+        host.model.semanticSession.testingStartCount = 0
+        host.model.semanticSession.testingAutoStartDelay = 0
         host.model.semanticAutoStartNoteModelReadinessChanged()
-        try await host.waitUntil(timeout: 3) { host.model.testingSemanticAutoStartDidFire }
-        XCTAssertGreaterThanOrEqual(host.model.testingSemanticIndexingStartCount, 1)
+        try await host.waitUntil(timeout: 3) { host.model.semanticSession.testingAutoStartDidFire }
+        XCTAssertGreaterThanOrEqual(host.model.semanticSession.testingStartCount, 1)
     }
 
     func testAutoStartFakeClockWaitsUntilAdvance() async throws {
         let host = try makeHost(autoAnalyze: true)
         defer { host.close() }
         try await host.open(photoCount: 2)
-        host.model.testingSemanticAutoStartDidFire = false
-        host.model.testingSemanticAutoStartDelay = 2
+        host.model.semanticSession.testingAutoStartDidFire = false
+        host.model.semanticSession.testingAutoStartDelay = 2
         host.model.cancelSemanticAutoStartSchedule()
         host.model.scheduleSemanticAutoStartIfNeeded()
-        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartScheduleToken != nil }
+        try await host.waitUntil(timeout: 1) { host.model.semanticSession.autoStartScheduleToken != nil }
         await Task.yield()
-        XCTAssertFalse(host.model.testingSemanticAutoStartDidFire)
+        XCTAssertFalse(host.model.semanticSession.testingAutoStartDidFire)
         host.clock.advance(by: 2)
-        try await host.waitUntil(timeout: 2) { host.model.testingSemanticAutoStartDidFire }
+        try await host.waitUntil(timeout: 2) { host.model.semanticSession.testingAutoStartDidFire }
     }
 
     func testNoAutoStartWhileDiscoveryAdmissionActive() async throws {
@@ -49,14 +49,14 @@ final class SemanticAutoStartTests: XCTestCase {
         defer { host.close() }
         try await host.open(photoCount: 2)
         await BackgroundWorkAdmission.shared.discoveryBegan()
-        host.model.testingSemanticAutoStartDelay = 1
+        host.model.semanticSession.testingAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 1.2)
         try await host.waitUntil(timeout: 1) {
-            host.model.semanticIndexingStatus.phase == .idle && host.model.semanticRunToken == nil
+            host.model.semanticIndexingStatus.phase == .idle && host.model.semanticSession.runToken == nil
         }
         XCTAssertEqual(host.model.semanticIndexingStatus.phase, .idle)
-        XCTAssertNil(host.model.semanticRunToken)
+        XCTAssertNil(host.model.semanticSession.runToken)
         await BackgroundWorkAdmission.shared.discoveryEnded()
     }
 
@@ -66,22 +66,22 @@ final class SemanticAutoStartTests: XCTestCase {
         let host = try makeHost(autoAnalyze: true, policy: policy)
         defer { host.close() }
         try await host.open(photoCount: 2)
-        host.model.testingSemanticAutoStartDelay = 1
+        host.model.semanticSession.testingAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 2)
-        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
-        XCTAssertNil(host.model.semanticRunToken)
+        try await host.waitUntil(timeout: 1) { host.model.semanticSession.autoStartTask == nil || host.model.semanticSession.autoStartScheduleToken == nil }
+        XCTAssertNil(host.model.semanticSession.runToken)
     }
 
     func testNoAutoStartWhenSettingDisabled() async throws {
         let host = try makeHost(autoAnalyze: false)
         defer { host.close() }
         try await host.open(photoCount: 2)
-        host.model.testingSemanticAutoStartDelay = 1
+        host.model.semanticSession.testingAutoStartDelay = 1
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 2)
-        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
-        XCTAssertNil(host.model.semanticRunToken)
+        try await host.waitUntil(timeout: 1) { host.model.semanticSession.autoStartTask == nil || host.model.semanticSession.autoStartScheduleToken == nil }
+        XCTAssertNil(host.model.semanticSession.runToken)
     }
 
     private func makeHost(autoAnalyze: Bool, policy: SemanticAnalysisPolicy? = nil) throws -> AutoStartTestHost {
@@ -124,7 +124,7 @@ private final class AutoStartTestHost {
             chooseDecisionsActivation: { _ in true },
             chooseKeywordsActivation: { _ in true }
         )
-        model.testingSemanticAutoStartClock = clock
+        model.semanticSession.testingClock = clock
         await model.start()?.value
         for index in 0..<photoCount {
             try library.addImage("IMG_\(index).jpg", format: .jpeg, shade: Double(index) / 10)
@@ -142,7 +142,7 @@ private final class AutoStartTestHost {
 
     func waitUntilAutoStartEffect(timeout: TimeInterval) async throws {
         try await waitUntil(timeout: timeout) {
-            if self.model.semanticRunToken != nil { return true }
+            if self.model.semanticSession.runToken != nil { return true }
             if case .running = self.model.semanticIndexingStatus.phase { return true }
             return ((try? self.indexedPhotoCount()) ?? 0) >= 2
         }

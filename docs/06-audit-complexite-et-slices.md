@@ -746,6 +746,20 @@ photos, corpus figé pendant une recherche.
 **Manuel nécessaire.** Démarrer, mettre en pause, changer de bibliothèque,
 revenir et lancer une recherche ; modèle synthétique ou temporaire seulement.
 
+**Clôture.** Close le 2026-12-15. `SemanticSearchSession` possède le run,
+le démarrage automatique et son compte à rebours, la pause, les conditions
+système et le débit : les 28 propriétés et 5 tâches sortent d'`AppModel`, qui
+fournit le contexte par `SemanticSessionHost` et garde une façade d'une ligne.
+Trois fichiers `AppModel+Semantic*.swift` retirés, `AppModel+SemanticIndexing`
+réduit aux opérations d'index. `shutDown()` annule désormais toutes les tâches
+(la surveillance système survivait à l'arrêt). Prérequis traité :
+`FakeAutoStartClock` réveillait toutes les attentes et avançait l'heure au
+réveil (`testFakeAutoStartClockAdvances` à 85) ; 20/20 après correctif. Les
+rappels portaient déjà jeton, portée et bibliothèque. **Reste** : l'état du
+modèle et de l'import, et le corpus de la recherche par contenu, demeurent dans
+`AppModel` (gestion du modèle et contrôleur de recherche, research §3). Passe
+complète verte, contrôle manuel réussi.
+
 ### Slice 068 — Séparer le stockage interne de `SemanticIndex`
 
 **Problème et bénéfice.** Isoler le schéma et les opérations SQL du cycle de vie

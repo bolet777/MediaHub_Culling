@@ -261,7 +261,7 @@ final class IndexingResponsivenessTests: XCTestCase {
             semanticServices: services,
             chooseFolder: { nil }
         )
-        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+        model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),
             power: FakePowerStateProvider()
         )

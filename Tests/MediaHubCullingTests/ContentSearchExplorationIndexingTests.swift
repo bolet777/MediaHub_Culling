@@ -134,7 +134,7 @@ private struct Host {
 
     func waitUntilIndexingFinished(timeout: TimeInterval = 12) async throws {
         try await Self.waitUntil(timeout: timeout) {
-            model.semanticIndexingStatus.phase == .idle && (model.semanticScope?.activeCount ?? 0) == 0
+            model.semanticIndexingStatus.phase == .idle && (model.semanticSession.runScope?.activeCount ?? 0) == 0
         }
     }
 

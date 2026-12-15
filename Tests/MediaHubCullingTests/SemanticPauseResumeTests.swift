@@ -17,11 +17,11 @@ final class SemanticPauseResumeTests: XCTestCase {
         let host = try PauseTestHost(policy: policy)
         defer { host.close() }
         try await host.open(photoCount: 2)
-        host.model.testingSemanticAutoStartDelay = 0.5
+        host.model.semanticSession.testingAutoStartDelay = 0.5
         host.model.scheduleSemanticAutoStartIfNeeded()
         host.clock.advance(by: 1)
-        try await host.waitUntil(timeout: 1) { host.model.semanticAutoStartTask == nil || host.model.semanticAutoStartScheduleToken == nil }
-        XCTAssertNil(host.model.semanticRunToken)
+        try await host.waitUntil(timeout: 1) { host.model.semanticSession.autoStartTask == nil || host.model.semanticSession.autoStartScheduleToken == nil }
+        XCTAssertNil(host.model.semanticSession.runToken)
     }
 
     func testUserPausePersistedAcrossReload() throws {
@@ -56,13 +56,13 @@ final class SemanticPauseResumeTests: XCTestCase {
         try await host.open(photoCount: 200)
         host.model.startSemanticIndexing()
         try await host.waitUntil(timeout: 15) {
-            if host.model.semanticRunToken != nil { return true }
+            if host.model.semanticSession.runToken != nil { return true }
             switch host.model.semanticIndexingStatus.phase {
             case .running, .encoding: return true
             case .idle: return false
             }
         }
-        guard host.model.semanticRunToken != nil else {
+        guard host.model.semanticSession.runToken != nil else {
             XCTFail("l'indexation s'est terminée avant la pause")
             return
         }
@@ -89,9 +89,9 @@ final class SemanticPauseResumeTests: XCTestCase {
         defer { host.close() }
         try await host.open(photoCount: 2)
         try await activateContentSearch(on: host.model)
-        host.model.semanticSystemConditionMonitoring = SystemConditionMonitoring(thermal: thermal, power: power)
+        host.model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(thermal: thermal, power: power)
         host.model.tickSemanticSystemConditions()
-        XCTAssertEqual(host.model.semanticSystemPauseReason, .batteryLow)
+        XCTAssertEqual(host.model.semanticSession.systemPauseReason, .batteryLow)
         XCTAssertEqual(
           host.model.contentSearchAnalysisStatusText,
           ContentSearchText.Analysis.systemPaused(reason: .batteryLow, done: nil, total: nil)
@@ -103,12 +103,12 @@ final class SemanticPauseResumeTests: XCTestCase {
         let host = try PauseTestHost()
         defer { host.close() }
         try await host.open(photoCount: 4)
-        host.model.semanticSystemConditionMonitoring = SystemConditionMonitoring(thermal: thermal, power: FakePowerStateProvider())
+        host.model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(thermal: thermal, power: FakePowerStateProvider())
         host.model.tickSemanticSystemConditions()
-        XCTAssertEqual(host.model.semanticSystemThrottleReason, .thermalFair)
+        XCTAssertEqual(host.model.semanticSession.systemThrottleReason, .thermalFair)
         try await activateContentSearch(on: host.model)
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 2, total: 40)))
-        host.model.semanticSystemThrottleReason = .thermalFair
+        host.model.semanticSession.systemThrottleReason = .thermalFair
         XCTAssertEqual(
           host.model.contentSearchAnalysisStatusText,
           ContentSearchText.Analysis.throttledWithReason(reason: .thermalFair, done: 2, total: 40)
@@ -161,11 +161,11 @@ private final class PauseTestHost {
             chooseDecisionsActivation: { _ in true },
             chooseKeywordsActivation: { _ in true }
         )
-        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+        model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),
             power: FakePowerStateProvider()
         )
-        model.testingSemanticAutoStartClock = clock
+        model.semanticSession.testingClock = clock
         await model.start()?.value
         for index in 0..<photoCount {
             try library.addImage("IMG_\(index).jpg", format: .jpeg, shade: Double(index) / 10)

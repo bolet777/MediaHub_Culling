@@ -261,7 +261,7 @@ private final class SemanticAppTestHost {
     func waitUntilIndexingFinished(timeout: TimeInterval = 8) async throws {
         try await waitUntil(timeout: timeout) {
             model.semanticIndexingStatus.phase == .idle
-                && (model.semanticScope?.activeCount ?? 0) == 0
+                && (model.semanticSession.runScope?.activeCount ?? 0) == 0
         }
     }
 
@@ -294,11 +294,11 @@ private final class SemanticAppTestHost {
             chooseDecisionsActivation: { _ in true },
             chooseKeywordsActivation: { _ in true }
         )
-        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+        model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),
             power: FakePowerStateProvider()
         )
-        model.testingSemanticAutoStartClock = FakeAutoStartClock()
+        model.semanticSession.testingClock = FakeAutoStartClock()
         return model
     }
 }

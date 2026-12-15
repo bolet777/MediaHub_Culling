@@ -535,8 +535,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var decisionError: String?
     /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
     @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
-    @Published private(set) var semanticIndexingStatus = SemanticIndexingStatus(phase: .idle)
-    @Published var isSemanticResumeDespiteSystemConfirmationPresented = false
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
     @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
     @Published var contentSearchModelSource: SemanticModelActiveSource = .none
@@ -579,16 +577,15 @@ final class AppModel: ObservableObject {
 
     func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
         discovery = status
-        if filterSearchMode == .content, semanticRunToken != nil {
+        if filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }
 
-    func applySemanticIndexingStatus(_ status: SemanticIndexingStatus) {
-        semanticIndexingStatus = status
+    /// Effets d'affichage d'un état d'analyse que la session vient d'enregistrer (slice 067).
+    func semanticSessionDidRecord(_ status: SemanticIndexingStatus) {
         switch status.phase {
-        case let .running(done, total), let .encoding(_, done, total):
-            semanticIndexingProgressSnapshot = (done, total)
+        case let .running(_, total), let .encoding(_, _, total):
             if total > 0 {
                 contentSearchAnalysisStartBlockedMessage = nil
             }
@@ -689,32 +686,9 @@ final class AppModel: ObservableObject {
     private(set) var relocationModel: RelocationModel?
     let preferences: UserDefaults
     var scope: WorkScope?
-    var semanticScope: WorkScope?
-    var semanticRunToken: UUID?
-    var semanticRunLibraryID: Int64?
-    var semanticAutoStartTask: Task<Void, Never>?
-    var semanticAutoStartScheduleToken: UUID?
-    var testingSemanticAutoStartClock: AutoStartClock?
-    var testingSemanticAutoStartDelay: TimeInterval?
-    var testingSemanticAutoStartDidFire = false
-    var testingSemanticIndexingStartCount = 0
-    var testingSemanticSystemAutoResumeDelay: TimeInterval?
-    var semanticSystemConditionMonitoring = SystemConditionMonitoring()
-    var semanticSystemThrottleReason: SystemThrottleReason?
-    var semanticSystemPauseReason: SystemThrottleReason?
-    var semanticForceResumeDespiteSystem = false
-    var semanticSystemAutoResumeTask: Task<Void, Never>?
-    var semanticSystemMonitorTask: Task<Void, Never>?
-    var semanticLastWorkerCapDecision: SemanticWorkerCapDecision?
-    var semanticCooperativePauseRequestedByUser = false
-    var semanticIndexingProgressSnapshot: (done: Int, total: Int)?
-    let semanticThroughputTracker = SemanticThroughputTracker()
-    var semanticThroughputLastRecordedDone = 0
-    var semanticThroughputCachedETA: ContentSearchAnalysisETA = .unavailable
-    var semanticThroughputTrackTask: Task<Void, Never>?
-    var semanticAutoStartScheduledFireDate: Date?
-    var semanticAutoStartCountdownTask: Task<Void, Never>?
-    var semanticAutoStartCountdownTick = 0
+    /// Run d'analyse, démarrage automatique, pause, conditions système et débit (slice 067).
+    let semanticSession: SemanticSearchSession
+    private var semanticSessionSink: AnyCancellable?
     var semanticServices: SemanticIndexingServices
     var contentSearchController: ContentSearchController?
     private var contentSearchStateSink: AnyCancellable?
@@ -802,6 +776,7 @@ final class AppModel: ObservableObject {
         self.semanticServices = semanticServices
         SemanticIndexErasure.installCoordinationIfNeeded()
         self.preferences = preferences
+        semanticSession = SemanticSearchSession(preferences: preferences)
         // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
         advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
         automaticTechnicalReading = TechnicalAutomaticRules.preference(
@@ -869,6 +844,8 @@ final class AppModel: ObservableObject {
         // Les vues qui observent encore `AppModel` (superposition, voile de la barre latérale, dialogue) suivent la
         // session du panneau.
         filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        semanticSession.host = self
+        semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
         observers.append(center.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -1505,7 +1482,7 @@ final class AppModel: ObservableObject {
     func start() -> Task<Void, Never>? {
         guard !started, let catalog, let access else { return nil }
         started = true
-        startSemanticSystemConditionMonitoring()
+        semanticSession.startSystemConditionMonitoring()
         if let support = try? Catalog.defaultDirectory().deletingLastPathComponent() {
             configureSemanticModelStoreIfNeeded(applicationSupport: support)
         }
@@ -1589,7 +1566,7 @@ final class AppModel: ObservableObject {
             isPeriodTreeCollapsed = false
             keywordFreshness = .current
         }
-        semanticIndexingWillChangeDisplayedLibrary()
+        semanticSession.displayedLibraryWillChange()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
@@ -3046,7 +3023,7 @@ final class AppModel: ObservableObject {
         }
         sessions[removedID]?.stop()
         sessions[removedID] = nil
-        semanticIndexingWillWithdrawLibrary(removedID)
+        semanticSession.libraryWillBeWithdrawn(removedID)
         libraries = (try? catalog.libraries()) ?? previous.filter { $0.id != removedID }
         guard selectedLibraryID == removedID else {
             requestGridFocus()
@@ -3104,7 +3081,7 @@ final class AppModel: ObservableObject {
         closeViewer()
         closeComparison()
         relocationModel?.deactivate()
-        semanticIndexingWillChangeDisplayedLibrary()
+        semanticSession.displayedLibraryWillChange()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
@@ -4550,7 +4527,7 @@ final class AppModel: ObservableObject {
             // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
             keywordFreshness = .stale(.readStopped(read: 0))
         }
-        semanticAutoStartNoteDiscoveryOrKeywordsEnded()
+        semanticSession.scheduleAutoStartIfNeeded()
     }
 
     /// Fin de la tâche de lecture de cette portée, quelle que soit la sortie
@@ -4570,7 +4547,7 @@ final class AppModel: ObservableObject {
     private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
         discovery = .running(found: found)
-        if filterSearchMode == .content, semanticRunToken != nil {
+        if filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -4600,7 +4577,7 @@ final class AppModel: ObservableObject {
         case .cancelled:
             break
         }
-        semanticAutoStartNoteDiscoveryOrKeywordsEnded()
+        semanticSession.scheduleAutoStartIfNeeded()
     }
 
     // MARK: - Sélection multiple
@@ -5293,11 +5270,9 @@ final class AppModel: ObservableObject {
         compareMark = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
-        cancelSemanticIndexing(keepingModelReadiness: true)
+        semanticSession.shutDown()
         scope?.cancelAll()
         scope = nil
-        semanticScope?.cancelAll()
-        semanticScope = nil
         photoSubscription = nil
         decisionSubscription = nil
         ratingSubscription = nil

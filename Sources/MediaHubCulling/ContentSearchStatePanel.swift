@@ -232,7 +232,7 @@ struct ContentSearchStatePanel: View {
             let running: Bool = {
                 if case .running = model.semanticIndexingStatus.phase { return true }
                 if case .encoding = model.semanticIndexingStatus.phase { return true }
-                return model.semanticRunToken != nil
+                return model.semanticSession.isRunning
             }()
             return [
                 ButtonSpec(

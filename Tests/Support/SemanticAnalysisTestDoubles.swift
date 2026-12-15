@@ -57,10 +57,12 @@ public final class FakePowerStateProvider: PowerStateProviding, @unchecked Senda
     }
 }
 
+/// Horloge manuelle. `advance` ne réveille que les attentes échues ; une attente réveillée ne change pas l'heure
+/// (avant la slice 067, tout `advance` réveillait toutes les attentes, qui avançaient ensuite l'heure à leur échéance).
 public final class FakeAutoStartClock: AutoStartClock, @unchecked Sendable {
     private let lock = NSLock()
     private var current: Date
-    private var sleepContinuations: [CheckedContinuation<Void, Never>] = []
+    private var sleepers: [(until: Date, continuation: CheckedContinuation<Void, Never>)] = []
 
     public init(startingAt date: Date = Date(timeIntervalSinceReferenceDate: 0)) {
         current = date
@@ -75,16 +77,16 @@ public final class FakeAutoStartClock: AutoStartClock, @unchecked Sendable {
     public func advance(by seconds: TimeInterval) {
         lock.lock()
         current = current.addingTimeInterval(seconds)
-        let pending = sleepContinuations
-        sleepContinuations = []
+        let now = current
+        let due = sleepers.filter { $0.until <= now }
+        sleepers.removeAll { $0.until <= now }
         lock.unlock()
-        for continuation in pending {
-            continuation.resume()
+        for sleeper in due {
+            sleeper.continuation.resume()
         }
     }
 
     public func sleep(until date: Date) async throws {
-        if date <= now() { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             lock.lock()
             if date <= current {
@@ -92,13 +94,8 @@ public final class FakeAutoStartClock: AutoStartClock, @unchecked Sendable {
                 continuation.resume()
                 return
             }
-            sleepContinuations.append(continuation)
+            sleepers.append((date, continuation))
             lock.unlock()
         }
-        lock.lock()
-        if date > current {
-            current = date
-        }
-        lock.unlock()
     }
 }

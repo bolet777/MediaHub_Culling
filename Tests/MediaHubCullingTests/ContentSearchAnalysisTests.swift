@@ -36,11 +36,11 @@ final class ContentSearchAnalysisTests: XCTestCase {
             chooseFolder: { nil },
             chooseWriteFolder: { nil }
         )
-        model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+        model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),
             power: FakePowerStateProvider()
         )
-        model.testingSemanticAutoStartClock = FakeAutoStartClock()
+        model.semanticSession.testingClock = FakeAutoStartClock()
         await model.start()?.value
         for index in 0..<photoCount {
             try library.addImage("2024/01/p-\(index).jpg", format: .jpeg, shade: Double(index) / 9)

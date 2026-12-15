@@ -24,7 +24,7 @@ final class SemanticBackgroundRobustnessTests: XCTestCase {
     host.model.startSemanticIndexing()
     try await host.waitUntil { entered.encodeCallCount >= 1 }
     try await host.addSecondLibrary(photoCount: 1)
-    XCTAssertNil(host.model.semanticRunToken)
+    XCTAssertNil(host.model.semanticSession.runToken)
     XCTAssertEqual(host.model.semanticIndexingStatus.phase, .idle)
     barrier.releaseBarrier()
   }
@@ -85,11 +85,11 @@ private final class RobustnessHost {
       chooseFolder: { nil },
       chooseWriteFolder: { nil }
     )
-    model.semanticSystemConditionMonitoring = SystemConditionMonitoring(
+    model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
       thermal: FakeThermalStateProvider(thermalState: .nominal),
       power: FakePowerStateProvider()
     )
-    model.testingSemanticAutoStartClock = FakeAutoStartClock()
+    model.semanticSession.testingClock = FakeAutoStartClock()
     await model.start()?.value
     if model.photos.isEmpty {
       for index in 0..<photoCount {

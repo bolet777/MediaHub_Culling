@@ -3,8 +3,8 @@ import Foundation
 
 extension AppModel {
     var contentSearchAnalysisPresentation: ContentSearchAnalysisPresentation? {
-        _ = semanticAutoStartCountdownTick
-        _ = semanticThroughputCachedETA
+        _ = semanticSession.autoStartCountdownTick
+        _ = semanticSession.throughputETA
         return ContentSearchAnalysisPresentation.make(from: contentSearchAnalysisPresentationInput())
     }
 
@@ -17,11 +17,11 @@ extension AppModel {
             autoAnalyzeEnabled: loadSemanticAnalysisPolicy().autoAnalyzeEnabled,
             autoStartSecondsRemaining: semanticAutoStartCountdownSeconds(),
             indexingPhase: semanticIndexingStatus.phase,
-            systemPauseReason: semanticSystemPauseReason,
-            systemThrottleReason: semanticSystemThrottleReason,
-            progressSnapshot: semanticIndexingProgressSnapshot,
+            systemPauseReason: semanticSession.systemPauseReason,
+            systemThrottleReason: semanticSession.systemThrottleReason,
+            progressSnapshot: semanticSession.progressSnapshot,
             remainingInView: contentSearchRemainingWithoutVectorInView,
-            eta: semanticThroughputCachedETA
+            eta: semanticSession.throughputETA
         )
     }
 
@@ -42,8 +42,8 @@ extension AppModel {
         case let .running(done, total), let .encoding(_, done, total):
             progress = total > 0 ? (done, total) : nil
         case .idle:
-            if semanticSystemPauseReason != nil || semanticSystemThrottleReason != nil,
-               let snap = semanticIndexingProgressSnapshot,
+            if semanticSession.systemPauseReason != nil || semanticSession.systemThrottleReason != nil,
+               let snap = semanticSession.progressSnapshot,
                snap.total > 0
             {
                 progress = (snap.done, snap.total)
@@ -58,7 +58,7 @@ extension AppModel {
         case .running, .encoding: running = true
         case .idle: running = false
         }
-        guard running || semanticSystemPauseReason != nil || semanticSystemThrottleReason != nil else { return nil }
+        guard running || semanticSession.systemPauseReason != nil || semanticSession.systemThrottleReason != nil else { return nil }
 
         let percent = min(100, max(0, Int((Double(progress.done) / Double(progress.total) * 100).rounded())))
         let showsPause: Bool = {
@@ -72,7 +72,7 @@ extension AppModel {
             accessibility: ContentSearchText.Analysis.libraryWideProgressAccessibility(percent: percent),
             detailLine: nil,
             showsPauseButton: showsPause,
-            showsResumeDespiteSystemButton: semanticSystemPauseReason != nil
+            showsResumeDespiteSystemButton: semanticSession.systemPauseReason != nil
         )
     }
 

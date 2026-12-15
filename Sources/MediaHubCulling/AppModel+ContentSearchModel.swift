@@ -442,7 +442,7 @@ extension AppModel {
         if contentSearchCorpusExceedsLimit {
             return contentSearchBlockingPanelDismissed ? nil : .tooLarge
         }
-        if contentSearchDiscoveryRunning, semanticRunToken != nil {
+        if contentSearchDiscoveryRunning, semanticSession.isRunning {
             let found = contentSearchDiscoveryPhotosFound
             return .analysisWaitingForExploration(
                 photosFound: ContentSearchText.Panel.explorationPhotosFound(found)

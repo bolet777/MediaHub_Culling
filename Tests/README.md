@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 067 — session sémantique, close
+
+```bash
+swift test --filter 'AppModelSemanticIndexing|SemanticAutoStart|SemanticPauseResume|SemanticBackgroundRobustness|ContentSearchCorpusCache|ContentSearchRefresh|ContentSearchNoWrite|ContentSearchAnalysis|IndexingResponsiveness|ContentSearchExploration|ContentSearchModel|ContentSearchHeaderLayout|ContentSearchStatusLine|SemanticAnalysisTestDoubles|SemanticModel|SemanticSearchSession'
+```
+
+Analyse, démarrage automatique, pause, conditions système, recherche par contenu. Les crochets de test (horloge, délais, compteurs) se lisent sur `model.semanticSession`. `FakeAutoStartClock` ne réveille plus que les attentes échues et n'avance plus l'heure au réveil. Passe complète du 2026-12-15 : **2 398 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/067-session-semantique/verification.md).
+
 ## Slice 065 — session de filtres, close
 
 ```bash
@@ -358,6 +366,7 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `MediaHubCullingTests/ContentSearchAnalysisTests.swift` | slice 042 / 044 : analyse explicite, pas de départ immédiat à l’ouverture Contenu (V-24 amendé) ; départ auto dans `SemanticAutoStartTests` |
 | `MediaHubCullingTests/ContentSearchAnalysisPresentationTests.swift` | slice 044 : états agrégés S0–S6, ETA, compte à rebours auto |
 | `MediaHubCullingTests/SemanticBackgroundRobustnessTests.swift` | slice 044 : changement bibliothèque, recovery `inProgress` (doubles thermique/alimentation/horloge injectés) |
+| `MediaHubCullingTests/SemanticSearchSessionTests.swift` | slice 067 : session d'analyse avec hôte factice — démarrage sans catalogue, état publié et instantané, annulation et préparation du modèle, pause prioritaire sur toute reprise, reprise forcée levée au changement de raison, décisions système sans run, démarrage automatique, arrêt sans tâche restante (y compris via `AppModel.shutDown`), hôte non retenu |
 | `MediaHubCullingTests/SemanticAutoStartTests.swift` | slice 044 : délai, admission, pause utilisateur, horloge factice |
 | `MediaHubCullingTests/SemanticPauseResumeTests.swift` | slice 044 : pause/reprise, messages système, pas de `inProgress` après pause |
 | `CullingMediaTests/SemanticThroughputETATests.swift` | slice 044 : fenêtre 60 s, seuil 0,1 photo/s |
