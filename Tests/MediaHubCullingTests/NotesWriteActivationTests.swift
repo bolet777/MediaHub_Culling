@@ -338,6 +338,43 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertTrue(self.containsPick(box.model, url: jpeg, label: "2"))
     }
 
+    /// Contrôle C de la slice 062, automatisé en 069 : le fichier change ailleurs pendant que l'écriture
+    /// attend juste avant son second contrôle. Le fichier externe est gardé, la note locale n'est pas écrite.
+    func testAnExternalChangeWhileTheWriteIsHeldBeforeReplaceIsRefused() async throws {
+        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(shade: 0.45).write(to: jpeg)
+        try await box.open()
+        let id = try XCTUnwrap(box.model.photos.first).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.performNotesWriteMenu()
+        XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, true)
+        let gate = WriteHold()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        box.model.rate(PhotoRating(4))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        let external = try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.8)
+        try external.write(to: jpeg)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
+        )
+        let frozen = try Data(contentsOf: jpeg)
+        gate.release()
+        await box.wait { $0.fileWriteInFlight == false && $0.fileWrites[id]?.kind == .failed }
+        XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
+        XCTAssertEqual(box.model.fileWrites[id]?.failureReason, .externalChange)
+        XCTAssertTrue(box.model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.externalChange)))
+        XCTAssertEqual(box.model.ratings[id]?.value, 4)
+        XCTAssertNotEqual(box.model.fileWrites[id]?.kind, .verified)
+    }
+
     func testDisablingDecisionsStopsTheQueuedWrite() async throws {
         let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in false }, decisions: { _ in true })
         defer { box.close() }
