@@ -1779,45 +1779,27 @@ final class AppModel: ObservableObject {
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
     /// Un couple n'est une entrée que si ses deux membres sont dans ce résultat.
+    ///
+    /// Slice 063 : le calcul est `LibraryProjection` ; cette fonction est le seul point qui applique sa sortie.
     func recomputeDisplayedPhotos() {
-        let scoped: [Photo]
-        switch currentScope {
-        case .library:
-            scoped = photos
-        case let .keyword(_, ids, _):
-            scoped = photos.filter { ids.contains($0.id) }
-        case let .manualCollection(_, members):
-            scoped = photos.filter { members.contains($0.id) }
-        case let .person(_, ids):
-            scoped = photos.filter { ids.contains($0.id) }
-        case let .period(selection):
-            scoped = periodIndex.photos(in: selection, of: photos)
-        case let .note(choice):
-            scoped = photos.filter { choice.matches(displayedNote(for: $0.id)) }
-        case let .rule(_, criteria, keywordIDs):
-            scoped = photos.filter { matches(criteria, $0, keywordIDs: keywordIDs) }
-        }
-        // Slice 024 : les filtres de la barre s'appliquent **dans** la vue, par ET.
-        let filtered = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
-        resultFileCount = filtered.count
         reloadCapturePairs()
-        let ordered = sortDirection == .descending ? Array(filtered.reversed()) : filtered
+        let base = LibraryProjection.base(projectionInput())
+        resultFileCount = base.resultFileCount
         let previousEntries = browseEntries
-        let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: capturePairs)
-        var publishedEntries = entries
-        var publishedPhotos: [Photo] = []
-        let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
-        publishedPhotos = entries.compactMap { byID[$0.identity] }
+        var publishedEntries = base.entries
+        var publishedPhotos = base.photos
         applyContentSearchRankingIfNeeded(
-            entries: entries, displayed: &publishedPhotos, result: &publishedEntries
+            entries: base.entries, displayed: &publishedPhotos, result: &publishedEntries
         )
         applySimilarPhotoRankingIfNeeded(
-            entries: entries, displayed: &publishedPhotos, result: &publishedEntries
+            entries: base.entries, displayed: &publishedPhotos, result: &publishedEntries
         )
         browseEntries = publishedEntries
         displayedPhotos = publishedPhotos
-        let ids = displayedPhotos.map(\.id)
-        let next = publishedSelection(previous: previousEntries, entries: entries, displayed: ids)
+        let next = LibraryProjection.selection(
+            current: selection, viewChanged: pendingViewChange,
+            previous: previousEntries, next: base.entries, displayed: displayedPhotos.map(\.id)
+        )
         pendingViewChange = false
         applySelection(next)
         syncComparisonAfterGridChange()
@@ -1826,22 +1808,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func publishedSelection(
-        previous: [BrowseEntry], entries: [BrowseEntry], displayed: [Int64]
-    ) -> SelectionState {
-        if pendingViewChange {
-            let primary = selection.primary
-            let narrowed = SelectionSnapshot(order: primary.map { [$0] } ?? [], anchor: selection.anchor)
-            let mapped = SelectionTransition.remap(narrowed, from: previous, to: entries)
-            return SelectionRules.afterViewChange(
-                SelectionState(order: mapped.order, anchor: mapped.anchor), displayed: displayed
-            )
-        }
-        let mapped = SelectionTransition.remap(
-            SelectionSnapshot(order: selection.order, anchor: selection.anchor),
-            from: previous, to: entries
+    /// Valeurs du calcul de grille, lues ici ; `LibraryProjection` ne lit pas `AppModel`.
+    /// Les couples sont ceux déjà en mémoire : l'appelant décide de les relire.
+    private func projectionInput() -> LibraryProjection.Input {
+        LibraryProjection.Input(
+            photos: photos, scope: currentScope, periodIndex: periodIndex,
+            filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
+            displayedNote: { self.displayedNote(for: $0) },
+            capturePairs: capturePairs, sortDirection: sortDirection
         )
-        return SelectionState(order: mapped.order, anchor: mapped.anchor)
     }
 
     private func reloadCapturePairs() {
@@ -2051,13 +2026,6 @@ final class AppModel: ObservableObject {
         )
         memberWriteReport = CoreModelL10n.coupleWriteReport(report.reportKind)
         memberWriteReportCategory = .note
-    }
-
-    private func matches(_ criteria: FilterCriteria, _ photo: Photo, keywordIDs: Set<Int64>) -> Bool {
-        criteria.matches(
-            photo: photo, decision: decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-            note: { displayedNote(for: photo.id) }
-        )
     }
 
     /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
@@ -5662,31 +5630,12 @@ final class AppModel: ObservableObject {
         return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
     }
 
+    /// Même calcul que la grille, sans relire les couples (slice 063).
     func buildBrowseSnapshotForContentSearch() throws -> BrowseSnapshot {
-        let scoped: [Photo]
-        switch currentScope {
-        case .library:
-            scoped = photos
-        case let .keyword(_, ids, _):
-            scoped = photos.filter { ids.contains($0.id) }
-        case let .manualCollection(_, members):
-            scoped = photos.filter { members.contains($0.id) }
-        case let .person(_, ids):
-            scoped = photos.filter { ids.contains($0.id) }
-        case let .period(selection):
-            scoped = periodIndex.photos(in: selection, of: photos)
-        case let .note(choice):
-            scoped = photos.filter { choice.matches(displayedNote(for: $0.id)) }
-        case let .rule(_, criteria, keywordIDs):
-            scoped = photos.filter { matches(criteria, $0, keywordIDs: keywordIDs) }
-        }
-        let filtered = filters.isEmpty ? scoped : scoped.filter { matches(filters, $0, keywordIDs: filterKeywordIDs) }
-        let pairs = capturePairs
-        let ordered = sortDirection == .descending ? Array(filtered.reversed()) : filtered
-        let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: pairs)
+        let entries = LibraryProjection.base(projectionInput()).entries
         return BrowseSnapshot(
             entries: entries,
-            capturePairs: pairs,
+            capturePairs: capturePairs,
             displayedPhotoIDs: entries.map(\.identity)
         )
     }
@@ -5703,21 +5652,13 @@ final class AppModel: ObservableObject {
         else { return }
         let visible = controller.displayWindow.visibleCount
         let order = controller.rankedEntries.prefix(visible).map(\.entryIdentity)
-        let entryByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.identity, $0) })
-        var rankedEntries = order.compactMap { entryByID[$0] }
-        guard !rankedEntries.isEmpty else { return }
-        if let session = contentSearchSessionSort, session != .proximity {
-            let byIdentity = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.relativePath) })
-            rankedEntries.sort { lhs, rhs in
-                let left = byIdentity[lhs.identity] ?? ""
-                let right = byIdentity[rhs.identity] ?? ""
-                let ascending = LibraryPathOrder.comesBefore(left, right)
-                return session == .pathAscending ? ascending : !ascending
-            }
-        }
-        result = rankedEntries
-        let byID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
-        displayed = rankedEntries.compactMap { byID[$0.identity] }
+        let ranked = LibraryProjection.ranked(
+            entries, order: order, pathSort: contentSearchSessionSort, photos: photos
+        )
+        // Aucune entrée classée dans ce résultat : la grille non classée reste.
+        guard !ranked.entries.isEmpty else { return }
+        result = ranked.entries
+        displayed = ranked.photos
     }
 }
 

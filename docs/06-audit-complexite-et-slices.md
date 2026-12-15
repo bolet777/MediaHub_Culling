@@ -543,6 +543,13 @@ moments.
 **Manuel nécessaire.** Parcours court bibliothèque → collection → personne →
 période → filtre → recherche contenu, en vérifiant la principale et le retour.
 
+**Clôture.** Close le 2026-12-15. `LibraryProjection` (type sans état) calcule
+grille, classement et sélection ; `recomputeDisplayedPhotos` applique sa sortie.
+Deux duplications retirées : réordonnancement contenu/semblables et instantané
+de la recherche par contenu. Passe complète verte, contrôle manuel réussi.
+La portée reste dérivée des propriétés publiées (changer cela toucherait les
+vues) ; la lecture des couples sur le fil principal reste préexistante.
+
 ### Slice 064 — Réduire le contrat et le couplage de `PhotoGrid`
 
 **Problème et bénéfice.** La grille reçoit trop d'arguments et son contrôleur

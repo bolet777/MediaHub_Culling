@@ -4,13 +4,21 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
-## Slice 062 — coordination des écritures de note, implémentée, non close
+## Slice 063 — projection de la bibliothèque, close
+
+```bash
+swift test --filter 'LibraryProjectionTests|ScopeTransitionTests|ScopeTransitionPeriodTests|SelectAllTests|FilterBarModelTests|ContentSearchModelTests|ContentSearchGridTests|SimilarPhotoSearchModeTests|StarKeepModelTests|SelectionGridTests|CapturePair'
+```
+
+`LibraryProjectionTests` teste le calcul de grille sans `AppModel` : portées, filtres, couples, sens, classement, sélection. `ContentSearchModelTests` ajoute la caractérisation filtre + recherche par contenu + sélection, verte avant et après l’extraction. Passe complète du 2026-12-15 : **2 328 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/063-isoler-projection-bibliotheque/verification.md).
+
+## Slice 062 — coordination des écritures de note, close
 
 ```bash
 swift test --filter 'FileWriteModelTests|NotesWriteActivationTests|FileWriteFreshnessTests|InspectorNoteGroupTests|GroupActionModelTests|FileWriteProtectionTests|HEICFileWriteProtectionTests|FileWriteIntegrationTests'
 ```
 
-`NoteWriteCoordinator` possède la file de notes. `FileWriteModelTests` ajoute la caractérisation portée active, écriture retenue, changement de bibliothèque. Les suites média de protection ne changent pas. Passe complète du 2026-12-14 : **2 313 réussis, 81 sautés, 0 échec**. Les trois contrôles manuels de [quickstart.md](../specs/062-extraire-ecritures-note/quickstart.md) ne sont pas faits. Détail dans [verification.md](../specs/062-extraire-ecritures-note/verification.md).
+`NoteWriteCoordinator` possède la file de notes. `FileWriteModelTests` ajoute la caractérisation portée active, écriture retenue, changement de bibliothèque. Les suites média de protection ne changent pas. Passe complète après correctif du 2026-12-15 : **2 313 réussis, 81 sautés, 0 échec**. Contrôle A fait sur un original (image intacte) ; B et C simulés, tests automatisés prévus dans 069. Détail dans [verification.md](../specs/062-extraire-ecritures-note/verification.md).
 
 ## Slice 060 — conserver une photo étoilée
 
@@ -330,7 +338,8 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `MediaHubCullingTests/ContentSearchLayoutTests.swift` | slice 042/047 : disposition 1 020 × 640 (champ, pastille, en-tête, panneaux d'état), ⓘ Limites en mode Contenu seulement (V-047-23) ; pas opt-in |
 | `MediaHubCullingTests/ContentSearchModeTests.swift` | slice 042 : modes Nom/Contenu, pastille, tri « Proximité », garde clavier (V-21, V-27) ; pas opt-in |
 | `MediaHubCullingTests/ContentSearchModelAvailabilityTests.swift` | slice 042 : états absent/import/ready/refus du modèle de texte dans le modèle ; pas opt-in |
-| `MediaHubCullingTests/ContentSearchModelTests.swift` | slice 042 : intégration classement après filtres, retrait de pastille, `librarySortDirection` inchangé, collection intelligente bloquée (V-17, V-22) ; mutation M1 `testFilteredPhotoExcludedFromContentRanking` ; pas opt-in |
+| `MediaHubCullingTests/ContentSearchModelTests.swift` | slice 042 : intégration classement après filtres, retrait de pastille, `librarySortDirection` inchangé, collection intelligente bloquée (V-17, V-22) ; mutation M1 `testFilteredPhotoExcludedFromContentRanking` ; slice 063 : filtre + contenu + sélection ; pas opt-in |
+| `MediaHubCullingTests/LibraryProjectionTests.swift` | slice 063 : calcul de grille pur — portées, filtres dans la portée, couples, sens, classement et tri de session, remappage de sélection ; sans `AppModel` |
 | `MediaHubCullingTests/ContentSearchNoNetworkSourceTests.swift` | slice 042 : absence d'API réseau dans les sources ajoutées (V-08) ; pas opt-in |
 | `MediaHubCullingTests/ContentSearchNoWriteTests.swift` | slice 042 T032 (V-23) : après indexation factice, recherche, actualisation et retrait de pastille, octets des photos et lignes `cull_*`, `src_*`, `ai_*` inchangés ; pas opt-in |
 | `MediaHubCullingTests/ContentSearchRefreshTests.swift` | slice 042 : résultat figé, « Actualiser », sélection conservée (V-25) ; pas opt-in |

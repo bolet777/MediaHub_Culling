@@ -211,4 +211,44 @@ final class ContentSearchModelTests: XCTestCase {
         host.model.removeContentSearchChip()
         XCTAssertEqual(host.model.sortDirection, .descending)
     }
+
+    /// Slice 063 : filtre appliqué + recherche par contenu + sélection, caractérisés avant l'extraction.
+    func testFilterDuringContentSearchKeepsRankingAndNarrowsSelectionToVisiblePhotos() async throws {
+        let host = try await Host.make(photoCount: 4)
+        defer { host.close() }
+        let model = host.model
+        model.startSemanticIndexing()
+        try await Host.waitUntil { model.semanticIndexingStatus.phase == .idle }
+        attachDeterministicContentSearch(to: model)
+        let sorted = model.photos.sorted { $0.relativePath < $1.relativePath }
+        let kept = sorted[0].id
+        let rejected = [sorted[2].id, sorted[3].id]
+        model.applySelection(SelectionState(order: rejected, anchor: rejected[0]))
+        model.decideGroup(.reject)
+        try await Host.waitUntil { rejected.allSatisfy { model.decisions[$0] == .reject } }
+
+        model.validateContentSearch(description: "filtre-selection")
+        try await Host.waitUntil { if case .result = model.contentSearch { return true }; return false }
+        let vectorBefore = model.contentSearchController?.cachedQueryVector
+        let ranked = model.contentSearchController?.rankedEntries.map(\.entryIdentity) ?? []
+        XCTAssertEqual(Set(ranked), Set(sorted.map(\.id)))
+        XCTAssertEqual(model.displayedPhotos.map(\.id), ranked)
+
+        // Sélection : une photo qui restera visible (ancre) et une photo que le filtre retirera (principale).
+        model.applySelection(SelectionState(order: [kept, rejected[0]], anchor: kept))
+        model.toggleDecisionFilter(.undecided)
+        try await Host.waitUntil { model.displayedPhotos.count == 2 }
+        let visible: Set<Int64> = [sorted[0].id, sorted[1].id]
+        XCTAssertEqual(model.displayedPhotos.map(\.id), ranked.filter { visible.contains($0) })
+        XCTAssertEqual(model.selection.order, [kept])
+        XCTAssertEqual(model.selectedPhotoID, kept)
+        XCTAssertEqual(model.contentSearchController?.cachedQueryVector, vectorBefore)
+        XCTAssertEqual(model.contentSearchController?.activeQueryText, "filtre-selection")
+
+        model.toggleDecisionFilter(.undecided)
+        try await Host.waitUntil { model.displayedPhotos.count == 4 }
+        XCTAssertEqual(model.displayedPhotos.map(\.id), ranked)
+        XCTAssertEqual(model.selection.order, [kept], "une photo retirée ne revient pas dans la sélection")
+        XCTAssertEqual(model.contentSearchController?.cachedQueryVector, vectorBefore)
+    }
 }

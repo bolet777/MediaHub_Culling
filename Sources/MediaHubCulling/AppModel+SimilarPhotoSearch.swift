@@ -228,29 +228,14 @@ extension AppModel {
             displayed = []
             return
         }
-        let entryByID = Dictionary(
-            uniqueKeysWithValues: entries.map { ($0.identity, $0) }
+        let ranked = LibraryProjection.ranked(
+            entries,
+            order: controller.rankedEntries.map(\.entryIdentity),
+            pathSort: contentSearchSessionSort,
+            photos: photos
         )
-        var rankedEntries = controller.rankedEntries.compactMap {
-            entryByID[$0.entryIdentity]
-        }
-        if let sessionSort = contentSearchSessionSort, sessionSort != .proximity {
-            let pathByID = Dictionary(
-                uniqueKeysWithValues: photos.map { ($0.id, $0.relativePath) }
-            )
-            rankedEntries.sort { lhs, rhs in
-                let ascending = LibraryPathOrder.comesBefore(
-                    pathByID[lhs.identity] ?? "",
-                    pathByID[rhs.identity] ?? ""
-                )
-                return sessionSort == .pathAscending ? ascending : !ascending
-            }
-        }
-        result = rankedEntries
-        let photoByID = Dictionary(
-            uniqueKeysWithValues: photos.map { ($0.id, $0) }
-        )
-        displayed = rankedEntries.compactMap { photoByID[$0.identity] }
+        result = ranked.entries
+        displayed = ranked.photos
     }
 
     nonisolated private static func rankSimilarPhotosDetached(

@@ -1,0 +1,124 @@
+import CullingCore
+import CullingMedia
+
+/// Calcul de la grille affichée, à partir de valeurs (slice 063).
+///
+/// Sans état et sans effet : ne lit ni `AppModel`, ni le catalogue, ni une vue, ni un contrôleur
+/// de recherche. `AppModel.recomputeDisplayedPhotos` construit l'entrée et applique la sortie.
+enum LibraryProjection {
+    struct Input {
+        var photos: [Photo]
+        var scope: ViewScope
+        var periodIndex: PeriodIndex
+        var filters: FilterCriteria
+        var filterKeywordIDs: Set<Int64>
+        var decisions: [Int64: PhotoDecision]
+        /// Lue seulement si la portée « note » ou un critère d'étoiles la demande.
+        var displayedNote: (Int64) -> DisplayedNote
+        var capturePairs: [StoredCapturePair]
+        var sortDirection: LibrarySortDirection
+    }
+
+    struct Base {
+        /// Entrées non classées, dans l'ordre du sens de tri ; couples complets regroupés.
+        let entries: [BrowseEntry]
+        /// Photo de chaque entrée, même ordre.
+        let photos: [Photo]
+        /// Fichiers du résultat filtré, comptés avant le regroupement en couples.
+        let resultFileCount: Int
+    }
+
+    /// Une seule portée, puis les filtres de la barre **dans** la portée, par ET (slice 024).
+    /// Un couple n'est une entrée que si ses deux membres sont dans ce résultat.
+    static func base(_ input: Input) -> Base {
+        let scoped = scopedPhotos(input)
+        let filtered = input.filters.isEmpty
+            ? scoped
+            : scoped.filter { matches(input.filters, $0, keywordIDs: input.filterKeywordIDs, input) }
+        let ordered = input.sortDirection == .descending ? Array(filtered.reversed()) : filtered
+        let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: input.capturePairs)
+        let byID = Dictionary(uniqueKeysWithValues: input.photos.map { ($0.id, $0) })
+        return Base(
+            entries: entries,
+            photos: entries.compactMap { byID[$0.identity] },
+            resultFileCount: filtered.count
+        )
+    }
+
+    /// Réordonne les entrées selon un classement de recherche. Les identités absentes sont ignorées.
+    /// Un tri de session par chemin remplace l'ordre du classement ; la proximité le garde.
+    /// La liste peut être vide : l'appelant décide de l'appliquer.
+    static func ranked(
+        _ entries: [BrowseEntry],
+        order: [Int64],
+        pathSort: ContentSearchSessionSortOrder?,
+        photos: [Photo]
+    ) -> (entries: [BrowseEntry], photos: [Photo]) {
+        let entryByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.identity, $0) })
+        var rankedEntries = order.compactMap { entryByID[$0] }
+        if let pathSort, pathSort != .proximity {
+            let pathByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.relativePath) })
+            rankedEntries.sort { lhs, rhs in
+                let ascending = LibraryPathOrder.comesBefore(
+                    pathByID[lhs.identity] ?? "", pathByID[rhs.identity] ?? ""
+                )
+                return pathSort == .pathAscending ? ascending : !ascending
+            }
+        }
+        let photoByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
+        return (rankedEntries, rankedEntries.compactMap { photoByID[$0.identity] })
+    }
+
+    /// Sélection publiée après un recalcul. Hors changement de vue, toute la sélection est remappée.
+    /// Après un changement de vue, seule la principale reste, et seulement si elle est affichée.
+    static func selection(
+        current: SelectionState,
+        viewChanged: Bool,
+        previous: [BrowseEntry],
+        next: [BrowseEntry],
+        displayed: [Int64]
+    ) -> SelectionState {
+        if viewChanged {
+            let narrowed = SelectionSnapshot(
+                order: current.primary.map { [$0] } ?? [], anchor: current.anchor
+            )
+            let mapped = SelectionTransition.remap(narrowed, from: previous, to: next)
+            return SelectionRules.afterViewChange(
+                SelectionState(order: mapped.order, anchor: mapped.anchor), displayed: displayed
+            )
+        }
+        let mapped = SelectionTransition.remap(
+            SelectionSnapshot(order: current.order, anchor: current.anchor), from: previous, to: next
+        )
+        return SelectionState(order: mapped.order, anchor: mapped.anchor)
+    }
+
+    private static func scopedPhotos(_ input: Input) -> [Photo] {
+        let photos = input.photos
+        switch input.scope {
+        case .library:
+            return photos
+        case let .keyword(_, ids, _):
+            return photos.filter { ids.contains($0.id) }
+        case let .manualCollection(_, members):
+            return photos.filter { members.contains($0.id) }
+        case let .person(_, ids):
+            return photos.filter { ids.contains($0.id) }
+        case let .period(selection):
+            return input.periodIndex.photos(in: selection, of: photos)
+        case let .note(choice):
+            return photos.filter { choice.matches(input.displayedNote($0.id)) }
+        case let .rule(_, criteria, keywordIDs):
+            return photos.filter { matches(criteria, $0, keywordIDs: keywordIDs, input) }
+        }
+    }
+
+    private static func matches(
+        _ criteria: FilterCriteria, _ photo: Photo, keywordIDs: Set<Int64>, _ input: Input
+    ) -> Bool {
+        criteria.matches(
+            photo: photo, decision: input.decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
+            note: { input.displayedNote(photo.id) }
+        )
+    }
+}
