@@ -193,13 +193,12 @@ final class KeywordPanelTests: XCTestCase {
                 func photo(_ name: String) -> Photo? { photos.first { $0.fileName == name } }
                 if let a = photo("a.jpg") {
                     _ = try? catalog.writeKeywordRead(PhotoKeywordRead(
-                        imageSize: a.byteSize, imageMTime: a.modifiedAt.timeIntervalSince1970, imageStatus: .read, sidecars: [],
-                        keywords: [RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Architecture")]
+                        imageSize: a.byteSize, imageMTime: a.modifiedAt.timeIntervalSince1970, imageStatus: .read, keywords: [RawKeyword(field: .dcSubject, ord: 0, value: "Architecture")]
                     ), forPhoto: a.id)
                 }
                 if let c = photo("c.jpg") {
                     _ = try? catalog.writeKeywordRead(PhotoKeywordRead(
-                        imageSize: c.byteSize, imageMTime: c.modifiedAt.timeIntervalSince1970, imageStatus: .unreadable, sidecars: [], keywords: []
+                        imageSize: c.byteSize, imageMTime: c.modifiedAt.timeIntervalSince1970, imageStatus: .unreadable, keywords: []
                     ), forPhoto: c.id)
                 }
                 await gate.wait()
@@ -327,7 +326,6 @@ final class KeywordPanelTests: XCTestCase {
         XCTAssertNotEqual(KeywordPanel.statusText(incomplete, indexing: .idle), "Mots-clés non lus", "lue, ce n'est pas « non lus »")
         // Ni la provenance ni l'état des autres photos ne portent l'avertissement.
         XCTAssertFalse(KeywordSources.image.text.contains("IPTC"))
-        XCTAssertFalse(KeywordSources.both.text.contains("IPTC"))
         XCTAssertFalse(PhotoKeywordInfo.pending.isPotentiallyIncomplete)
     }
 
@@ -370,11 +368,9 @@ final class KeywordPanelTests: XCTestCase {
 
     func testEveryNoticeAndAnomalyHasItsOwnText() {
         let notices: [KeywordNotice] = [
-            .sidecarUnreadable("a.xmp"), .sidecarAmbiguous("a.xmp"), .sidecarSuperseded("a.xmp"), .imageUnreadable, .imageFormatUnsupported,
-            .iptcNotRead,
+            .imageUnreadable, .imageFormatUnsupported, .iptcNotRead,
         ]
-        XCTAssertEqual(Set(notices.map(KeywordPanel.noticeText)).count, 6)
-        XCTAssertTrue(KeywordPanel.noticeText(.sidecarUnreadable("a.xmp")).contains("a.xmp"))
+        XCTAssertEqual(Set(notices.map(KeywordPanel.noticeText)).count, 3)
         XCTAssertNotEqual(KeywordPanel.anomalyText(1), KeywordPanel.anomalyText(3))
         XCTAssertTrue(KeywordPanel.anomalyText(3).contains("3"))
     }

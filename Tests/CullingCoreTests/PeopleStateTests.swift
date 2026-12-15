@@ -11,10 +11,10 @@ final class PeopleStateTests: XCTestCase {
     }
 
     private func person(
-        _ value: String, _ schema: PersonSchema = .mwg, _ container: KeywordContainer = .image, ord: Int = 0,
+        _ value: String, _ schema: PersonSchema = .mwg, ord: Int = 0,
         region: RawRegion? = nil, isRegion: Bool? = nil
     ) -> RawPerson {
-        RawPerson(container: container, schema: schema, ord: ord, value: value, isRegion: isRegion ?? (schema != .iptc), region: region)
+        RawPerson(schema: schema, ord: ord, value: value, isRegion: isRegion ?? (schema != .iptc), region: region)
     }
 
     private func consolidate(_ people: [RawPerson], regionsNotInterpreted: Bool = false, mwgNamesUnsupported: Bool = false) -> PeopleConsolidation {
@@ -72,7 +72,7 @@ final class PeopleStateTests: XCTestCase {
     }
 
     func testNothingIsDeduplicatedAtConsolidationSoProvenanceStaysComplete() {
-        let result = consolidate([person("Camille", .mwg, .image), person("Camille", .mp, .image), person("Camille", .iptc, .sidecar)])
+        let result = consolidate([person("Camille", .mwg), person("Camille", .mp), person("Camille", .iptc)])
         XCTAssertEqual(result.people.count, 3)
     }
 
@@ -117,19 +117,15 @@ final class PeopleStateTests: XCTestCase {
 
     // MARK: - État d'une photo
 
-    private func row(_ name: String, _ schema: PersonSchema = .mwg, _ container: KeywordContainer = .image, ord: Int = 0, region: PersonRegionState = .valid) -> ConsolidatedPerson {
-        ConsolidatedPerson(container: container, schema: schema, ord: ord, nameKey: KeywordNormalization.comparisonForm(name), displayName: name, region: region)
-    }
-
-    private func sidecar(_ state: SidecarState, _ name: String = "a.jpg.xmp") -> SidecarRecord {
-        SidecarRecord(relativePath: name, naming: .full, size: 1, mtime: 1, state: state)
+    private func row(_ name: String, _ schema: PersonSchema = .mwg, ord: Int = 0, region: PersonRegionState = .valid) -> ConsolidatedPerson {
+        ConsolidatedPerson(schema: schema, ord: ord, nameKey: KeywordNormalization.comparisonForm(name), displayName: name, region: region)
     }
 
     private func resolve(
-        _ status: ImageMetadataStatus = .read, sidecars: [SidecarRecord] = [], rows: [ConsolidatedPerson] = [],
+        _ status: ImageMetadataStatus = .read, rows: [ConsolidatedPerson] = [],
         unnamed: Int = 0, invalid: Int = 0, regions: Bool = false, mwg: Bool = false
     ) -> PhotoPeopleInfo {
-        PhotoPeopleInfo.resolve(imageStatus: status, sidecars: sidecars, rows: rows, unnamedFaces: unnamed, invalidRegions: invalid,
+        PhotoPeopleInfo.resolve(imageStatus: status, rows: rows, unnamedFaces: unnamed, invalidRegions: invalid,
                                 regionsNotInterpreted: regions, mwgNamesUnsupported: mwg)
     }
 
@@ -137,19 +133,13 @@ final class PeopleStateTests: XCTestCase {
         XCTAssertEqual(resolve().state, .noPerson)
         XCTAssertEqual(resolve(rows: [row("Camille")]).state, .withPeople)
         XCTAssertEqual(resolve(.unreadable).state, .unread)
-        XCTAssertEqual(resolve(.unsupported).state, .unread, "GIF ou WebP sans nom de sidecar : non lu, pas « aucune personne »")
-        XCTAssertEqual(resolve(.unsupported, sidecars: [sidecar(.ok)]).state, .unread, "GIF : le sidecar lu sans nom ne permet pas de conclure pour l'image, dont rien n'est lu")
-        XCTAssertEqual(resolve(.unsupported, sidecars: [sidecar(.ok)], rows: [row("Camille", .mwg, .sidecar)]).state, .withPeople)
-        XCTAssertEqual(resolve(sidecars: [sidecar(.unreadable)]).state, .unread, "un sidecar illisible empêche de conclure « aucune personne »")
-        XCTAssertEqual(resolve(sidecars: [sidecar(.unreadable)], rows: [row("Camille")]).state, .withPeople, "les noms lus restent affichés")
+        XCTAssertEqual(resolve(.unsupported).state, .unread, "GIF ou WebP : non lu, pas « aucune personne »")
         XCTAssertEqual(PhotoPeopleInfo.pending.state, .pending)
     }
 
     func testResolveNotices() {
         XCTAssertEqual(resolve(.unreadable).notices, [.imageUnreadable])
         XCTAssertEqual(resolve(.unsupported).notices, [.imageFormatUnsupported])
-        XCTAssertEqual(resolve(sidecars: [sidecar(.unreadable, "z.xmp"), sidecar(.unreadable, "a.xmp")]).notices,
-                       [.sidecarUnreadable("a.xmp"), .sidecarUnreadable("z.xmp")], "ordre stable")
         XCTAssertEqual(resolve(regions: true).notices, [.namesPotentiallyIncomplete(.regionsNotInterpreted)])
         XCTAssertEqual(resolve(mwg: true).notices, [.namesPotentiallyIncomplete(.mwgNamesUnsupported)])
         XCTAssertTrue(resolve(mwg: true).isPotentiallyIncomplete)
@@ -165,15 +155,15 @@ final class PeopleStateTests: XCTestCase {
 
     func testPeopleOfAPhotoGroupByNameWithProvenanceAndMostFrequentSpelling() {
         let info = resolve(rows: [
-            row("camille", .mwg, .image, ord: 0), row("Camille", .mp, .image, ord: 0, region: .invalid), row("Camille", .iptc, .sidecar, ord: 0, region: .none),
-            row("Thomas", .iptc, .image, ord: 1, region: .none), row("éloïse", .mp, .image, ord: 1),
+            row("camille", .mwg, ord: 0), row("Camille", .mp, ord: 0, region: .invalid), row("Camille", .iptc, ord: 0, region: .none),
+            row("Thomas", .iptc, ord: 1, region: .none), row("éloïse", .mp, ord: 1),
         ])
         XCTAssertEqual(info.people.map(\.displayName), ["Camille", "Thomas", "éloïse"], "tri binaire sur la forme minuscule : les accents suivent « z », comme la liste des mots-clés")
         let camille = info.people[0]
-        XCTAssertEqual(camille.sources, [.image, .sidecar])
+        XCTAssertEqual(camille.sources, .image)
         XCTAssertTrue(camille.hasZone)
         XCTAssertEqual(camille.schemas, [.mwg, .mp, .iptc])
-        XCTAssertEqual(camille.provenanceLabel, "image et sidecar · zone de visage")
+        XCTAssertEqual(camille.provenanceLabel, "image · zone de visage")
         XCTAssertEqual(info.people[1].provenanceLabel, "image · nom seul")
         XCTAssertEqual(info.people.count, 3, "une personne par forme de comparaison")
     }

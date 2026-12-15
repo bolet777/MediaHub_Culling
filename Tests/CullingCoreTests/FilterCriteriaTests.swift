@@ -187,10 +187,10 @@ final class FilterCriteriaTests: XCTestCase {
     override func tearDown() { store?.remove() }
 
     private func tag(_ photo: Photo, _ values: [String]) throws {
-        let keywords = values.enumerated().map { RawKeyword(container: .image, field: .digiKamTagsList, ord: $0, value: $1) }
+        let keywords = values.enumerated().map { RawKeyword(field: .digiKamTagsList, ord: $0, value: $1) }
         try store.catalog.writeKeywordRead(PhotoKeywordRead(
             imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-            imageStatus: .read, sidecars: [], keywords: keywords
+            imageStatus: .read, keywords: keywords
         ), forPhoto: photo.id)
     }
 

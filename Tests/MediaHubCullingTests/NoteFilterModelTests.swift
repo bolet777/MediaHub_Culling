@@ -124,9 +124,9 @@ final class NoteFilterModelTests: XCTestCase {
 
     private func writeRating(_ token: ExternalRatingToken, for photoID: Int64) throws {
         let read = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
             fileRating: FileRatingRead(
-                imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: token, imageFailed: false
             )
         )
         XCTAssertEqual(try host.model.catalog?.writeKeywordRead(read, forPhoto: photoID), .written)

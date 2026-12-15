@@ -229,10 +229,10 @@ final class SelectAllTests: XCTestCase {
     private func tagPerson(_ path: String, _ name: String) throws {
         let photo = try host.photo(path)
         let catalog = try XCTUnwrap(model.catalog)
-        let person = RawPerson(container: .image, schema: .iptc, ord: 0, value: name, isRegion: false)
+        let person = RawPerson(schema: .iptc, ord: 0, value: name, isRegion: false)
         XCTAssertEqual(try catalog.writeKeywordRead(PhotoKeywordRead(
             imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-            imageStatus: .read, sidecars: [], keywords: [],
+            imageStatus: .read, keywords: [],
             people: PeopleExtraction(people: [person])
         ), forPhoto: photo.id), .written)
     }

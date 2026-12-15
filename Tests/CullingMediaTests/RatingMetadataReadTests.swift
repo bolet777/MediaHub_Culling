@@ -61,11 +61,8 @@ final class RatingMetadataReadTests: XCTestCase {
         guard case .completed = outcome else { return XCTFail("\(outcome)") }
         // Slice 072 : la note d'un fichier annexe n'est plus lue ; seule celle de l'image est enregistrée.
         XCTAssertEqual(
-            try store.rawQuery("SELECT image_token, sidecar_token FROM src_file_rating"),
-            [["stars:2", "NULL"]]
-        )
-        XCTAssertEqual(
-            try store.rawQuery("SELECT COUNT(*) FROM src_sidecar"), [["0"]], "slice 074 : aucun `.xmp` rattaché"
+            try store.rawQuery("SELECT image_token FROM src_file_rating"),
+            [["stars:2"]]
         )
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM cull_rating"), [["0"]])
         XCTAssertEqual(try folder.snapshot(), before)

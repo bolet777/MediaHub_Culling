@@ -9,8 +9,6 @@ enum KeywordFilterText {
     static func sourceLabel(_ sources: KeywordSources) -> String {
         switch sources {
         case .image: return L10n.text("KeywordFilterText.source.image")
-        case .sidecar: return L10n.text("KeywordFilterText.source.sidecar")
-        case .both: return L10n.text("KeywordFilterText.source.both")
         default: return ""
         }
     }

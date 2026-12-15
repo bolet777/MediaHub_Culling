@@ -5,9 +5,9 @@ import XCTest
 /// fichier ni base (`contracts/lecture-mots-cles.md`, sections 5 à 8).
 final class KeywordNormalizationTests: XCTestCase {
     private func raw(
-        _ field: KeywordField, _ value: String, _ container: KeywordContainer = .image, ord: Int = 0
+        _ field: KeywordField, _ value: String, ord: Int = 0
     ) -> RawKeyword {
-        RawKeyword(container: container, field: field, ord: ord, value: value)
+        RawKeyword(field: field, ord: ord, value: value)
     }
 
     private func assigned(_ raws: [RawKeyword]) -> [String] {
@@ -159,46 +159,29 @@ final class KeywordNormalizationTests: XCTestCase {
         XCTAssertEqual(result.assigned.map(\.displayText).sorted(), ["Architecture", "Lieux › Architecture", "Styles › Architecture"])
     }
 
-    // MARK: - Réunion de l'image et du sidecar, provenance conservée
+    // MARK: - Provenance : l'image seule (slice 075)
 
-    func testSourcesAreUnitedAndEveryKeywordKeepsItsOwnProvenance() {
-        XCTAssertEqual(assigned([
-            raw(.dcSubject, "Architecture", .image),
-            raw(.dcSubject, "Paris", .sidecar),
-        ]), ["Architecture [image]", "Paris [sidecar]"], "un sidecar ne masque pas l'image")
-    }
-
-    func testAKeywordInBothSourcesIsShownOnceWithBothProvenances() {
+    func testEveryKeywordAndAncestorComesFromTheImage() {
         let result = KeywordConsolidator.consolidate([
-            raw(.dcSubject, "Paris", .image), raw(.dcSubject, "paris", .sidecar),
-            raw(.digiKamTagsList, "Lieux/Architecture", .sidecar),
+            raw(.dcSubject, "Paris"), raw(.digiKamTagsList, "Lieux/Architecture/Gothique", ord: 1),
         ])
-        XCTAssertEqual(result.assigned.map { "\($0.displayText) [\($0.sources.text)]" }.sorted(),
-                       ["Lieux › Architecture [sidecar]", "Paris [image et sidecar]"])
+        XCTAssertEqual(result.tags.count, 4)
+        XCTAssertTrue(result.tags.allSatisfy { $0.sources == .image })
     }
 
-    func testFlatKeywordOfTheImageIsAbsorbedByAUniquePathOfTheSidecarAndKeepsBothSources() {
+    func testFlatKeywordIsAbsorbedOnlyByAUniquePathEndingWithItsName() {
         XCTAssertEqual(
-            assigned([raw(.dcSubject, "Architecture", .image), raw(.digiKamTagsList, "Lieux/Architecture", .sidecar)]),
-            ["Lieux › Architecture [image et sidecar]"]
+            assigned([raw(.dcSubject, "Architecture"), raw(.digiKamTagsList, "Lieux/Architecture")]),
+            ["Lieux › Architecture [image]"]
         )
         XCTAssertEqual(
             assigned([
-                raw(.dcSubject, "Architecture", .image),
-                raw(.digiKamTagsList, "Lieux/Architecture", .sidecar), raw(.digiKamTagsList, "Styles/Architecture", .image),
+                raw(.dcSubject, "Architecture"),
+                raw(.digiKamTagsList, "Lieux/Architecture"), raw(.digiKamTagsList, "Styles/Architecture", ord: 1),
             ]),
-            ["Architecture [image]", "Lieux › Architecture [sidecar]", "Styles › Architecture [image]"],
-            "deux chemins, toutes sources réunies : pas d'absorption"
+            ["Architecture [image]", "Lieux › Architecture [image]", "Styles › Architecture [image]"],
+            "deux chemins : pas d'absorption"
         )
-    }
-
-    func testAncestorsCarryTheSourcesOfTheirDescendants() {
-        let result = KeywordConsolidator.consolidate([
-            raw(.digiKamTagsList, "Lieux/Architecture/Gothique", .image),
-            raw(.digiKamTagsList, "Lieux/Paris", .sidecar),
-        ])
-        XCTAssertEqual(result.tags.first { $0.components == ["Lieux"] }?.sources, .both)
-        XCTAssertEqual(result.tags.first { $0.components == ["Lieux", "Architecture"] }?.sources, .image)
     }
 
     // MARK: - Hiérarchie et ancêtres (F06, F20)
@@ -224,9 +207,9 @@ final class KeywordNormalizationTests: XCTestCase {
 
     func testResultDoesNotDependOnTheOrderOfTheValues() {
         let values = [
-            raw(.dcSubject, "Architecture", .image), raw(.hierarchicalSubject, "Lieux|Architecture", .sidecar),
-            raw(.dcSubject, "paris", .image, ord: 1), raw(.dcSubject, "Paris", .sidecar, ord: 1),
-            raw(.digiKamTagsList, "Styles/Gothique", .image), raw(.dcSubject, "   ", .image, ord: 2),
+            raw(.dcSubject, "Architecture"), raw(.hierarchicalSubject, "Lieux|Architecture"),
+            raw(.dcSubject, "paris", ord: 1), raw(.dcSubject, "Paris", ord: 2),
+            raw(.digiKamTagsList, "Styles/Gothique"), raw(.dcSubject, "   ", ord: 3),
         ]
         let reference = KeywordConsolidator.consolidate(values)
         for _ in 0..<20 {
@@ -240,56 +223,36 @@ final class KeywordNormalizationTests: XCTestCase {
         PhotoKeyword(pathKey: KeywordNormalization.key(of: path), components: path, sources: sources)
     }
 
-    private func sidecar(_ name: String, _ state: SidecarState) -> SidecarRecord {
-        SidecarRecord(relativePath: name, naming: .full, size: 1, mtime: 1, state: state)
-    }
-
     func testAnUnreadableImageIsNeverPresentedAsNoKeyword() {
-        let unreadable = PhotoKeywordInfo.resolve(imageStatus: .unreadable, sidecars: [], keywords: [], anomalies: 0)
+        let unreadable = PhotoKeywordInfo.resolve(imageStatus: .unreadable, keywords: [], anomalies: 0)
         XCTAssertEqual(unreadable.state, .unread)
         XCTAssertEqual(unreadable.notices, [.imageUnreadable])
-        let unsupported = PhotoKeywordInfo.resolve(imageStatus: .unsupported, sidecars: [], keywords: [], anomalies: 0)
+        let unsupported = PhotoKeywordInfo.resolve(imageStatus: .unsupported, keywords: [], anomalies: 0)
         XCTAssertEqual(unsupported.state, .unread)
         XCTAssertEqual(unsupported.notices, [.imageFormatUnsupported])
         XCTAssertNotEqual(unreadable.state, .noKeyword)
         XCTAssertNotEqual(PhotoKeywordInfo.pending.state, .noKeyword, "lecture à venir : jamais « Aucun mot-clé »")
     }
 
-    func testAnUnreadableSidecarWithoutKeywordsIsNotNoKeyword() {
-        let info = PhotoKeywordInfo.resolve(
-            imageStatus: .read, sidecars: [sidecar("a.jpg.xmp", .unreadable)], keywords: [], anomalies: 0
-        )
-        XCTAssertEqual(info.state, .unread, "le sidecar peut contenir ce qu'on ne sait pas lire")
-        XCTAssertEqual(info.notices, [.sidecarUnreadable("a.jpg.xmp")])
+    func testReadWithoutKeywordIsNoKeyword() {
+        XCTAssertEqual(PhotoKeywordInfo.resolve(imageStatus: .read, keywords: [], anomalies: 0).state, .noKeyword)
     }
 
-    func testReadWithoutKeywordIsNoKeywordEvenWithAnAmbiguousOrSupersededSidecar() {
-        XCTAssertEqual(PhotoKeywordInfo.resolve(imageStatus: .read, sidecars: [], keywords: [], anomalies: 0).state, .noKeyword)
-        let ambiguous = PhotoKeywordInfo.resolve(
-            imageStatus: .read, sidecars: [sidecar("ambigu.xmp", .ambiguous)], keywords: [], anomalies: 0
-        )
-        XCTAssertEqual(ambiguous.state, .noKeyword)
-        XCTAssertEqual(ambiguous.notices, [.sidecarAmbiguous("ambigu.xmp")])
-    }
-
-    func testKeywordsFromTheSidecarStayVisibleWhenTheImageIsUnreadableOrUnsupported() {
+    func testKeywordsAddedInCullingStayVisibleWhenTheImageIsUnreadableOrUnsupported() {
         let info = PhotoKeywordInfo.resolve(
-            imageStatus: .unreadable, sidecars: [sidecar("a.jpg.xmp", .ok)],
-            keywords: [keyword(["Paris"], .sidecar)], anomalies: 0
+            imageStatus: .unreadable, keywords: [keyword(["Paris"], [])], anomalies: 0
         )
         XCTAssertEqual(info.state, .withKeywords)
         XCTAssertEqual(info.notices, [.imageUnreadable])
         let gif = PhotoKeywordInfo.resolve(
-            imageStatus: .unsupported, sidecars: [sidecar("a.gif.xmp", .ok)],
-            keywords: [keyword(["Paris"], .sidecar)], anomalies: 0
+            imageStatus: .unsupported, keywords: [keyword(["Paris"], [])], anomalies: 0
         )
         XCTAssertEqual(gif.notices, [.imageFormatUnsupported])
     }
 
     func testKeywordsAreSortedIgnoringCase() {
         let info = PhotoKeywordInfo.resolve(
-            imageStatus: .read, sidecars: [],
-            keywords: [keyword(["paris"], .image), keyword(["Architecture"], .image), keyword(["Lieux", "Eglise"], .image)],
+            imageStatus: .read, keywords: [keyword(["paris"], .image), keyword(["Architecture"], .image), keyword(["Lieux", "Eglise"], .image)],
             anomalies: 0
         )
         XCTAssertEqual(info.keywords.map(\.displayText), ["Architecture", "Lieux › Eglise", "paris"])
@@ -297,7 +260,6 @@ final class KeywordNormalizationTests: XCTestCase {
 
     func testProvenanceTextsAreWordsNotColors() {
         XCTAssertEqual(KeywordSources.image.text, "image")
-        XCTAssertEqual(KeywordSources.sidecar.text, "sidecar")
-        XCTAssertEqual(KeywordSources.both.text, "image et sidecar")
+        XCTAssertEqual(KeywordSources().text, "")
     }
 }

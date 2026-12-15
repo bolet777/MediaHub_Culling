@@ -625,14 +625,13 @@ final class FileWriteModelTests: XCTestCase {
         let id = try XCTUnwrap(model.photos.first).id
         model.applySelection(SelectionState(order: [id], anchor: id))
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(imageToken: .stars(1), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+            id: FileRatingRead(imageToken: .stars(1), imageFailed: false),
         ])
         await wait(model) { $0.fileRatings[id]?.imageToken == .stars(1) }
         model.rate(PhotoRating(2))
         await wait(model) {
             RatingFileWrite.relectureApplication(jpeg) == .stars(2)
                 && $0.fileRatings[id]?.imageToken == .stars(2)
-                && $0.fileRatings[id]?.sidecarToken == nil
                 && $0.fileWrites[id]?.kind == .verified
                 && $0.ratingSync[id]?.relation == .synced
                 && $0.ratings[id]?.value == 2
@@ -733,9 +732,7 @@ final class FileWriteModelTests: XCTestCase {
         let id = try XCTUnwrap(model.photos.first { $0.relativePath == "note.jpg" }).id
         model.applySelection(SelectionState(order: [id], anchor: id))
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(
-                imageToken: .stars(1), imageFailed: false, sidecarToken: .stars(5), sidecarFailed: false
-            ),
+            id: FileRatingRead(imageToken: .stars(1), imageFailed: false),
         ])
         await wait(model) { $0.fileRatings[id]?.imageToken == .stars(1) }
         XCTAssertEqual(model.displayedNote(for: id).starValue, 1, "l'annexe à 5 étoiles ne compte pas")
@@ -763,7 +760,7 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [id], anchor: id))
         let bytes = try Data(contentsOf: jpeg)
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(imageToken: .stars(1), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+            id: FileRatingRead(imageToken: .stars(1), imageFailed: false),
         ])
         await wait(model) { $0.fileRatings[id]?.imageToken == .stars(1) }
         _ = try model.catalog?.setRating(PhotoRating(2), forPhoto: id)
@@ -771,7 +768,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertTrue(noteDiffers(model, id))
         let launches = model.fileWriteLaunches
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false),
         ])
         await wait(model) {
             $0.fileRatings[id]?.imageToken == .stars(2)
@@ -797,7 +794,7 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [id], anchor: id))
         let seen = Date().addingTimeInterval(5)
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false),
         ], at: seen)
         let ready = Date().addingTimeInterval(2)
         while model.fileRatings[id]?.imageToken != .stars(2) || model.fileRatings[id]?.readAt == nil, Date() < ready {
@@ -830,7 +827,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertNotEqual(externalBytes, original)
         let reread = Date().addingTimeInterval(90)
         try model.catalog?.recordReadRatings([
-            id: FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false),
+            id: FileRatingRead(imageToken: .stars(2), imageFailed: false),
         ], at: reread)
         await wait(model) {
             let stamp = $0.fileRatings[id]?.readAt?.timeIntervalSince1970 ?? 0

@@ -54,9 +54,9 @@ final class RatingClearCatalogTests: XCTestCase {
 
     func testAKeywordReadStoresTheFileRatingWithoutACullingNote() throws {
         let read = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
             fileRating: FileRatingRead(
-                imageToken: .stars(5), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(5), imageFailed: false
             )
         )
         XCTAssertEqual(try catalog.writeKeywordRead(read, forPhoto: photo.id), .written)
@@ -67,17 +67,17 @@ final class RatingClearCatalogTests: XCTestCase {
 
     func testAFailedRereadKeepsARememberedToken() throws {
         let first = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
             fileRating: FileRatingRead(
-                imageToken: .stars(4), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(4), imageFailed: false
             ),
             readAt: Date(timeIntervalSince1970: 10)
         )
         XCTAssertEqual(try catalog.writeKeywordRead(first, forPhoto: photo.id), .written)
         let failed = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .unreadable, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1, imageStatus: .unreadable, keywords: [],
             fileRating: FileRatingRead(
-                imageToken: .unreadable, imageFailed: true, sidecarToken: nil, sidecarFailed: false
+                imageToken: .unreadable, imageFailed: true
             ),
             readAt: Date(timeIntervalSince1970: 20)
         )

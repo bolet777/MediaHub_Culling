@@ -191,7 +191,7 @@ enum DirectFileWriteExecution {
         let current = RatingFileWrite.relectureApplication(fileURL)
         if newerNoteElsewhere(current: current, live: live, atGesture: target) {
             return .superseded(FileRatingRead(
-                imageToken: current, imageFailed: false, sidecarToken: nil, sidecarFailed: false, readAt: Date()
+                imageToken: current, imageFailed: false, readAt: Date()
             ))
         }
         // Slice 073 : pas d'empreinte complète. Taille et date suffisent ; la transaction relit les octets

@@ -86,7 +86,7 @@ public struct MetadataReader: KeywordMetadataReading {
             let rating = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) ?? .absent
             return (ImageKeywordResult(status: .read, rating: rating), PeopleExtraction())
         }
-        let extracted = Self.extract(from: metadata, container: .image, mapIPTC: true)
+        let extracted = Self.extract(from: metadata, mapIPTC: true)
         var rating = RatingMetadata.token(in: metadata)
         if let agreed = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) { rating = agreed }
         let result = ImageKeywordResult(
@@ -99,7 +99,7 @@ public struct MetadataReader: KeywordMetadataReading {
         let reliable = !Self.isHEIFFamily(extension: ext, typeIdentifier: typeIdentifier)
         let people: PeopleExtraction
         if let packet = CGImageMetadataCreateXMPData(metadata, nil) as Data?,
-           let extraction = PeopleXMPExtractor.extract(from: packet, container: .image, mwgNamesReliable: reliable) {
+           let extraction = PeopleXMPExtractor.extract(from: packet, mwgNamesReliable: reliable) {
             people = extraction
         } else {
             people = PeopleExtraction(regionsNotInterpreted: true)
@@ -146,7 +146,7 @@ public struct MetadataReader: KeywordMetadataReading {
     }
 
     static func extract(
-        from metadata: CGImageMetadata, container: KeywordContainer, mapIPTC: Bool
+        from metadata: CGImageMetadata, mapIPTC: Bool
     ) -> (keywords: [RawKeyword], hasXMP: Bool, hasIPTC: Bool) {
         // Les drapeaux `iio:hasXMP` et `iio:hasIIM` ne sont pas dans la liste des
         // balises : ils ne se lisent que par leur chemin (`research.md`, 1 bis).
@@ -168,7 +168,7 @@ public struct MetadataReader: KeywordMetadataReading {
             // Sans XMP, ImageIO rend l'IPTC dans `dc:subject` (`research.md`, 1 bis).
             let effective: KeywordField = (mapIPTC && field == .dcSubject && !hasXMP) ? .iptcKeywords : field
             for (ord, value) in values.enumerated() {
-                keywords.append(RawKeyword(container: container, field: effective, ord: ord, value: value))
+                keywords.append(RawKeyword(field: effective, ord: ord, value: value))
             }
         }
         // Ordre stable, indépendant de celui de l'énumération d'ImageIO.

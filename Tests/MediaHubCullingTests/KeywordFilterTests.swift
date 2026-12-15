@@ -543,8 +543,8 @@ final class KeywordFilterTests: XCTestCase {
             "Mot-clé Paris, 1 photo"
         )
         XCTAssertEqual(
-            KeywordFilterText.panelRowLabel(PhotoKeyword(pathKey: "k", components: ["Lieux", "Architecture"], sources: .both)),
-            "Mot-clé : Lieux › Architecture, provenance image et sidecar"
+            KeywordFilterText.panelRowLabel(PhotoKeyword(pathKey: "k", components: ["Lieux", "Architecture"], sources: .image)),
+            "Mot-clé : Lieux › Architecture, provenance image"
         )
         XCTAssertEqual(
             KeywordFilterText.bar(Self.architecture, shown: 1, total: 1_234, partial: false),

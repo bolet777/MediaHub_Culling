@@ -3,7 +3,7 @@ import GRDB
 
 // Slice 060 : attribuer 1 à 5 étoiles peut poser « Conservée » dans le catalogue.
 // Le rattrapage explicite ne touche que les photos sans décision.
-// Ni l'un ni l'autre n'écrit `digiKam:PickLabel`, un original ou un sidecar.
+// Ni l'un ni l'autre n'écrit `digiKam:PickLabel`, un original ou un fichier `.xmp`.
 
 extension Catalog {
     /// Pose 1 à 5 étoiles et, si la photo est « Sans décision » ou « À revoir », « Conservée ».
@@ -179,9 +179,7 @@ extension Catalog {
                    rating.stars AS stars,
                    clear.identity AS clear_identity,
                    file.image_token AS image_token,
-                   file.image_failed AS image_failed,
-                   file.sidecar_token AS sidecar_token,
-                   file.sidecar_failed AS sidecar_failed
+                   file.image_failed AS image_failed
             FROM src_asset a
             JOIN src_root root ON root.id = a.root_id AND root.hidden = 0
             LEFT JOIN cull_decision d ON d.asset_id = a.id
@@ -209,13 +207,7 @@ extension Catalog {
         guard let code: String = row["image_token"], let image = ExternalRatingToken(code: code) else {
             return .none
         }
-        let sidecarCode: String? = row["sidecar_token"]
-        let read = FileRatingRead(
-            imageToken: image,
-            imageFailed: (row["image_failed"] as Int?) == 1,
-            sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
-            sidecarFailed: (row["sidecar_failed"] as Int?) == 1
-        )
+        let read = FileRatingRead(imageToken: image, imageFailed: (row["image_failed"] as Int?) == 1)
         return ExternalRatingRules.external(from: read)
     }
 }

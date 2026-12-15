@@ -13,48 +13,13 @@ public enum ImageMetadataStatus: String, Sendable, Equatable {
     case unreadable
 }
 
-public enum SidecarNaming: String, Sendable, Equatable {
-    /// `nom.ext.xmp`, rattaché à la photo exacte.
-    case full
-    /// `nom.xmp`, rattaché à la seule photo du dossier de ce nom de base.
-    case basename
-}
-
-public enum SidecarState: String, Sendable, Equatable {
-    case ok
-    case unreadable
-    case ambiguous
-    case superseded
-}
-
-/// Un sidecar rattaché par une lecture d'avant la slice 074 (`src_sidecar`). Plus aucune lecture n'en produit ;
-/// une photo qui en garde un est relue.
-public struct SidecarRecord: Sendable, Equatable {
-    public var relativePath: String
-    public var naming: SidecarNaming
-    public var size: Int64
-    public var mtime: Double
-    public var state: SidecarState
-
-    public init(relativePath: String, naming: SidecarNaming, size: Int64, mtime: Double, state: SidecarState) {
-        self.relativePath = relativePath
-        self.naming = naming
-        self.size = size
-        self.mtime = mtime
-        self.state = state
-    }
-
-    public var fileName: String { (relativePath as NSString).lastPathComponent }
-}
-
 /// Résultat de la lecture d'une photo, prêt à être rangé en une transaction.
 public struct PhotoKeywordRead: Sendable, Equatable {
     /// Taille et date de l'image **relevées avant la lecture**.
     public var imageSize: Int64
     public var imageMTime: Double
     public var imageStatus: ImageMetadataStatus
-    public var sidecars: [SidecarRecord]
-    /// Valeurs de l'image (si `read`) et du sidecar retenu `ok`, et de rien d'autre.
+    /// Valeurs de l'image (si `read`), et de rien d'autre.
     public var keywords: [RawKeyword]
     /// L'image porte un XMP et un bloc IPTC, et les mots-clés IPTC ne sont pas lus :
     /// la lecture est **potentiellement incomplète**. Sans effet pour une image non lue.
@@ -62,7 +27,7 @@ public struct PhotoKeywordRead: Sendable, Equatable {
     /// Noms de personnes lus (slice 006). `nil` : l'appelant ne lit pas les personnes ; rien n'est alors
     /// rangé pour elles et la photo reste « à lire » pour ses personnes.
     public var people: PeopleExtraction?
-    /// Note lue dans l'image et le sidecar retenu. `nil` : cette lecture ne porte pas de note
+    /// Note lue dans l'image. `nil` : cette lecture ne porte pas de note
     /// (un ancien appelant). Elle n'efface pas une note de fichier déjà rangée.
     public var fileRating: FileRatingRead?
     /// Instant où la lecture de cette photo a **commencé** (avant l'ouverture du
@@ -72,7 +37,7 @@ public struct PhotoKeywordRead: Sendable, Equatable {
 
     public init(
         imageSize: Int64, imageMTime: Double, imageStatus: ImageMetadataStatus,
-        sidecars: [SidecarRecord], keywords: [RawKeyword], iptcNotRead: Bool = false,
+        keywords: [RawKeyword], iptcNotRead: Bool = false,
         people: PeopleExtraction? = nil, fileRating: FileRatingRead? = nil, readAt: Date = Date()
     ) {
         self.iptcNotRead = iptcNotRead
@@ -81,7 +46,6 @@ public struct PhotoKeywordRead: Sendable, Equatable {
         self.imageSize = imageSize
         self.imageMTime = imageMTime
         self.imageStatus = imageStatus
-        self.sidecars = sidecars
         self.keywords = keywords
         self.readAt = readAt
     }
@@ -117,12 +81,6 @@ public struct PhotoKeyword: Sendable, Equatable, Identifiable {
 
 /// Fait à montrer à côté des mots-clés : jamais une perte silencieuse.
 public enum KeywordNotice: Sendable, Equatable {
-    /// Sidecar rattaché mal formé, tronqué, vide ou illisible : aucun de ses mots-clés n'est retenu.
-    case sidecarUnreadable(String)
-    /// `nom.xmp` non rattaché : plusieurs photos du dossier portent ce nom.
-    case sidecarAmbiguous(String)
-    /// Un autre sidecar, plus récent, est retenu.
-    case sidecarSuperseded(String)
     /// L'image n'a pas pu être lue : ses mots-clés éventuels ne sont pas affichés.
     case imageUnreadable
     /// GIF ou WebP : mots-clés intégrés non lus.
@@ -139,7 +97,7 @@ public enum KeywordReadingState: Sendable, Equatable {
     case withKeywords
     /// Lue, sans aucun mot-clé : « Aucun mot-clé ».
     case noKeyword
-    /// Non lue : image illisible, format non pris en charge, ou sidecar illisible.
+    /// Non lue : image illisible ou format non pris en charge.
     case unread
 }
 
@@ -167,20 +125,11 @@ public struct PhotoKeywordInfo: Sendable, Equatable {
     /// section 8). Aucune lecture, aucune base : fonction pure.
     public static func resolve(
         imageStatus: ImageMetadataStatus,
-        sidecars: [SidecarRecord],
         keywords: [PhotoKeyword],
         anomalies: Int,
         iptcNotRead: Bool = false
     ) -> PhotoKeywordInfo {
         var notices: [KeywordNotice] = []
-        for sidecar in sidecars.sorted(by: { $0.relativePath < $1.relativePath }) {
-            switch sidecar.state {
-            case .ok: break
-            case .unreadable: notices.append(.sidecarUnreadable(sidecar.fileName))
-            case .ambiguous: notices.append(.sidecarAmbiguous(sidecar.fileName))
-            case .superseded: notices.append(.sidecarSuperseded(sidecar.fileName))
-            }
-        }
         switch imageStatus {
         case .read: break
         case .unsupported: notices.append(.imageFormatUnsupported)
@@ -194,7 +143,7 @@ public struct PhotoKeywordInfo: Sendable, Equatable {
         let state: KeywordReadingState
         if !sorted.isEmpty {
             state = .withKeywords
-        } else if imageStatus == .read && !sidecars.contains(where: { $0.state == .unreadable }) {
+        } else if imageStatus == .read {
             state = .noKeyword
         } else {
             state = .unread

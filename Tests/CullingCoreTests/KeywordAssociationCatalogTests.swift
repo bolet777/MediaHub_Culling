@@ -27,7 +27,7 @@ final class KeywordAssociationCatalogTests: XCTestCase {
         XCTAssertEqual(try store.rawQuery("SELECT added_at FROM cull_keyword"), [["10.0"]])
 
         _ = try store.catalog.writeKeywordRead(read(
-            [RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Paris")]
+            [RawKeyword(field: .dcSubject, ord: 0, value: "Paris")]
         ), forPhoto: photos[0].id)
         let info = try store.catalog.keywordInfo(forPhoto: photos[0].id)
         XCTAssertTrue(info.keywords.contains { $0.pathKey == "architecture" && $0.addedInCulling })
@@ -66,7 +66,7 @@ final class KeywordAssociationCatalogTests: XCTestCase {
 
     private func read(_ keywords: [RawKeyword]) -> PhotoKeywordRead {
         PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: keywords, people: PeopleExtraction()
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: keywords, people: PeopleExtraction()
         )
     }
 }

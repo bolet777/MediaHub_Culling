@@ -9737,22 +9737,6 @@
         }
       }
     },
-    "KeywordFilterText.source.both": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "image et sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "image and sidecar"
-          }
-        }
-      }
-    },
     "KeywordFilterText.source.image": {
       "localizations": {
         "fr": {
@@ -9765,22 +9749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "image"
-          }
-        }
-      }
-    },
-    "KeywordFilterText.source.sidecar": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sidecar"
           }
         }
       }
@@ -10090,13 +10058,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mots-clés intégrés à ce format (GIF, WebP) ne sont pas lus. Seul un sidecar l'est."
+            "value": "Les mots-clés intégrés à ce format (GIF, WebP) ne sont pas lus."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keywords embedded in this format (GIF, WebP) are not read. Only a sidecar is read."
+            "value": "Keywords embedded in this format (GIF, WebP) are not read."
           }
         }
       }
@@ -10221,54 +10189,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, does not cover the whole selection"
-          }
-        }
-      }
-    },
-    "KeywordPanel.sidecarEstEcarteAutrePlusRecent": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le sidecar « %@ » est écarté : un autre, plus récent, est lu."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sidecar \"%@\" is skipped: another, more recent one, is read."
-          }
-        }
-      }
-    },
-    "KeywordPanel.sidecarEstIllisibleSesMotsCles": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le sidecar « %@ » est illisible : ses mots-clés ne sont pas retenus."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sidecar \"%@\" is unreadable: its keywords are not retained."
-          }
-        }
-      }
-    },
-    "KeywordPanel.sidecarPourraitConcernerPlusieursPhotosDossier": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le sidecar « %@ » pourrait concerner plusieurs photos du dossier : il n'est rattaché à aucune."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sidecar \"%@\" could apply to several photos in the folder: it is not attached to any of them."
           }
         }
       }
@@ -10805,22 +10725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "the hierarchy is not written"
-          }
-        }
-      }
-    },
-    "KeywordWriteFailure.sidecarChanged": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sidecar"
           }
         }
       }
@@ -12725,22 +12629,6 @@
         }
       }
     },
-    "NoteFilterText.sidecar": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar"
-          }
-        }
-      }
-    },
     "PeopleSection.afficherExplication": {
       "localizations": {
         "fr": {
@@ -13142,13 +13030,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ : les noms des régions MWG de ce format (HEIC, HEIF) ne sont pas pris en charge. Les noms des autres structures, et ceux d'un sidecar, sont lus."
+            "value": "%@ : les noms des régions MWG de ce format (HEIC, HEIF) ne sont pas pris en charge. Les noms des autres structures sont lus."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: MWG region names in this format (HEIC, HEIF) are not supported. Names in the other structures, and those in a sidecar, are read."
+            "value": "%@: MWG region names in this format (HEIC, HEIF) are not supported. Names in the other structures are read."
           }
         }
       }
@@ -13222,13 +13110,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les personnes intégrées à ce format (GIF, WebP) ne sont pas lues. Seul un sidecar l'est."
+            "value": "Les personnes intégrées à ce format (GIF, WebP) ne sont pas lues."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People embedded in this format (GIF, WebP) are not read. Only a sidecar is read."
+            "value": "People embedded in this format (GIF, WebP) are not read."
           }
         }
       }
@@ -13350,13 +13238,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noms inscrits dans les fichiers (zones de visage, personnes représentées). Des personnes de même nom y sont réunies. GIF et WebP : seuls les sidecars sont lus."
+            "value": "Noms inscrits dans les fichiers (zones de visage, personnes représentées). Des personnes de même nom y sont réunies. GIF et WebP : les noms ne sont pas lus."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Names recorded in the files (face regions, people shown). People with the same name are grouped there. GIF and WebP: only sidecars are read."
+            "value": "Names recorded in the files (face regions, people shown). People with the same name are grouped there. GIF and WebP: names are not read."
           }
         }
       }
@@ -13373,22 +13261,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "PEOPLE"
-          }
-        }
-      }
-    },
-    "PeopleText.sidecarEstIllisibleSesPersonnesNe": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le sidecar « %@ » est illisible : ses personnes ne sont pas retenues."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sidecar \"%@\" is unreadable: its people are not retained."
           }
         }
       }

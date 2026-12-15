@@ -151,14 +151,11 @@ public struct KeywordIndexer: KeywordIndexing {
         let people: PeopleExtraction? = image.status == .read ? imageRead.people : PeopleExtraction()
         // Slice 072 : la note est celle de l'image.
         let fileRating = image.rating.map { token in
-            FileRatingRead(
-                imageToken: token, imageFailed: image.status == .unreadable,
-                sidecarToken: nil, sidecarFailed: false
-            )
+            FileRatingRead(imageToken: token, imageFailed: image.status == .unreadable)
         }
         return PhotoKeywordRead(
             imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
-            sidecars: [], keywords: image.status == .read ? image.keywords : [],
+            keywords: image.status == .read ? image.keywords : [],
             iptcNotRead: image.iptcPossiblyUnread,
             people: people, fileRating: fileRating, readAt: startedAt
         )

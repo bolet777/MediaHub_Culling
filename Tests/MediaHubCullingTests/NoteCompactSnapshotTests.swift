@@ -95,9 +95,9 @@ final class NoteCompactSnapshotTests: XCTestCase {
 
   private func writeFileRating(_ token: ExternalRatingToken, for photoID: Int64, in model: AppModel) throws {
     let read = PhotoKeywordRead(
-      imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+      imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
       fileRating: FileRatingRead(
-        imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+        imageToken: token, imageFailed: false
       )
     )
     XCTAssertEqual(try model.catalog?.writeKeywordRead(read, forPhoto: photoID), .written)

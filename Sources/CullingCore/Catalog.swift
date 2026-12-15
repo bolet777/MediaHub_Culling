@@ -230,6 +230,12 @@ public final class Catalog: @unchecked Sendable {
                 );
                 """)
         }
+        // v22 (slice 075) : plus de stockage `.xmp`. Déclarée après v18, qui crée `cull_keyword`. Tables `src_`
+        // recréées : clés différées, revérifiées avant l'enregistrement. v22 se trie avant v9, qui reste le
+        // dernier identifiant.
+        migrator.registerMigration("v22-no-sidecar-storage", foreignKeyChecks: .deferred) { db in
+            try Self.removeSidecarStorage(db)
+        }
         return migrator
     }
 

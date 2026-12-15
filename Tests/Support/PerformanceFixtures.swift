@@ -237,7 +237,7 @@ public enum PerfFixtures {
             let image = ImageKeywordResult(status: .read, keywords: keywords(forIndex: index))
             guard set == .varied, index % 7 == 0 else { return (image, PeopleExtraction()) }
             let name = "Personne \(index % 12)"
-            return (image, PeopleExtraction(people: [RawPerson(container: .image, schema: .iptc, ord: 0, value: name, isRegion: false)]))
+            return (image, PeopleExtraction(people: [RawPerson(schema: .iptc, ord: 0, value: name, isRegion: false)]))
         }
 
 
@@ -245,8 +245,8 @@ public enum PerfFixtures {
             switch set {
             case .uniform:
                 return [
-                    RawKeyword(container: .image, field: .hierarchicalSubject, ord: 0, value: "Lieux|Architecture|Moderne"),
-                    RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Moderne"),
+                    RawKeyword(field: .hierarchicalSubject, ord: 0, value: "Lieux|Architecture|Moderne"),
+                    RawKeyword(field: .dcSubject, ord: 0, value: "Moderne"),
                 ]
             case .varied:
                 // 300 mots-clés distincts (profondeur 1 à 3), 1 à 5 par photo, graine fixe par photo.
@@ -261,7 +261,7 @@ public enum PerfFixtures {
                     let leaf = next(300)
                     let depth = 1 + leaf % 3
                     let path = (0..<depth).map { "K\($0)-\(leaf / (depth == 1 ? 1 : 3) % 100)" }
-                    result.append(RawKeyword(container: .image, field: .hierarchicalSubject, ord: ord, value: path.joined(separator: "|")))
+                    result.append(RawKeyword(field: .hierarchicalSubject, ord: ord, value: path.joined(separator: "|")))
                 }
                 return result
             }

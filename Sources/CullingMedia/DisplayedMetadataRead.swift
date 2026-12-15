@@ -38,9 +38,7 @@ public enum DisplayedMetadataRead {
             let image = reader.readImage(at: url, fileExtension: photo.fileExtension)
             let rating = FileRatingRead(
                 imageToken: image.rating ?? (image.status == .unreadable ? .unreadable : .absent),
-                imageFailed: image.status == .unreadable,
-                sidecarToken: nil,
-                sidecarFailed: false
+                imageFailed: image.status == .unreadable
             )
             result[photo.id] = Outcome(discovered: discovered, rating: rating)
         }

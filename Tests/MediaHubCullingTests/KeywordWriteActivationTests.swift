@@ -131,7 +131,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.toggleKeywordPicker()
         _ = try box.model.catalog?.writeKeywordRead(read([
-            RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Fantome")
+            RawKeyword(field: .dcSubject, ord: 0, value: "Fantome")
         ]), forPhoto: id)
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "failed" }
@@ -194,7 +194,7 @@ final class KeywordWriteActivationTests: XCTestCase {
 
     private func read(_ keywords: [RawKeyword]) -> PhotoKeywordRead {
         PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: keywords, people: PeopleExtraction()
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: keywords, people: PeopleExtraction()
         )
     }
 }

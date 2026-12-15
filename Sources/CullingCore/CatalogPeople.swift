@@ -38,12 +38,8 @@ extension Catalog {
     /// Valide, avant toute écriture, que les noms viennent de sources utilisables.
     static func validatePeople(_ read: PhotoKeywordRead) throws {
         guard let people = read.people else { return }
-        if people.people.contains(where: { $0.container == .image }), read.imageStatus != .read {
+        if !people.people.isEmpty, read.imageStatus != .read {
             throw KeywordCatalogError.invalidRead("noms de personnes d'une image non lue")
-        }
-        if people.people.contains(where: { $0.container == .sidecar }),
-           !read.sidecars.contains(where: { $0.state == .ok }) {
-            throw KeywordCatalogError.invalidRead("noms de personnes d'un sidecar qui n'est pas retenu")
         }
         if people.people.contains(where: { $0.schema == .iptc && $0.region != nil }) {
             throw KeywordCatalogError.invalidRead("zone sur un nom de PersonInImage")
@@ -68,10 +64,10 @@ extension Catalog {
             ])
         for person in consolidation.people {
             try db.execute(sql: """
-                INSERT OR REPLACE INTO src_person (asset_id, container, schema, ord, name_key, display_name, region)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO src_person (asset_id, schema, ord, name_key, display_name, region)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """, arguments: [
-                    photoID, person.container.rawValue, person.schema.rawValue, person.ord,
+                    photoID, person.schema.rawValue, person.ord,
                     person.nameKey, person.displayName, person.region.rawValue,
                 ])
         }
@@ -89,29 +85,19 @@ extension Catalog {
         ), let meta = try Row.fetchOne(
             db, sql: "SELECT image_status FROM src_meta WHERE asset_id = ?", arguments: [photoID]
         ) else { return .pending }
-        let sidecars = try Row.fetchAll(
-            db, sql: "SELECT * FROM src_sidecar WHERE asset_id = ? ORDER BY rel_path", arguments: [photoID]
-        ).compactMap { row -> SidecarRecord? in
-            guard let naming = SidecarNaming(rawValue: row["naming"]),
-                  let state = SidecarState(rawValue: row["state"]) else { return nil }
-            return SidecarRecord(
-                relativePath: row["rel_path"], naming: naming, size: row["size"], mtime: row["mtime"], state: state
-            )
-        }
         let rows = try Row.fetchAll(
-            db, sql: "SELECT * FROM src_person WHERE asset_id = ? ORDER BY schema, container, ord", arguments: [photoID]
+            db, sql: "SELECT * FROM src_person WHERE asset_id = ? ORDER BY schema, ord", arguments: [photoID]
         ).compactMap { row -> ConsolidatedPerson? in
-            guard let container = KeywordContainer(rawValue: row["container"]),
-                  let schema = PersonSchema(rawValue: row["schema"]),
+            guard let schema = PersonSchema(rawValue: row["schema"]),
                   let region = PersonRegionState(rawValue: row["region"]) else { return nil }
             return ConsolidatedPerson(
-                container: container, schema: schema, ord: row["ord"],
+                schema: schema, ord: row["ord"],
                 nameKey: row["name_key"], displayName: row["display_name"], region: region
             )
         }
         return PhotoPeopleInfo.resolve(
             imageStatus: ImageMetadataStatus(rawValue: meta["image_status"]) ?? .unreadable,
-            sidecars: sidecars, rows: rows,
+            rows: rows,
             unnamedFaces: read["unnamed_faces"], invalidRegions: read["invalid_regions"],
             regionsNotInterpreted: (read["regions_not_interpreted"] as Int) == 1,
             mwgNamesUnsupported: (read["mwg_names_unsupported"] as Int) == 1
@@ -227,8 +213,7 @@ extension Catalog {
             JOIN src_meta m ON m.asset_id = r.asset_id
             WHERE a.root_id = ?
               AND NOT EXISTS (SELECT 1 FROM src_person p WHERE p.asset_id = r.asset_id)
-              AND (m.image_status <> 'read'
-                   OR EXISTS (SELECT 1 FROM src_sidecar s WHERE s.asset_id = r.asset_id AND s.state = 'unreadable'))
+              AND m.image_status <> 'read'
             """, arguments: [libraryId]) ?? 0
         return PeopleReadLimits(photosUnread: unread, photosPotentiallyIncomplete: incomplete)
     }

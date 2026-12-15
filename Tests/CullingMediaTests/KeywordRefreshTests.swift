@@ -264,7 +264,7 @@ final class KeywordRefreshTests: XCTestCase {
         try decide("archi-racine.jpg", .keep)
         try decide("sidecar-seul.jpg", .reject)
         let decisions = try decisionRows
-        let tables = ["src_tag", "src_keyword", "src_sidecar"]
+        let tables = ["src_tag", "src_keyword"]
         func dump() throws -> [String: [[String]]] {
             Dictionary(uniqueKeysWithValues: try tables.map { ($0, try store.rawQuery("SELECT * FROM \($0) ORDER BY 1, 2, 3, 4")) })
         }
@@ -344,8 +344,7 @@ final class KeywordRefreshTests: XCTestCase {
         let newer = PhotoKeywordRead(
             imageSize: Int64(values.fileSize ?? 0),
             imageMTime: (values.contentModificationDate ?? modified).timeIntervalSince1970,
-            imageStatus: .read, sidecars: [],
-            keywords: [RawKeyword(container: .image, field: .dcSubject, ord: 0, value: "Nice")],
+            imageStatus: .read, keywords: [RawKeyword(field: .dcSubject, ord: 0, value: "Nice")],
             people: PeopleExtraction(),
             readAt: Date().addingTimeInterval(120)
         )

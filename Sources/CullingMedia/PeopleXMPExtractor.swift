@@ -29,11 +29,11 @@ public enum PeopleXMPExtractor {
     /// rend pas le nom ; si l'élément des régions est présent, `mwgNamesUnsupported` est levé.
     /// Rend `nil` quand le paquet est trop gros, trop profond ou mal formé.
     public static func extract(
-        from packet: Data, container: KeywordContainer, mwgNamesReliable: Bool = true
+        from packet: Data, mwgNamesReliable: Bool = true
     ) -> PeopleExtraction? {
         guard !packet.isEmpty, packet.count <= maxPacketBytes else { return nil }
         let parser = makeParser(for: packet)
-        let delegate = Delegate(container: container)
+        let delegate = Delegate()
         parser.delegate = delegate
         guard parser.parse(), !delegate.aborted else { return nil }
         return delegate.result(mwgNamesReliable: mwgNamesReliable)
@@ -64,7 +64,6 @@ public enum PeopleXMPExtractor {
     }
 
     private final class Delegate: NSObject, XMLParserDelegate {
-        let container: KeywordContainer
         var aborted = false
 
         private var prefixes: [String: String] = [:]
@@ -85,8 +84,6 @@ public enum PeopleXMPExtractor {
         private var mwgListInnerElements = 0
         private var mpItems = 0
         private var mpListInnerElements = 0
-
-        init(container: KeywordContainer) { self.container = container }
 
         func result(mwgNamesReliable: Bool) -> PeopleExtraction {
             var out = PeopleExtraction()
@@ -266,7 +263,7 @@ public enum PeopleXMPExtractor {
                     )
                 }
                 mwg.append(RawPerson(
-                    container: container, schema: .mwg, ord: index, value: item.name ?? "", isRegion: true, region: region
+                    schema: .mwg, ord: index, value: item.name ?? "", isRegion: true, region: region
                 ))
             case .mp:
                 mpItems += 1
@@ -282,13 +279,13 @@ public enum PeopleXMPExtractor {
                     )
                 }
                 mp.append(RawPerson(
-                    container: container, schema: .mp, ord: index, value: item.name ?? "", isRegion: true, region: region
+                    schema: .mp, ord: index, value: item.name ?? "", isRegion: true, region: region
                 ))
             case .iptc:
                 let index = nextOrd(.iptc)
                 let value = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !value.isEmpty else { return }
-                iptc.append(RawPerson(container: container, schema: .iptc, ord: index, value: value, isRegion: false))
+                iptc.append(RawPerson(schema: .iptc, ord: index, value: value, isRegion: false))
             }
         }
     }

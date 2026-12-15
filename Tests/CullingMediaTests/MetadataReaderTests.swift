@@ -31,7 +31,6 @@ final class MetadataReaderTests: XCTestCase {
             digiKamTagsList: ["Lieux/Architecture"], microsoftLastKeyword: ["Lieux/Architecture"]
         )), as: "a.jpg")
         XCTAssertEqual(result.status, .read)
-        XCTAssertTrue(result.keywords.allSatisfy { $0.container == .image })
         XCTAssertEqual(values(result), [
             "dc:subject=Architecture", "dc:subject=Paris", "digiKam:TagsList=Lieux/Architecture",
             "lr:hierarchicalSubject=Lieux|Architecture", "MicrosoftPhoto:LastKeywordXMP=Lieux/Architecture",

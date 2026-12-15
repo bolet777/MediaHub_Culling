@@ -35,7 +35,7 @@ final class StarKeepModelTests: XCTestCase {
         try host.model.catalog?.setRating(PhotoRating(4), forPhoto: rated)
         try host.model.catalog?.recordReadRatings([
             read: FileRatingRead(
-                imageToken: .stars(5), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(5), imageFailed: false
             ),
         ])
         try host.select(["2024/03/b.jpg"])

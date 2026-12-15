@@ -296,7 +296,7 @@ public struct PickWorkItem: Equatable, Sendable {
     }
 }
 
-/// Extensions dont cette tranche lit et écrit le champ intégré. Pas de sidecar.
+/// Extensions dont cette tranche lit et écrit le champ intégré. Pas de fichier `.xmp`.
 public enum PickFormats {
     public static func isWritable(_ ext: String) -> Bool {
         let name = ext.lowercased()

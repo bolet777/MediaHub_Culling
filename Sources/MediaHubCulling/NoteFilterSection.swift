@@ -53,7 +53,6 @@ enum NoteFilterText {
         case .none: break
         case .culling: parts.append(L10n.text("NoteFilterText.culling"))
         case .file: parts.append(L10n.text("NoteFilterText.fichier"))
-        case .sidecar: parts.append(L10n.text("NoteFilterText.sidecar"))
         }
         if differs { parts.append(L10n.text("NoteFilterText.differenteFichier")) }
         if let review { parts.append(reviewTitle(review)) }

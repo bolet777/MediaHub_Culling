@@ -202,18 +202,8 @@ extension Catalog {
                 try Self.adoptOwnWriteIdentity(assetID: assetID, adoption: adoption, db: db)
             }
             if let imageToken {
-                let existing = try Row.fetchOne(
-                    db, sql: "SELECT sidecar_token, sidecar_failed FROM src_file_rating WHERE asset_id = ?",
-                    arguments: [assetID]
-                )
-                let sidecarCode: String? = existing?["sidecar_token"]
-                let sidecarFailed: Int64 = existing?["sidecar_failed"] ?? 0
                 try Self.storeFileRating(
-                    FileRatingRead(
-                        imageToken: imageToken, imageFailed: false,
-                        sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
-                        sidecarFailed: sidecarFailed != 0
-                    ),
+                    FileRatingRead(imageToken: imageToken, imageFailed: false),
                     photoID: assetID, readAt: Date(), db: db,
                     preserveLocal: kind == .local
                 )

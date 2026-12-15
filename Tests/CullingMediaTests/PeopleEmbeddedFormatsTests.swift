@@ -61,7 +61,6 @@ final class PeopleEmbeddedFormatsTests: XCTestCase {
 
                 let iptc = read(try file(format, route, [PeopleXMP.personInImage(["Thomas", "\u{00C9}lo\u{00EF}se"])]), format)
                 XCTAssertEqual(names(iptc.1, .iptc), ["Thomas", "\u{00C9}lo\u{00EF}se"].sorted(), "PersonInImage \(format) \(route)")
-                XCTAssertTrue(iptc.1.people.allSatisfy { $0.container == .image })
             }
         }
     }

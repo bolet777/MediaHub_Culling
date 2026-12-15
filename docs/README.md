@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **075**, [075-retrait-stockage-xmp](../specs/075-retrait-stockage-xmp/spec.md) (**retrait du stockage `.xmp`**) : **close le 2026-12-15**. La migration v22 retire `src_sidecar` et les colonnes `.xmp` du catalogue ; les photos encore liées à un `.xmp` sont relues depuis l’image. Plus aucun avis ni provenance « sidecar ». Passe complète : **2 412 réussis, 82 sautés, 0 échec**.
+
 Slice **074**, [074-pas-de-xmp](../specs/074-pas-de-xmp/spec.md) (**pas de XMP**) : **close le 2026-12-15**. Culling ne lit plus aucun `.xmp` : mots-clés, personnes et note viennent de l’image. Une photo lue avant avec un `.xmp` est relue une fois et perd ces valeurs ; les associations posées dans Culling restent. Constitution 3.1.0. Stockage `src_sidecar` resté vide, à retirer plus tard. Passe complète : **2 418 réussis, 82 sautés, 0 échec**.
 
 Slice **070**, [070-note-affichee-coherente](../specs/070-note-affichee-coherente/spec.md) (**une note affichée cohérente**) : **close le 2026-12-15**. Un couple JPEG + DNG montre la note du JPEG dans la vignette et l’inspecteur, l’écart avec le DNG est dit en texte. Les sources de la note arrivent ensemble ; pendant une écriture, la ligne d’état dit qu’on écrit. Passe complète : **2 434 réussis, 81 sautés, 0 échec**.

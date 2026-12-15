@@ -136,8 +136,6 @@ enum PeopleText {
 
     static func notice(_ notice: PeopleNotice) -> String {
         switch notice {
-        case let .sidecarUnreadable(name):
-            return L10n.text("PeopleText.sidecarEstIllisibleSesPersonnesNe", name)
         case .imageUnreadable:
             return L10n.text("PeopleText.imageNPasPuEtreLue")
         case .imageFormatUnsupported:

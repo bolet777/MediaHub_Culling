@@ -18,6 +18,7 @@
     "Sources/CullingCore/CatalogRatings.swift": 0,
     "Sources/CullingCore/CatalogRelocation.swift": 0,
     "Sources/CullingCore/CatalogRelocationProposals.swift": 0,
+    "Sources/CullingCore/CatalogSidecarStorageRemoval.swift": 0,
     "Sources/CullingCore/CatalogStarKeep.swift": 0,
     "Sources/CullingCore/CatalogTechnical.swift": 0,
     "Sources/CullingCore/Collection.swift": 0,
@@ -306,6 +307,13 @@
       "files": [
         "Sources/CullingMedia/RatingFileWrite.swift",
         "Sources/CullingMedia/XMPNoteEditing.swift"
+      ]
+    },
+    {
+      "id": "catalog_migration_sql",
+      "justification": "Slice 075 : SQL de la migration v22 (noms de colonnes et valeurs stockées image/sidecar) ; jamais affiché.",
+      "files": [
+        "Sources/CullingCore/CatalogSidecarStorageRemoval.swift"
       ]
     },
     {

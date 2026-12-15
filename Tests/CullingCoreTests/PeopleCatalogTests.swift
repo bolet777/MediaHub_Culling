@@ -17,18 +17,16 @@ final class PeopleCatalogTests: XCTestCase {
 
     override func tearDown() { store.remove() }
 
-    private func raw(_ value: String, _ schema: PersonSchema = .mwg, _ container: KeywordContainer = .image, ord: Int = 0, region: RawRegion? = nil) -> RawPerson {
-        RawPerson(container: container, schema: schema, ord: ord, value: value, isRegion: schema != .iptc, region: region)
+    private func raw(_ value: String, _ schema: PersonSchema = .mwg, ord: Int = 0, region: RawRegion? = nil) -> RawPerson {
+        RawPerson(schema: schema, ord: ord, value: value, isRegion: schema != .iptc, region: region)
     }
 
-    private func okSidecar() -> SidecarRecord { SidecarRecord(relativePath: "p/IMG_0000.jpg.xmp", naming: .full, size: 5, mtime: 2, state: .ok) }
-
     private func read(
-        _ people: [RawPerson]?, status: ImageMetadataStatus = .read, sidecars: [SidecarRecord] = [],
+        _ people: [RawPerson]?, status: ImageMetadataStatus = .read,
         regions: Bool = false, mwg: Bool = false, at date: Date = Date(timeIntervalSince1970: 1_700_000_300)
     ) -> PhotoKeywordRead {
         PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status, sidecars: sidecars, keywords: [],
+            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status, keywords: [],
             iptcNotRead: false,
             people: people.map { PeopleExtraction(people: $0, regionsNotInterpreted: regions, mwgNamesUnsupported: mwg) },
             readAt: date)
@@ -44,7 +42,7 @@ final class PeopleCatalogTests: XCTestCase {
 
     func testMigrationAddsExactlyTwoTablesAndOneIndexAndLeavesTheRestUntouched() throws {
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
-        let before = try dump(["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag", "src_sidecar", "cull_collection", "cull_member"])
+        let before = try dump(["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag", "cull_collection", "cull_member"])
         try store.rawExecute("""
             DROP TABLE src_person; DROP TABLE src_person_read;
             DELETE FROM grdb_migrations WHERE identifier = 'v6-src-person';
@@ -52,7 +50,7 @@ final class PeopleCatalogTests: XCTestCase {
         _ = try store.reopen()
         XCTAssertEqual(try SQLiteInspector.tableNames(at: store.catalog.databaseURL).filter { $0.hasPrefix("src_person") }.sorted(), ["src_person", "src_person_read"])
         XCTAssertEqual(try store.rawQuery("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'src_person' AND name NOT LIKE 'sqlite_%'"), [["src_person_by_key"]])
-        XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag", "src_sidecar", "cull_collection", "cull_member"]), before)
+        XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag", "cull_collection", "cull_member"]), before)
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
         XCTAssertTrue(identifiers.contains("v6-src-person"), "la migration rejouée est de nouveau enregistrée")
         XCTAssertEqual(identifiers.last, "v9-src-root-hidden", "v9 masque une bibliothèque : l'ordre lexicographique ne met pas v10 en dernier")
@@ -64,7 +62,7 @@ final class PeopleCatalogTests: XCTestCase {
 
     func testNoGeometryColumnIsStored() throws {
         let personColumns = try store.rawQuery("SELECT name FROM pragma_table_info('src_person') ORDER BY cid").map(\.[0])
-        XCTAssertEqual(personColumns, ["asset_id", "container", "schema", "ord", "name_key", "display_name", "region"])
+        XCTAssertEqual(personColumns, ["asset_id", "schema", "ord", "name_key", "display_name", "region"])
         let readColumns = try store.rawQuery("SELECT name FROM pragma_table_info('src_person_read') ORDER BY cid").map(\.[0])
         XCTAssertEqual(readColumns, ["asset_id", "unnamed_faces", "invalid_regions", "regions_not_interpreted", "mwg_names_unsupported", "read_at"])
     }
@@ -73,24 +71,23 @@ final class PeopleCatalogTests: XCTestCase {
 
     func testSchemaConstraintsRefuseIncoherentRows() throws {
         let id = photos[0].id
-        let prefix = "INSERT INTO src_person (asset_id, container, schema, ord, name_key, display_name, region) VALUES"
-        try store.rawExecute("\(prefix) (\(id), 'image', 'mwg', 0, 'k', 'K', 'valid')")
+        let prefix = "INSERT INTO src_person (asset_id, schema, ord, name_key, display_name, region) VALUES"
+        try store.rawExecute("\(prefix) (\(id), 'mwg', 0, 'k', 'K', 'valid')")
         let refused = [
-            "(\(id), 'image', 'mwg', 0, 'k2', 'K2', 'valid')",   // clé primaire
-            "(\(id), 'autre', 'mwg', 1, 'k', 'K', 'valid')",
-            "(\(id), 'image', 'xyz', 1, 'k', 'K', 'valid')",
-            "(\(id), 'image', 'mwg', -1, 'k', 'K', 'valid')",
-            "(\(id), 'image', 'mwg', 1, '', 'K', 'valid')",
-            "(\(id), 'image', 'mwg', 1, 'k', '', 'valid')",
-            "(\(id), 'image', 'mwg', 1, 'k', 'K', 'peut-être')",
-            "(\(id), 'image', 'iptc', 1, 'k', 'K', 'valid')",     // PersonInImage n'a pas de zone
-            "(\(id), 'image', 'mwg', 1, NULL, 'K', 'valid')",
-            "(999999, 'image', 'mwg', 1, 'k', 'K', 'valid')",     // photo inexistante
+            "(\(id), 'mwg', 0, 'k2', 'K2', 'valid')",   // clé primaire
+            "(\(id), 'xyz', 1, 'k', 'K', 'valid')",
+            "(\(id), 'mwg', -1, 'k', 'K', 'valid')",
+            "(\(id), 'mwg', 1, '', 'K', 'valid')",
+            "(\(id), 'mwg', 1, 'k', '', 'valid')",
+            "(\(id), 'mwg', 1, 'k', 'K', 'peut-être')",
+            "(\(id), 'iptc', 1, 'k', 'K', 'valid')",     // PersonInImage n'a pas de zone
+            "(\(id), 'mwg', 1, NULL, 'K', 'valid')",
+            "(999999, 'mwg', 1, 'k', 'K', 'valid')",     // photo inexistante
         ]
         for values in refused {
             XCTAssertThrowsError(try store.rawExecute("\(prefix) \(values)"), values)
         }
-        XCTAssertNoThrow(try store.rawExecute("\(prefix) (\(id), 'sidecar', 'iptc', 0, 'k', 'K', 'none')"))
+        XCTAssertNoThrow(try store.rawExecute("\(prefix) (\(id), 'iptc', 0, 'k', 'K', 'none')"))
         let readPrefix = "INSERT INTO src_person_read (asset_id, unnamed_faces, invalid_regions, regions_not_interpreted, mwg_names_unsupported, read_at) VALUES"
         for values in ["(\(id), -1, 0, 0, 0, 1)", "(\(id), 0, -1, 0, 0, 1)", "(\(id), 0, 0, 2, 0, 1)", "(\(id), 0, 0, 0, 2, 1)", "(\(id), 0, 0, 0, 0, NULL)", "(999999, 0, 0, 0, 0, 1)"] {
             XCTAssertThrowsError(try store.rawExecute("\(readPrefix) \(values)"), values)
@@ -105,12 +102,12 @@ final class PeopleCatalogTests: XCTestCase {
         let outside = RawRegion(anchor: .center, x: 0.99, y: 0.5, w: 0.2, h: 0.2)
         let value = read([
             raw("Camille", .mwg, ord: 0, region: valid), raw("Thomas", .mwg, ord: 1, region: outside), raw("", .mwg, ord: 2),
-            raw("Sophie", .iptc, ord: 0), raw("camille", .iptc, .sidecar, ord: 0),
-        ], sidecars: [okSidecar()])
+            raw("Sophie", .iptc, ord: 0), raw("camille", .iptc, ord: 1),
+        ])
         XCTAssertEqual(try store.catalog.writeKeywordRead(value, forPhoto: id), .written)
-        XCTAssertEqual(try store.rawQuery("SELECT container, schema, ord, name_key, display_name, region FROM src_person ORDER BY container, schema, ord"), [
-            ["image", "iptc", "0", "sophie", "Sophie", "none"], ["image", "mwg", "0", "camille", "Camille", "valid"],
-            ["image", "mwg", "1", "thomas", "Thomas", "invalid"], ["sidecar", "iptc", "0", "camille", "camille", "none"],
+        XCTAssertEqual(try store.rawQuery("SELECT schema, ord, name_key, display_name, region FROM src_person ORDER BY schema, ord"), [
+            ["iptc", "0", "sophie", "Sophie", "none"], ["iptc", "1", "camille", "camille", "none"],
+            ["mwg", "0", "camille", "Camille", "valid"], ["mwg", "1", "thomas", "Thomas", "invalid"],
         ])
         XCTAssertEqual(try store.rawQuery("SELECT unnamed_faces, invalid_regions, regions_not_interpreted, mwg_names_unsupported FROM src_person_read"), [["1", "1", "0", "0"]])
         let info = try store.catalog.peopleInfo(forPhoto: id)
@@ -150,8 +147,7 @@ final class PeopleCatalogTests: XCTestCase {
     func testIncoherentPeopleAreRefusedBeforeAnyWrite() throws {
         let id = photos[0].id
         XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw("A")], status: .unreadable), forPhoto: id), "noms d'une image non lue")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw("A", .mwg, .sidecar)]), forPhoto: id), "noms d'un sidecar non retenu")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([RawPerson(container: .image, schema: .iptc, ord: 0, value: "A", isRegion: false, region: RawRegion(anchor: .center, x: 0, y: 0, w: 1, h: 1))]), forPhoto: id), "zone sur PersonInImage")
+        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([RawPerson(schema: .iptc, ord: 0, value: "A", isRegion: false, region: RawRegion(anchor: .center, x: 0, y: 0, w: 1, h: 1))]), forPhoto: id), "zone sur PersonInImage")
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM src_meta"), [["0"]])
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM src_person_read"), [["0"]])
     }
@@ -159,10 +155,10 @@ final class PeopleCatalogTests: XCTestCase {
     func testAFailureInsideThePeopleWriteCancelsTheWholePhotoRead() throws {
         let id = photos[0].id
         try store.catalog.writeKeywordRead(read([raw("Camille")]), forPhoto: id)
-        let tables = ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read"]
+        let tables = ["src_meta", "src_keyword", "src_tag", "src_person", "src_person_read"]
         let before = try dump(tables)
         try store.rawExecute("CREATE TRIGGER stop_person BEFORE INSERT ON src_person BEGIN SELECT RAISE(ABORT, 'interrompu'); END;")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw("Thomas")], sidecars: [okSidecar()]), forPhoto: id))
+        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw("Thomas")]), forPhoto: id))
         XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw("Rome")]), forPhoto: photos[1].id))
         try store.rawExecute("DROP TRIGGER stop_person")
         XCTAssertEqual(try dump(tables), before, "ni photo à moitié lue, ni mélange entre mots-clés et personnes")
@@ -217,12 +213,12 @@ final class PeopleCatalogTests: XCTestCase {
     private func seed() throws {
         let data: [(Int, [RawPerson])] = [
             (0, [raw("Camille"), raw("camille", .iptc, ord: 0), raw("Thomas", .mp, ord: 1)]),
-            (1, [raw("CAMILLE", .mp), raw("Camille", .iptc, .image, ord: 1)]),
+            (1, [raw("CAMILLE", .mp), raw("Camille", .iptc, ord: 1)]),
             (2, [raw("Camille Durand", .iptc)]),
             (3, []),
         ]
         for (index, people) in data {
-            try store.catalog.writeKeywordRead(read(people, sidecars: []), forPhoto: photos[index].id)
+            try store.catalog.writeKeywordRead(read(people), forPhoto: photos[index].id)
         }
     }
 

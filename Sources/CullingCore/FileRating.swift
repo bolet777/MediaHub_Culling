@@ -1,6 +1,6 @@
 import Foundation
 
-/// Jeton d'une note lue dans un fichier ou un sidecar. L'absence de ligne
+/// Jeton d'une note lue dans un fichier image. L'absence de ligne
 /// `cull_rating` n'est pas un de ces jetons : elle ne prouve pas un effacement.
 public enum ExternalRatingToken: Equatable, Sendable {
     case absent
@@ -49,25 +49,19 @@ public enum ExternalRatingToken: Equatable, Sendable {
     }
 }
 
-/// Ce que la lecture d'une photo a vu. `sidecarToken` n'est plus lu ni utilisé pour la note (slice 072) ;
-/// la colonne reste pour les lignes anciennes.
+/// Ce que la lecture de l'image d'une photo a vu.
 public struct FileRatingRead: Equatable, Sendable {
     public var imageToken: ExternalRatingToken
     public var imageFailed: Bool
-    public var sidecarToken: ExternalRatingToken?
-    public var sidecarFailed: Bool
     /// Moment de la lecture qui a produit ces jetons. `nil` : inconnu, donc pas une preuve que le fichier actuel a été vu.
     public var readAt: Date?
 
     public init(
         imageToken: ExternalRatingToken, imageFailed: Bool,
-        sidecarToken: ExternalRatingToken?, sidecarFailed: Bool,
         readAt: Date? = nil
     ) {
         self.imageToken = imageToken
         self.imageFailed = imageFailed
-        self.sidecarToken = sidecarToken
-        self.sidecarFailed = sidecarFailed
         self.readAt = readAt
     }
 }
@@ -105,7 +99,6 @@ public enum NoteProvenance: Equatable, Sendable {
     case none
     case culling
     case file
-    case sidecar
 }
 
 public enum ReviewKind: Equatable, Sendable {

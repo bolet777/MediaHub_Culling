@@ -215,12 +215,6 @@ struct KeywordPanel: View {
 
     static func noticeText(_ notice: KeywordNotice) -> String {
         switch notice {
-        case let .sidecarUnreadable(name):
-            return L10n.text("KeywordPanel.sidecarEstIllisibleSesMotsCles", name)
-        case let .sidecarAmbiguous(name):
-            return L10n.text("KeywordPanel.sidecarPourraitConcernerPlusieursPhotosDossier", name)
-        case let .sidecarSuperseded(name):
-            return L10n.text("KeywordPanel.sidecarEstEcarteAutrePlusRecent", name)
         case .imageUnreadable:
             return L10n.text("KeywordPanel.imageNPasPuEtreLue")
         case .imageFormatUnsupported:

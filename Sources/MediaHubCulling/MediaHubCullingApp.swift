@@ -396,7 +396,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var ratings: [Int64: PhotoRating] = [:]
     /// Effacements explicites, par identité de la note externe observée au geste.
     @Published private(set) var ratingClears: [Int64: String] = [:]
-    /// Notes lues dans les fichiers et sidecars. Elles ne sont pas des intentions.
+    /// Notes lues dans les images. Elles ne sont pas des intentions.
     @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:]
     /// Dernier accord de note. Un conflit y reste visible sans écraser la note locale.
     @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]

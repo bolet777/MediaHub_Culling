@@ -530,7 +530,7 @@ final class PeopleModelTests: XCTestCase {
             }
         }
         XCTAssertTrue(PeopleText.sectionHelp.contains("Noms inscrits dans les fichiers"))
-        XCTAssertTrue(PeopleText.sectionHelp.contains("GIF et WebP : seuls les sidecars sont lus"))
+        XCTAssertTrue(PeopleText.sectionHelp.contains("GIF et WebP : les noms ne sont pas lus"))
         XCTAssertTrue(PeopleText.barAccessibility(name: "Camille", shown: 1, total: 2, partial: false).contains("nom inscrit dans les fichiers"))
         XCTAssertEqual(PeopleText.incomplete, "Lecture des noms de personnes potentiellement incomplète")
     }
@@ -605,7 +605,7 @@ final class PeopleModelTests: XCTestCase {
     // MARK: - Mise à jour d'un catalogue de la 005
 
     func testAnUpdatedCatalogRereadsEachPhotoOnceThenNothingAndTouchesNoDecisionOrCollection() async throws {
-        // Un catalogue « de la 005 » : lu, avec décisions et collections, mais sans tables de personnes.
+        // Un catalogue « de la 005 » : lu, avec décisions et collections, mais sans lecture des personnes.
         let first = await readyModel()
         first.beginCreatingManualCollection(addingSelectedPhoto: false)
         first.setCollectionDraftName("À imprimer")
@@ -617,9 +617,10 @@ final class PeopleModelTests: XCTestCase {
         first.shutDown()
         models.removeAll()
         let before = try dump()
+        // Slice 075 : rejouer v6 recréerait l'ancienne forme de `src_person` (avec `container`), que v22 a retirée.
+        // Un catalogue de la 005 se reconnaît à ses photos sans lecture des personnes : on retire ces lignes.
         try TestCatalog.rawExecute("""
-            DROP TABLE src_person; DROP TABLE src_person_read;
-            DELETE FROM grdb_migrations WHERE identifier = 'v6-src-person';
+            DELETE FROM src_person; DELETE FROM src_person_read;
             """, at: catalogFile)
 
         // Première ouverture : chaque photo est relue UNE fois (mots-clés et personnes par une ouverture).

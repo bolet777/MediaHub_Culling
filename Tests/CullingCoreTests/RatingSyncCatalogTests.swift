@@ -121,13 +121,11 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try reopened.ratingSync(forPhoto: photo.id)?.relation, .synced)
     }
 
-    /// Slice 072 : un fichier annexe ne compte pas ; seule l'image donne la note.
-    func testASidecarTokenIsIgnored() throws {
-        let image = FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: .stars(5), sidecarFailed: false)
+    /// Slice 072 : seule l'image donne la note.
+    func testTheImageTokenGivesTheNote() throws {
+        let image = FileRatingRead(imageToken: .stars(2), imageFailed: false)
         XCTAssertEqual(ExternalRatingRules.external(from: image).token, .stars(2))
         XCTAssertEqual(ExternalRatingRules.external(from: image).source, .file)
-        let broken = FileRatingRead(imageToken: .stars(3), imageFailed: false, sidecarToken: .unreadable, sidecarFailed: true)
-        XCTAssertNil(ExternalRatingRules.external(from: broken).review, "un annexe illisible ne rend pas la note à vérifier")
         try catalog.recordReadRatings([photo.id: image])
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), nil)
         XCTAssertEqual(
@@ -160,7 +158,7 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5), "une lecture plus ancienne ne change rien")
 
         let keyword = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .read, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .read, keywords: [],
             people: PeopleExtraction(),
             fileRating: read(.stars(1)),
             readAt: older
@@ -179,7 +177,7 @@ final class RatingSyncCatalogTests: XCTestCase {
         try catalog.recordReadRatings([photo.id: read(.stars(3))])
         try catalog.recordReadRatings([
             photo.id: FileRatingRead(
-                imageToken: .unreadable, imageFailed: true, sidecarToken: nil, sidecarFailed: false
+                imageToken: .unreadable, imageFailed: true
             ),
         ])
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(3))
@@ -212,15 +210,13 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.fileRatings(inLibrary: library.id)[photo.id]?.readAt, Date(timeIntervalSince1970: 40))
     }
 
-    func testImageAndSidecarThatAgreeStaySynced() throws {
-        let both = FileRatingRead(
-            imageToken: .stars(2), imageFailed: false, sidecarToken: .stars(2), sidecarFailed: false
-        )
-        try catalog.recordReadRatings([photo.id: both])
+    func testAnImageNoteThatAgreesStaysSynced() throws {
+        let image = FileRatingRead(imageToken: .stars(2), imageFailed: false)
+        try catalog.recordReadRatings([photo.id: image])
         try catalog.setRating(PhotoRating(2), forPhoto: photo.id)
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .synced)
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(2))
-        XCTAssertEqual(try catalog.fileRatings(inLibrary: library.id)[photo.id]?.sidecarToken, .stars(2))
+        XCTAssertEqual(try catalog.fileRatings(inLibrary: library.id)[photo.id]?.imageToken, .stars(2))
     }
 
     func testContradictoryFieldsKeepTheLocalNoteAndAreNotStars() throws {
@@ -229,7 +225,7 @@ final class RatingSyncCatalogTests: XCTestCase {
         try catalog.setRating(PhotoRating(2), forPhoto: photo.id)
         try catalog.recordReadRatings([
             photo.id: FileRatingRead(
-                imageToken: .contradictory, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .contradictory, imageFailed: false
             ),
         ])
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(2))
@@ -258,7 +254,7 @@ final class RatingSyncCatalogTests: XCTestCase {
     }
 
     private func read(_ token: ExternalRatingToken) -> FileRatingRead {
-        FileRatingRead(imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false)
+        FileRatingRead(imageToken: token, imageFailed: false)
     }
 
     private func imageToken() throws -> ExternalRatingToken? {

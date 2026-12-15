@@ -11,7 +11,7 @@ final class FileRatingRulesTests: XCTestCase {
 
     func testAFileStarIsShownUntilAnExplicitClearAndAReleaseReturnsIt() {
         let file = ExternalRatingRules.external(from: FileRatingRead(
-            imageToken: .stars(4), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+            imageToken: .stars(4), imageFailed: false
         ))
         XCTAssertEqual(
             ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: file),
@@ -21,7 +21,7 @@ final class FileRatingRulesTests: XCTestCase {
         let cleared = ExternalRatingRules.display(stars: nil, clearIdentity: file.identity, external: file)
         XCTAssertEqual(cleared, .unrated(provenance: .culling, differs: false, review: nil))
         let changed = ExternalRatingRules.external(from: FileRatingRead(
-            imageToken: .stars(2), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+            imageToken: .stars(2), imageFailed: false
         ))
         let conflict = ExternalRatingRules.display(stars: nil, clearIdentity: file.identity, external: changed)
         XCTAssertEqual(conflict, .unrated(provenance: .culling, differs: true, review: nil))
@@ -41,7 +41,7 @@ final class FileRatingRulesTests: XCTestCase {
         ]
         for (token, kind) in cases {
             let external = ExternalRatingRules.external(from: FileRatingRead(
-                imageToken: token, imageFailed: token == .unreadable, sidecarToken: nil, sidecarFailed: false
+                imageToken: token, imageFailed: token == .unreadable
             ))
             let shown = ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: external)
             XCTAssertEqual(shown.reviewKind, kind)
@@ -52,33 +52,20 @@ final class FileRatingRulesTests: XCTestCase {
         }
     }
 
-    /// Slice 072 : un fichier annexe ne compte pas ; la note est celle de l'image.
-    func testTheImageWinsOverASidecarAndAZeroIsUnratedWithFileProvenance() {
-        let image = ExternalRatingRules.external(from: FileRatingRead(
-            imageToken: .stars(3), imageFailed: false, sidecarToken: .stars(5), sidecarFailed: false
-        ))
+    /// Slice 072 : la note est celle de l'image.
+    func testTheImageGivesTheNoteAndAZeroIsUnratedWithFileProvenance() {
+        let image = ExternalRatingRules.external(from: FileRatingRead(imageToken: .stars(3), imageFailed: false))
         XCTAssertEqual(image.source, .file)
         XCTAssertEqual(
             ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: image).starValue, 3
         )
         let zero = ExternalRatingRules.external(from: FileRatingRead(
-            imageToken: .zero, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+            imageToken: .zero, imageFailed: false
         ))
         let shown = ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: zero)
         XCTAssertEqual(shown, .unrated(provenance: .file, differs: false, review: nil))
         XCTAssertTrue(NoteFilterChoice.unrated.matches(shown))
         XCTAssertFalse(ExternalRatingRules.recordsClear(stars: nil, clearIdentity: nil, external: zero))
-    }
-
-    /// Slice 072 : un annexe illisible ne rend pas la note de l'image « à vérifier ».
-    func testAnUnreadableSidecarDoesNotHideTheImageNote() {
-        let read = FileRatingRead(
-            imageToken: .stars(4), imageFailed: false, sidecarToken: .unreadable, sidecarFailed: true
-        )
-        let external = ExternalRatingRules.external(from: read)
-        XCTAssertEqual(external.source, .file)
-        XCTAssertNil(external.review)
-        XCTAssertEqual(ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: external).starValue, 4)
     }
 
     func testCountsKeepReviewSeparateFromUnrated() {

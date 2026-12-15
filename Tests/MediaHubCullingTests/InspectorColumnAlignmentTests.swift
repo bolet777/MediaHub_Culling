@@ -74,8 +74,7 @@ final class InspectorColumnAlignmentTests: XCTestCase {
         let photoID = try host.bench.id(path)
         let photo = try XCTUnwrap(host.model.photos.first { $0.id == photoID })
         let read = PhotoKeywordRead(
-            imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: .read, sidecars: [],
-            keywords: names.enumerated().map { RawKeyword(container: .image, field: .dcSubject, ord: $0.offset, value: $0.element) }
+            imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: .read, keywords: names.enumerated().map { RawKeyword(field: .dcSubject, ord: $0.offset, value: $0.element) }
         )
         XCTAssertEqual(try host.model.catalog?.writeKeywordRead(read, forPhoto: photoID), .written)
         try await host.select([path])

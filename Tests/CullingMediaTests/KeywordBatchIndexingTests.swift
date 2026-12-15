@@ -220,7 +220,7 @@ final class KeywordBatchIndexingTests: XCTestCase {
         let (outcome, log) = await index(policy: neverDelay(20), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
             guard number == 10 else { return }
             let newer = PhotoKeywordRead(
-                imageSize: 1, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [], iptcNotRead: false,
+                imageSize: 1, imageMTime: 1, imageStatus: .read, keywords: [], iptcNotRead: false,
                 people: PeopleExtraction(), readAt: Date().addingTimeInterval(3_600))
             _ = try? catalog.writeKeywordRead(newer, forPhoto: newerID)
         }

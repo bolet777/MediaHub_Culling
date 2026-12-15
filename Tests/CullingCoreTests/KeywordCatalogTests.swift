@@ -18,20 +18,16 @@ final class KeywordCatalogTests: XCTestCase {
 
     override func tearDown() { store.remove() }
 
-    private func raw(_ field: KeywordField, _ value: String, _ container: KeywordContainer = .image, ord: Int = 0) -> RawKeyword {
-        RawKeyword(container: container, field: field, ord: ord, value: value)
+    private func raw(_ field: KeywordField, _ value: String, ord: Int = 0) -> RawKeyword {
+        RawKeyword(field: field, ord: ord, value: value)
     }
 
     private func read(
-        _ keywords: [RawKeyword], status: ImageMetadataStatus = .read, sidecars: [SidecarRecord] = [], iptcNotRead: Bool = false
+        _ keywords: [RawKeyword], status: ImageMetadataStatus = .read, iptcNotRead: Bool = false
     ) -> PhotoKeywordRead {
         PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status, sidecars: sidecars, keywords: keywords,
+            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status, keywords: keywords,
             iptcNotRead: iptcNotRead, people: PeopleExtraction())
-    }
-
-    private func okSidecar(_ name: String = "p/IMG_0000.jpg.xmp") -> SidecarRecord {
-        SidecarRecord(relativePath: name, naming: .full, size: 5, mtime: 2, state: .ok)
     }
 
     private func dump(_ tables: [String]) throws -> [String: [[String]]] {
@@ -45,22 +41,24 @@ final class KeywordCatalogTests: XCTestCase {
     func testMigrationAddsExactlyTheFourSourceTablesAndKeepsDecisionsUntouched() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
-                       "les quatre tables `src_` de la slice 003, `cull_collection` (004), `cull_member` (005) et, depuis la 006, `src_person` et `src_person_read` (migration v6) ; depuis la 008, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7)")
+        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
+                       "les tables `src_` de la slice 003 (sans `src_sidecar` depuis la 075), `cull_collection` (004), `cull_member` (005) et, depuis la 006, `src_person` et `src_person_read` (migration v6) ; depuis la 008, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7)")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
         try store.catalog.setDecision(.reject, forPhoto: photos[3].id, at: Date(timeIntervalSince1970: 1_700_000_200))
         let before = try dump(["cull_decision", "src_asset", "src_root"])
 
-        // On rejoue la migration v3 : on retire ses tables et son enregistrement, on rouvre.
+        // On rejoue les migrations v3 et v6, puis v22 qui retire leur stockage `.xmp` : on retire leurs tables et
+        // leurs enregistrements, on rouvre.
         try store.rawExecute("""
-            DROP TABLE src_tag; DROP TABLE src_keyword; DROP TABLE src_sidecar; DROP TABLE src_meta;
-            DELETE FROM grdb_migrations WHERE identifier = 'v3-src-keywords';
+            DROP TABLE src_tag; DROP TABLE src_keyword; DROP TABLE src_meta;
+            DROP TABLE src_person; DROP TABLE src_person_read;
+            DELETE FROM grdb_migrations WHERE identifier IN ('v3-src-keywords', 'v6-src-person', 'v22-no-sidecar-storage');
             """)
         _ = try store.reopen()
         XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root"]), before, "la migration ne touche aucune table existante")
         XCTAssertEqual(try SQLiteInspector.tableNames(at: store.catalog.databaseURL).filter { $0.hasPrefix("src_") }.sorted(),
-                       ["src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"])
+                       ["src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"])
 
         // Ouverture répétée : sans effet.
         _ = try store.reopen()
@@ -78,23 +76,23 @@ final class KeywordCatalogTests: XCTestCase {
     func testWritingAPhotoStoresRawValuesConsolidatedTagsAndAncestors() throws {
         let value = read([
             raw(.dcSubject, "Architecture"), raw(.hierarchicalSubject, "Lieux|Architecture"),
-            raw(.digiKamTagsList, "Lieux/Architecture", .sidecar), raw(.dcSubject, "Paris", .sidecar, ord: 1),
-        ], sidecars: [okSidecar()])
+            raw(.digiKamTagsList, "Lieux/Architecture"), raw(.dcSubject, "Paris", ord: 1),
+        ])
         XCTAssertEqual(try store.catalog.writeKeywordRead(value, forPhoto: photos[0].id), .written)
 
         let info = try store.catalog.keywordInfo(forPhoto: photos[0].id)
         XCTAssertEqual(info.state, .withKeywords)
         XCTAssertEqual(info.keywords.map { "\($0.displayText) [\($0.sources.text)]" },
-                       ["Lieux › Architecture [image et sidecar]", "Paris [sidecar]"])
-        XCTAssertEqual(try store.rawQuery("SELECT source, image_status, anomalies FROM src_meta"), [["both", "read", "0"]])
-        XCTAssertEqual(try store.rawQuery("SELECT container, field, ord, raw_value FROM src_keyword ORDER BY container, field, ord"),
-                       [["image", "dc:subject", "0", "Architecture"], ["image", "lr:hierarchicalSubject", "0", "Lieux|Architecture"],
-                        ["sidecar", "dc:subject", "1", "Paris"], ["sidecar", "digiKam:TagsList", "0", "Lieux/Architecture"]],
-                       "chaque valeur est conservée telle qu'elle a été lue, avec son champ et sa source")
-        let tags = try store.rawQuery("SELECT display_path, depth, assigned, in_image, in_sidecar FROM src_tag ORDER BY path_key")
+                       ["Lieux › Architecture [image]", "Paris [image]"])
+        XCTAssertEqual(try store.rawQuery("SELECT source, image_status, anomalies FROM src_meta"), [["image", "read", "0"]])
+        XCTAssertEqual(try store.rawQuery("SELECT field, ord, raw_value FROM src_keyword ORDER BY field, ord"),
+                       [["dc:subject", "0", "Architecture"], ["dc:subject", "1", "Paris"],
+                        ["digiKam:TagsList", "0", "Lieux/Architecture"], ["lr:hierarchicalSubject", "0", "Lieux|Architecture"]],
+                       "chaque valeur est conservée telle qu'elle a été lue, avec son champ")
+        let tags = try store.rawQuery("SELECT display_path, depth, assigned FROM src_tag ORDER BY path_key")
         XCTAssertEqual(tags.map { $0.joined(separator: "|") }, [
-            "Lieux|1|0|1|1", "Lieux\u{1F}Architecture|2|1|1|1", "Paris|1|1|0|1",
-        ], "l'ancêtre « Lieux » est ajouté, non assigné, avec les sources de son descendant")
+            "Lieux|1|0", "Lieux\u{1F}Architecture|2|1", "Paris|1|1",
+        ], "l'ancêtre « Lieux » est ajouté, non assigné")
     }
 
     func testRewritingAPhotoReplacesEverythingItHeld() throws {
@@ -111,14 +109,14 @@ final class KeywordCatalogTests: XCTestCase {
         let id = photos[0].id
         let first = read([raw(.dcSubject, "Paris")])
         try store.catalog.writeKeywordRead(first, forPhoto: id)
-        let before = try dump(["src_meta", "src_sidecar", "src_keyword", "src_tag"])
+        let before = try dump(["src_meta", "src_keyword", "src_tag"])
 
         // Une interruption simulée au milieu de l'écriture : le déclencheur échoue à l'insertion de `src_tag`.
         try store.rawExecute("CREATE TRIGGER stop_tag BEFORE INSERT ON src_tag BEGIN SELECT RAISE(ABORT, 'interrompu'); END;")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Rome")], sidecars: [okSidecar()]), forPhoto: id))
+        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Rome")]), forPhoto: id))
         try store.rawExecute("DROP TRIGGER stop_tag")
 
-        XCTAssertEqual(try dump(["src_meta", "src_sidecar", "src_keyword", "src_tag"]), before,
+        XCTAssertEqual(try dump(["src_meta", "src_keyword", "src_tag"]), before,
                        "la transaction est annulée en entier : ni mélange, ni photo à moitié lue")
 
         // Une photo jamais lue reste « à venir » après le même échec.
@@ -131,12 +129,8 @@ final class KeywordCatalogTests: XCTestCase {
     func testIncoherentReadsAreRefusedAndAMissingPhotoWritesNothing() throws {
         XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Paris")], status: .unreadable), forPhoto: photos[0].id),
                              "des valeurs d'une image non lue")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Paris", .sidecar)]), forPhoto: photos[0].id),
-                             "des valeurs d'un sidecar qui n'est pas retenu")
-        XCTAssertThrowsError(try store.catalog.writeKeywordRead(
-            read([raw(.dcSubject, "Paris", .sidecar)], sidecars: [SidecarRecord(relativePath: "a.xmp", naming: .full, size: 1, mtime: 1, state: .unreadable)]),
-            forPhoto: photos[0].id
-        ))
+        XCTAssertThrowsError(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Paris")], status: .unsupported), forPhoto: photos[0].id),
+                             "des valeurs d'un format dont l'image n'est pas lue")
         XCTAssertEqual(try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Paris")]), forPhoto: 424_242), .photoNotFound)
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM src_meta"), [["0"]])
     }
@@ -148,13 +142,10 @@ final class KeywordCatalogTests: XCTestCase {
         try store.catalog.writeKeywordRead(read([]), forPhoto: id)
         XCTAssertEqual(try store.catalog.keywordInfo(forPhoto: id).state, .noKeyword)
         XCTAssertEqual(try store.rawQuery("SELECT source FROM src_meta"), [["none"]])
-        try store.catalog.writeKeywordRead(
-            read([], sidecars: [SidecarRecord(relativePath: "p/IMG_0000.jpg.xmp", naming: .full, size: 1, mtime: 1, state: .unreadable)]),
-            forPhoto: id
-        )
+        try store.catalog.writeKeywordRead(read([], status: .unsupported), forPhoto: id)
         let info = try store.catalog.keywordInfo(forPhoto: id)
         XCTAssertEqual(info.state, .unread)
-        XCTAssertEqual(info.notices, [.sidecarUnreadable("IMG_0000.jpg.xmp")])
+        XCTAssertEqual(info.notices, [.imageFormatUnsupported])
     }
 
     func testAnomaliesAreCountedAndBlankValuesAreNotWritten() throws {
@@ -205,11 +196,11 @@ final class KeywordCatalogTests: XCTestCase {
         XCTAssertEqual(try store.rawQuery("SELECT iptc_unread FROM src_meta"), [["0"]])
     }
 
-    func testWarningComesWithTheSidecarKeywordsWithoutMixingTheSources() throws {
-        let value = read([raw(.dcSubject, "Architecture"), raw(.dcSubject, "Paris", .sidecar)], sidecars: [okSidecar()], iptcNotRead: true)
+    func testWarningComesWithTheReadKeywords() throws {
+        let value = read([raw(.dcSubject, "Architecture"), raw(.dcSubject, "Paris", ord: 1)], iptcNotRead: true)
         try store.catalog.writeKeywordRead(value, forPhoto: photos[0].id)
         let info = try store.catalog.keywordInfo(forPhoto: photos[0].id)
-        XCTAssertEqual(info.summary, ["Architecture [image]", "Paris [sidecar]"])
+        XCTAssertEqual(info.summary, ["Architecture [image]", "Paris [image]"])
         XCTAssertEqual(info.notices, [.iptcNotRead])
     }
 
@@ -296,7 +287,7 @@ final class KeywordCatalogTests: XCTestCase {
     func testRemovingAPhotoDeletesItsKeywordsButLeavesItsDecision() throws {
         let gone = photos[0], kept = photos[1]
         try store.catalog.setDecision(.reject, forPhoto: gone.id)
-        try store.catalog.writeKeywordRead(read([raw(.digiKamTagsList, "Lieux/Architecture")], sidecars: []), forPhoto: gone.id)
+        try store.catalog.writeKeywordRead(read([raw(.digiKamTagsList, "Lieux/Architecture")]), forPhoto: gone.id)
         try store.catalog.writeKeywordRead(read([raw(.dcSubject, "Paris")]), forPhoto: kept.id)
 
         try store.catalog.removePhotos(inLibrary: library.id, notIn: Set(photos.dropFirst().map(\.relativePath)))
@@ -399,7 +390,7 @@ final class KeywordCatalogTests: XCTestCase {
         try populateForList()
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id)
         let list = try store.catalog.keywords(inLibrary: library.id)
-        let tables = try dump(["src_meta", "src_sidecar", "src_keyword", "src_tag"].filter { $0 != "src_meta" })
+        let tables = try dump(["src_meta", "src_keyword", "src_tag"].filter { $0 != "src_meta" })
         let decisions = try store.rawDecisionRows()
 
         try store.catalog.clearKeywordIndex(inLibrary: library.id)
@@ -409,7 +400,7 @@ final class KeywordCatalogTests: XCTestCase {
 
         try populateForList()
         XCTAssertEqual(try store.catalog.keywords(inLibrary: library.id), list)
-        XCTAssertEqual(try dump(["src_sidecar", "src_keyword", "src_tag"]), tables)
+        XCTAssertEqual(try dump(["src_keyword", "src_tag"]), tables)
         XCTAssertEqual(try store.rawDecisionRows(), decisions)
     }
 
@@ -434,7 +425,7 @@ final class KeywordCatalogTests: XCTestCase {
         for photo in photos {
             try store.catalog.writeKeywordRead(PhotoKeywordRead(
                 imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-                imageStatus: .read, sidecars: [], keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
+                imageStatus: .read, keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
         }
         XCTAssertEqual(try need(), [], "tout est lu, rien n'a changé")
 
@@ -453,30 +444,11 @@ final class KeywordCatalogTests: XCTestCase {
         XCTAssertEqual(try need(), [photos[2].id, photos[3].id])
     }
 
-    /// Slice 074 : une photo qu'une lecture d'avant 074 a rattachée à un `.xmp` est à relire, quel que soit l'état
-    /// de ce `.xmp` ; relue sans `.xmp`, elle ne l'est plus.
-    func testAPhotoStillAttachedToAnXMPIsReadOnce() throws {
-        func put(_ photo: Photo, sidecar: SidecarState?) throws {
-            try store.catalog.writeKeywordRead(PhotoKeywordRead(
-                imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: .read,
-                sidecars: sidecar.map { [SidecarRecord(relativePath: photo.relativePath + ".xmp", naming: .full, size: 5, mtime: 5, state: $0)] } ?? [],
-                keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
-        }
-        for photo in photos { try put(photo, sidecar: nil) }
-        try put(photos[0], sidecar: .ok)
-        try put(photos[1], sidecar: .unreadable)
-        try put(photos[2], sidecar: .ambiguous)
-        try put(photos[3], sidecar: .superseded)
-        XCTAssertEqual(try need(), [photos[0].id, photos[1].id, photos[2].id, photos[3].id])
-        for photo in photos.prefix(4) { try put(photo, sidecar: nil) }
-        XCTAssertEqual(try need(), [], "relues sans `.xmp`")
-    }
-
     func testUnreadFilesAreRetriedOnlyWhenAskedAndUnreadableAndUnsupportedAreDistinct() throws {
         func put(_ photo: Photo, status: ImageMetadataStatus) throws {
             try self.store.catalog.writeKeywordRead(PhotoKeywordRead(
                 imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: status,
-                sidecars: [], keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
+                keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
         }
         for photo in photos { try put(photo, status: .read) }
         try put(photos[0], status: .unreadable)
@@ -502,8 +474,7 @@ final class KeywordCatalogTests: XCTestCase {
         XCTAssertEqual(received.count, 2)
         // La même information relue (date de lecture différente) ne republie rien.
         try store.catalog.writeKeywordRead(PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .read, sidecars: [],
-            keywords: [raw(.dcSubject, "Paris")], people: PeopleExtraction(), readAt: Date().addingTimeInterval(60)
+            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .read, keywords: [raw(.dcSubject, "Paris")], people: PeopleExtraction(), readAt: Date().addingTimeInterval(60)
         ), forPhoto: id)
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertEqual(received.count, 2)
@@ -514,12 +485,11 @@ final class KeywordCatalogTests: XCTestCase {
 
     private func timedRead(_ value: String, at instant: Date, size: Int64 = 10) -> PhotoKeywordRead {
         PhotoKeywordRead(
-            imageSize: size, imageMTime: 1_700_000_000, imageStatus: .read, sidecars: [],
-            keywords: [raw(.dcSubject, value)], people: PeopleExtraction(), readAt: instant
+            imageSize: size, imageMTime: 1_700_000_000, imageStatus: .read, keywords: [raw(.dcSubject, value)], people: PeopleExtraction(), readAt: instant
         )
     }
 
-    private var keywordTables: [String] { ["src_meta", "src_sidecar", "src_keyword", "src_tag"] }
+    private var keywordTables: [String] { ["src_meta", "src_keyword", "src_tag"] }
 
     func testAnOlderReadNeverOverwritesANewerOne() throws {
         let id = photos[0].id
@@ -566,7 +536,7 @@ final class KeywordCatalogTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(try store.catalog.writeKeywordRead(timedRead("Lu", at: start.addingTimeInterval(5)), forPhoto: id), .written)
         let unreadable = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .unreadable, sidecars: [], keywords: [], readAt: start
+            imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .unreadable, keywords: [], readAt: start
         )
         XCTAssertEqual(try store.catalog.writeKeywordRead(unreadable, forPhoto: id), .stale)
         XCTAssertEqual(try store.catalog.keywordInfo(forPhoto: id).state, .withKeywords)

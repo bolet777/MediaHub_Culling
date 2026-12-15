@@ -38,7 +38,7 @@ final class NoteDisplayFlowTests: XCTestCase {
     }
 
     static func read(_ token: ExternalRatingToken) -> FileRatingRead {
-        FileRatingRead(imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false)
+        FileRatingRead(imageToken: token, imageFailed: false)
     }
 
     /// Même construction que `GroupActionPanel` pour un couple sélectionné seul.

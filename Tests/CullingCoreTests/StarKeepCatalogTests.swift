@@ -54,7 +54,7 @@ final class StarKeepCatalogTests: XCTestCase {
 
         try catalog.recordReadRatings([
             photos[1].id: FileRatingRead(
-                imageToken: .stars(4), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(4), imageFailed: false
             ),
         ])
         XCTAssertNil(try catalog.decision(forPhoto: photos[1].id))
@@ -134,22 +134,22 @@ final class StarKeepCatalogTests: XCTestCase {
         try catalog.setDecision(.keep, forPhoto: photos[3].id)
         try catalog.recordReadRatings([
             photos[4].id: FileRatingRead(
-                imageToken: .stars(4), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(4), imageFailed: false
             ),
             photos[5].id: FileRatingRead(
-                imageToken: .contradictory, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .contradictory, imageFailed: false
             ),
         ])
         try catalog.setRating(PhotoRating(3), forPhoto: there[0].id)
         try catalog.recordReadRatings([
             there[0].id: FileRatingRead(
-                imageToken: .contradictory, imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .contradictory, imageFailed: false
             ),
         ])
         try catalog.clearRating(forPhoto: there[1].id, identity: "stars:1")
         try catalog.recordReadRatings([
             there[1].id: FileRatingRead(
-                imageToken: .stars(1), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(1), imageFailed: false
             ),
         ])
         try catalog.setRating(PhotoRating(5), forPhoto: aside[0].id)

@@ -42,10 +42,10 @@ final class FilterBarModelTests: XCTestCase {
 
     private func tag(_ path: String, _ values: [String]) throws {
         let photo = try host.photo(path)
-        let keywords = values.enumerated().map { RawKeyword(container: .image, field: .digiKamTagsList, ord: $0, value: $1) }
+        let keywords = values.enumerated().map { RawKeyword(field: .digiKamTagsList, ord: $0, value: $1) }
         XCTAssertEqual(try model.catalog?.writeKeywordRead(PhotoKeywordRead(
             imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-            imageStatus: .read, sidecars: [], keywords: keywords
+            imageStatus: .read, keywords: keywords
         ), forPhoto: photo.id), .written)
     }
 

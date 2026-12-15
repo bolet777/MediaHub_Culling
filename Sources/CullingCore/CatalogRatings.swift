@@ -355,33 +355,23 @@ extension Catalog {
         }
         var imageToken = read.imageToken
         let imageFailed = read.imageFailed
-        var sidecarToken = read.sidecarToken
-        let sidecarFailed = read.sidecarFailed
         let existing = try Row.fetchOne(
-            db, sql: "SELECT image_token, sidecar_token FROM src_file_rating WHERE asset_id = ?", arguments: [photoID]
+            db, sql: "SELECT image_token FROM src_file_rating WHERE asset_id = ?", arguments: [photoID]
         )
-        if let existing {
-            if imageFailed, let kept = ExternalRatingToken(code: existing["image_token"]), kept.isRemembered, !imageToken.isRemembered {
-                imageToken = kept
-            }
-            if sidecarFailed, let code: String = existing["sidecar_token"],
-               let kept = ExternalRatingToken(code: code), kept.isRemembered,
-               sidecarToken?.isRemembered != true {
-                sidecarToken = kept
-            }
+        if let existing, imageFailed,
+           let kept = ExternalRatingToken(code: existing["image_token"]), kept.isRemembered, !imageToken.isRemembered {
+            imageToken = kept
         }
         let previousCode: String? = existing?["image_token"]
         try db.execute(sql: """
-            INSERT INTO src_file_rating (asset_id, image_token, image_failed, sidecar_token, sidecar_failed, read_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO src_file_rating (asset_id, image_token, image_failed, read_at)
+            VALUES (?, ?, ?, ?)
             ON CONFLICT(asset_id) DO UPDATE SET
                 image_token = excluded.image_token,
                 image_failed = excluded.image_failed,
-                sidecar_token = excluded.sidecar_token,
-                sidecar_failed = excluded.sidecar_failed,
                 read_at = excluded.read_at
             """, arguments: [
-                photoID, imageToken.code, imageFailed ? 1 : 0, sidecarToken?.code, sidecarFailed ? 1 : 0,
+                photoID, imageToken.code, imageFailed ? 1 : 0,
                 readAt.timeIntervalSince1970,
             ])
         try reconcileRating(
@@ -447,18 +437,11 @@ extension Catalog {
     ) throws {
         guard let row = try Row.fetchOne(
             db, sql: """
-                SELECT image_token, image_failed, sidecar_token, sidecar_failed
-                FROM src_file_rating WHERE asset_id = ?
+                SELECT image_token, image_failed FROM src_file_rating WHERE asset_id = ?
                 """, arguments: [photoID]
         ) else { return }
         let image = ExternalRatingToken(code: row["image_token"]) ?? .invalid
-        let sidecarCode: String? = row["sidecar_token"]
-        let read = FileRatingRead(
-            imageToken: image,
-            imageFailed: (row["image_failed"] as Int) == 1,
-            sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
-            sidecarFailed: (row["sidecar_failed"] as Int) == 1
-        )
+        let read = FileRatingRead(imageToken: image, imageFailed: (row["image_failed"] as Int) == 1)
         let stars = try ratingValue(photoID, db: db)?.value
         let mark = try clearMark(photoID, db: db)
         let clear = stars == nil && mark != nil
@@ -592,22 +575,18 @@ extension Catalog {
     static func fetchFileRatings(libraryID: Int64, db: Database) throws -> [Int64: FileRatingRead] {
         var result: [Int64: FileRatingRead] = [:]
         for row in try Row.fetchAll(db, sql: """
-            SELECT r.asset_id AS id, r.image_token AS image, r.image_failed AS image_failed,
-                   r.sidecar_token AS sidecar, r.sidecar_failed AS sidecar_failed, r.read_at AS read_at
+            SELECT r.asset_id AS id, r.image_token AS image, r.image_failed AS image_failed, r.read_at AS read_at
             FROM src_file_rating r
             JOIN src_asset a ON a.id = r.asset_id
             WHERE a.root_id = ?
             """, arguments: [libraryID]) {
             let id: Int64 = row["id"]
             let image = ExternalRatingToken(code: row["image"]) ?? .invalid
-            let sidecarCode: String? = row["sidecar"]
             let readStamp: Double? = row["read_at"]
             let readAt = readStamp.map { Date(timeIntervalSince1970: $0) }
             result[id] = FileRatingRead(
                 imageToken: image,
                 imageFailed: (row["image_failed"] as Int) == 1,
-                sidecarToken: sidecarCode.flatMap(ExternalRatingToken.init(code:)),
-                sidecarFailed: (row["sidecar_failed"] as Int) == 1,
                 readAt: readAt
             )
         }

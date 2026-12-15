@@ -4,12 +4,6 @@ import Foundation
 // de lecture. Fonctions pures : aucun accès fichier ni base
 // (`specs/003-photo-keywords/contracts/lecture-mots-cles.md`).
 
-/// D'où vient un fichier lu : l'image elle-même ou un sidecar XMP.
-public enum KeywordContainer: String, Sendable, Equatable, CaseIterable {
-    case image
-    case sidecar
-}
-
 /// Champ d'origine d'une valeur brute (`contracts/lecture-mots-cles.md`, section 1).
 public enum KeywordField: String, Sendable, Equatable, CaseIterable {
     case dcSubject = "dc:subject"
@@ -30,39 +24,29 @@ public enum KeywordField: String, Sendable, Equatable, CaseIterable {
 
 /// Une valeur telle qu'elle a été lue dans un champ (`src_keyword`).
 public struct RawKeyword: Sendable, Equatable {
-    public var container: KeywordContainer
     public var field: KeywordField
     /// Rang dans le champ.
     public var ord: Int
     public var value: String
 
-    public init(container: KeywordContainer, field: KeywordField, ord: Int, value: String) {
-        self.container = container
+    public init(field: KeywordField, ord: Int, value: String) {
         self.field = field
         self.ord = ord
         self.value = value
     }
 }
 
-/// Sources qui portent un mot-clé : l'image, le sidecar, ou les deux.
+/// Sources qui portent un mot-clé. Seule l'image est lue : aucun fichier `.xmp` (slices 074 et 075).
 public struct KeywordSources: OptionSet, Sendable, Hashable {
     public let rawValue: UInt8
     public init(rawValue: UInt8) { self.rawValue = rawValue }
 
     public static let image = KeywordSources(rawValue: 1)
-    public static let sidecar = KeywordSources(rawValue: 2)
-    public static let both: KeywordSources = [.image, .sidecar]
-
-    public init(container: KeywordContainer) {
-        self = container == .image ? .image : .sidecar
-    }
 
     /// Provenance en toutes lettres : jamais portée par la couleur seule.
     public var text: String {
         switch self {
         case .image: return "image"
-        case .sidecar: return "sidecar"
-        case .both: return "image et sidecar"
         default: return ""
         }
     }
@@ -172,7 +156,7 @@ public enum KeywordConsolidator {
         var fromFlatField = false
     }
 
-    /// Réunit les valeurs brutes de l'image et du sidecar retenu d'une photo
+    /// Réunit les valeurs brutes de l'image d'une photo
     /// (`contracts/lecture-mots-cles.md`, section 6) : chemins identiques
     /// fusionnés avec toutes leurs sources, mot-clé plat absorbé seulement par
     /// **un seul** chemin qui finit par ce nom, ancêtres ajoutés.
@@ -190,7 +174,7 @@ public enum KeywordConsolidator {
             let key = KeywordNormalization.key(of: components)
             var group = groups[key] ?? Group(components: components)
             group.variants[components, default: 0] += 1
-            group.sources.formUnion(KeywordSources(container: raw.container))
+            group.sources.insert(.image)
             if raw.field.pathSeparator == nil { group.fromFlatField = true } else { group.fromHierarchicalField = true }
             groups[key] = group
         }

@@ -10,8 +10,6 @@ public enum PeopleTestCopy {
     public static func keywordSourcesLabel(_ sources: KeywordSources) -> String {
         switch sources {
         case .image: return "image"
-        case .sidecar: return "sidecar"
-        case .both: return "image et sidecar"
         default: return ""
         }
     }

@@ -11,8 +11,8 @@ final class PeopleXMPExtractorTests: XCTestCase {
         PeopleRegion(name: "Thomas", x: 0.70, y: 0.45, w: 0.10, h: 0.15),
     ]
 
-    private func extract(_ packet: Data, container: KeywordContainer = .image, reliable: Bool = true) -> PeopleExtraction? {
-        PeopleXMPExtractor.extract(from: packet, container: container, mwgNamesReliable: reliable)
+    private func extract(_ packet: Data, reliable: Bool = true) -> PeopleExtraction? {
+        PeopleXMPExtractor.extract(from: packet, mwgNamesReliable: reliable)
     }
 
     private func names(_ extraction: PeopleExtraction?) -> [String] { extraction?.people.map(\.value) ?? [] }
@@ -251,10 +251,5 @@ final class PeopleXMPExtractorTests: XCTestCase {
             namespaces: " xmlns:r=\"\(mwg)\" xmlns:s=\"\(area)\""
         )
         XCTAssertNil(try XCTUnwrap(extract(pixels)?.people.first?.region).x, "seule l'unité « normalized » est connue")
-    }
-
-    func testTheContainerIsRecorded() throws {
-        let result = try XCTUnwrap(extract(PeopleXMP.packet([PeopleXMP.mwg(regions)]), container: .sidecar))
-        XCTAssertEqual(Set(result.people.map(\.container)), [.sidecar])
     }
 }

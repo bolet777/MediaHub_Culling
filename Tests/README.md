@@ -4,6 +4,16 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 075 — retrait du stockage `.xmp`, close
+
+```bash
+swift test --filter NoSidecarStorageMigrationTests
+swift test --filter KeywordCatalogTests
+swift test --filter PeopleCatalogTests
+```
+
+Migration v22 sur un catalogue d'avant 075 recréé dans le test : `src_sidecar` et colonnes `.xmp` retirées, index recréés, photo liée à un `.xmp` seule à relire, autre photo et note de fichier gardées, `cull_` identique, motif `sidecarChanged` → `externalChange`, clés étrangères valides (`NoSidecarStorageMigrationTests`). Tests propres aux `.xmp` retirés ou fusionnés (avis « `.xmp` illisible, ambigu, écarté », jeton annexe, provenance « sidecar »). Passe complète du 2026-12-15 : **2 412 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/075-retrait-stockage-xmp/verification.md).
+
 ## Slice 074 — pas de XMP, close
 
 ```bash
@@ -13,7 +23,7 @@ swift test --filter PeopleIndexerTests
 swift test --filter KeywordCatalogTests
 ```
 
-Aucun `.xmp` n'est lu : un `.xmp` voisin (valide, tronqué, vide, ambigu, ajouté, modifié, supprimé) ne donne ni mot-clé, ni personne, ni avis, ni relecture (`NoSidecarReadTests`, `KeywordIndexingTests`, `KeywordRefreshTests`, `PeopleIndexerTests`). Une photo lue avant 074 avec un `.xmp` est relue une fois et perd ses valeurs ; les associations Culling restent (`NoSidecarReadTests`, `KeywordCatalogTests.testAPhotoStillAttachedToAnXMPIsReadOnce`). Les matrices F01–F22 et P01–P29 gardent leurs `.xmp` sur le disque, avec d'autres valeurs ; les valeurs attendues sont dans les images. `SidecarMatchingTests` retiré. Passe complète du 2026-12-15 : **2 418 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/074-pas-de-xmp/verification.md).
+Aucun `.xmp` n'est lu : un `.xmp` voisin (valide, tronqué, vide, ambigu, ajouté, modifié, supprimé) ne donne ni mot-clé, ni personne, ni avis, ni relecture (`NoSidecarReadTests`, `KeywordIndexingTests`, `KeywordRefreshTests`, `PeopleIndexerTests`). Une photo lue avant 074 avec un `.xmp` perd ses valeurs à la migration v22 de la 075 (`NoSidecarStorageMigrationTests`). Les matrices F01–F22 et P01–P29 gardent leurs `.xmp` sur le disque, avec d'autres valeurs ; les valeurs attendues sont dans les images. `SidecarMatchingTests` retiré. Passe complète du 2026-12-15 : **2 418 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/074-pas-de-xmp/verification.md).
 
 ## Slice 073 — écriture allégée, close
 

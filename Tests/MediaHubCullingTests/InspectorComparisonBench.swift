@@ -103,9 +103,9 @@ final class InspectorComparisonBench {
         try await select([path])
         model.rate(PhotoRating(2))
         let read = PhotoKeywordRead(
-            imageSize: 10, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [],
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
             fileRating: FileRatingRead(
-                imageToken: .stars(5), imageFailed: false, sidecarToken: nil, sidecarFailed: false
+                imageToken: .stars(5), imageFailed: false
             )
         )
         XCTAssertEqual(try model.catalog?.writeKeywordRead(read, forPhoto: photoID), .written)

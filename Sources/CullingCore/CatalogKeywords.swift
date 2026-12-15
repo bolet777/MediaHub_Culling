@@ -1,9 +1,9 @@
 import Foundation
 import GRDB
 
-// Slice 003 : lecture des mots-clés dans le catalogue privé. Quatre tables de la
-// famille `src_` (`src_meta`, `src_sidecar`, `src_keyword`, `src_tag`), toutes
-// dérivées des fichiers et recalculables. Aucune n'écrit `src_asset` ni
+// Slice 003 : lecture des mots-clés dans le catalogue privé. Trois tables de la
+// famille `src_` (`src_meta`, `src_keyword`, `src_tag`), toutes dérivées des
+// images et recalculables (`src_sidecar` retirée par la slice 075). Aucune n'écrit `src_asset` ni
 // `cull_decision` (`specs/003-photo-keywords/data-model.md`).
 
 public enum KeywordCatalogError: Error, Equatable {
@@ -89,7 +89,7 @@ extension Catalog {
     // MARK: - Écriture d'une photo lue
 
     /// Range la lecture d'une photo en **une seule transaction** : `src_meta`,
-    /// `src_sidecar`, `src_keyword` et `src_tag` sont remplacées ensemble. Une
+    /// `src_keyword` et `src_tag` sont remplacées ensemble. Une
     /// interruption laisse la photo avec son état précédent, jamais à moitié lue.
     /// N'écrit ni `src_asset` ni `cull_decision`.
     ///
@@ -163,23 +163,13 @@ extension Catalog {
     /// validation de la lecture, consolidation, comparaison avec la lecture existante, remplacement des lignes.
     /// Une lecture incohérente lève avant toute écriture de cette photo.
     static func storeKeywordRead(_ read: PhotoKeywordRead, photoID: Int64, db: Database) throws -> KeywordWriteResult {
-        if read.keywords.contains(where: { $0.container == .image }), read.imageStatus != .read {
+        if !read.keywords.isEmpty, read.imageStatus != .read {
             throw KeywordCatalogError.invalidRead("valeurs d'une image non lue")
-        }
-        if read.keywords.contains(where: { $0.container == .sidecar }),
-           !read.sidecars.contains(where: { $0.state == .ok }) {
-            throw KeywordCatalogError.invalidRead("valeurs d'un sidecar qui n'est pas retenu")
         }
         try Self.validatePeople(read)
         let consolidation = KeywordConsolidator.consolidate(read.keywords)
         let assigned = consolidation.assigned
-        let source: String
-        switch (assigned.contains { $0.sources.contains(.image) }, assigned.contains { $0.sources.contains(.sidecar) }) {
-        case (true, true): source = "both"
-        case (true, false): source = "image"
-        case (false, true): source = "sidecar"
-        case (false, false): source = "none"
-        }
+        let source = assigned.isEmpty ? "none" : "image"
 
         guard try Int.fetchOne(
             db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]
@@ -191,7 +181,7 @@ extension Catalog {
             return .stale
         }
 
-        for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag"] {
+        for table in ["src_meta", "src_keyword", "src_tag"] {
             try db.execute(sql: "DELETE FROM \(table) WHERE asset_id = ?", arguments: [photoID])
         }
         try db.execute(sql: """
@@ -202,33 +192,23 @@ extension Catalog {
                 source, consolidation.anomalies, (read.imageStatus == .read && read.iptcNotRead) ? 1 : 0,
                 read.readAt.timeIntervalSince1970,
             ])
-        for sidecar in read.sidecars {
-            try db.execute(sql: """
-                INSERT INTO src_sidecar (asset_id, rel_path, naming, size, mtime, state)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, arguments: [
-                    photoID, PathNormalization.nfc(sidecar.relativePath), sidecar.naming.rawValue,
-                    sidecar.size, sidecar.mtime, sidecar.state.rawValue,
-                ])
-        }
         for keyword in read.keywords
         where !keyword.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             try db.execute(sql: """
-                INSERT OR REPLACE INTO src_keyword (asset_id, container, field, ord, raw_value)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO src_keyword (asset_id, field, ord, raw_value)
+                VALUES (?, ?, ?, ?)
                 """, arguments: [
-                    photoID, keyword.container.rawValue, keyword.field.rawValue, keyword.ord, keyword.value,
+                    photoID, keyword.field.rawValue, keyword.ord, keyword.value,
                 ])
         }
         for tag in consolidation.tags {
             try db.execute(sql: """
-                INSERT INTO src_tag (asset_id, path_key, display_path, depth, assigned, in_image, in_sidecar)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO src_tag (asset_id, path_key, display_path, depth, assigned)
+                VALUES (?, ?, ?, ?, ?)
                 """, arguments: [
                     photoID, tag.pathKey,
                     tag.components.joined(separator: KeywordNormalization.componentSeparator),
                     tag.depth, tag.assigned ? 1 : 0,
-                    tag.sources.contains(.image) ? 1 : 0, tag.sources.contains(.sidecar) ? 1 : 0,
                 ])
         }
         // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
@@ -243,7 +223,7 @@ extension Catalog {
     /// Les photos, les décisions et le reste du catalogue ne sont pas touchés.
     public func clearKeywordIndex(inLibrary libraryId: Int64) throws {
         try pool.write { db in
-            for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read", "src_file_rating"] {
+            for table in ["src_meta", "src_keyword", "src_tag", "src_person", "src_person_read", "src_file_rating"] {
                 try db.execute(sql: """
                     DELETE FROM \(table) WHERE asset_id IN (SELECT id FROM src_asset WHERE root_id = ?)
                     """, arguments: [libraryId])
@@ -263,28 +243,15 @@ extension Catalog {
         let meta = try Row.fetchOne(
             db, sql: "SELECT image_status, anomalies, iptc_unread FROM src_meta WHERE asset_id = ?", arguments: [photoID]
         )
-        let sidecars = try Row.fetchAll(
-            db, sql: "SELECT * FROM src_sidecar WHERE asset_id = ? ORDER BY rel_path", arguments: [photoID]
-        ).compactMap { row -> SidecarRecord? in
-            guard let naming = SidecarNaming(rawValue: row["naming"]),
-                  let state = SidecarState(rawValue: row["state"]) else { return nil }
-            return SidecarRecord(
-                relativePath: row["rel_path"], naming: naming,
-                size: row["size"], mtime: row["mtime"], state: state
-            )
-        }
         let fileKeywords = try Row.fetchAll(db, sql: """
-            SELECT path_key, display_path, in_image, in_sidecar FROM src_tag
+            SELECT path_key, display_path FROM src_tag
             WHERE asset_id = ? AND assigned = 1
             """, arguments: [photoID]).map { row -> PhotoKeyword in
-            var sources: KeywordSources = []
-            if (row["in_image"] as Int) == 1 { sources.insert(.image) }
-            if (row["in_sidecar"] as Int) == 1 { sources.insert(.sidecar) }
             let path: String = row["display_path"]
             return PhotoKeyword(
                 pathKey: row["path_key"],
                 components: path.components(separatedBy: KeywordNormalization.componentSeparator),
-                sources: sources
+                sources: .image
             )
         }
         let local = try Row.fetchAll(db, sql: """
@@ -316,7 +283,7 @@ extension Catalog {
         }
         return PhotoKeywordInfo.resolve(
             imageStatus: ImageMetadataStatus(rawValue: meta["image_status"]) ?? .unreadable,
-            sidecars: sidecars, keywords: keywords, anomalies: meta["anomalies"],
+            keywords: keywords, anomalies: meta["anomalies"],
             iptcNotRead: (meta["iptc_unread"] as Int) == 1
         )
     }
@@ -475,8 +442,8 @@ extension Catalog {
 
     // MARK: - Photos à lire
 
-    /// Photos à relire : jamais lues, image changée, personnes jamais lues, ou (slice 074) encore rattachées à un `.xmp`
-    /// par une lecture d'avant 074 ; la relecture, qui ne lit que l'image, retire ce rattachement et ses valeurs.
+    /// Photos à relire : jamais lues, image changée ou personnes jamais lues. Une photo qu'une lecture d'avant 074
+    /// rattachait à un `.xmp` a perdu sa lecture à la migration v22 (slice 075) : elle est « jamais lue ».
     /// `retryUnreadable` ajoute les photos dont l'image n'a pas pu être lue.
     public func photosNeedingKeywordRead(
         inLibrary libraryId: Int64,
@@ -490,14 +457,11 @@ extension Catalog {
                 """, arguments: [libraryId]) {
                 meta[row["asset_id"]] = row
             }
-            let withSidecar = Set(try Int64.fetchAll(db, sql: """
-                SELECT DISTINCT s.asset_id FROM src_sidecar s JOIN src_asset a ON a.id = s.asset_id WHERE a.root_id = ?
-                """, arguments: [libraryId]))
             // Slice 006 : une photo dont les personnes n'ont jamais été lues est à relire, une fois.
             let withoutPeople = try Self.fetchPhotoIDsWithoutPeopleRead(libraryId: libraryId, db: db)
             return photos.filter { photo in
                 guard let row = meta[photo.id] else { return true }
-                if withoutPeople.contains(photo.id) || withSidecar.contains(photo.id) { return true }
+                if withoutPeople.contains(photo.id) { return true }
                 let size: Int64 = row["image_size"]
                 let mtime: Double = row["image_mtime"]
                 if size != photo.byteSize || mtime != photo.modifiedAt.timeIntervalSince1970 { return true }

@@ -108,7 +108,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try TestCatalog.rawQuery("SELECT * FROM \(table) ORDER BY 1, 2", at: catalogFile)
     }
 
-    private static let untouched = ["cull_decision", "src_asset", "src_root", "src_meta", "src_sidecar", "src_keyword", "src_tag"]
+    private static let untouched = ["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag"]
 
     private func dump(_ tables: [String] = untouched) throws -> [String: [[String]]] {
         var result: [String: [[String]]] = [:]

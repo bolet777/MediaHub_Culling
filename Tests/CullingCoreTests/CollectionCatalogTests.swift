@@ -21,14 +21,14 @@ final class CollectionCatalogTests: XCTestCase {
     private let architecture = ["Lieux", "Architecture"]
 
     private func raw(_ field: KeywordField, _ value: String, ord: Int = 0) -> RawKeyword {
-        RawKeyword(container: .image, field: field, ord: ord, value: value)
+        RawKeyword(field: field, ord: ord, value: value)
     }
 
     private func tag(_ photo: Photo, _ values: [String]) throws {
         let keywords = values.enumerated().map { raw(.digiKamTagsList, $1, ord: $0) }
         try store.catalog.writeKeywordRead(PhotoKeywordRead(
             imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-            imageStatus: .read, sidecars: [], keywords: keywords
+            imageStatus: .read, keywords: keywords
         ), forPhoto: photo.id)
     }
 
@@ -53,7 +53,7 @@ final class CollectionCatalogTests: XCTestCase {
     func testMigrationAddsOnlyTheCollectionTableAndLeavesTheEarlierSchemaIdentical() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_sidecar", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
                        "la table de la 004 est cull_collection ; cull_member vient de la 005")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
@@ -430,7 +430,7 @@ final class CollectionCatalogTests: XCTestCase {
         // Une relecture identique (autre date de lecture) ne republie rien.
         try store.catalog.writeKeywordRead(PhotoKeywordRead(
             imageSize: photos[0].byteSize, imageMTime: photos[0].modifiedAt.timeIntervalSince1970, imageStatus: .read,
-            sidecars: [], keywords: [raw(.digiKamTagsList, "Lieux/Architecture")], readAt: Date().addingTimeInterval(60)
+            keywords: [raw(.digiKamTagsList, "Lieux/Architecture")], readAt: Date().addingTimeInterval(60)
         ), forPhoto: photos[0].id)
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertEqual(received.count, 2)
@@ -465,7 +465,7 @@ final class CollectionCatalogTests: XCTestCase {
         try tag(photos[1], ["Lieux/Architecture"])
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
         try store.catalog.setDecision(.reject, forPhoto: photos[1].id, at: Date(timeIntervalSince1970: 1_700_000_200))
-        let tables = ["cull_decision", "src_asset", "src_root", "src_meta", "src_sidecar", "src_keyword", "src_tag"]
+        let tables = ["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag"]
         let before = try dump(tables)
         let decisions = try store.rawDecisionRows()
 

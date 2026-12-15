@@ -64,7 +64,7 @@ final class CatalogNoteSourcesTests: XCTestCase {
     }
 
     private func read(_ token: ExternalRatingToken) -> FileRatingRead {
-        FileRatingRead(imageToken: token, imageFailed: false, sidecarToken: nil, sidecarFailed: false)
+        FileRatingRead(imageToken: token, imageFailed: false)
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool, timeout: TimeInterval = 5) async throws {

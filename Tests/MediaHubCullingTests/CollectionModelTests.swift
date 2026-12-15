@@ -168,7 +168,7 @@ final class CollectionModelTests: XCTestCase {
         return result
     }
 
-    private static let untouchedTables = ["cull_decision", "src_asset", "src_root", "src_meta", "src_sidecar", "src_keyword", "src_tag"]
+    private static let untouchedTables = ["cull_decision", "src_asset", "src_root", "src_meta", "src_keyword", "src_tag"]
 
     private func expectedLieuxArchitecture() throws -> Set<String> {
         try XCTUnwrap(KeywordFixtures.filterExpectations.first { $0.keyword == ["Lieux", "Architecture"] }).photos

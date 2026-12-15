@@ -8,8 +8,6 @@ public enum KeywordWriteFailureKind: String, Equatable, Sendable, CaseIterable {
     case structure
     case verificationFailed
     case externalChange
-    /// Plus produit depuis la slice 074 ; gardé pour lire un échec déjà enregistré.
-    case sidecarChanged
     case hierarchyNotWritten
     case simpleNameAbsorbed
 
@@ -32,7 +30,9 @@ public enum KeywordWriteFailureKind: String, Equatable, Sendable, CaseIterable {
         "structure": .structure,
         "vérification": .verificationFailed,
         "fichier changé": .externalChange,
-        "sidecar": .sidecarChanged,
+        // Échecs liés à un `.xmp`, plus produits depuis la slice 074 (la migration v22 les renomme aussi).
+        "sidecar": .externalChange,
+        "sidecarChanged": .externalChange,
         "le nom simple serait absorbé par la hiérarchie déjà présente": .simpleNameAbsorbed,
         "la hiérarchie n'est pas écrite": .hierarchyNotWritten,
     ]

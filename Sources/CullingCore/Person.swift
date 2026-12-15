@@ -40,7 +40,6 @@ public struct RawRegion: Sendable, Equatable {
 
 /// Un nom lu dans un paquet XMP, avant nettoyage.
 public struct RawPerson: Sendable, Equatable {
-    public var container: KeywordContainer
     public var schema: PersonSchema
     /// Rang de l'entrée dans ce schéma, dans l'ordre du paquet.
     public var ord: Int
@@ -51,9 +50,8 @@ public struct RawPerson: Sendable, Equatable {
     public var region: RawRegion?
 
     public init(
-        container: KeywordContainer, schema: PersonSchema, ord: Int, value: String, isRegion: Bool, region: RawRegion? = nil
+        schema: PersonSchema, ord: Int, value: String, isRegion: Bool, region: RawRegion? = nil
     ) {
-        self.container = container
         self.schema = schema
         self.ord = ord
         self.value = value
@@ -78,7 +76,7 @@ public struct PeopleExtraction: Sendable, Equatable {
         self.mwgNamesUnsupported = mwgNamesUnsupported
     }
 
-    /// Réunit les lectures de plusieurs sources d'une même photo (image, sidecar).
+    /// Réunit plusieurs lectures d'une même image (XMP, IPTC).
     public mutating func formUnion(_ other: PeopleExtraction) {
         people.append(contentsOf: other.people)
         regionsNotInterpreted = regionsNotInterpreted || other.regionsNotInterpreted
@@ -99,7 +97,6 @@ public enum PersonRegionState: String, Sendable, Equatable {
 
 /// Une ligne de `src_person`.
 public struct ConsolidatedPerson: Sendable, Equatable {
-    public var container: KeywordContainer
     public var schema: PersonSchema
     public var ord: Int
     public var nameKey: String
@@ -141,7 +138,7 @@ public enum PeopleConsolidator {
                 if state == .invalid { invalid += 1 }
             }
             rows.append(ConsolidatedPerson(
-                container: raw.container, schema: raw.schema, ord: raw.ord,
+                schema: raw.schema, ord: raw.ord,
                 nameKey: KeywordNormalization.comparisonForm(cleaned), displayName: cleaned, region: state
             ))
         }
@@ -202,9 +199,8 @@ public enum PeopleLimitReason: Sendable, Equatable {
 }
 
 public enum PeopleNotice: Sendable, Equatable {
-    case sidecarUnreadable(String)
     case imageUnreadable
-    /// GIF ou WebP : seul le sidecar est lu.
+    /// GIF ou WebP : les noms intégrés ne sont pas lus.
     case imageFormatUnsupported
     /// « Lecture des noms de personnes potentiellement incomplète » : jamais « aucune personne », jamais « visages sans nom ».
     case namesPotentiallyIncomplete(PeopleLimitReason)
@@ -216,7 +212,7 @@ public enum PeopleReadingState: Sendable, Equatable {
     case withPeople
     /// Lue, sans aucun nom retenu. Quand `isPotentiallyIncomplete`, on dit « Aucune personne **lue** ».
     case noPerson
-    /// Non lue : image illisible, format sans lecture embarquée et sans nom de sidecar, sidecar illisible.
+    /// Non lue : image illisible ou format sans lecture embarquée.
     case unread
 }
 
@@ -245,7 +241,6 @@ public struct PhotoPeopleInfo: Sendable, Equatable {
     /// Décide l'état d'après ce qui a été lu. Pure : ni base, ni fichier.
     public static func resolve(
         imageStatus: ImageMetadataStatus,
-        sidecars: [SidecarRecord],
         rows: [ConsolidatedPerson],
         unnamedFaces: Int,
         invalidRegions: Int,
@@ -253,9 +248,6 @@ public struct PhotoPeopleInfo: Sendable, Equatable {
         mwgNamesUnsupported: Bool
     ) -> PhotoPeopleInfo {
         var notices: [PeopleNotice] = []
-        for sidecar in sidecars.sorted(by: { $0.relativePath < $1.relativePath }) where sidecar.state == .unreadable {
-            notices.append(.sidecarUnreadable(sidecar.fileName))
-        }
         switch imageStatus {
         case .read: break
         case .unsupported: notices.append(.imageFormatUnsupported)
@@ -268,7 +260,7 @@ public struct PhotoPeopleInfo: Sendable, Equatable {
         let state: PeopleReadingState
         if !people.isEmpty {
             state = .withPeople
-        } else if imageStatus == .read && !sidecars.contains(where: { $0.state == .unreadable }) {
+        } else if imageStatus == .read {
             state = .noPerson
         } else {
             state = .unread
@@ -282,8 +274,7 @@ public struct PhotoPeopleInfo: Sendable, Equatable {
         var byKey: [String: [ConsolidatedPerson]] = [:]
         for row in rows { byKey[row.nameKey, default: []].append(row) }
         let people = byKey.map { key, group -> PhotoPerson in
-            var sources: KeywordSources = []
-            for row in group { sources.formUnion(KeywordSources(container: row.container)) }
+            let sources: KeywordSources = .image
             var variants: [[String]: Int] = [:]
             for row in group { variants[[row.displayName], default: 0] += 1 }
             let schemas = PersonSchema.allCases.filter { schema in group.contains { $0.schema == schema } }
@@ -328,7 +319,7 @@ public struct LibraryPerson: Sendable, Equatable, Identifiable {
 
 /// Limites de lecture des personnes dans une bibliothèque.
 public struct PeopleReadLimits: Sendable, Equatable {
-    /// Photos lues sans aucun nom dont une source n'a pas pu être lue (image illisible, GIF ou WebP sans nom de sidecar, sidecar illisible).
+    /// Photos lues sans aucun nom dont une source n'a pas pu être lue (image illisible, GIF ou WebP).
     public var photosUnread: Int
     /// Photos dont la lecture des noms est potentiellement incomplète (régions non interprétées, MWG HEIC/HEIF).
     public var photosPotentiallyIncomplete: Int

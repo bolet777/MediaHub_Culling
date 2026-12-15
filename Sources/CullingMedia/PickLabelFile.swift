@@ -8,7 +8,7 @@ enum PickWriteInjection: Equatable {
 }
 
 /// Lecture d'en-tête et écriture de `digiKam:PickLabel` dans un JPEG.
-/// Le scan compressé n'est pas chargé pour une lecture. Aucun sidecar n'est créé.
+/// Le scan compressé n'est pas chargé pour une lecture. Aucun fichier `.xmp` n'est créé.
 public enum PickLabelFile {
     public static func isWritable(_ ext: String) -> Bool { PickFormats.isWritable(ext) }
 

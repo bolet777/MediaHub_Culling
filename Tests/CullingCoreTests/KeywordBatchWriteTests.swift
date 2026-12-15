@@ -11,7 +11,7 @@ final class KeywordBatchWriteTests: XCTestCase {
     private var library: Bibliotheque!
     private var photos: [Photo] = []
 
-    private static let readTables = ["src_meta", "src_sidecar", "src_keyword", "src_tag", "src_person", "src_person_read"]
+    private static let readTables = ["src_meta", "src_keyword", "src_tag", "src_person", "src_person_read"]
     private static let userTables = ["cull_decision", "cull_member", "cull_collection"]
 
     override func setUpWithError() throws {
@@ -27,8 +27,8 @@ final class KeywordBatchWriteTests: XCTestCase {
     private func read(_ keywords: [String], at readAt: Double = 1_700_000_000, status: ImageMetadataStatus = .read) -> PhotoKeywordRead {
         PhotoKeywordRead(
             imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status,
-            sidecars: [], keywords: keywords.enumerated().map {
-                RawKeyword(container: .image, field: .dcSubject, ord: $0.offset, value: $0.element)
+            keywords: keywords.enumerated().map {
+                RawKeyword(field: .dcSubject, ord: $0.offset, value: $0.element)
             },
             iptcNotRead: false, people: PeopleExtraction(), readAt: Date(timeIntervalSince1970: readAt))
     }
@@ -52,7 +52,7 @@ final class KeywordBatchWriteTests: XCTestCase {
     }
 
     private func isAbsent(_ photo: Photo) throws -> Bool {
-        for table in ["src_meta", "src_sidecar", "src_keyword", "src_tag"] where try rows(of: table, for: photo) != 0 { return false }
+        for table in ["src_meta", "src_keyword", "src_tag"] where try rows(of: table, for: photo) != 0 { return false }
         return true
     }
 
