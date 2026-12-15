@@ -182,6 +182,7 @@
     "Sources/MediaHubCulling/DecisionCommandBar.swift": 0,
     "Sources/MediaHubCulling/DecisionMarkStyle.swift": 0,
     "Sources/MediaHubCulling/DecisionPanel.swift": 0,
+    "Sources/MediaHubCulling/DecisionPanelState.swift": 0,
     "Sources/MediaHubCulling/DecisionShortcut.swift": 0,
     "Sources/MediaHubCulling/DirectFileWriteExecution.swift": 0,
     "Sources/MediaHubCulling/DirectFileWriteQueue.swift": 0,

@@ -574,41 +574,9 @@ enum DecisionChoiceMetrics {
 /// Trois grands boutons de même largeur, « Sans décision », puis les étoiles.
 /// Aucune de ces vues n'écrit autre chose que l'action de décision qu'on lui donne.
 struct DecisionCommandBar: View {
-    var active: PhotoDecision?
-    var clearSelected: Bool
-    var commandsEnabled: Bool
-    var clearEnabled: Bool
-    var perform: (DecisionAction) -> Void
-    var rating: PhotoRating? = nil
-    var ratingMixed = false
-    var ratingCaption = L10n.text("RatingLabel.none")
-    var ratingEnabled = false
-    var rate: (PhotoRating?) -> Void = { _ in }
-    var clearHighlighted = false
-    var releaseEnabled = false
-    var release: () -> Void = {}
-    var showsFileWrite = false
-    var fileWrite: () -> Void = {}
-    var fileRestore: () -> Void = {}
-    var fileGrantTitle = FileWriteCopy.grantButton
-    var fileGrant: () -> Void = {}
-    /// Une photo : titre « Note », fraction, carte si les notes diffèrent.
-    var compactRating = false
-    var noteDifference: NoteDifferenceContent? = nil
-    var resolveWriteEnabled = false
-    var storage: NoteStorageLine = .lock(DecisionRatingCopy.storedInCulling)
-    var showWriteButton = false
-    var showRestoreButton = false
-    var showGrantButton = false
-    var noteStatus: NoteCompactStatusLine? = nil
-    var noteMenuActions: [NoteMenuAction] = []
-    var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
-    /// Valeur accessible de la décision : « Conservée », « Décisions variées »…
-    var decisionAccessibleValue = ""
-    /// Seulement si les décisions diffèrent (groupe, couple).
-    var variedSummary: String? = nil
-    /// Bilan par fichier d'un couple, de la catégorie « note » seulement (FR-033).
-    var writeReport: String? = nil
+    /// État visible, construit par `DecisionPanelState.single` ou `.group` (slice 066).
+    var state: DecisionPanelState
+    var actions: DecisionPanelActions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -620,27 +588,29 @@ struct DecisionCommandBar: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 DecisionClearCommand(
-                    isSelected: clearSelected,
-                    isEnabled: clearEnabled,
-                    perform: { perform(.clear) }
+                    isSelected: state.clearSelected,
+                    isEnabled: state.clearEnabled,
+                    perform: { actions.perform(.clear) }
                 )
             }
             HStack(alignment: .top, spacing: 8) {
                 ForEach(DecisionAction.primaryChoices, id: \.self) { action in
                     DecisionChoiceCard(
                         action: action,
-                        isActive: action.decision == active,
-                        isEnabled: commandsEnabled,
-                        perform: { perform(action) }
+                        isActive: action.decision == state.active,
+                        isEnabled: state.commandsEnabled,
+                        perform: { actions.perform(action) }
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(CompactDecisionState.title)
-            .accessibilityValue(decisionAccessibleValue)
-            .background(LayoutMarker(name: "decision-group", label: CompactDecisionState.title, value: decisionAccessibleValue))
-            if let variedSummary {
+            .accessibilityValue(state.decisionAccessibleValue)
+            .background(LayoutMarker(
+                name: "decision-group", label: CompactDecisionState.title, value: state.decisionAccessibleValue
+            ))
+            if let variedSummary = state.variedSummary {
                 Text(variedSummary)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
@@ -649,22 +619,11 @@ struct DecisionCommandBar: View {
                     .accessibilityIdentifier("group-state")
             }
             DecisionRatingRow(
-                rating: rating, mixed: ratingMixed, caption: ratingCaption,
-                enabled: ratingEnabled, clearHighlighted: clearHighlighted, rate: rate,
-                releaseEnabled: releaseEnabled, release: release,
-                compact: compactRating, difference: noteDifference,
-                resolveWriteEnabled: resolveWriteEnabled, resolveWrite: fileWrite,
-                storage: storage, showsStorage: showsFileWrite && !compactRating,
-                noteStatus: noteStatus, noteMenuActions: noteMenuActions, onNoteMenuAction: onNoteMenuAction,
-                writeReport: writeReport
+                rating: state.rating, mixed: state.ratingMixed, caption: state.ratingCaption,
+                enabled: state.ratingEnabled, rate: actions.rate,
+                noteStatus: state.noteStatus, noteMenuActions: state.noteMenuActions,
+                onNoteMenuAction: actions.noteMenu, writeReport: state.writeReport
             )
-            if showsFileWrite, !compactRating, showWriteButton || showRestoreButton || showGrantButton {
-                FileWriteRow(
-                    showWrite: showWriteButton, write: fileWrite,
-                    showRestore: showRestoreButton, restore: fileRestore,
-                    showGrant: showGrantButton, grantTitle: fileGrantTitle, grant: fileGrant
-                )
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: DecisionCommandID.bar))
@@ -681,27 +640,17 @@ private struct DecisionRatingRow: View {
     var mixed: Bool
     var caption: String
     var enabled: Bool
-    var clearHighlighted: Bool
     var rate: (PhotoRating?) -> Void
-    var releaseEnabled: Bool
-    var release: () -> Void
-    var compact: Bool
-    var difference: NoteDifferenceContent?
-    var resolveWriteEnabled: Bool
-    var resolveWrite: () -> Void
-    var storage: NoteStorageLine
-    var showsStorage: Bool
-    var noteStatus: NoteCompactStatusLine? = nil
-    var noteMenuActions: [NoteMenuAction] = []
-    var onNoteMenuAction: (NoteMenuActionID) -> Void = { _ in }
-    var writeReport: String? = nil
+    var noteStatus: NoteCompactStatusLine?
+    var noteMenuActions: [NoteMenuAction]
+    var onNoteMenuAction: (NoteMenuActionID) -> Void
+    var writeReport: String?
 
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var noteDetailOpen = false
 
     private var shown: PhotoRating? { mixed ? nil : rating }
     private var shownStarCount: Int? { mixed ? nil : rating?.value }
-    private var absenceIsTheChoice: Bool { enabled && !mixed && clearHighlighted }
     private var spoken: String { mixed ? caption : DecisionRatingCopy.state(shown?.value) }
     private var announced: String { mixed ? caption : DecisionRatingCopy.announced(shown?.value) }
 
@@ -709,30 +658,12 @@ private struct DecisionRatingRow: View {
         15 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.35)
     }
 
-    private var captionSize: CGFloat {
-        11 * min(DecisionChoiceMetrics.scale(for: dynamicType), 1.55)
-    }
-
     var body: some View {
-        Group {
-            if compact {
-                compactBody
-            } else {
-                groupedBody
-            }
-        }
+        compactBody
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .padding(.vertical, compact ? 0 : 8)
-        .padding(.horizontal, compact ? 0 : 8)
         .background(LayoutMarker(
             name: DecisionCommandID.rating, label: spoken, value: announced, enabled: enabled
         ))
-        .overlay {
-            if !compact {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Theme.separator, lineWidth: 1)
-            }
-        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(spoken)
         .accessibilityValue(announced)
@@ -858,28 +789,6 @@ private struct DecisionRatingRow: View {
         .accessibilityIdentifier(DecisionCommandID.noteStatus)
     }
 
-    private var groupedBody: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
-                ForEach(1 ... DecisionRatingCopy.starCount, id: \.self) { rank in
-                    starButton(rank)
-                }
-            }
-            Text(caption)
-                .font(.system(size: captionSize, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(4)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .background(LayoutMarker(name: DecisionCommandID.provenance, label: caption))
-            clearButton
-            if releaseEnabled {
-                releaseButton(DecisionRatingCopy.releaseLabel)
-            }
-        }
-    }
-
     private func starButton(_ rank: Int) -> some View {
         let filled = !mixed && (shown?.value ?? 0) >= rank
         let selected = !mixed && shown?.value == rank
@@ -888,15 +797,10 @@ private struct DecisionRatingRow: View {
             rate(next)
         } label: {
             Image(systemName: filled ? "star.fill" : "star")
-                .font(.system(size: starSize, weight: selected && !compact ? .bold : .regular))
-                .foregroundStyle(filled ? (compact ? Theme.peach : Theme.copper) : Theme.textTertiary)
+                .font(.system(size: starSize, weight: .regular))
+                .foregroundStyle(filled ? Theme.peach : Theme.textTertiary)
                 .frame(width: max(28, starSize + 8), height: max(28, starSize + 10))
                 .contentShape(Rectangle())
-                .overlay(alignment: .bottom) {
-                    if selected && !compact {
-                        Capsule().fill(Theme.textPrimary).frame(height: 2)
-                    }
-                }
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -912,206 +816,6 @@ private struct DecisionRatingRow: View {
         .accessibilityValue(selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(DecisionRatingCopy.starLabel(rank))
-    }
-
-    private func differenceCard(_ difference: NoteDifferenceContent) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(DecisionRatingCopy.differTitle)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.peach)
-            HStack(spacing: 8) {
-                sideLabel(difference.leadingTitle)
-                markView(difference.culling)
-                Rectangle()
-                    .fill(Theme.separator)
-                    .frame(width: 1, height: 14)
-                    .accessibilityHidden(true)
-                sideLabel(difference.sideTitle)
-                markView(difference.file)
-                Spacer(minLength: 8)
-                resolveMenu
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.copper.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Theme.copper.opacity(0.7), lineWidth: 1)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(difference.spoken)
-        .accessibilityIdentifier(DecisionCommandID.noteDifference)
-        .help(DecisionRatingCopy.resolveHelp)
-    }
-
-    private func sideLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 12))
-            .foregroundStyle(Theme.textSecondary)
-            .lineLimit(1)
-    }
-
-    @ViewBuilder
-    private func markView(_ mark: NoteMark) -> some View {
-        switch mark {
-        case let .stars(count):
-            HStack(spacing: 2) {
-                ForEach(1 ... count, id: \.self) { _ in
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.peach)
-                        .accessibilityHidden(true)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(DecisionRatingCopy.state(count))
-        case let .words(text):
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var resolveMenu: some View {
-        Menu {
-            Button(DecisionRatingCopy.resolveKeep, action: resolveWrite)
-                .disabled(!resolveWriteEnabled)
-                .accessibilityIdentifier(DecisionCommandID.fileWrite)
-            Button(DecisionRatingCopy.resolveTake(from: difference?.source ?? .file), action: release)
-                .disabled(!releaseEnabled)
-                .accessibilityIdentifier(DecisionCommandID.releaseRating)
-                .accessibilityLabel(DecisionRatingCopy.releaseLabel)
-        } label: {
-            Text(L10n.text("DecisionRatingCopy.resolveMenuLabel", DecisionRatingCopy.resolve))
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.peach)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .focusable(false)
-        .accessibilityIdentifier(DecisionCommandID.resolve)
-        .accessibilityLabel(DecisionRatingCopy.resolve)
-        .help(DecisionRatingCopy.resolveHelp)
-    }
-
-    @ViewBuilder
-    private var storageLine: some View {
-        switch storage {
-        case let .lock(text):
-            HStack(spacing: 6) {
-                Image(systemName: "lock")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.textTertiary)
-                    .accessibilityHidden(true)
-                Text(text)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(text)
-            .accessibilityIdentifier(DecisionCommandID.fileWriteState)
-        case let .explanation(text):
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(DecisionCommandID.fileWriteState)
-        }
-    }
-
-    private func releaseButton(_ title: String) -> some View {
-        Button(action: release) {
-            Text(title)
-                .font(.system(size: captionSize, weight: .regular))
-                .foregroundStyle(Theme.copper)
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .background(LayoutMarker(
-            name: DecisionCommandID.releaseRating,
-            label: DecisionRatingCopy.releaseLabel,
-            enabled: true
-        ))
-        .accessibilityIdentifier(DecisionCommandID.releaseRating)
-        .accessibilityLabel(DecisionRatingCopy.releaseLabel)
-        .help(DecisionRatingCopy.releaseHelp)
-    }
-
-    private var clearButton: some View {
-        Button { rate(nil) } label: {
-            Text(L10n.text("RatingLabel.none"))
-                .font(.system(size: captionSize, weight: absenceIsTheChoice ? .semibold : .regular))
-                .foregroundStyle(absenceIsTheChoice ? Theme.textPrimary : Theme.textTertiary)
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .bottom) {
-                    if absenceIsTheChoice {
-                        Capsule().fill(Theme.textPrimary).frame(width: 28, height: 2)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .disabled(!enabled)
-        .background(LayoutMarker(
-            name: DecisionCommandID.clearRating,
-            label: DecisionRatingCopy.clearLabel,
-            value: absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
-            enabled: enabled
-        ))
-        .accessibilityIdentifier(DecisionCommandID.clearRating)
-        .accessibilityLabel(DecisionRatingCopy.clearLabel)
-        .accessibilityValue(absenceIsTheChoice ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
-        .accessibilityAddTraits(absenceIsTheChoice ? .isSelected : [])
-        .help(L10n.text("DecisionRatingCopy.clearHelp"))
-    }
-}
-
-/// Boutons d'écriture, seulement quand il y a quelque chose à faire.
-private struct FileWriteRow: View {
-    var showWrite: Bool
-    var write: () -> Void
-    var showRestore: Bool
-    var restore: () -> Void
-    var showGrant: Bool
-    var grantTitle: String
-    var grant: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if showGrant {
-                Button(grantTitle, action: grant)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .focusable(false)
-                    .help(FileWriteCopy.grantHelp)
-                    .accessibilityIdentifier(DecisionCommandID.fileGrant)
-            }
-            if showWrite {
-                Button(FileWriteCopy.writeButton, action: write)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .focusable(false)
-                    .help(FileWriteCopy.writeHelp)
-                    .accessibilityIdentifier(DecisionCommandID.fileWrite)
-            }
-            if showRestore {
-                Button(FileWriteCopy.restoreButton, action: restore)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .focusable(false)
-                    .help(FileWriteCopy.restoreHelp)
-                    .accessibilityIdentifier(DecisionCommandID.fileRestore)
-            }
-        }
     }
 }
 

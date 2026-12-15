@@ -4657,22 +4657,6 @@
         }
       }
     },
-    "DecisionRatingCopy.clearHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans note (0)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No rating (0)"
-          }
-        }
-      }
-    },
     "DecisionRatingCopy.clearLabel": {
       "localizations": {
         "fr": {
@@ -4893,22 +4877,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write the Culling rating to the file"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolveMenuLabel": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ →"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ →"
           }
         }
       }

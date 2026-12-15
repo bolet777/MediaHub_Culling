@@ -9,50 +9,21 @@ import SwiftUI
 struct DecisionPanel: View {
     @ObservedObject var model: AppModel
 
-    private var current: PhotoDecision? { model.selectedDecision }
-    private var hasSelection: Bool { model.selectedPhotoID != nil }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DecisionCommandBar(
-                active: current,
-                clearSelected: false,
-                commandsEnabled: hasSelection,
-                clearEnabled: hasSelection && current != nil,
-                perform: { action in model.performFromInspector { model.decide(action) } },
-                rating: model.selectedStarValue,
-                ratingCaption: model.selectedNoteCaption,
-                ratingEnabled: hasSelection,
-                rate: { stars in model.performFromInspector { model.rate(stars) } },
-                clearHighlighted: model.selectedClearHighlighted,
-                releaseEnabled: model.canReleaseSelectedNote,
-                release: { model.releaseNote() },
-                showsFileWrite: hasSelection && model.selectionCount < 2,
-                fileWrite: { model.writeSelectedFileRating() },
-                fileRestore: { model.restoreSelectedFileRating() },
-                fileGrantTitle: model.needsWriteGrant ? FileWriteCopy.grantButton : FileWriteCopy.activateButton,
-                fileGrant: { model.needsWriteGrant ? model.grantWriteAccess() : model.activateNotesWriting() },
-                compactRating: true,
-                noteDifference: noteDifference,
-                resolveWriteEnabled: model.canWriteSelectedFile && model.selectedWriteWouldReplaceFile(),
-                storage: NotePanelPresentation.storage(
-                    caption: model.selectedFileWriteCaption,
-                    kind: selectedWriteRecord?.kind,
-                    readAgrees: NotePanelPresentation.readAgrees(record: selectedWriteRecord, external: selectedExternal),
-                    source: selectedExternal.source
+                state: DecisionPanelState.single(
+                    decision: model.selectedDecision,
+                    hasSelection: model.selectedPhotoID != nil,
+                    rating: model.selectedStarValue,
+                    ratingCaption: model.selectedNoteCaption,
+                    compact: model.noteCompactPresentation
                 ),
-                showWriteButton: NotePanelPresentation.showsManualWrite(
-                    canWrite: model.canWriteSelectedFile,
-                    kind: selectedWriteRecord?.kind,
-                    failure: selectedWriteRecord?.failureReason,
-                    hasDifference: noteDifference != nil
-                ),
-                showRestoreButton: model.canRestoreSelectedFile,
-                showGrantButton: model.needsWriteGrant || model.showsNotesActivation,
-                noteStatus: model.noteCompactPresentation.status,
-                noteMenuActions: model.noteCompactPresentation.actions,
-                onNoteMenuAction: { action in model.performFromInspector { model.performNoteMenuAction(action) } },
-                decisionAccessibleValue: DecisionPanel.stateText(current)
+                actions: DecisionPanelActions(
+                    perform: { action in model.performFromInspector { model.decide(action) } },
+                    rate: { stars in model.performFromInspector { model.rate(stars) } },
+                    noteMenu: { action in model.performFromInspector { model.performNoteMenuAction(action) } }
+                )
             )
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
@@ -62,26 +33,6 @@ struct DecisionPanel: View {
         .background(LayoutMarker(name: DecisionCommandID.panel))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(DecisionCommandID.panel)
-    }
-
-    /// Carte « Notes différentes », seulement quand la note de Culling n'est pas celle du fichier.
-    private var noteDifference: NoteDifferenceContent? {
-        guard let id = model.selectedPhotoID, model.selectionCount < 2 else { return nil }
-        return NotePanelPresentation.difference(
-            displayed: model.displayedNote(for: id),
-            external: selectedExternal,
-            conflict: model.ratingConflictText != nil,
-            read: model.fileRatings[id]
-        )
-    }
-
-    private var selectedWriteRecord: FileWriteRecord? {
-        model.selectedPhotoID.flatMap { model.fileWrites[$0] }
-    }
-
-    private var selectedExternal: ExternalNote {
-        guard let id = model.selectedPhotoID else { return .none }
-        return model.fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
     }
 
     /// Texte de l'état : « Sans décision » ne se confond jamais avec « À revoir ».

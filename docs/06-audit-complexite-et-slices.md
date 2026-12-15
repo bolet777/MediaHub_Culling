@@ -671,6 +671,14 @@ stabilisé.
 **Manuel nécessaire.** Une photo, sélection mixte, couple, note divergente,
 clavier et taille de texte accrue.
 
+**Clôture.** Close le 2026-12-15. `DecisionCommandBar` reçoit `DecisionPanelState`
+et `DecisionPanelActions` (2 entrées au lieu de 31), construits par des builders
+purs. Le code d'affichage jamais atteint (chemin non compact, carte de
+différence non appelée) est retiré : 1 381 → 1 085 lignes, sans changement
+visible. Passe complète verte, contrôle manuel réussi. Reste à décider :
+`NotePanelPresentation.storage` et `AppModel.selectedClearHighlighted`, sans
+appelant en production.
+
 ### Slice 067 — Extraire la session sémantique de l'application
 
 **Problème et bénéfice.** Les fichiers `AppModel+Semantic*.swift` séparent le

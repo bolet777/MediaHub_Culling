@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 066 — contrat de la zone décision/note, close
+
+```bash
+swift test --filter 'DecisionPanelStateTests|DecisionPresentationTests|DecisionCommandBronzeTests|DecisionAccessibilityTests|InspectorDecisionTests|InspectorRatingClickTests|InspectorNoteGroupTests|InspectorNoteMenuTests|InspectorNoteStatusTests|InspectorFocusTests|InspectorNoWriteTests|FileWriteFreshnessTests'
+```
+
+`DecisionPanelStateTests` teste la matrice photo seule / groupe / couple sur les builders, sans vue. Les suites hébergées de l’inspecteur passent sans modification d’assertion. Passe complète du 2026-12-15 : **2 337 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/066-contrat-zone-decision-note/verification.md).
+
 ## Slice 063 — projection de la bibliothèque, close
 
 ```bash
@@ -220,6 +228,7 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `MediaHubCullingTests/GridAnchorTests.swift` | slice 055 : ancrage au changement de largeur (cadre réel). Les tests historiques passent par `apply()` après le cadre ; quatre autres suivent l'ordre de l'application (cadre, disposition, pas de `apply()`), en grille et en liste, à l'agrandissement, et vérifient qu'un défilement manuel juste après n'est pas ramené en arrière. Fenêtre hors écran |
 | `MediaHubCullingTests/GridAnchorHostedTests.swift` | slice 055 : même ancrage via la chaîne réelle (`PhotoGrid` / `HStack` SwiftUI, inspecteur 340 pt, clic `onSelectionGesture`), 5 → 3 colonnes, liste, inspecteur qui disparaît, défilement manuel après clic |
 | `MediaHubCullingTests/DecisionGridTests.swift` | slice 002, modèle réel dans une fenêtre hors écran qui rejoue ce que fait SwiftUI : pastille de chaque cellule (coche, horloge, croix, rien sans décision, libellés d'accessibilité), changement d'une décision qui ne touche que la pastille de sa cellule (aucune cellule rechargée), sélection sans effet sur les pastilles, pastille de la cellule sélectionnée d'accord avec la décision du modèle pendant un parcours aux flèches, touche `X`/`U` livrée à la grille, cellule hors écran amenée à l'écran avec sa pastille, autre bibliothèque sans pastille héritée, avance : la grille défile jusqu'à la nouvelle sélection, le clavier reste à la grille, pas de défilement inutile, pas d'avance après `U` ; après une erreur d'écriture : ni alerte ni feuille, pas d'avance, pastille inchangée, flèches et raccourcis toujours actifs, l'enregistrement suivant efface l'erreur |
+| `MediaHubCullingTests/DecisionPanelStateTests.swift` | slice 066 : builders purs de l’état du panneau — sans sélection, photo décidée ou non, ligne de note compacte, groupe uniforme, mixte, sans note, tout « à vérifier », couple seul et bilan ; sans vue |
 | `MediaHubCullingTests/DecisionPresentationTests.swift` | présentation de « Votre décision » : trois boutons de même largeur, croix pour Rejeter, raccourcis P/R/X/U, « Sans décision » compact, passage à la suivante en dessous, rangée de cinq étoiles et « Sans note » (slice 018), zone Note d'une photo (fraction, carte « Notes différentes », cadenas), état actif lisible sans la seule couleur, groupe mixte sans bouton sélectionné, fenêtre minimale et réglages d'accessibilité |
 | `MediaHubCullingTests/InspectorRatingClickTests.swift` | clics souris réels (`sendEvent`, sans `performClick`) sur les étoiles de l'inspecteur : une photo (4, puis 1, puis retrait), sélection mixte « Notes variées » (1 n'est pas lu comme la note courante ; le second clic retire), couple DNG+JPEG regroupé (les deux notes locales, octets du DNG inchangés), filtre JPEG qui isole un membre (le DNG caché ne change pas) |
 | `MediaHubCullingTests/DecisionMarkStyleTests.swift` | slice 038 : teintes sauge, cuivre et terracotta, disque distinct du glyphe, croix rejet plus contrastée, voile `0.50`, cadre cuivre, délégation `Theme.nsDecision*` |

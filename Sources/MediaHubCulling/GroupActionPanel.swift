@@ -108,14 +108,6 @@ struct GroupActionPanel: View {
 
     private var targetIDs: [Int64] { model.actionTargetPhotoIDs() }
 
-    private var summary: GroupDecisionSummary {
-        GroupDecisionSummary.make(ids: targetIDs, decisions: model.decisions)
-    }
-
-    private var ratingSummary: GroupRatingSummary {
-        GroupRatingSummary.make(ids: targetIDs, keys: model.displayedRatingKeys)
-    }
-
     /// L'identité d'une prise groupée sélectionnée seule (sa décision est celle de la vignette).
     private var singleCoupleIdentity: Int64? {
         guard model.selectionCount == 1, let id = model.selectedPhotoID,
@@ -124,70 +116,38 @@ struct GroupActionPanel: View {
         return id
     }
 
-    private var decisionState: CompactDecisionState {
-        CompactDecisionState.make(
-            ids: targetIDs, decisions: model.decisions, coupleIdentity: singleCoupleIdentity
-        )
-    }
-
     /// Un groupe ou un couple : décision de groupe, note de groupe, jamais un statut d'écriture de fichier (FR-027).
     var body: some View {
-        let state = decisionState
+        let ids = targetIDs
+        let canRelease = model.canReleaseGroupNote(ids: ids)
         VStack(alignment: .leading, spacing: 10) {
             DecisionCommandBar(
-                active: state.active,
-                clearSelected: false,
-                commandsEnabled: true,
-                clearEnabled: state.clearEnabled,
-                perform: { action in model.performFromInspector { model.decide(action) } },
-                rating: ratingSummary.uniformRating,
-                ratingMixed: !ratingSummary.isUniform && ratingSummary.total > 0,
-                ratingCaption: groupRatingCaption,
-                ratingEnabled: true,
-                rate: { stars in model.performFromInspector { model.rate(stars) } },
-                clearHighlighted: ratingSummary.isUniform && ratingSummary.uniformRating == nil
-                    && ratingSummary.counts[-1] == nil && ratingSummary.total > 0,
-                releaseEnabled: model.canReleaseGroupNote(ids: targetIDs),
-                release: { model.releaseNote() },
-                compactRating: true,
-                noteStatus: NoteCompactPresentation.groupStatus(groupRatingCaption),
-                noteMenuActions: NoteCompactPresentation.groupActions(canRelease: model.canReleaseGroupNote(ids: targetIDs)),
-                onNoteMenuAction: { action in
-                    model.performFromInspector {
-                        switch action {
-                        case .clearGroupNote: model.rate(nil)
-                        case .releaseFileNote: model.releaseNote()
-                        default: break
+                state: DecisionPanelState.group(
+                    ids: ids,
+                    decisions: model.decisions,
+                    ratingKeys: model.displayedRatingKeys,
+                    coupleIdentity: singleCoupleIdentity,
+                    canRelease: canRelease,
+                    writeReport: model.noteWriteReportForSelection
+                ),
+                actions: DecisionPanelActions(
+                    perform: { action in model.performFromInspector { model.decide(action) } },
+                    rate: { stars in model.performFromInspector { model.rate(stars) } },
+                    noteMenu: { action in
+                        model.performFromInspector {
+                            switch action {
+                            case .clearGroupNote: model.rate(nil)
+                            case .releaseFileNote: model.releaseNote()
+                            default: break
+                            }
                         }
                     }
-                },
-                decisionAccessibleValue: state.accessibleValue,
-                variedSummary: state.variedSummary,
-                writeReport: model.noteWriteReportForSelection
+                )
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "group-panel"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-panel")
-    }
-
-    private var groupRatingCaption: String {
-        if let segments = ratingSummary.mixedPhraseSegments {
-            return CoreModelL10n.groupRatingMixedPhrase(segments)
-        }
-        if ratingSummary.counts[-1] != nil, ratingSummary.counts.count == 1 { return L10n.text("GroupActionPanel.verifier") }
-        return CoreModelL10n.groupRatingStateName(ratingSummary.uniformRating)
-    }
-
-    /// Bouton primaire en évidence seulement si tout le groupe a cette décision.
-    private var activeDecision: PhotoDecision? {
-        guard summary.isUniform, case .some(.some(let decision)) = summary.uniformDecision else { return nil }
-        return decision
-    }
-
-    /// « Sans décision » en évidence seulement si aucune photo du groupe n'a de décision.
-    private var clearSelected: Bool {
-        summary.isUniform && summary.uniformDecision == .some(.none)
     }
 }
