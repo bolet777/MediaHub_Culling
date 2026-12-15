@@ -59,6 +59,9 @@ performance ne seront revendiqués que si une mesure avant/après les établit.
 
 ## 3. Flags prioritaires
 
+Les numéros de ligne ci-dessous datent du 14 décembre 2026. Ils se décalent à
+chaque extraction : les re-mesurer au début de chaque slice.
+
 ### F1 — `AppModel` est le principal hotspot de maintenabilité
 
 **Vérifié.** `AppModel` commence à
@@ -118,8 +121,9 @@ recherche semblable et la sélection (`MediaHubCullingApp.swift:2050-2092`).
 
 **Manques utiles :**
 
-- une caractérisation ciblée « portée active + écriture de note en attente +
-  changement de bibliothèque » ;
+- ~~une caractérisation ciblée « portée active + écriture de note en attente +
+  changement de bibliothèque »~~ — couverte par la slice 062
+  (`FileWriteModelTests`) ;
 - une caractérisation « filtre appliqué + recherche par contenu + sélection » ;
 - une vérification de l'annulation après le geste étoile → conserver sur une
   photo unique, distincte du groupe déjà couvert.
@@ -425,6 +429,14 @@ changement de bibliothèque pendant une proposition si elle manque.
 annuler une proposition et la fermer pendant un calcul. Pas de photothèque
 réelle nécessaire.
 
+**Clôture.** Close le 2026-12-14. Validation manuelle réussie, passe complète
+verte.
+
+**Risque résiduel (sans correction).** `RelocationModel.canMutate` est une copie
+de `AppModel.canRefresh`, poussée seulement par `activeRun.didSet` et
+`activate`. Un changement de `catalog` ou de `fatalError` ne la met pas à jour.
+Pas de défaut observé ; à garder en tête si 063 touche ces états.
+
 ### Slice 062 — Extraire la coordination des écritures de note
 
 **Problème et bénéfice.** La file, les epochs, les sauvegardes, les reprises et
@@ -472,7 +484,15 @@ changement de bibliothèque.
 **Manuel nécessaire.** Sur des copies temporaires seulement : noter deux fois
 rapidement, désactiver avant le second remplacement, puis vérifier un refus.
 
-**Clôture.** Close le 2026-12-15, avec réserves. Contrôle A réalisé. Contrôles B et C réservés ; couverts par les tests automatisés.
+**Clôture.** Close le 2026-12-15.
+
+- Contrôle A fait sur un original de la photothèque, pas sur une copie ; image
+  vérifiée intacte, seule la note XMP a changé.
+- Contrôles B et C simulés ; tests automatisés prévus dans 069.
+- Lecture SQLite sur le fil d'interface introduite par l'extraction, corrigée
+  dans la même slice (`8c4ccef`).
+- « En conflit » transitoire : comportement identique avant et après 062, pas
+  de régression.
 
 ### Slice 063 — Isoler la portée et la projection de la bibliothèque
 
@@ -666,7 +686,9 @@ tokens, progression, pause et disponibilité.
 concernées. Les services existants restent injectés. Les résultats portent un
 token de génération/bibliothèque avant application.
 
-**Dépendances.** 063 et 065.
+**Dépendances.** 063 et 065. Prérequis : stabiliser
+`testFakeAutoStartClockAdvances`, instable pendant la clôture de 062 (horloge
+factice à 85 au lieu de 50).
 
 **Risques et garanties.** Travail lourd hors UI, annulation bornée, callbacks
 périmés ignorés, pause utilisateur prioritaire, aucune écriture dans les
@@ -734,7 +756,9 @@ parsers et vérificateurs de formats, sans étendre les formats admis.
 - transaction sauvegarde/remplacement/relecture/restauration ;
 - codec JPEG/XMP interne ;
 - routage vers les writers HEIC/PNG/TIFF existants ;
-- façade publique `RatingFileWrite` conservée.
+- façade publique `RatingFileWrite` conservée ;
+- tests automatisés des contrôles B et C de 062 : désactivation des notes avant
+  remplacement, refus sur changement externe.
 
 **Exclusions.**
 
@@ -767,17 +791,23 @@ original personnel.
 
 ## 5. Dépendances et ordre recommandé
 
-Ordre : **061 → 062 → 063 → 064 → 065 → 066 → 067 → 068 → 069**.
+Ordre : **061 → 062 → 063 → 066 → 064 → 065 → 067 → 068 → 069**.
+
+066 passe avant 064-065 : elle en est indépendante et prolonge la zone note
+de 062.
 
 - 061 valide une extraction autonome d'état observable.
 - 062 applique ce patron à la zone la plus sensible d'`AppModel`.
 - 063 stabilise ensuite le carrefour de publication.
+- 066 stabilise ensuite le contrat de la barre de décision.
 - 064 et 065 réduisent les interfaces de la grille et des filtres sur cette
   base.
-- 066 stabilise ensuite le contrat de la barre de décision.
 - 067 puis 068 séparent application et stockage sémantiques.
 - 069 vient après l'extraction de son appelant et garde le risque original
   isolé dans une slice dédiée.
+
+Patron d'extraction : un sous-modèle observé (`ObservableObject`, comme 061)
+si des vues affichent son état ; un coordinateur non observé (comme 062) sinon.
 
 Les slices 061, 062, 063 et 067 réduisent réellement le couplage d'`AppModel`.
 Les slices 064, 065 et 066 réduisent les contrats entre interface et état. Les
@@ -799,7 +829,11 @@ Pour chaque slice :
    temporaires ;
 6. faire les rares vérifications manuelles listées dans la slice, sans les
    présenter comme des tests automatisés ;
-7. à la clôture, exécuter une passe complète et une compilation selon la
+7. livrer dans un commit séparé toute correction hors du périmètre de la
+   slice (tests d'une autre slice, test instable) ;
+8. ne pas synchroniser un test sur une pause arbitraire : attendre un état
+   observable ou une barrière ;
+9. à la clôture, exécuter une passe complète et une compilation selon la
    constitution et `Tests/README.md`, une seule fois sauf échec ou modification
    ultérieure.
 
