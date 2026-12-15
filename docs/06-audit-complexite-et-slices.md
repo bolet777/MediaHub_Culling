@@ -797,6 +797,20 @@ annulation. Aucun test de modèle réel n'est exigé pour ce refactor interne.
 **Manuel nécessaire.** Aucun : les comportements sont non graphiques et
 couverts par données temporaires.
 
+**Clôture.** Close le 2026-12-15. `SemanticIndex.swift` passe de 1 343 à 222
+lignes : `SemanticIndexSchema` (configuration, pool, migrations, identité),
+`SemanticIndexStore` (SQL sur un `Database`, jamais de transaction propre),
+`SemanticIndexLifecycle` (ouverture, création, quarantaine, effacement), et deux
+extensions pour les opérations et le protocole de commit. Inventaire public
+identique, SQL identique au diff, tous les fichiers sous 500 lignes. Correctif
+hors découpage, en commit séparé : une ouverture concurrente pouvait voir le
+fichier fraîchement créé avant ses migrations (`legacyFileWithoutInstanceID`,
+échec instable vu en 065) ; elle attend désormais la fin de la création
+initiale. Test déterministe ajouté, 30/30. **Reste** : l'attente n'a pas de
+délai si la création ne finit jamais ; elle peut toucher brièvement le fil
+principal via les appels synchrones existants. Passe complète verte, contrôle
+manuel réussi.
+
 ### Slice 069 — Séparer transaction fichier et codec JPEG/XMP
 
 **Problème et bénéfice.** Rendre la transaction critique lisible séparément des

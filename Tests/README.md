@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 068 — stockage de l'index sémantique, close
+
+```bash
+swift test --filter 'SemanticIndex|SemanticSearchCorpus|SemanticSearchTypes|EmbeddedSemanticMigration|SemanticInvalidation|SemanticCoexistence|SemanticPriorityAdmission|SemanticCapturePairResolution|ContentSearchCorpusCache|AppModelSemanticIndexing|SemanticBackgroundRobustness'
+```
+
+Index sémantique : ouverture, création, quarantaine, effacement, protocole de commit, concurrence. `testSecondOpenWaitsForTheInitialBootstrapMigrations` retient la première création après l'ouverture du pool et vérifie que la seconde ouverture attend les migrations. Passe complète du 2026-12-15 : **2 399 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/068-stockage-index-semantique/verification.md).
+
 ## Slice 067 — session sémantique, close
 
 ```bash
@@ -397,6 +405,7 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | exécutable `Slice046EtiquetageTool` | slice 046 T000 : planche HTML `.build/slice046-etiquetage/` ; voir `specs/046-rien-ne-ressort/outils/README.md` |
 | `CullingMediaTests/SemanticHEICEncodingTests.swift` | slice 042 T050 : HEIC/HEIF synthétiques ImageIO (`public.heic`, sauté si encodeur absent) ; admission, casse, corrompu, ancien `encoder-refuses-heic`, couple DNG+HEIC non regroupé, compteurs `E+Σ=T`, alpha et Display P3 via prétraitement ; pas opt-in |
 | `CullingCoreTests/SemanticIndexServeV2Tests.swift` | slice 043 : espace v2, base v1 rouverte sans perte, vecteur v1 non servi (M-a) |
+| `CullingCoreTests/SemanticIndexFileMutationTests.swift` | mutations exclusives du fichier d'index (effacement, quarantaine) et création initiale concurrente ; slice 068 : la seconde ouverture attend les migrations de la première |
 | `CullingMediaTests/ImageRecipeV2OrientationTests.swift` | slice 043 : invariance EXIF 3/6/8, golden orientation 1, JPEG/PNG/HEIC, sans EXIF, orientation invalide, fichier corrompu sans arrêter le lot (M-b) |
 | `CullingMediaTests/ContentSearchLegacyRecipeRankingTests.swift` | slice 043 : compteur « analyse ancienne », E+Σ=T, v1 non classé |
 | `MediaHubCullingTests/ContentSearchLegacyRecipeTests.swift` | slice 043 : textes du contrat de réanalyse, pas de démarrage automatique |
