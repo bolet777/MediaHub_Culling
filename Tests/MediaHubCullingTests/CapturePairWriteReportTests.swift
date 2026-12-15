@@ -19,26 +19,26 @@ final class CapturePairWriteReportTests: XCTestCase {
         XCTAssertNil(host.model.memberWriteReport)
     }
 
-    func testWithoutAGrantNeitherFileIsCalledWritten() async throws {
+    /// Slice 071 : sans dossier accordé, la note reste dans Culling ; aucun bilan par fichier.
+    func testWithoutAGrantThereIsNoPerFileReport() async throws {
         let host = try CapturePairTestHost()
         defer { host.close() }
         try host.library.addImage("IMG_1001.jpg")
         try host.library.addFile("IMG_1001.dng", contents: "pas un DNG d'appareil")
         await host.open(photos: 2, displayed: 1)
-        let dngURL = host.library.url("IMG_1001.dng")
-        let before = try Data(contentsOf: dngURL)
-        host.model.selectedPhotoID = try host.id("IMG_1001.jpg")
+        let before = try host.library.snapshot()
+        let jpegID = try host.id("IMG_1001.jpg")
+        host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.memberWriteReport != nil }
+        await host.waitUntil { host.model.ratings[jpegID]?.value == 4 }
         try await Task.sleep(nanoseconds: 300_000_000)
-        let report = try XCTUnwrap(host.model.memberWriteReport)
-        XCTAssertFalse(report.contains("JPEG écrit"))
-        XCTAssertTrue(report.contains(CoreModelL10n.coupleWriteReport(.dngLocalOnly)))
-        XCTAssertEqual(try Data(contentsOf: dngURL), before)
+        XCTAssertNil(host.model.memberWriteReport)
+        XCTAssertEqual(try host.library.snapshot(), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)
     }
 
-    func testAVerifiedJPEGNamesTheDNGAsLocalOnly() async throws {
+    /// Slice 071 : un JPEG écrit ne produit aucun bilan.
+    func testAVerifiedJPEGProducesNoReport() async throws {
         let host = try CapturePairTestHost()
         defer { host.close() }
         try host.library.addImage("IMG_1001.jpg")
@@ -47,13 +47,33 @@ final class CapturePairWriteReportTests: XCTestCase {
         let dngURL = host.library.url("IMG_1001.dng")
         let before = try Data(contentsOf: dngURL)
         host.grantWrite = true
-        host.model.selectedPhotoID = try host.id("IMG_1001.jpg")
+        let jpegID = try host.id("IMG_1001.jpg")
+        host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil {
-            host.model.memberWriteReport == CoreModelL10n.coupleWriteReport(.jpegWrittenDNGLocal)
-        }
+        await host.waitUntil { host.model.fileWrites[jpegID]?.kind == .verified }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertNil(host.model.memberWriteReport)
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)
+    }
+
+    /// Slice 071 : seul un échec d'écriture du JPEG produit le bilan par fichier.
+    func testAFailedJPEGWriteProducesTheReport() async throws {
+        let host = try CapturePairTestHost()
+        defer { host.close() }
+        try host.library.addImage("IMG_1001.jpg")
+        try host.library.addFile("IMG_1001.dng", contents: "pas un DNG d'appareil")
+        await host.open(photos: 2, displayed: 1)
+        let jpegURL = host.library.url("IMG_1001.jpg")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: jpegURL.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: jpegURL.path) }
+        host.grantWrite = true
+        let jpegID = try host.id("IMG_1001.jpg")
+        host.model.selectedPhotoID = jpegID
+        host.model.rate(PhotoRating(4))
+        await host.waitUntil { host.model.memberWriteReport != nil }
+        XCTAssertEqual(host.model.fileWrites[jpegID]?.kind, .failed)
+        XCTAssertNotNil(host.model.memberWriteReport)
     }
 
     private func xmpNames(in folder: URL) throws -> [String] {

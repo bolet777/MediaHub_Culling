@@ -48,7 +48,7 @@ final class InspectorNoteGroupTests: XCTestCase {
         }
     }
 
-    func testCoupleReportStaysTiedToTheNoteAndToEachFile() async throws {
+    func testACoupleNoteWithoutFailureHasNoReport() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
         try await host.select(["IMG_2001.jpg"])
@@ -57,10 +57,9 @@ final class InspectorNoteGroupTests: XCTestCase {
         let targets = host.model.actionTargetPhotoIDs()
         try await InspectorComparisonBench.wait("notes du couple") { targets.allSatisfy { host.model.ratings[$0]?.value == 3 } }
         try await host.settle()
-        let report = try XCTUnwrap(host.model.noteWriteReportForSelection, "bilan de la note, par fichier")
-        XCTAssertEqual(host.label("couple-write-report"), report)
-        XCTAssertFalse(report.contains("Couple écrit"), "jamais un succès global : \(report)")
-        XCTAssertFalse(report.lowercased().contains("décision"), "ce n'est pas le bilan d'une décision : \(report)")
+        // Slice 071 : aucun bilan par fichier sans échec du JPEG.
+        XCTAssertNil(host.model.noteWriteReportForSelection, "pas de bilan sans échec")
+        XCTAssertNil(host.marker("couple-write-report"))
 
         host.model.decide(.keep)
         try await host.settle()

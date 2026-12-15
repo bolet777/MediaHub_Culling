@@ -113,11 +113,7 @@ final class InspectorModelsTests: XCTestCase {
     }
 
     func testNoteGroupActionsHaveNoFileWriteEntry() {
-        let actions = NoteCompactPresentation.groupActions(canRelease: true)
-        XCTAssertEqual(actions.map(\.id), [.clearGroupNote, .releaseFileNote])
-        XCTAssertEqual(NoteCompactPresentation.groupActions(canRelease: false).map(\.id), [.clearGroupNote])
-        let forbidden: Set<NoteMenuActionID> = [.writeFile, .retryWrite, .cancelWrite, .activateWrite, .grantFolder]
-        XCTAssertTrue(Set(actions.map(\.id)).isDisjoint(with: forbidden))
+        XCTAssertEqual(NoteCompactPresentation.groupActions().map(\.id), [.clearNote])
         XCTAssertFalse(NoteCompactPresentation.groupStatus("Notes identiques").needsAttention)
     }
 }

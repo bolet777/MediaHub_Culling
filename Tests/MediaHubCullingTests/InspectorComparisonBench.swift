@@ -113,6 +113,21 @@ final class InspectorComparisonBench {
         try await Task.sleep(nanoseconds: 300_000_000)
     }
 
+    /// Slice 071 : l'alerte d'exemple est un échec d'écriture (un conflit n'est plus montré).
+    func makeWriteFailure(path: String) async throws {
+        let photoID = try id(path)
+        try await select([path])
+        model.rate(PhotoRating(2))
+        try await Self.wait("note posée") { self.model.ratings[photoID]?.value == 2 }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        try model.catalog?.recordFileWrite(
+            assetID: photoID, kind: .failed, failure: .locked, stars: 2, requestedClear: false,
+            backupName: nil, writtenSHA256: nil, contentSHA256: nil, adoption: nil, imageToken: nil
+        )
+        try await Self.wait("échec publié") { self.model.fileWrites[photoID]?.kind == .failed }
+        try await Task.sleep(nanoseconds: 300_000_000)
+    }
+
     // MARK: - Montage
 
     /// État de dépliage tenu par le banc : il survit à un nouveau montage (changement de hauteur de fenêtre).

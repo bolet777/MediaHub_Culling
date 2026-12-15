@@ -12645,22 +12645,6 @@
         }
       }
     },
-    "NoteCompactPresentation.attenteEcriture": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En attente d'écriture"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pending write"
-          }
-        }
-      }
-    },
     "NoteCompactPresentation.aucunePhotoSelectionnee": {
       "localizations": {
         "fr": {
@@ -12693,22 +12677,6 @@
         }
       }
     },
-    "NoteCompactPresentation.dansCullingUniquement": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dans Culling uniquement"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Culling only"
-          }
-        }
-      }
-    },
     "NoteCompactPresentation.echecEcriture": {
       "localizations": {
         "fr": {
@@ -12721,70 +12689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write failed"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.ecriteDansFichier": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écrite dans le fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Written to the file"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.ecritureCours": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écriture en cours…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Write in progress…"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.etatFichierNonConfirme": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "État du fichier non confirmé"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File status not confirmed"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.fichierModifieDepuisEcriture": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fichier modifié depuis l'écriture"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File modified since the write"
           }
         }
       }
@@ -12837,18 +12741,18 @@
         }
       }
     },
-    "NoteCompactPresentation.notesConflit": {
+    "NoteCompactPresentation.noteFichierAVerifier": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notes en conflit"
+            "value": "Note du fichier à vérifier"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conflicting ratings"
+            "value": "File rating to check"
           }
         }
       }
@@ -12865,54 +12769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rating options"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.relectureDifferente": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relecture différente"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Different reading"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.sansNote": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans note"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No rating"
-          }
-        }
-      }
-    },
-    "NoteCompactPresentation.sidecarInchange": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar inchangé"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar unchanged"
           }
         }
       }

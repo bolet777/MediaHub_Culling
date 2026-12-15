@@ -375,9 +375,9 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertNotEqual(box.model.fileWrites[id]?.kind, .verified)
     }
 
-    /// Slice 070 : pendant l'écriture que Culling vient de lancer, la ligne d'état dit qu'on écrit,
-    /// jamais « Notes différentes » ni « En conflit » ; puis « Écrite dans le fichier ».
-    func testTheStatusSaysWritingUntilTheWriteIsVerified() async throws {
+    /// Slice 071 (SC-001) : après le clic, la ligne dit la nouvelle note et ne change plus,
+    /// pendant l'écriture retenue comme après sa vérification.
+    func testTheStatusLineDoesNotMoveDuringTheWrite() async throws {
         let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
         defer { box.close() }
         let jpeg = box.url("note.jpg")
@@ -388,10 +388,12 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.performNotesWriteMenu()
         try XCTUnwrap(box.model.catalog).recordReadRatings([id: NoteDisplayFlowTests.read(.stars(2))])
         await box.wait { $0.displayedRatingKey(id) == 2 }
-        var seen: [NoteCompactStatusID] = []
+        var sampling = false
+        var seen: [String] = []
         let sampler = box.model.objectWillChange.sink { [weak model = box.model] _ in
             DispatchQueue.main.async {
-                if let status = model?.noteCompactPresentation.status?.id { seen.append(status) }
+                guard sampling, let status = model?.noteCompactPresentation.status else { return }
+                seen.append("\(status.id.rawValue) \(status.shortLabel)")
             }
         }
         defer { sampler.cancel() }
@@ -402,16 +404,19 @@ final class NotesWriteActivationTests: XCTestCase {
             gate.release()
         }
         box.model.rate(PhotoRating(4))
+        sampling = true
+        let expected = "\(NoteCompactStatusID.note.rawValue) \(DecisionRatingCopy.state(4))"
         let entered = await gate.waitUntilEntered()
         XCTAssertTrue(entered)
-        let held = box.model.noteCompactPresentation.status?.id
-        XCTAssertTrue(held == .writingNow || held == .pendingWrite, "écriture retenue : \(String(describing: held))")
+        let held = box.model.noteCompactPresentation.status
+        XCTAssertEqual(held.map { "\($0.id.rawValue) \($0.shortLabel)" }, expected, "écriture retenue")
         gate.release()
-        await box.wait { $0.noteCompactPresentation.status?.id == .writtenVerified }
+        await box.wait { $0.fileWrites[id]?.kind == .verified }
         try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
-        XCTAssertFalse(seen.contains(.notesDiffer), "\(seen)")
-        XCTAssertFalse(seen.contains(.syncConflict), "\(seen)")
+        XCTAssertFalse(seen.isEmpty)
+        XCTAssertEqual(Set(seen), [expected], "\(seen)")
+        XCTAssertEqual(box.model.noteCompactPresentation.status?.needsAttention, false)
     }
 
     func testDisablingDecisionsStopsTheQueuedWrite() async throws {

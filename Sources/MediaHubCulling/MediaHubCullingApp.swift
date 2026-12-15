@@ -1957,22 +1957,13 @@ final class AppModel: ObservableObject {
 
     private func publishMemberWriteReport() {
         guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
-        let jpegState: CoupleMemberFileState
-        if let record = fileWrites[jpeg], record.kind == .verified {
-            // « JPEG écrit » exige un fichier inchangé depuis l'écriture, comme le statut de la note.
-            let photo = photos.first { $0.id == jpeg }
-            switch FileWriteCopy.freshness(
-                record, photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
-            ) {
-            case .fresh: jpegState = .written
-            case .changed: jpegState = .refused(AppShellText.jpegChangedSinceWrite)
-            case .unconfirmed: jpegState = .refused(AppShellText.jpegStateUnconfirmed)
-            }
-        } else if let record = fileWrites[jpeg], record.kind == .failed {
-            jpegState = .refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
-        } else {
-            jpegState = .localOnly
+        // Slice 071 : un bilan par fichier seulement si l'écriture du JPEG a échoué.
+        guard let record = fileWrites[jpeg], record.kind == .failed, record.failureReason != .formatRefused else {
+            memberWriteReport = nil
+            memberWriteReportCategory = nil
+            return
         }
+        let jpegState = CoupleMemberFileState.refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
         let report = CoupleWriteReport.outcome(
             jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
         )
@@ -3536,20 +3527,11 @@ final class AppModel: ObservableObject {
     }
 
     func performNoteMenuAction(_ action: NoteMenuActionID) {
+        // Slice 071 : activation, dossier et désactivation restent dans le menu Fichier.
         switch action {
-        case .writeFile, .retryWrite, .resolveWrite:
+        case .retryWrite:
             writeSelectedFileRating()
-        case .cancelWrite:
-            restoreSelectedFileRating()
-        case .grantFolder:
-            grantWriteAccess()
-        case .activateWrite:
-            activateNotesWriting()
-        case .deactivateWrite:
-            performNotesWriteMenu()
-        case .releaseFileNote, .resolveTake:
-            releaseNote()
-        case .clearGroupNote:
+        case .clearNote:
             rate(nil)
         }
     }
@@ -3587,7 +3569,8 @@ final class AppModel: ObservableObject {
             return false
         }
         guard RatingFileWrite.extensionEcrivable(ext) else {
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .formatRefused, detail: nil, fileName: title)
+            // Slice 071 : un format non écrit n'est pas un échec ; la note reste dans Culling, sans message.
+            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .formatRefused, detail: nil, fileName: title, announce: false)
             return false
         }
         guard let library = libraries.first(where: { $0.id == photo.libraryId }) else { return false }
@@ -3956,7 +3939,8 @@ final class AppModel: ObservableObject {
         let prepared = prepareWriteAccess(for: library, ask: true)
         guard prepared.allowed else {
             for (id, valeur) in ready { rememberUnwritten(id, valeur: valeur) }
-            if prepared.missingAccess { ledger.failed.append((library.name, .access)) }
+            // Slice 071 : l'accès manquant est dit une fois, au refus ; ensuite la note reste dans Culling sans message.
+            if prepared.missingAccess, prepared.justDeclined { ledger.failed.append((library.name, .access)) }
             publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false, retry: prepared.missingAccess)
             return
         }
@@ -3982,9 +3966,12 @@ final class AppModel: ObservableObject {
         publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false, retry: ledger.failed.contains { FileWriteCopy.retries($0.1) })
     }
 
+    /// Slice 071 : rien sur les écritures réussies, non prises en charge ou gardées dans Culling.
+    /// Un bilan seulement pour des échecs ou des fichiers absents.
     private func publishGroupBalance(_ ledger: GroupWriteLedger, keepUndo: Bool, retry: Bool = false) {
+        guard !ledger.failed.isEmpty || !ledger.missing.isEmpty else { return }
         let balance = FileWriteCopy.groupBalance(
-            written: ledger.written, failed: ledger.failed, unsupported: ledger.unsupported, missing: ledger.missing
+            written: [], failed: ledger.failed, unsupported: [], missing: ledger.missing
         )
         let prefix = groupResult?.text ?? ""
         let text = prefix.isEmpty ? balance : "\(prefix) \(balance)"

@@ -46,7 +46,7 @@ final class DecisionPanelStateTests: XCTestCase {
 
     func testTheNoteRowCarriesTheRatingAndTheCompactPresentation() {
         let status = NoteCompactPresentation.groupStatus("statut")
-        let actions = NoteCompactPresentation.groupActions(canRelease: true)
+        let actions = NoteCompactPresentation.groupActions()
         let state = single(compact: (status, actions))
         XCTAssertEqual(state.rating, PhotoRating(2))
         XCTAssertTrue(state.ratingEnabled)
@@ -60,7 +60,7 @@ final class DecisionPanelStateTests: XCTestCase {
     func testAUniformGroupActivatesItsDecisionAndNote() {
         let state = DecisionPanelState.group(
             ids: [1, 2], decisions: [1: .reject, 2: .reject], ratingKeys: [1: 4, 2: 4],
-            coupleIdentity: nil, canRelease: false, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertEqual(state.active, .reject)
         XCTAssertTrue(state.clearEnabled)
@@ -73,7 +73,7 @@ final class DecisionPanelStateTests: XCTestCase {
     func testAMixedGroupSelectsNothingAndSaysSo() {
         let state = DecisionPanelState.group(
             ids: [1, 2, 3], decisions: [1: .keep, 2: .reject], ratingKeys: [1: 5, 2: 2],
-            coupleIdentity: nil, canRelease: true, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertNil(state.active)
         XCTAssertNotNil(state.variedSummary)
@@ -83,13 +83,13 @@ final class DecisionPanelStateTests: XCTestCase {
         let segments = GroupRatingSummary.make(ids: [1, 2, 3], keys: [1: 5, 2: 2]).mixedPhraseSegments
         XCTAssertEqual(state.ratingCaption, CoreModelL10n.groupRatingMixedPhrase(try XCTUnwrap(segments)))
         XCTAssertEqual(state.noteStatus, NoteCompactPresentation.groupStatus(state.ratingCaption))
-        XCTAssertEqual(state.noteMenuActions, NoteCompactPresentation.groupActions(canRelease: true))
+        XCTAssertEqual(state.noteMenuActions, NoteCompactPresentation.groupActions())
     }
 
     func testAGroupWithoutAnyNoteOrDecision() {
         let state = DecisionPanelState.group(
             ids: [1, 2], decisions: [:], ratingKeys: [:],
-            coupleIdentity: nil, canRelease: false, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertEqual(state.ratingCaption, CoreModelL10n.groupRatingStateName(nil))
         XCTAssertFalse(state.ratingMixed)
@@ -100,7 +100,7 @@ final class DecisionPanelStateTests: XCTestCase {
     func testAGroupAllToVerifySaysVerify() {
         let state = DecisionPanelState.group(
             ids: [1, 2], decisions: [:], ratingKeys: [1: -1, 2: -1],
-            coupleIdentity: nil, canRelease: false, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertEqual(state.ratingCaption, L10n.text("GroupActionPanel.verifier"))
         XCTAssertNil(state.rating)
@@ -109,14 +109,14 @@ final class DecisionPanelStateTests: XCTestCase {
     func testACoupleAloneKeepsItsOwnDecisionActiveAndCarriesItsReport() {
         let state = DecisionPanelState.group(
             ids: [10, 11], decisions: [10: .keep], ratingKeys: [:],
-            coupleIdentity: 10, canRelease: false, writeReport: "bilan"
+            coupleIdentity: 10, writeReport: "bilan"
         )
         XCTAssertEqual(state.active, .keep)
         XCTAssertNotNil(state.variedSummary)
         XCTAssertEqual(state.writeReport, "bilan")
         let asGroup = DecisionPanelState.group(
             ids: [10, 11], decisions: [10: .keep], ratingKeys: [:],
-            coupleIdentity: nil, canRelease: false, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertNil(asGroup.active, "sans couple seul, la règle de groupe s'applique")
     }
@@ -129,7 +129,7 @@ final class DecisionPanelStateTests: XCTestCase {
         if let dng { keys[11] = dng }
         return DecisionPanelState.group(
             ids: [10, 11], decisions: [:], ratingKeys: keys,
-            coupleIdentity: 10, canRelease: false, writeReport: nil
+            coupleIdentity: 10, writeReport: nil
         )
     }
 
@@ -175,7 +175,7 @@ final class DecisionPanelStateTests: XCTestCase {
     func testSeveralEntriesKeepTheGroupRule() {
         let state = DecisionPanelState.group(
             ids: [10, 11, 12], decisions: [:], ratingKeys: [10: 2, 11: 0, 12: 2],
-            coupleIdentity: nil, canRelease: false, writeReport: nil
+            coupleIdentity: nil, writeReport: nil
         )
         XCTAssertNil(state.rating)
         XCTAssertTrue(state.ratingMixed)

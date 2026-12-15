@@ -289,6 +289,8 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) { $0.fileWrites[pngID]?.failureReason == .formatRefused }
         XCTAssertTrue(model.selectedFileWriteCaption.contains("format-refuse.gif"))
         XCTAssertTrue(model.selectedFileWriteCaption.contains("pas encore pris en charge"))
+        XCTAssertNil(model.decisionError, "slice 071 : un format non écrit n'est pas un échec annoncé")
+        XCTAssertEqual(model.noteCompactPresentation.status?.id, .note)
         XCTAssertEqual(try Data(contentsOf: png), pngBytes)
         XCTAssertEqual(model.ratings[pngID]?.value, 3)
 
@@ -301,7 +303,36 @@ final class FileWriteModelTests: XCTestCase {
         }
         XCTAssertEqual(model.ratings[jpegID]?.value, 5)
         XCTAssertEqual(model.ratings[otherID]?.value, 5)
-        XCTAssertTrue(model.groupResult?.text.contains("2 photos écrites") == true)
+        // Slice 071 : une écriture de groupe réussie n'ajoute aucun bilan au bandeau.
+        XCTAssertFalse(model.groupResult?.text.contains("écrite") ?? false, model.groupResult?.text ?? "")
+    }
+
+    /// Slice 071 : un échec d'écriture dans un groupe garde son bilan ; une écriture réussie n'en ajoute pas.
+    func testAGroupFailureIsTheOnlyBalanceShown() async throws {
+        let box = try DirectWriteBox()
+        defer { box.close() }
+        let locked = box.url("verrou.jpg")
+        let free = box.url("libre.jpg")
+        try KeywordFixtures.jpeg(shade: 0.3).write(to: locked)
+        try KeywordFixtures.jpeg(shade: 0.6).write(to: free)
+        try await box.open()
+        try await box.authorize()
+        let model = box.model
+        let lockedID = try XCTUnwrap(model.photos.first { $0.relativePath == "verrou.jpg" }).id
+        let freeID = try XCTUnwrap(model.photos.first { $0.relativePath == "libre.jpg" }).id
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+        model.applySelection(SelectionState(order: [lockedID, freeID], anchor: lockedID))
+        model.rate(PhotoRating(3))
+        await wait(model) {
+            $0.fileWrites[lockedID]?.kind == .failed && $0.fileWrites[freeID]?.kind == .verified
+                && $0.fileWriteInFlight == false
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let text = model.groupResult?.text ?? ""
+        XCTAssertTrue(text.contains("verrou.jpg"), text)
+        XCTAssertTrue(text.contains("1 échec"), text)
+        XCTAssertFalse(text.contains("libre.jpg"), "une écriture réussie n'est pas nommée : \(text)")
     }
 
     func testASupportedHEICIsWrittenAndAnUnsupportedOneStaysLocal() async throws {

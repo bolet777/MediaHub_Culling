@@ -20,33 +20,44 @@ final class InspectorNoteMenuTests: XCTestCase {
         )
     }
 
-    func testGroupAndCoupleMenuHasNoFileWriteAction() {
-        let plain = NoteCompactPresentation.groupActions(canRelease: false)
-        XCTAssertEqual(plain.map(\.id), [.clearGroupNote])
-        XCTAssertEqual(plain.first?.title, DecisionRatingCopy.clearLabel)
-        let withRelease = NoteCompactPresentation.groupActions(canRelease: true)
-        XCTAssertEqual(withRelease.map(\.id), [.clearGroupNote, .releaseFileNote])
-        XCTAssertEqual(withRelease.last?.title, DecisionRatingCopy.releaseLabel)
-        let forbidden: Set<NoteMenuActionID> = [.writeFile, .retryWrite, .cancelWrite, .grantFolder, .activateWrite, .deactivateWrite, .resolveWrite, .resolveTake]
-        XCTAssertTrue(Set(withRelease.map(\.id)).isDisjoint(with: forbidden), "aucune action d'écriture de fichier pour un groupe")
+    func testGroupAndCoupleMenuOffersOnlyClear() {
+        let actions = NoteCompactPresentation.groupActions()
+        XCTAssertEqual(actions.map(\.id), [.clearNote])
+        XCTAssertEqual(actions.first?.title, DecisionRatingCopy.clearLabel)
         XCTAssertEqual(NoteCompactPresentation.groupStatus("Notes variées : 2 étoiles : 1 · sans note : 1").needsAttention, false)
     }
 
-    func testSinglePhotoEntriesFollowTheirConditionsAndAnEmptyMenuIsHidden() {
-        // Aucune entrée : le menu n'est pas affiché (FR-034).
-        XCTAssertEqual(NoteCompactPresentation.make(input()).actions, [])
-        XCTAssertEqual(NoteCompactPresentation.make(input(showsActivation: true)).actions.map(\.id), [.activateWrite])
-        XCTAssertEqual(NoteCompactPresentation.make(input(notesWriteEnabled: true)).actions.map(\.id), [.deactivateWrite])
+    /// Slice 071 : « Sans note » si une note est posée, « Réessayer » après un échec. Rien d'autre.
+    func testSinglePhotoMenuOffersClearAndRetryOnly() {
+        XCTAssertEqual(NoteCompactPresentation.make(input()).actions.map(\.id), [.clearNote])
         XCTAssertEqual(
-            NoteCompactPresentation.make(input(notesWriteEnabled: true, showManualWrite: true, showRestore: true, releaseEnabled: true)).actions.map(\.id),
-            [.deactivateWrite, .writeFile, .cancelWrite, .releaseFileNote],
-            "ordre : réglage d'écriture, écrire, restaurer, reprendre"
+            NoteCompactPresentation.make(input(showsActivation: true, showManualWrite: true, showRestore: true, releaseEnabled: true)).actions.map(\.id),
+            [.clearNote], "ni activation, ni écrire, ni restaurer, ni reprendre"
+        )
+        let failed = FileWriteRecord(
+            assetID: 1, kind: .failed, failureReason: .locked, stars: 2, requestedClear: false,
+            backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
+        )
+        XCTAssertEqual(
+            NoteCompactPresentation.make(input(notesWriteEnabled: true, showManualWrite: true, record: failed)).actions.map(\.id),
+            [.clearNote, .retryWrite]
         )
     }
 
-    func testOnlyStatusesThatAskForSomethingMarkTheMenu() {
-        let calm: [NoteCompactStatusID] = [.unrated, .cullingOnlyFormat, .cullingOnlyActivation, .cullingOnlyGrant, .pendingWrite, .writingNow, .writtenVerified, .groupNote]
-        let attention: [NoteCompactStatusID] = [.syncConflict, .notesDiffer, .writeFailed, .readDisagrees, .sidecarKeeps, .writtenFileChanged, .writtenFileUnconfirmed]
+    func testAnUnratedPhotoKeepsTheMenuWithClearDisabled() {
+        var plain = input()
+        plain.displayed = .unrated(provenance: .none, differs: false, review: nil)
+        let actions = NoteCompactPresentation.make(plain).actions
+        XCTAssertEqual(actions.map(\.id), [.clearNote], "le menu ne disparaît pas au clic")
+        XCTAssertEqual(actions.first?.enabled, false)
+        var none = input()
+        none.hasSelection = false
+        XCTAssertEqual(NoteCompactPresentation.make(none).actions, [], "sans sélection : aucun menu (FR-034)")
+    }
+
+    func testOnlyAFailureOrAFileNoteToCheckMarksTheMenu() {
+        let calm: [NoteCompactStatusID] = [.noSelection, .note, .groupNote]
+        let attention: [NoteCompactStatusID] = [.writeFailed, .fileNoteToCheck]
         for id in calm {
             XCTAssertFalse(NoteCompactStatusLine(id: id, iconName: "star", shortLabel: "x", detailText: "x", showsInfoButton: false).needsAttention, "\(id)")
         }
@@ -56,10 +67,10 @@ final class InspectorNoteMenuTests: XCTestCase {
     }
 }
 
-/// Rendu : le menu existe pour une photo seule, porte « à traiter » dans un conflit, et le rendu n'écrit rien.
+/// Rendu : le menu existe pour une photo seule ; un conflit n'est plus montré (slice 071) ; le rendu n'écrit rien.
 @MainActor
 final class InspectorNoteMenuViewTests: XCTestCase {
-    func testMenuMarkAndConflictStayVisibleAndRenderingWritesNothing() async throws {
+    func testAConflictIsNotShownAndRenderingWritesNothing() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
         try await host.select(["portrait.jpg"])
@@ -70,8 +81,8 @@ final class InspectorNoteMenuViewTests: XCTestCase {
         try await host.settle()
         let folder = try host.snapshotOfFolder()
         let rows = try host.catalogRowCounts()
-        XCTAssertEqual(host.label("note-compact-status"), "Notes en conflit", "le conflit reste visible")
-        XCTAssertEqual(host.value("note-options-menu"), "à traiter", "le menu porte la marque d'attention")
+        XCTAssertNotEqual(host.label("note-compact-status"), "Notes en conflit", "slice 071 : pas de choix à chaque clic")
+        XCTAssertTrue((host.value("note-options-menu") ?? "").isEmpty, "aucune marque d'attention pour un conflit")
         try await host.settle()
         XCTAssertEqual(try host.snapshotOfFolder(), folder, "afficher le conflit n'écrit aucun fichier")
         XCTAssertEqual(try host.catalogRowCounts(), rows, "afficher le conflit n'écrit rien dans le catalogue")

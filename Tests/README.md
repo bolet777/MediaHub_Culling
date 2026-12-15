@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 071 — clic silencieux, close
+
+```bash
+swift test --filter 'NoteCompact|InspectorNote|InspectorModels|InspectorAccessibility|InspectorHeightBudget|InspectorStates|InspectorTargetSize|NotesWriteActivation|NoteDisplayFlow|CapturePairWriteReport|FileWriteModel|DecisionPanelState|LocalizationCatalog'
+```
+
+Ligne de note neutre pendant l'écriture (`NoteCompactStatusTests`, `InspectorNoteStatusTests`, `NotesWriteActivationTests.testTheStatusLineDoesNotMoveDuringTheWrite`), menu réduit (`InspectorNoteMenuTests`), bilans seulement en cas d'échec (`FileWriteModelTests.testAGroupFailureIsTheOnlyBalanceShown`, `CapturePairWriteReportTests`). Les tests d'interface prennent un échec d'écriture comme exemple d'alerte (`InspectorComparisonBench.makeWriteFailure`). Passe complète du 2026-12-15 : **2 432 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/071-clic-silencieux/verification.md).
+
 ## Slice 070 — note affichée cohérente, close
 
 ```bash

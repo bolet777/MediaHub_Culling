@@ -64,7 +64,6 @@ extension DecisionPanelState {
         decisions: [Int64: PhotoDecision],
         ratingKeys: [Int64: Int],
         coupleIdentity: Int64?,
-        canRelease: Bool,
         writeReport: String?
     ) -> DecisionPanelState {
         let decision = CompactDecisionState.make(ids: ids, decisions: decisions, coupleIdentity: coupleIdentity)
@@ -87,7 +86,7 @@ extension DecisionPanelState {
             ratingCaption: caption,
             ratingEnabled: true,
             noteStatus: NoteCompactPresentation.groupStatus(caption),
-            noteMenuActions: NoteCompactPresentation.groupActions(canRelease: canRelease),
+            noteMenuActions: NoteCompactPresentation.groupActions(),
             writeReport: writeReport
         )
     }

@@ -119,7 +119,6 @@ struct GroupActionPanel: View {
     /// Un groupe ou un couple : décision de groupe, note de groupe, jamais un statut d'écriture de fichier (FR-027).
     var body: some View {
         let ids = targetIDs
-        let canRelease = model.canReleaseGroupNote(ids: ids)
         VStack(alignment: .leading, spacing: 10) {
             DecisionCommandBar(
                 state: DecisionPanelState.group(
@@ -127,7 +126,6 @@ struct GroupActionPanel: View {
                     decisions: model.decisions,
                     ratingKeys: model.displayedRatingKeys,
                     coupleIdentity: singleCoupleIdentity,
-                    canRelease: canRelease,
                     writeReport: model.noteWriteReportForSelection
                 ),
                 actions: DecisionPanelActions(
@@ -135,11 +133,7 @@ struct GroupActionPanel: View {
                     rate: { stars in model.performFromInspector { model.rate(stars) } },
                     noteMenu: { action in
                         model.performFromInspector {
-                            switch action {
-                            case .clearGroupNote: model.rate(nil)
-                            case .releaseFileNote: model.releaseNote()
-                            default: break
-                            }
+                            if action == .clearNote { model.rate(nil) }
                         }
                     }
                 )

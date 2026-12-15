@@ -46,7 +46,7 @@ final class NoteDisplayFlowTests: XCTestCase {
         DecisionPanelState.group(
             ids: model.actionTargetPhotoIDs(), decisions: model.decisions,
             ratingKeys: model.displayedRatingKeys, coupleIdentity: identity,
-            canRelease: false, writeReport: nil
+            writeReport: nil
         )
     }
 }

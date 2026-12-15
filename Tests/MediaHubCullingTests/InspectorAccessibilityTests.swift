@@ -46,12 +46,12 @@ final class InspectorAccessibilityTests: XCTestCase {
         XCTAssertEqual(host.label("member-picker-dng"), CoreModelL10n.capturePair(.viewDNG))
     }
 
-    func testConflictIsSaidInWordsAndOnTheMenu() async throws {
+    func testAFailureIsSaidInWordsAndOnTheMenu() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        try await host.bench.makeNoteConflict(path: "conflit.jpg")
+        try await host.bench.makeWriteFailure(path: "conflit.jpg")
         try await host.settle()
-        XCTAssertEqual(host.label("note-compact-status"), "Notes en conflit", "dit en mots, pas par la seule couleur")
+        XCTAssertEqual(host.label("note-compact-status"), "Échec d'écriture", "dit en mots, pas par la seule couleur")
         XCTAssertEqual(host.value("note-options-menu"), "à traiter")
     }
 }

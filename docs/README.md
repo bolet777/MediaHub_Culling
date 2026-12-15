@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **071**, [071-clic-silencieux](../specs/071-clic-silencieux/spec.md) (**clic silencieux sur les étoiles**) : **close le 2026-12-15**. La ligne de note dit la note et ne suit plus l’écriture ; seuls un échec et une note de fichier à vérifier sont signalés. Menu de note réduit à « Sans note » et « Réessayer » ; bilans de groupe et de couple seulement en cas d’échec. Modèle et écriture inchangés (072, 073). Passe complète : **2 432 réussis, 81 sautés, 0 échec**.
+
 Slice **070**, [070-note-affichee-coherente](../specs/070-note-affichee-coherente/spec.md) (**une note affichée cohérente**) : **close le 2026-12-15**. Un couple JPEG + DNG montre la note du JPEG dans la vignette et l’inspecteur, l’écart avec le DNG est dit en texte. Les sources de la note arrivent ensemble ; pendant une écriture, la ligne d’état dit qu’on écrit. Passe complète : **2 434 réussis, 81 sautés, 0 échec**.
 
 Slice **069**, [069-transaction-codec-note](../specs/069-transaction-codec-note/spec.md) (**séparer transaction fichier et codec JPEG/XMP**) : **close le 2026-12-15**. La transaction d’écriture de note (sauvegarde, remplacement, relectures, restauration) est séparée du codec JPEG, de l’édition XMP et du contrôle de préservation ; surface publique et octets produits inchangés. Le contrôle C de 062 est automatisé. Passe complète : **2 419 réussis, 81 sautés, 0 échec**.

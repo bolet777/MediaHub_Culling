@@ -3,7 +3,7 @@ import AppKit
 import XCTest
 
 /// États de l'inspecteur disponibles avec les fixtures temporaires (aucune photothèque personnelle) : photo seule,
-/// nom de 126 caractères, couple groupé, couple séparé, sélection multiple, conflit de note, sans sélection.
+/// nom de 126 caractères, couple groupé, couple séparé, sélection multiple, échec d'écriture de note, sans sélection.
 /// Pour chacun, à 340 pt et à 280 pt : les commandes attendues sont là, aucun repère ne dépasse la colonne, la largeur
 /// du contenu ne varie pas. Les états qui demandent un vrai disque (volume absent, DNG réel, photothèque volumineuse)
 /// ne sont pas simulables ici : voir les réserves de `verification.md`.
@@ -33,8 +33,8 @@ final class InspectorStatesTests: XCTestCase {
             },
             State(name: "sélection multiple", expected: base + ["inspector-header-subtitle", "inspector-add"],
                   absent: ["member-picker", "primary-photo-title"]) { try await $0.select(["portrait.jpg", "paysage.jpg", "IMG_2001.jpg"]) },
-            State(name: "conflit de note", expected: base + ["note-options-menu"]) {
-                try await $0.bench.makeNoteConflict(path: "conflit.jpg")
+            State(name: "échec d'écriture", expected: base + ["note-options-menu"]) {
+                try await $0.bench.makeWriteFailure(path: "conflit.jpg")
             },
         ]
     }

@@ -52,8 +52,11 @@ final class NoteCompactMenuTests: XCTestCase {
     XCTAssertEqual(model.ratings[id], PhotoRating(3))
 
     XCTAssertEqual(model.needsWriteGrant || model.showsNotesActivation, true)
-    let actions = model.noteCompactPresentation.actions
-  XCTAssertTrue(actions.contains { $0.id == .grantFolder || $0.id == .activateWrite })
-  XCTAssertFalse(actions.contains { $0.id == .cancelWrite && $0.enabled })
+    // Slice 071 : activation et dossier passent par le menu Fichier, pas par le menu de note.
+    let ids: [NoteMenuActionID] = model.noteCompactPresentation.actions.map { $0.id }
+    XCTAssertEqual(ids, [NoteMenuActionID.clearNote])
+    let status = model.noteCompactPresentation.status
+    XCTAssertEqual(status?.id, NoteCompactStatusID.note)
+    XCTAssertEqual(status?.iconName, "lock", "la note reste dans Culling : cadenas, raison dans le détail")
   }
 }

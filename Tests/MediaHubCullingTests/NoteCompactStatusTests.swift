@@ -20,112 +20,108 @@ final class NoteCompactStatusTests: XCTestCase {
     )
   }
 
-  func testConflictBeforeVerifiedSuccess() {
-    let verified = FileWriteRecord(
-      assetID: 1, kind: .verified, failureReason: nil, stars: 2, requestedClear: false,
-      backupName: "b", writtenSHA256: "a", contentSHA256: "c", updatedAt: Date()
+  private func record(_ kind: FileWriteKind, failure: FileWriteFailure? = nil) -> FileWriteRecord {
+    FileWriteRecord(
+      assetID: 1, kind: kind, failureReason: failure, stars: 2, requestedClear: false,
+      backupName: kind == .verified ? "b" : nil, writtenSHA256: kind == .verified ? "a" : nil,
+      contentSHA256: kind == .verified ? "c" : nil, updatedAt: Date()
     )
-    let withConflict = base(conflict: "Conflit", record: verified, readAgrees: true)
-    XCTAssertEqual(NoteCompactPresentation.make(withConflict).status?.id, .syncConflict)
-
-    let plain = base(record: verified, readAgrees: true)
-    XCTAssertEqual(NoteCompactPresentation.make(plain).status?.id, .writtenVerified)
   }
-
-  func testFormatRefusedDiffersFromWriteFailure() {
-    let failed = base(
-      record: FileWriteRecord(
-        assetID: 1, kind: .failed, failureReason: .locked, stars: 2, requestedClear: false,
-        backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
-      ),
-      failed: .locked, ecrivable: true
-    )
-    XCTAssertEqual(NoteCompactPresentation.make(failed).status?.id, .writeFailed)
-
-    let format = base(record: nil, ecrivable: false, detailCaption: "")
-    XCTAssertEqual(NoteCompactPresentation.make(format).status?.id, .cullingOnlyFormat)
-    XCTAssertTrue(NoteCompactPresentation.make(format).status?.detailText.contains("format") ?? false)
-  }
-
-  func testReviewStatesDistinctFromUnrated() {
-    for kind in [ReviewKind.rejected, .invalid, .contradictory, .unreadable, .unsupported] {
-      let input = base(displayed: .review(kind))
-      let status = NoteCompactPresentation.make(input).status
-      XCTAssertNotEqual(status?.id, .unrated)
-      XCTAssertEqual(status?.shortLabel, NoteFilterText.reviewTitle(kind))
-    }
-  }
-
-  func testWritingNowBeforePending() {
-    let pending = base(
-      record: FileWriteRecord(
-        assetID: 1, kind: .pending, failureReason: nil, stars: 2, requestedClear: false,
-        backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
-      ),
-      writingNow: true, queued: true
-    )
-    XCTAssertEqual(NoteCompactPresentation.make(pending).status?.id, .writingNow)
-  }
-
-  func testNoDifferenceStatusWhenNotesAgree() {
-    let input = base(difference: nil)
-    XCTAssertNotEqual(NoteCompactPresentation.make(input).status?.id, .notesDiffer)
-  }
-
-  func testVerifiedWithoutReadAgreement() {
-    let verified = FileWriteRecord(
-      assetID: 1, kind: .verified, failureReason: nil, stars: 3, requestedClear: false,
-      backupName: "b", writtenSHA256: "a", contentSHA256: "c", updatedAt: Date()
-    )
-    let input = base(record: verified, readAgrees: false)
-    XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .readDisagrees)
-  }
-
-  // MARK: - Slice 070 : pendant l'écriture lancée par Culling, la ligne dit qu'on écrit
 
   private let differs = NoteDifferenceContent(culling: .stars(4), file: .stars(2))
 
-  private var pendingRecord: FileWriteRecord {
-    FileWriteRecord(
-      assetID: 1, kind: .pending, failureReason: nil, stars: 4, requestedClear: false,
-      backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
-    )
+  private func status(_ input: NoteCompactInput) -> NoteCompactStatusLine? {
+    NoteCompactPresentation.make(input).status
   }
 
-  func testAWriteInFlightComesBeforeTheDifference() {
-    let writing = base(difference: differs, writingNow: true, queued: true)
-    XCTAssertEqual(NoteCompactPresentation.make(writing).status?.id, .writingNow)
-    let queued = base(difference: differs, queued: true)
-    XCTAssertEqual(NoteCompactPresentation.make(queued).status?.id, .pendingWrite)
-    let remembered = base(difference: differs, record: pendingRecord)
-    XCTAssertEqual(
-      NoteCompactPresentation.make(remembered).status?.id, .notesDiffer,
-      "une note retenue sans écriture en cours n'est pas une écriture active"
-    )
-    XCTAssertEqual(NoteCompactPresentation.make(base(record: pendingRecord)).status?.id, .pendingWrite)
+  // MARK: - Slice 071 : la ligne dit la note, pas l'écriture
+
+  func testTheLineSaysTheNoteWhateverTheWriteState() {
+    let cases: [(String, NoteCompactInput)] = [
+      ("aucun enregistrement", base(detailCaption: "")),
+      ("note retenue", base(record: record(.pending))),
+      ("en file", base(queued: true)),
+      ("en cours", base(writingNow: true, queued: true)),
+      ("vérifiée", base(record: record(.verified))),
+      ("vérifiée, relecture différente", base(record: record(.verified), readAgrees: false)),
+      ("différence", base(difference: differs)),
+      ("conflit", base(conflict: "Conflit", record: record(.verified))),
+    ]
+    for (name, input) in cases {
+      let line = status(input)
+      XCTAssertEqual(line?.id, .note, name)
+      XCTAssertEqual(line?.shortLabel, DecisionRatingCopy.state(2), name)
+      XCTAssertEqual(line?.needsAttention, false, name)
+    }
   }
 
-  func testAWriteInFlightComesBeforeTheConflict() {
-    let input = base(conflict: "Conflit", writingNow: true, queued: true)
-    XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .writingNow)
+  func testTheLineDoesNotChangeFromQueuedToVerified() {
+    let queued = status(base(queued: true, detailCaption: ""))
+    let writing = status(base(writingNow: true, queued: true, detailCaption: ""))
+    let verified = status(base(record: record(.verified), detailCaption: ""))
+    XCTAssertEqual(queued, writing)
+    XCTAssertEqual(writing, verified)
   }
 
-  func testAStateToVerifyStaysFirstDuringAWrite() {
-    let input = base(displayed: .review(.contradictory), difference: differs, writingNow: true)
-    XCTAssertEqual(NoteCompactPresentation.make(input).status?.shortLabel, NoteFilterText.reviewTitle(.contradictory))
+  func testAFreshnessChangeIsSilent() {
+    var changed = base(record: record(.verified))
+    changed.writtenFileFreshness = .changed
+    var unconfirmed = base(record: record(.verified))
+    unconfirmed.writtenFileFreshness = .unconfirmed
+    XCTAssertEqual(status(changed)?.id, .note)
+    XCTAssertEqual(status(unconfirmed)?.id, .note)
   }
 
-  func testNoResolutionIsOfferedWhileWriting() {
-    let input = base(difference: differs, writingNow: true, queued: true)
-    let ids = NoteCompactPresentation.make(input).actions.map(\.id)
-    XCTAssertFalse(ids.contains(.resolveWrite))
-    XCTAssertFalse(ids.contains(.resolveTake))
+  func testAnUnratedPhotoSaysSo() {
+    let input = base(displayed: .unrated(provenance: .none, differs: false, review: nil))
+    XCTAssertEqual(status(input)?.shortLabel, DecisionRatingCopy.state(nil))
   }
 
-  func testWithoutAnActiveWriteTheDifferenceStillShows() {
-    let input = base(difference: differs)
-    XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .notesDiffer)
-    let ids = NoteCompactPresentation.make(input).actions.map(\.id)
-    XCTAssertTrue(ids.contains(.resolveWrite))
+  func testAFailureIsTheOnlyWriteMessage() {
+    let input = base(record: record(.failed, failure: .locked), failed: .locked)
+    XCTAssertEqual(status(input)?.id, .writeFailed)
+    XCTAssertEqual(status(input)?.needsAttention, true)
+  }
+
+  func testAFailureStaysVisibleDuringARetry() {
+    let input = base(record: record(.failed, failure: .locked), failed: .locked, writingNow: true)
+    XCTAssertEqual(status(input)?.id, .writeFailed)
+  }
+
+  func testAnUnwritableFormatIsNotAFailure() {
+    let refused = base(record: record(.failed, failure: .formatRefused), failed: .formatRefused, ecrivable: false)
+    let line = status(refused)
+    XCTAssertEqual(line?.id, .note)
+    XCTAssertEqual(line?.iconName, "lock")
+    XCTAssertEqual(line?.needsAttention, false)
+    XCTAssertTrue(line?.detailText.contains("format") ?? false)
+    XCTAssertEqual(line?.showsInfoButton, true)
+  }
+
+  func testANoteKeptInCullingShowsALockAndItsReason() {
+    let disabled = status(base(notesEnabled: false))
+    XCTAssertEqual(disabled?.iconName, "lock")
+    XCTAssertEqual(disabled?.detailText, FileWriteCopy.notesLater)
+    let grant = status(base(needsGrant: true))
+    XCTAssertEqual(grant?.iconName, "lock")
+    XCTAssertEqual(grant?.detailText, FileWriteCopy.needGrant)
+    let written = status(base())
+    XCTAssertEqual(written?.iconName, "star")
+    XCTAssertEqual(written?.showsInfoButton, false)
+  }
+
+  func testTheFiveCasesToCheckShareOneLine() {
+    for kind in [ReviewKind.rejected, .invalid, .contradictory, .unreadable, .unsupported] {
+      let line = status(base(displayed: .review(kind), writingNow: true, detailCaption: ""))
+      XCTAssertEqual(line?.id, .fileNoteToCheck, "\(kind)")
+      XCTAssertEqual(line?.shortLabel, L10n.text("NoteCompactPresentation.noteFichierAVerifier"))
+      XCTAssertEqual(line?.detailText, NoteFilterText.reviewTitle(kind), "la raison précise reste dans le détail")
+      XCTAssertEqual(line?.needsAttention, true)
+    }
+  }
+
+  func testNoResolutionIsEverOffered() {
+    let input = base(difference: differs, conflict: "Conflit")
+    XCTAssertEqual(NoteCompactPresentation.make(input).actions.map(\.id), [.clearNote])
   }
 }
