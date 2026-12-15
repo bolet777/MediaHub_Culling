@@ -49,6 +49,8 @@ struct MediaHubCullingApp: App {
                 Button(model.decisionsWriteMenuTitle) { model.performDecisionsWriteMenu() }
                     .help(FileWriteCopy.decisionsHelp)
                     .disabled(model.selectedLibrary == nil)
+                Button(StarKeepText.menu) { model.confirmKeepAlreadyStarred() }
+                    .disabled(model.libraries.isEmpty)
                 RefreshMenuItem(model: model)
             }
             // Édition › Tout sélectionner. Le premier répondeur décide : un champ sélectionne son texte,
@@ -3892,7 +3894,7 @@ final class AppModel: ObservableObject {
             let result: RatingWriteResult
             let valeur: ValeurEcrite?
             if let stars {
-                result = try catalog.setRating(stars, forPhoto: photoID)
+                result = try catalog.assignStars(stars, forPhoto: photoID).rating
                 valeur = ValeurEcrite(etoiles: stars.value)
             } else if ExternalRatingRules.recordsClear(
                 stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: externalNote(for: photoID)
@@ -4574,7 +4576,7 @@ final class AppModel: ObservableObject {
                 expireGroupUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: nil, previous: result.previous)
+                registerGroupRatingUndo(stars: nil, previous: result.previous, decisions: [])
             }
             groupResult = GroupResult(
                 text: AppShellText.releaseRatingGroupResult(changed: result.changed.count),
@@ -4596,8 +4598,11 @@ final class AppModel: ObservableObject {
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result: GroupRatingResult
+            var keptDecisions: [PreviousDecision] = []
             if let stars {
-                result = try catalog.setRatings(ids.map { RatingChange(photoID: $0, stars: stars) })
+                let assignment = try catalog.assignStars(ids.map { RatingChange(photoID: $0, stars: stars) })
+                result = assignment.ratings
+                keptDecisions = assignment.decisions
             } else {
                 let requests = ids.compactMap { id -> (photoID: Int64, identity: String)? in
                     let external = externalNote(for: id)
@@ -4610,18 +4615,21 @@ final class AppModel: ObservableObject {
             }
             decisionError = nil
             abandonUnstartedWrites(ids)
-            if result.changed.isEmpty {
+            let decisionIDs = Set(keptDecisions.map(\.photoID))
+            let changedCount = result.changed.count + decisionIDs.subtracting(result.changed).count
+            let alreadyCount = result.unchanged.filter { !decisionIDs.contains($0) }.count
+            if result.changed.isEmpty, keptDecisions.isEmpty {
                 expireGroupUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: stars, previous: result.previous)
+                registerGroupRatingUndo(stars: stars, previous: result.previous, decisions: keptDecisions)
             }
             groupResult = GroupResult(
                 text: RatingText.groupResult(
-                    stars: stars, total: ids.count, changed: result.changed.count,
-                    already: result.unchanged.count, missing: result.missing.count
+                    stars: stars, total: ids.count, changed: changedCount,
+                    already: alreadyCount, missing: result.missing.count
                 ),
-                undoAvailable: !result.changed.isEmpty
+                undoAvailable: !result.changed.isEmpty || !keptDecisions.isEmpty
             )
             if let library = selectedLibrary, let valeur = ValeurEcrite(etoiles: stars?.value) {
                 scheduleGroupFileWrites(
@@ -5258,20 +5266,20 @@ final class AppModel: ObservableObject {
             } catch {
                 decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
             }
-        case let .rating(_, previous, _):
+        case let .rating(_, previous, decisions, _):
             abandonUnstartedWrites(previous.map(\.photoID))
             do {
-                let result = try catalog.restoreRatings(previous)
+                let result = try catalog.restoreStarGesture(ratings: previous, decisions: decisions)
                 decisionRevision += 1
                 pendingGroupUndo = nil
                 decisionError = nil
                 groupResult = GroupResult(
-                    text: RatingText.restored(count: result.changed.count, missing: result.missing.count),
+                    text: RatingText.restored(count: result.touchedCount, missing: result.ratings.missing.count),
                     undoAvailable: false
                 )
                 requestGridFocus()
             } catch {
-                decisionError = RatingText.groupError(count: previous.count)
+                decisionError = RatingText.groupError(count: previous.count + decisions.count)
             }
         }
     }
@@ -5298,12 +5306,50 @@ final class AppModel: ObservableObject {
         undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
     }
 
-    private func registerGroupRatingUndo(stars: PhotoRating?, previous: [PreviousRating]) {
-        pendingGroupUndo = .rating(revision: decisionRevision, previous: previous, stars: stars)
+    private func registerGroupRatingUndo(
+        stars: PhotoRating?, previous: [PreviousRating], decisions: [PreviousDecision]
+    ) {
+        pendingGroupUndo = .rating(
+            revision: decisionRevision, previous: previous, decisions: decisions, stars: stars
+        )
         undoManager.registerUndo(withTarget: self) { model in
             model.performGroupUndo()
         }
-        undoManager.setActionName(RatingText.undoActionName(stars: stars, count: previous.count))
+        let count = Set(previous.map(\.photoID)).union(decisions.map(\.photoID)).count
+        undoManager.setActionName(RatingText.undoActionName(stars: stars, count: count))
+    }
+
+    /// Rattrapage explicite. Le décompte est montré avant toute écriture.
+    /// Rien n'est lancé au démarrage. Aucune décision n'est écrite dans un fichier.
+    func confirmKeepAlreadyStarred() {
+        guard let catalog else { return }
+        let counts: [StarKeepLibraryCount]
+        do {
+            counts = try catalog.starKeepCatchUpCounts()
+        } catch {
+            decisionError = StarKeepText.notSaved
+            return
+        }
+        let alert = StarKeepCatchUpAlert.prepared(counts: counts)
+        let total = counts.reduce(0) { $0 + $1.photoCount }
+        guard total > 0 else {
+            alert.runModal()
+            return
+        }
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        applyKeepAlreadyStarred()
+    }
+
+    /// Réécrit seulement les photos encore admissibles. N'arme pas l'écriture des décisions.
+    func applyKeepAlreadyStarred() {
+        guard let catalog else { return }
+        do {
+            let changed = try catalog.applyStarKeepCatchUp()
+            decisionError = nil
+            if changed > 0 { noteSuccessfulDecisionWrite() }
+        } catch {
+            decisionError = StarKeepText.notSaved
+        }
     }
 
     /// Au retour dans l'application : taille, date et note des photos affichées.

@@ -19,11 +19,13 @@ struct GroupResult: Equatable {
 
 enum PendingGroupUndo {
     case decision(revision: Int, previous: [PreviousDecision], action: DecisionAction)
-    case rating(revision: Int, previous: [PreviousRating], stars: PhotoRating?)
+    case rating(
+        revision: Int, previous: [PreviousRating], decisions: [PreviousDecision], stars: PhotoRating?
+    )
 
     var revision: Int {
         switch self {
-        case let .decision(revision, _, _), let .rating(revision, _, _): return revision
+        case let .decision(revision, _, _), let .rating(revision, _, _, _): return revision
         }
     }
 }

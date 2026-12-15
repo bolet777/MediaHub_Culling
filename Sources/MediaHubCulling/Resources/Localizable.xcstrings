@@ -20901,6 +20901,102 @@
         }
       }
     },
+    "StarKeepText.menu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver les photos déjà étoilées…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep photos that already have a rating…"
+          }
+        }
+      }
+    },
+    "StarKeepText.alertTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver les photos déjà étoilées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep photos that already have a rating"
+          }
+        }
+      }
+    },
+    "StarKeepText.alertBody": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos sans décision dont la note connue est de 1 à 5 étoiles passeront à Conservée. Les notes et les fichiers ne changent pas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undecided photos whose known rating is 1 to 5 stars will be marked Kept. Ratings and files stay unchanged."
+          }
+        }
+      }
+    },
+    "StarKeepText.alertEmpty": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune photo sans décision n'a une note connue de 1 à 5 étoiles."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No undecided photo has a known rating of 1 to 5 stars."
+          }
+        }
+      }
+    },
+    "StarKeepText.libraryLine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "StarKeepText.notSaved": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La conservation n'a pas été enregistrée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The keep was not saved."
+          }
+        }
+      }
+    },
     "AppShellText.authorizeWritePrompt": {
       "localizations": {
         "fr": {

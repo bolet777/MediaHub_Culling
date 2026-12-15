@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **060**, [060-conserver-photo-etoilee](../specs/060-conserver-photo-etoilee/spec.md) (**conserver en attribuant des étoiles**) : **close le 2026-12-14**. Attribuer 1 à 5 étoiles passe « Sans décision » ou « À revoir » à « Conservée », sans avance. Le rattrapage est la commande Fichier « Conserver les photos déjà étoilées… ». Décision locale seulement. **Essai manuel de Cyril réussi** (distinct des tests). [Vérification](../specs/060-conserver-photo-etoilee/verification.md). Commit local, sans push.
+
 Slice **051 phase 2** (lots **B et D**) : **close avec réserves le 2026-12-13** — filtres, barre latérale, inspecteur, rapprochements, bibliothèque et messages techniques au catalogue ; 27 fichiers à plafond zéro ; **226** littéraux restants (lots **C, E et G**, 052). [Vérification](../specs/051-migration-textes-phase2/verification.md). Commit local, sans push.
 
 Slice 049, [049-fondations-localisation](../specs/049-fondations-localisation/research.md) (**catalogue `Localizable.xcstrings`, `L10n`, `AppLocale`, pilote**) : **close avec réserves le 2026-12-13** ([verification.md](../specs/049-fondations-localisation/verification.md)). Slices **050–052** : migration française UI **terminée** (cliquet 0) — [052 verification](../specs/052-migration-textes-phase3/verification.md). Constitution **2.11.1**, principe VII sans clause transitoire. Embarquement du bundle via `CULLING_BUILD_BIN`.

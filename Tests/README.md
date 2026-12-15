@@ -1,5 +1,13 @@
 # Tests
 
+## Slice 060 — conserver une photo étoilée
+
+```bash
+swift test --filter StarKeep
+```
+
+Couvre les quatre états, le retrait, la note lue, le groupe mixte, l’annulation, le rattrapage et une seconde exécution. **Essai manuel de Cyril réussi le 2026-12-14**, distinct de ces tests ([quickstart.md](../specs/060-conserver-photo-etoilee/quickstart.md)).
+
 ## Slice 059 — recherche de photos semblables (en cours)
 
 Tests synthétiques et d’intégration ciblés :
