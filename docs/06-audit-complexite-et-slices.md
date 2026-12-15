@@ -592,6 +592,16 @@ annulation des miniatures.
 **Manuel nécessaire.** Redimensionner avec une sélection multiple, passer
 grille/liste, défiler immédiatement et ouvrir le menu « Semblables ».
 
+**Clôture.** Close le 2026-12-15. `PhotoGridView.apply` reçoit un
+`PhotoGridSnapshot` ; `GridScrollKeeper` porte l'état d'ancrage derrière
+`GridScrollHost` ; `GridCollectionView` adresse une `GridIntent` à un
+`GridInteractionOwner` ; vignette et ligne partagent `GridCellContent`.
+`PhotoGrid.swift` passe de 2 347 à 115 lignes ; `PhotoGridView.swift` (754)
+reste au-dessus de 500 lignes, justifié dans la spec (SC-003). Les manques F2
+sont couverts par `GridHostedUpdateTests`. Passe complète verte, contrôle
+manuel réussi. Les fermetures publiques de `PhotoGridView` restent : le pont
+et les harnais les posent une à une.
+
 ### Slice 065 — Donner une frontière à la session de filtres
 
 **Problème et bénéfice.** Le panneau, son brouillon, son focus, la feuille de

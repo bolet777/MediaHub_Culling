@@ -137,9 +137,9 @@ final class GridAnchorHostedTests: XCTestCase {
             return XCTFail("la photo \(index) doit être entièrement visible avant le clic")
         }
 
-        // Le vrai clic : `GridCollectionView.mouseDown` appelle `onSelectionGesture` (le modèle change,
+        // Le vrai clic : `GridCollectionView.mouseDown` adresse `.selectionGesture` à la grille (le modèle change,
         // puis `reflect(reveal: false)` s'exécute tout de suite) avant que SwiftUI ne mette la vue à jour.
-        grid.collectionView.onSelectionGesture?(.click(1000 + Int64(index)))
+        grid.perform(.selectionGesture(.click(1000 + Int64(index))))
         pump()
 
         guard let frameAfter = itemFrame(grid, index) else { return XCTFail("pas de frame après") }

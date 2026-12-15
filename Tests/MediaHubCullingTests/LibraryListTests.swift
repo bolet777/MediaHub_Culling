@@ -115,7 +115,7 @@ final class LibraryListTests: XCTestCase {
         press(126)
         XCTAssertEqual(state.primary, items[1].id)
 
-        grid.collectionView.onSelectionGesture?(.shift(items[5].id))
+        grid.perform(.selectionGesture(.shift(items[5].id)))
         XCTAssertEqual(state.order.count, 5)
         XCTAssertEqual(state.order.first, items[1].id)
         XCTAssertEqual(state.order.last, items[5].id)

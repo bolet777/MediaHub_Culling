@@ -250,8 +250,8 @@ final class StarGridTests: XCTestCase {
         keys[ids[1]] = 1
         render(keys: keys)
         grid.layoutSubtreeIfNeeded()
-        grid.collectionView.onSelectionGesture?(.click(ids[0]))
-        grid.collectionView.onSelectionGesture?(.command(ids[1]))
+        grid.perform(.selectionGesture(.click(ids[0])))
+        grid.perform(.selectionGesture(.command(ids[1])))
         clickStar(0, rank: 1)
         XCTAssertNil(received.last!)
         XCTAssertEqual(state.ids, Set([ids[0], ids[1]]))
@@ -260,13 +260,13 @@ final class StarGridTests: XCTestCase {
         keys[ids[1]] = 4
         render(keys: keys)
         grid.layoutSubtreeIfNeeded()
-        grid.collectionView.onSelectionGesture?(.click(ids[0]))
-        grid.collectionView.onSelectionGesture?(.command(ids[1]))
+        grid.perform(.selectionGesture(.click(ids[0])))
+        grid.perform(.selectionGesture(.command(ids[1])))
         clickStar(1, rank: 1)
         XCTAssertEqual(received.last!, PhotoRating(1))
         XCTAssertEqual(state.ids, Set([ids[0], ids[1]]))
 
-        grid.collectionView.onSelectionGesture?(.click(ids[0]))
+        grid.perform(.selectionGesture(.click(ids[0])))
         clickStar(2, rank: 2)
         XCTAssertEqual(received.last!, PhotoRating(2))
         XCTAssertEqual(state, .single(ids[2]))
