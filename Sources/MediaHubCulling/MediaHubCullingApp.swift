@@ -360,9 +360,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var collectionDraft: CollectionDraft? {
         didSet {
             // Slice 026 : la feuille fermée sans enregistrement rend le panneau tenu dessous, avec son brouillon.
-            guard collectionDraft == nil, filterPanel.phase == .held, filterPanel.cover == .sheet else { return }
-            filterPanel.sheetCancelled()
-            filterPanelFocusToken &+= 1
+            guard collectionDraft == nil else { return }
+            filterPanelModel.collectionSheetClosed()
         }
     }
     /// Suppression en attente de confirmation, `nil` sinon. Rien n'est supprimé avant.
@@ -456,12 +455,15 @@ final class AppModel: ObservableObject {
     #endif
     /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
     @Published private(set) var isFilterSearchFocused = false
-    /// Slice 026 : session du panneau « Filtres » (brouillon des décisions, étoiles, mot-clé et formats). Les critères
-    /// appliqués restent `filters` ; le brouillon ne les touche qu'à « Appliquer ».
-    @Published private(set) var filterPanel = FilterPanelSession()
+    /// Slice 065 : session du panneau « Filtres » (slice 026) et ses jetons de focus, dans un sous-modèle observé.
+    /// Les critères appliqués restent `filters` ; le brouillon ne les touche qu'à « Appliquer ».
+    let filterPanelModel = FilterPanelModel()
+    private var filterPanelSink: AnyCancellable?
+    /// Façade : brouillon, phase et couverture du panneau.
+    var filterPanel: FilterPanelSession { filterPanelModel.session }
     /// Jetons de focus : le panneau reçoit le clavier (ouverture, retour), le bouton « Filtres » le reçoit (abandon).
-    @Published private(set) var filterPanelFocusToken = 0
-    @Published private(set) var filtersButtonFocusToken = 0
+    var filterPanelFocusToken: Int { filterPanelModel.focusToken }
+    var filtersButtonFocusToken: Int { filterPanelModel.filtersButtonFocusToken }
     /// Règle de la collection intelligente combinée affichée (slice 024), `nil` sinon. C'est la vue, pas un filtre.
     @Published private(set) var ruleCriteria: FilterCriteria?
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
@@ -864,6 +866,9 @@ final class AppModel: ObservableObject {
             fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
             isRestoring = false
         }
+        // Les vues qui observent encore `AppModel` (superposition, voile de la barre latérale, dialogue) suivent la
+        // session du panneau.
+        filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
         observers.append(center.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -898,7 +903,7 @@ final class AppModel: ObservableObject {
     func requestGridFocus() {
         guard !isKeywordListOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
               pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil,
-              !filterPanel.isOpen, !filterPanel.isShowingPrompt else { return }
+              !filterPanelModel.isOpen, !filterPanelModel.isShowingPrompt else { return }
         gridFocusToken &+= 1
     }
 
@@ -2513,14 +2518,6 @@ final class AppModel: ObservableObject {
 
     var isContentSearchActive: Bool { contentSearchController?.isActive == true }
 
-    /// Libellé d'accessibilité du bouton « Trier » pendant une recherche par contenu.
-    var sortMenuAccessibilityValue: String {
-        if isProximitySearchActive, contentSearchSessionSort == .proximity {
-            return ContentSearchText.Sort.proximity
-        }
-        return sortDirection == .ascending ? L10n.text("AppModel.croissant") : L10n.text("AppModel.decroissant")
-    }
-
     /// Vrai pendant le calcul ou quand le résultat faible est atténué ([046](../specs/046-rien-ne-ressort/contracts/interface.md)).
     var contentSearchGridIsAttenuated: Bool {
         contentSearchGridExplanation != nil || contentSearchWeakMatchGridDimmed
@@ -2710,7 +2707,7 @@ final class AppModel: ObservableObject {
         // Entrer dans le champ est un geste hors du panneau : le brouillon des autres critères est abandonné. Une session
         // tenue (dialogue, feuille de nom, vue agrandie) ne l'est pas : le focus que le système rend au premier champ
         // pendant qu'une surface se ferme n'est pas un geste de la personne.
-        if focused, filterPanel.phase == .open { endFilterPanelSession() }
+        if focused, filterPanelModel.isOpen { endFilterPanelSession() }
     }
 
     /// Entrée (mode Nom) ou Échap : le critère ou la recherche reste, le clavier revient à la grille.
@@ -2736,7 +2733,7 @@ final class AppModel: ObservableObject {
             return
         }
         // Slice 026 : l'effet immédiat est écrit ; le reste du brouillon est abandonné, sans être réécrit.
-        if filterPanel.isPresent {
+        if filterPanelModel.isPresent {
             endFilterPanelSession()
             requestGridFocus()
         }
@@ -2761,10 +2758,10 @@ final class AppModel: ObservableObject {
     // MARK: - Panneau « Filtres » (slice 026)
 
     /// Le panneau est affiché : session ouverte (une vue agrandie ou une comparaison la tiennent, sans l'afficher).
-    var isFilterPanelOpen: Bool { filterPanel.isOpen }
+    var isFilterPanelOpen: Bool { filterPanelModel.isOpen }
 
     /// Le dialogue « Quels critères souhaitez-vous enregistrer ? » est affiché.
-    var isFilterSavePromptPresented: Bool { filterPanel.isShowingPrompt }
+    var isFilterSavePromptPresented: Bool { filterPanelModel.isShowingPrompt }
 
     /// Nombre de conditions appliquées : celui des pastilles. Le brouillon ne compte pas.
     var appliedFilterCount: Int { filterChips.count }
@@ -2773,24 +2770,21 @@ final class AppModel: ObservableObject {
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
         openPresentationMenu = nil
-        guard selectedLibraryID != nil, !isViewerOpen, !isComparing, !filterPanel.isPresent else { return }
-        filterPanel.open(from: filters)
+        guard selectedLibraryID != nil, !isViewerOpen, !isComparing,
+              filterPanelModel.open(from: filters) else { return }
         if isFilterSearchFocused { isFilterSearchFocused = false }
-        filterPanelFocusToken &+= 1
     }
 
     /// Le bouton « Filtres » : ouvre le panneau, ou l'abandonne (second clic).
     func toggleFilterPanel() {
-        if filterPanel.isOpen { abandonFilterDraft() } else { openFilterPanel() }
+        if filterPanelModel.isOpen { abandonFilterDraft() } else { openFilterPanel() }
     }
 
     /// Fermer, Échap, second clic sur « Filtres », clic sur le voile : rien n'est écrit, le focus revient à « Filtres ».
     /// `returnFocusToFiltersButton` reste faux quand un autre volet de l'en-tête s'ouvre à la place.
     func abandonFilterDraft(returnFocusToFiltersButton: Bool = true) {
-        guard filterPanel.isOpen else { return }
-        filterPanel.abandon()
+        guard filterPanelModel.abandon(returnFocusToFiltersButton: returnFocusToFiltersButton) else { return }
         releaseKeywordList()
-        if returnFocusToFiltersButton { filtersButtonFocusToken &+= 1 }
     }
 
     /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
@@ -2799,7 +2793,7 @@ final class AppModel: ObservableObject {
             closePresentationMenu()
             return
         }
-        if filterPanel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
+        if filterPanelModel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
         openPresentationMenu = menu
     }
 
@@ -2886,29 +2880,25 @@ final class AppModel: ObservableObject {
 
     /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.
     func editFilterDraft(_ change: (inout FilterDraft) -> Void) {
-        filterPanel.edit(change)
+        filterPanelModel.edit(change)
     }
 
     func toggleDraftDecision(_ choice: DecisionChoice) {
-        editFilterDraft { draft in
-            if draft.decisions.contains(choice) { draft.decisions.remove(choice) } else { draft.decisions.insert(choice) }
-        }
+        filterPanelModel.toggleDecision(choice)
     }
 
     func setDraftStars(_ choice: NoteFilterChoice?) {
-        editFilterDraft { $0.stars = choice }
+        filterPanelModel.setStars(choice)
     }
 
     func toggleDraftFormat(_ format: FileFormat) {
-        editFilterDraft { draft in
-            if draft.formats.contains(format) { draft.formats.remove(format) } else { draft.formats.insert(format) }
-        }
+        filterPanelModel.toggleFormat(format)
     }
 
     /// Un mot-clé choisi dans la liste du panneau : seulement le chemin dans le brouillon, la résolution a lieu à
     /// « Appliquer ». `nil` retire le critère du brouillon. La recherche de la liste ne filtre jamais la grille.
     func setDraftKeyword(_ components: [String]?) {
-        editFilterDraft { $0.keyword = components }
+        filterPanelModel.setKeyword(components)
     }
 
     /// « Appliquer » : les quatre champs remplacent ceux des critères appliqués, le nom est conservé, le panneau se
@@ -2921,7 +2911,9 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     private func applyFilterDraft(requestFocus: Bool) -> Bool {
-        guard filterPanel.isOpen || filterPanel.isShowingPrompt, let draft = filterPanel.draft else { return false }
+        guard filterPanelModel.isOpen || filterPanelModel.isShowingPrompt, let draft = filterPanelModel.draft else {
+            return false
+        }
         let next = draft.replacingFields(of: filters)
         var keywordIDs: Set<Int64>?
         if next != filters, let pathKey = next.keywordPathKey, pathKey != filters.keywordPathKey {
@@ -2930,7 +2922,7 @@ final class AppModel: ObservableObject {
             keywordIDs = ids
         }
         var criteria = filters
-        let changed = filterPanel.apply(to: &criteria)
+        let changed = filterPanelModel.apply(to: &criteria)
         releaseKeywordList()
         if changed {
             if criteria.keyword == nil {
@@ -2948,20 +2940,14 @@ final class AppModel: ObservableObject {
 
     /// Fin de session après un geste immédiat ou une remise à zéro. Ne touche pas au focus.
     private func endFilterPanelSession() {
-        guard filterPanel.isPresent else { return }
-        filterPanel.finishAfterImmediateGesture()
+        guard filterPanelModel.finish() else { return }
         releaseKeywordList()
     }
 
     /// La vue agrandie et la comparaison retirent l'en-tête : la session est tenue, pas vidée. Au retour, le panneau
     /// revient.
     private func syncFilterPanelWithSurface() {
-        if isViewerOpen || isComparing {
-            filterPanel.hideBehindSurface()
-        } else if filterPanel.cover == .hidden {
-            filterPanel.revealAfterSurface()
-            filterPanelFocusToken &+= 1
-        }
+        filterPanelModel.follow(viewerOrComparisonOpen: isViewerOpen || isComparing)
     }
 
     // MARK: - Enregistrer depuis l'en-tête ou le panneau (slice 026)
@@ -2971,7 +2957,7 @@ final class AppModel: ObservableObject {
     /// Brouillon différent : le dialogue à trois choix, sans rien appliquer ni abandonner.
     func requestSavingSmartCollection() {
         guard canSaveCollection, collectionDraft == nil else { return }
-        switch filterPanel.requestSave(applied: filters) {
+        switch filterPanelModel.requestSave(applied: filters) {
         case .openSheet?: beginSavingCollection()
         case .askWhichCriteria?, nil: break
         }
@@ -2979,20 +2965,16 @@ final class AppModel: ObservableObject {
 
     /// Les trois issues du dialogue.
     func resolveFilterSavePrompt(_ choice: FilterPanelSession.PromptChoice) {
-        switch filterPanel.resolvePrompt(choice) {
+        switch filterPanelModel.resolvePrompt(choice) {
         case .backToPanel:
-            filterPanelFocusToken &+= 1
+            break
         case .openSheetOnApplied:
             beginSavingCollection()
             // La feuille n'a pas pu s'ouvrir (combinaison devenue non enregistrable) : le panneau revient.
-            if collectionDraft == nil {
-                filterPanel.sheetCancelled()
-                filterPanelFocusToken &+= 1
-            }
+            if collectionDraft == nil { filterPanelModel.sheetCouldNotOpen() }
         case .applyThenSave:
             guard applyFilterDraft(requestFocus: false) else {
-                filterPanel.applyFailed()
-                filterPanelFocusToken &+= 1
+                filterPanelModel.applyFailed()
                 return
             }
             // La feuille ne s'ouvre que si la combinaison appliquée reste enregistrable. Sinon les filtres restent

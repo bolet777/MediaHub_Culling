@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 065 — session de filtres, close
+
+```bash
+swift test --filter 'Filter|ContentSearchHeaderLayoutTests|ContentSearchModelTests|ContentSearchModeTests|ContentSearchStatusLineLayoutTests|SemanticPauseResumeTests|SimilarPhotoSearchModeTests|LibraryPresentationModelTests|SmartCollection|ViewerLayoutTests|SelectAllTests|CollectionLayoutTests|KeywordFilter'
+```
+
+Panneau, brouillon, dialogue, feuille de nom, en-tête et menu Trier. Passe complète du 2026-12-15 : **2 381 réussis, 81 sautés, 1 échec hors slice** (`SemanticIndexFileMutationTests.testConcurrentInitialOpenOrCreatePreservesFirstWrittenVector`, course de migration dans `CullingCore`, 5/5 réussis relancé seul). Contrôle manuel réussi. Détail dans [verification.md](../specs/065-session-filtres/verification.md).
+
 ## Slice 064 — contrat de la grille, close
 
 ```bash
@@ -237,6 +245,9 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | `MediaHubCullingTests/GridAnchorHostedTests.swift` | slice 055 : même ancrage via la chaîne réelle (`PhotoGrid` / `HStack` SwiftUI, inspecteur 340 pt, clic par l’intention `.selectionGesture`), 5 → 3 colonnes, liste, inspecteur qui disparaît, défilement manuel après clic |
 | `MediaHubCullingTests/GridHostedUpdateTests.swift` | slice 064 : `PhotoGrid` dans un `NSHostingView` — chemin « rien » (décision et note sans reconfigurer de cellule), « cellules » (ajout, cellule gardée), « rechargement » (ordre inversé, sélection reposée), liste + nouvelles photos en un passage, menu « Semblables » en liste après changement de largeur |
 | `MediaHubCullingTests/GridScrollKeeperTests.swift` | slice 064 : gardien de l’ancre avec hôte factice — capture après la première taille, ancre figée pendant une transition, transition sans ancre jamais gelée, principale révélée prioritaire, tolérance de 0,5 pt, restauration non réentrante |
+| `MediaHubCullingTests/FilterSessionFlowTests.swift` | slice 065 : modèle réel, recherche par contenu déterministe — brouillon appliqué pendant une recherche de proximité (tri conservé, préférence non écrite, pastilles, clavier), pastille retirée panneau ouvert, menu Trier, Fermer, feuille de nom annulée, « Annuler » du dialogue, vue agrandie (session tenue puis révélée), champ de recherche |
+| `MediaHubCullingTests/FilterPanelModelTests.swift` | slice 065 : sous-modèle de session — ouverture, édition seulement ouverte, abandon et jeton du bouton, fin, application, tenue et révélation, dialogue (trois issues), feuille fermée, échecs |
+| `MediaHubCullingTests/FilterHeaderPresentationTests.swift` | slice 065 : constructeurs purs de l'en-tête — entrées et valeur accessible du menu Trier, unité de couverture, progression, offre « nouvellement analysées » |
 | `MediaHubCullingTests/PhotoGridSnapshotTests.swift` | slice 064 : valeur appliquée à la grille — sélection résolue, valeurs par défaut, effet des noms selon le mode, propriétés du pont reportées |
 | `MediaHubCullingTests/DecisionGridTests.swift` | slice 002, modèle réel dans une fenêtre hors écran qui rejoue ce que fait SwiftUI : pastille de chaque cellule (coche, horloge, croix, rien sans décision, libellés d'accessibilité), changement d'une décision qui ne touche que la pastille de sa cellule (aucune cellule rechargée), sélection sans effet sur les pastilles, pastille de la cellule sélectionnée d'accord avec la décision du modèle pendant un parcours aux flèches, touche `X`/`U` livrée à la grille, cellule hors écran amenée à l'écran avec sa pastille, autre bibliothèque sans pastille héritée, avance : la grille défile jusqu'à la nouvelle sélection, le clavier reste à la grille, pas de défilement inutile, pas d'avance après `U` ; après une erreur d'écriture : ni alerte ni feuille, pas d'avance, pastille inchangée, flèches et raccourcis toujours actifs, l'enregistrement suivant efface l'erreur |
 | `MediaHubCullingTests/DecisionPanelStateTests.swift` | slice 066 : builders purs de l’état du panneau — sans sélection, photo décidée ou non, ligne de note compacte, groupe uniforme, mixte, sans note, tout « à vérifier », couple seul et bilan ; sans vue |

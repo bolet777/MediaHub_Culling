@@ -380,11 +380,18 @@ struct HeaderMenuButton: View {
 /// « Filtres » : ouvre le panneau, avec un badge qui compte les conditions **appliquées** (les pastilles), masqué à zéro.
 struct FiltersButton: View {
     @ObservedObject var model: AppModel
+    /// Ouverture et jeton de focus : la session du panneau (slice 065).
+    @ObservedObject private var panel: FilterPanelModel
     @FocusState private var focused: Bool
+
+    init(model: AppModel) {
+        self.model = model
+        _panel = ObservedObject(wrappedValue: model.filterPanelModel)
+    }
 
     var body: some View {
         let count = model.appliedFilterCount
-        let open = model.isFilterPanelOpen
+        let open = panel.isOpen
         let active = count > 0 || open
         Button { model.toggleFilterPanel() } label: {
             HStack(spacing: 6) {
@@ -412,7 +419,7 @@ struct FiltersButton: View {
         .buttonStyle(.plain)
         .focusable()
         .focused($focused)
-        .onChange(of: model.filtersButtonFocusToken) { _, _ in focused = true }
+        .onChange(of: panel.filtersButtonFocusToken) { _, _ in focused = true }
         .background(LayoutMarker(
             name: "filters-button", label: FilterBarText.filtersButton,
             value: count > 0 ? FilterBarText.badgeValue(count) : ""
@@ -920,90 +927,12 @@ struct ContentSearchDetailsPopover: View {
     }
 }
 
-extension AppModel {
-    var contentSearchCoverageUnit: String {
-        browseEntries.contains { $0.kind == .couple } ? L10n.text("AppModel.coverageCaptures") : L10n.text("AppModel.coveragePhotos")
-    }
-
-    var contentSearchAnalysisProgressSuffix: String? {
-        guard case let .running(done, total) = semanticIndexingStatus.phase, total > 0 else { return nil }
-        let doneText = done.formatted(.number.locale(AppLocale.formatting))
-        let totalText = total.formatted(.number.locale(AppLocale.formatting))
-        return ContentSearchText.Analysis.running(done: doneText, total: totalText)
-    }
-
-    var contentSearchAnalysisStatusText: String? {
-        contentSearchAnalysisPresentation?.primaryStatusText
-    }
-
-    var contentSearchAnalysisAccessibilityLabel: String {
-        contentSearchAnalysisPresentation?.accessibilityLabel ?? ""
-    }
-
-    struct ContentSearchRefreshPresentation {
-        var label: String
-    }
-
-    var contentSearchNewlyAnalyzedPresentation: ContentSearchRefreshPresentation? {
-        guard isContentSearchActive else { return nil }
-        guard case let .result(_, _, _, count, _) = contentSearch, count > 0 else { return nil }
-        return ContentSearchRefreshPresentation(label: ContentSearchText.Header.newlyAnalyzed(count))
-    }
-
-    var contentSearchDisplayWindowCanShowMore: Bool {
-        contentSearchController?.displayWindow.canShowMore == true
-    }
-
-    var sortMenuChoices: [PresentationChoice] {
-        var choices: [PresentationChoice] = []
-        if isProximitySearchActive {
-            choices.append(
-                PresentationChoice(
-                    id: .relevance, title: ContentSearchText.Sort.proximity,
-                    selected: contentSearchSessionSort == .proximity
-                ) { self.setContentSearchProximitySort() }
-            )
-        }
-        choices.append(
-            PresentationChoice(id: .ascending, title: L10n.text("AppModel.croissant"), selected: contentSearchSessionSortSelectedAscending) {
-                self.setSortDirection(.ascending)
-            }
-        )
-        choices.append(
-            PresentationChoice(id: .descending, title: L10n.text("AppModel.decroissant"), selected: contentSearchSessionSortSelectedDescending) {
-                self.setSortDirection(.descending)
-            }
-        )
-        return choices
-    }
-
-    private var contentSearchSessionSortSelectedAscending: Bool {
-        if isProximitySearchActive {
-            return contentSearchSessionSort == .pathAscending
-        }
-        return sortDirection == .ascending
-    }
-
-    private var contentSearchSessionSortSelectedDescending: Bool {
-        if isProximitySearchActive {
-            return contentSearchSessionSort == .pathDescending
-        }
-        return sortDirection == .descending
-    }
-
-    func contentSearchHeaderAccessibilityLabel() -> String {
-        if let line = contentSearchStatusLineModel {
-            return line.accessibilitySummary
-        }
-        return ""
-    }
-}
-
 // MARK: - Panneau « Filtrer les photos »
 
 /// Voile sous le panneau : couvre la grille, la barre latérale et l'aperçu, pas l'en-tête. Un clic l'abandonne.
 struct FilterVeil: View {
-    @ObservedObject var model: AppModel
+    /// Commande seulement : le voile n'affiche aucun état.
+    let model: AppModel
     var name = "filter-panel-veil"
 
     var body: some View {
@@ -1020,14 +949,22 @@ struct FilterVeil: View {
 /// Pose le voile et le panneau au-dessus de la colonne centrale, sous l'en-tête (pastilles comprises) : un seul clic
 /// atteint une pastille ou « Tout effacer » pendant que le panneau est ouvert.
 struct FilterPanelOverlay: View {
-    @ObservedObject var model: AppModel
+    let model: AppModel
+    /// Seule l'ouverture de la session décide de la présence du panneau (slice 065).
+    @ObservedObject private var panel: FilterPanelModel
     let anchors: FilterPanelAnchors
     static let panelWidth: CGFloat = 340
+
+    init(model: AppModel, anchors: FilterPanelAnchors) {
+        self.model = model
+        _panel = ObservedObject(wrappedValue: model.filterPanelModel)
+        self.anchors = anchors
+    }
 
     var body: some View {
         // Sans panneau ouvert, pas de GeometryReader : sinon il prend toute la colonne et perturbe
         // la disposition quand l’en-tête change (ex. panneau d’état en mode Contenu).
-        if model.isFilterPanelOpen, let headerAnchor = anchors.header {
+        if panel.isOpen, let headerAnchor = anchors.header {
             GeometryReader { proxy in
                 let frame = proxy[headerAnchor]
                 let top = frame.maxY
@@ -1104,9 +1041,11 @@ private struct FilterPanelSection<Content: View>: View {
     }
 }
 
-/// Le panneau : il travaille sur le brouillon de `model.filterPanel`. Rien n'est appliqué avant « Appliquer ».
+/// Le panneau : il travaille sur le brouillon de la session (`FilterPanelModel`). Rien n'est appliqué avant
+/// « Appliquer ». `AppModel` fournit les formats de la vue, la liste des mots-clés et l'enregistrement.
 struct FilterPanelView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var panel: FilterPanelModel
     let maxHeight: CGFloat
     @State private var decisionsOpen = false
     @State private var starsOpen = false
@@ -1114,7 +1053,13 @@ struct FilterPanelView: View {
     @State private var contentHeight: CGFloat = 0
     @FocusState private var focused: Bool
 
-    private var draft: FilterDraft { model.filterPanel.draft ?? FilterDraft(model.filters) }
+    init(model: AppModel, maxHeight: CGFloat) {
+        self.model = model
+        _panel = ObservedObject(wrappedValue: model.filterPanelModel)
+        self.maxHeight = maxHeight
+    }
+
+    private var draft: FilterDraft { panel.draft ?? FilterDraft(model.filters) }
 
     /// Formats proposés : ceux de la vue, plus ceux que le brouillon porte déjà (pour pouvoir les retirer).
     private var formats: [FileFormat] {
@@ -1161,7 +1106,7 @@ struct FilterPanelView: View {
         .focusEffectDisabled()
         .onExitCommand { model.abandonFilterDraft() }
         .onAppear { focused = true }
-        .onChange(of: model.filterPanelFocusToken) { _, _ in focused = true }
+        .onChange(of: panel.focusToken) { _, _ in focused = true }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(FilterBarText.panelTitle)
         .preferredColorScheme(.dark)

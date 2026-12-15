@@ -689,6 +689,18 @@ visible. Passe complète verte, contrôle manuel réussi. Reste à décider :
 `NotePanelPresentation.storage` et `AppModel.selectedClearHighlighted`, sans
 appelant en production.
 
+**Clôture.** Close le 2026-12-15. `FilterPanelModel`, sous-modèle observé, porte
+la session du panneau et ses deux jetons de focus ; `AppModel` garde les gardes
+et les effets, relaie les changements et conserve sa façade. Le menu Trier et
+les textes de l'en-tête de recherche par contenu passent dans des constructeurs
+purs (`FilterHeaderPresentation.swift`) ; l'extension d'`AppModel` quitte
+`FilterBar.swift` (1 268 → 1 213 lignes). Parcours bout en bout caractérisés
+avant le déplacement (`FilterSessionFlowTests`). Passe complète : un échec hors
+slice (course de migration dans `CullingCore`, instable). Contrôle manuel
+réussi. Reste une lecture de la façade dans `KeywordFilterBar.swift`. Deux
+défauts antérieurs relevés (bouton désactivé non visible, rangée de pastilles
+étroite en recherche de proximité) : correctif séparé.
+
 ### Slice 067 — Extraire la session sémantique de l'application
 
 **Problème et bénéfice.** Les fichiers `AppModel+Semantic*.swift` séparent le
