@@ -1,6 +1,6 @@
 # Documentation de MediaHubCulling
 
-Slice **071**, [071-clic-silencieux](../specs/071-clic-silencieux/spec.md) (**clic silencieux sur les étoiles**) : **close le 2026-12-15**. La ligne de note dit la note et ne suit plus l’écriture ; seuls un échec et une note de fichier à vérifier sont signalés. Menu de note réduit à « Sans note » et « Réessayer » ; bilans de groupe et de couple seulement en cas d’échec. Modèle et écriture inchangés (072, 073). Passe complète : **2 432 réussis, 81 sautés, 0 échec**.
+Slice **072**, [072-regle-unique-relecture](../specs/072-regle-unique-relecture/spec.md) (**règle unique de relecture des notes**) : **close le 2026-12-15**. Le dernier changement gagne ; Culling n’écrit jamais sur une note posée ailleurs après le clic et adopte la note du fichier sans message. Plus de conflit ni de choix ; la note vient de l’image, pas des `.xmp`. Constitution 3.0.0. Reste l’écriture allégée (073). Passe complète : **2 427 réussis, 81 sautés, 0 échec**.
 
 Slice **070**, [070-note-affichee-coherente](../specs/070-note-affichee-coherente/spec.md) (**une note affichée cohérente**) : **close le 2026-12-15**. Un couple JPEG + DNG montre la note du JPEG dans la vignette et l’inspecteur, l’écart avec le DNG est dit en texte. Les sources de la note arrivent ensemble ; pendant une écriture, la ligne d’état dit qu’on écrit. Passe complète : **2 434 réussis, 81 sautés, 0 échec**.
 

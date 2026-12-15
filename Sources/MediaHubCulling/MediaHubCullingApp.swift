@@ -968,62 +968,22 @@ final class AppModel: ObservableObject {
     }
 
     var noteCompactInput: NoteCompactInput {
-        guard actionTargetPhotoIDs().count < 2 else {
-            return NoteCompactInput(
-                hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
-                difference: nil, conflictText: nil, record: nil, detailCaption: "", readAgrees: true,
-                externalSource: .file, extensionEcrivable: false, needsGrant: false, showsActivation: false,
-                notesWriteEnabled: false, writingNow: false, queuedWrite: false, failure: nil,
-                canWrite: false, canRestore: false, showManualWrite: false, showRestore: false, showGrant: false,
-                resolveWriteEnabled: false, releaseEnabled: false, differenceSource: .file
-            )
-        }
-        guard let id = selectedPhotoID else {
-            return NoteCompactInput(
-                hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
-                difference: nil, conflictText: nil, record: nil, detailCaption: "", readAgrees: true,
-                externalSource: .file, extensionEcrivable: false, needsGrant: false, showsActivation: false,
-                notesWriteEnabled: false, writingNow: false, queuedWrite: false, failure: nil,
-                canWrite: false, canRestore: false, showManualWrite: false, showRestore: false, showGrant: false,
-                resolveWriteEnabled: false, releaseEnabled: false, differenceSource: .file
-            )
-        }
-        let photo = selectedPhoto
-        let ext = photo?.fileExtension.lowercased() ?? ""
-        let ecrivable = RatingFileWrite.extensionEcrivable(ext)
-        let external = fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
-        let difference = NotePanelPresentation.difference(
-            displayed: displayedNote(for: id), external: external,
-            conflict: ratingConflictText != nil, read: fileRatings[id]
+        let none = NoteCompactInput(
+            hasSelection: false, displayed: .unrated(provenance: .none, differs: false, review: nil),
+            record: nil, detailCaption: "", extensionEcrivable: false, needsGrant: false,
+            notesWriteEnabled: false, failure: nil, canWrite: false, showManualWrite: false
         )
+        guard actionTargetPhotoIDs().count < 2, let id = selectedPhotoID else { return none }
+        let ext = selectedPhoto?.fileExtension.lowercased() ?? ""
         let record = fileWrites[id]
-        let readAgrees = NotePanelPresentation.readAgrees(record: record, external: external)
-        let hasDiff = difference != nil
         return NoteCompactInput(
-            hasSelection: true, displayed: displayedNote(for: id), difference: difference,
-            conflictText: ratingConflictText, record: record, detailCaption: selectedFileWriteCaption,
-            readAgrees: readAgrees, externalSource: external.source, extensionEcrivable: ecrivable,
-            needsGrant: needsWriteGrant, showsActivation: showsNotesActivation,
-            notesWriteEnabled: selectedLibrary?.notesWriteEnabled == true,
-            writingNow: selectedPhotoWritingNow, queuedWrite: selectedPhotoWriteQueued,
-            failure: record?.failureReason,
-            canWrite: canWriteSelectedFile,
-            canRestore: canRestoreSelectedFile,
+            hasSelection: true, displayed: displayedNote(for: id), record: record,
+            detailCaption: selectedFileWriteCaption, extensionEcrivable: RatingFileWrite.extensionEcrivable(ext),
+            needsGrant: needsWriteGrant, notesWriteEnabled: selectedLibrary?.notesWriteEnabled == true,
+            failure: record?.failureReason, canWrite: canWriteSelectedFile,
             showManualWrite: NotePanelPresentation.showsManualWrite(
-                canWrite: canWriteSelectedFile, kind: record?.kind, failure: record?.failureReason,
-                hasDifference: hasDiff
-            ),
-            showRestore: canRestoreSelectedFile,
-            showGrant: needsWriteGrant,
-            resolveWriteEnabled: canWriteSelectedFile && selectedWriteWouldReplaceFile(),
-            releaseEnabled: canReleaseSelectedNote,
-            differenceSource: difference?.source ?? external.source,
-            // Taille et date déjà en mémoire : aucune lecture de fichier à l'affichage.
-            writtenFileFreshness: record.map {
-                FileWriteCopy.freshness(
-                    $0, photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
-                )
-            } ?? .fresh
+                canWrite: canWriteSelectedFile, kind: record?.kind, failure: record?.failureReason
+            )
         )
     }
 
@@ -1096,7 +1056,7 @@ final class AppModel: ObservableObject {
         guard let read = fileRatings[photoID], let readAt = read.readAt else { return false }
         let live = Double(target.mtimeNs) / 1_000_000_000
         guard readAt.timeIntervalSince1970 + 0.002 >= live else { return false }
-        if ExternalRatingRules.sourcesContradict(read) || read.imageFailed || read.sidecarFailed { return false }
+        if read.imageFailed { return false }
         switch (read.imageToken, valeur.etoiles) {
         case (.absent, nil), (.zero, nil):
             return true
@@ -3610,11 +3570,17 @@ final class AppModel: ObservableObject {
         guard let seen = fileObserver.observe(
             fileAt: root.appendingPathComponent(photo.relativePath), root: identity, at: Date()
         ) else { return nil }
+        // Slice 072 : la note de l'image connue au geste.
+        let known = fileRatings[photo.id].flatMap { read -> String? in
+            let note = ExternalRatingRules.external(from: read)
+            return note.failed || note.review != nil ? nil : note.token.code
+        }
         return DirectFileTarget(
             assetID: photo.id, relativePath: photo.relativePath, libraryID: photo.libraryId,
             rootPath: rootPath, state: photo.state, byteSize: photo.byteSize,
             modifiedAt: photo.modifiedAt.timeIntervalSince1970,
-            fileNo: seen.fileNo, size: seen.size, mtimeNs: seen.mtimeNs
+            fileNo: seen.fileNo, size: seen.size, mtimeNs: seen.mtimeNs,
+            baseNoteCode: known
         )
     }
 
@@ -3651,6 +3617,11 @@ final class AppModel: ObservableObject {
         switch outcome {
         case .skipped:
             break
+        case let .superseded(read):
+            // Slice 072 : la note posée ailleurs après le geste gagne, sans message. Sa lecture est
+            // enregistrée et devient la note de Culling.
+            try? catalog?.adoptFileRatings([target.assetID: read], at: read.readAt ?? Date())
+            if !grouped { decisionError = nil }
         case let .refused(reason, detail):
             absorbGroupOutcome(target, reason: reason)
             recordDirectFailure(
@@ -4075,7 +4046,7 @@ final class AppModel: ObservableObject {
         case .conflict, .needsWrite: break
         default: return false
         }
-        guard let read = fileRatings[id], !ExternalRatingRules.sourcesContradict(read) else { return false }
+        guard let read = fileRatings[id] else { return false }
         let external = ExternalRatingRules.external(from: read)
         if external.review != nil || external.failed { return false }
         if let stars = ratings[id]?.value { return external.token == .stars(stars) }
@@ -4934,20 +4905,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var ratingConflictText: String? {
-        guard selectionCount < 2, let id = selectedPhotoID,
-              ratingSync[id]?.relation == .conflict else { return nil }
-        if let read = fileRatings[id], ExternalRatingRules.sourcesContradict(read) { return nil }
-        let external = fileRatings[id].map(ExternalRatingRules.external(from:)) ?? .none
-        if external.review == nil, !external.failed {
-            if let stars = ratings[id]?.value, external.token == .stars(stars) { return nil }
-            if ratings[id] == nil, ratingClears[id] != nil,
-               external.token == .absent || external.token == .zero { return nil }
-        }
-        return CoreModelL10n.ratingConflictSentence(
-            RatingSyncRules.conflictFacts(localStars: ratings[id]?.value, file: external.token)
-        )
-    }
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
     func noteVisiblePhotos(_ ids: [Int64]) {

@@ -23,16 +23,6 @@ final class CoreModelL10nTests: XCTestCase {
         )
     }
 
-    func testRatingConflictSentenceMatchesPriorCoreText() {
-        AppLocale.useFrenchForTests()
-        L10n.resetForTests()
-        let facts = RatingSyncRules.conflictFacts(localStars: 4, file: .stars(5))
-        let sentence = CoreModelL10n.ratingConflictSentence(facts)
-        XCTAssertTrue(sentence.contains("4 étoiles"))
-        XCTAssertTrue(sentence.contains("5 étoiles"))
-        XCTAssertTrue(sentence.contains("n'a été écrasée"))
-    }
-
     func testCoupleWriteReportMatchesPriorFrenchText() {
         AppLocale.useFrenchForTests()
         L10n.resetForTests()

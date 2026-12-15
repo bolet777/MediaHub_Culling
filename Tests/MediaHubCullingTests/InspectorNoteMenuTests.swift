@@ -7,16 +7,12 @@ import XCTest
 /// pas hors écran : réserve consignée dans `verification.md`).
 final class InspectorNoteMenuTests: XCTestCase {
     private func input(
-        showsActivation: Bool = false, notesWriteEnabled: Bool = false, showManualWrite: Bool = false,
-        showRestore: Bool = false, releaseEnabled: Bool = false, record: FileWriteRecord? = nil
+        notesWriteEnabled: Bool = false, showManualWrite: Bool = false, record: FileWriteRecord? = nil
     ) -> NoteCompactInput {
         NoteCompactInput(
             hasSelection: true, displayed: .stars(2, provenance: .culling, differs: false, review: nil),
-            difference: nil, conflictText: nil, record: record, detailCaption: "", readAgrees: true,
-            externalSource: .file, extensionEcrivable: true, needsGrant: false, showsActivation: showsActivation,
-            notesWriteEnabled: notesWriteEnabled, writingNow: false, queuedWrite: false, failure: nil,
-            canWrite: true, canRestore: true, showManualWrite: showManualWrite, showRestore: showRestore,
-            showGrant: false, resolveWriteEnabled: false, releaseEnabled: releaseEnabled, differenceSource: .file
+            record: record, detailCaption: "", extensionEcrivable: true, needsGrant: false,
+            notesWriteEnabled: notesWriteEnabled, failure: nil, canWrite: true, showManualWrite: showManualWrite
         )
     }
 
@@ -31,7 +27,7 @@ final class InspectorNoteMenuTests: XCTestCase {
     func testSinglePhotoMenuOffersClearAndRetryOnly() {
         XCTAssertEqual(NoteCompactPresentation.make(input()).actions.map(\.id), [.clearNote])
         XCTAssertEqual(
-            NoteCompactPresentation.make(input(showsActivation: true, showManualWrite: true, showRestore: true, releaseEnabled: true)).actions.map(\.id),
+            NoteCompactPresentation.make(input(showManualWrite: true)).actions.map(\.id),
             [.clearNote], "ni activation, ni écrire, ni restaurer, ni reprendre"
         )
         let failed = FileWriteRecord(

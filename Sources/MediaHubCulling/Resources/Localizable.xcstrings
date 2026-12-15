@@ -4721,54 +4721,6 @@
         }
       }
     },
-    "DecisionRatingCopy.cullingSide": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Culling"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Culling"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.differTitle": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes différentes"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Different ratings"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.fileSide": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "File"
-          }
-        }
-      }
-    },
     "DecisionRatingCopy.fraction": {
       "localizations": {
         "fr": {
@@ -4801,22 +4753,6 @@
         }
       }
     },
-    "DecisionRatingCopy.imageSide": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image"
-          }
-        }
-      }
-    },
     "DecisionRatingCopy.needsAttention": {
       "localizations": {
         "fr": {
@@ -4833,134 +4769,6 @@
         }
       }
     },
-    "DecisionRatingCopy.readDisagrees": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La note lue n'est pas celle de la dernière écriture."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The rating read is not the one from the last write."
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.releaseHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abandonne la note enregistrée dans Culling et affiche la note des métadonnées. Aucun fichier n'est modifié."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discards the rating saved in Culling and shows the metadata rating. No file is modified."
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.releaseLabel": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reprendre la note du fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the file rating"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolve": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Résoudre"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resolve"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolveHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisit quelle note garder. Écrire recopie la note de Culling dans le fichier. Reprendre abandonne la note de Culling et n'écrit rien."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chooses which rating to keep. Write copies the Culling rating into the file. \"Use the file rating\" discards the Culling rating and writes nothing."
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolveKeep": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écrire la note de Culling dans le fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Write the Culling rating to the file"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolveTake": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reprendre la note du fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the file rating"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.resolveTakeSidecar": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reprendre la note du sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the sidecar rating"
-          }
-        }
-      }
-    },
     "DecisionRatingCopy.sectionTitle": {
       "localizations": {
         "fr": {
@@ -4973,38 +4781,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rating"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.sidecarKeeps": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le sidecar a encore une autre note. Il n'est pas modifié."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sidecar still has another rating. It is not modified."
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.sidecarSide": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidecar"
           }
         }
       }
@@ -5037,54 +4813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rate 1 star"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.storedInCulling": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes enregistrées dans Culling"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ratings saved in Culling"
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.untouched": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune des deux n'a été écrasée."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neither one was overwritten."
-          }
-        }
-      }
-    },
-    "DecisionRatingCopy.writtenInFile": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note écrite dans le fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rating written to the file"
           }
         }
       }
@@ -12773,22 +12501,6 @@
         }
       }
     },
-    "NoteDifferenceContent.spoken": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. %@, %@. %@, %@. %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. %@, %@. %@, %@. %@"
-          }
-        }
-      }
-    },
     "NoteFilterBar.retirerFiltre": {
       "localizations": {
         "fr": {
@@ -15041,38 +14753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 star"
-          }
-        }
-      }
-    },
-    "RatingLabel.unreadable": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "une valeur illisible"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "an unreadable value"
-          }
-        }
-      }
-    },
-    "RatingSync.conflictSentence": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conflit de note : Culling a « %@ » en attente, le fichier a « %@ ». Aucune des deux n'a été écrasée."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rating conflict: Culling has \"%@\" pending, the file has \"%@\". Neither one was overwritten."
           }
         }
       }

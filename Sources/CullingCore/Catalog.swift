@@ -199,6 +199,11 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v20-catalog-instance-id") { db in
             try Self.installCatalogInstanceMeta(in: db)
         }
+        // v21 (slice 072) : les accords « conflit » sont rapprochés avec la règle « le dernier
+        // changement gagne ». v21 se trie avant v9, qui reste le dernier identifiant.
+        migrator.registerMigration("v21-rating-conflicts-adopt") { db in
+            try Self.adoptRatingConflicts(db)
+        }
         migrator.registerMigration("v18-cull-keyword") { db in
             try db.execute(sql: """
                 ALTER TABLE src_root ADD COLUMN keywords_write_enabled INTEGER

@@ -229,7 +229,7 @@ final class PeriodIndexTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
-        XCTAssertEqual(identifiers.count, 20, "v1 à v9, v10 à v20 ; la période n'ajoute rien (v20 = identité catalogue, slice 041) : \(identifiers)")
+        XCTAssertEqual(identifiers.count, 21, "v1 à v9, v10 à v21 ; la période n'ajoute rien (v20 = identité catalogue, slice 041 ; v21 = conflits de note, slice 072) : \(identifiers)")
         XCTAssertEqual(identifiers.last, "v9-src-root-hidden", "l'ordre lexicographique garde v9 en dernier")
         XCTAssertTrue(identifiers.contains("v10-cull-rating"))
         XCTAssertTrue(identifiers.contains("v11-file-rating"))

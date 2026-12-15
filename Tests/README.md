@@ -4,6 +4,10 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 072 — règle unique de relecture, close
+
+Relecture : le dernier changement gagne, plus de conflit (`RatingSyncCatalogTests`, dont la propriété « jamais de conflit » et la migration v21). La note vient de l'image ; un `.xmp` est ignoré (`FileRatingRulesTests`, `RatingMetadataReadTests`, `FileWriteModelTests.testASidecarIsIgnoredAndNotRewritten`). Écriture : une note posée ailleurs pendant l'attente gagne, une autre retouche est gardée, un clic après un changement non vu est écrit (`NotesWriteActivationTests`). 21 migrations (`RelocationCatalogTests`, `PeriodIndexTests`). Passe complète du 2026-12-15 : **2 427 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/072-regle-unique-relecture/verification.md).
+
 ## Slice 071 — clic silencieux, close
 
 ```bash

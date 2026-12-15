@@ -31,6 +31,37 @@ enum DirectFileOutcome: Sendable {
     /// produite par CETTE écriture. Elle ne reprend pas un fichier arrivé d'ailleurs.
     /// Le troisième élément est le détail technique, s'il existe.
     case completed(FileWriteFailure?, DirectFileTarget?, String?)
+    /// Slice 072 : le fichier a reçu ailleurs, après le geste, une autre note. Elle est plus récente :
+    /// rien n'est écrit, aucun échec. La lecture faite est rendue pour être enregistrée (et adoptée).
+    case superseded(FileRatingRead)
+}
+
+extension DirectFileOutcome {
+    /// Le fichier a changé entre la relecture de sa note et le remplacement.
+    var isExternalChange: Bool {
+        switch self {
+        case .refused(.externalChange, _), .completed(.externalChange?, _, _): return true
+        default: return false
+        }
+    }
+}
+
+extension ValeurEcrite {
+    /// Code de la note telle que l'image la porterait (`ExternalRatingToken.code`).
+    var noteCode: String {
+        etoiles.map { ExternalRatingToken.stars($0).code } ?? ExternalRatingToken.absent.code
+    }
+}
+
+/// Slice 072 : deux codes de note de fichier disent-ils la même note ? Absent et zéro sont « sans note ».
+enum NoteCodeComparison {
+    static func same(_ lhs: String, _ rhs: String) -> Bool {
+        normalized(lhs) == normalized(rhs)
+    }
+
+    private static func normalized(_ code: String) -> String {
+        code == ExternalRatingToken.zero.code ? ExternalRatingToken.absent.code : code
+    }
 }
 
 /// Vérification et remplacement hors du fil d'interface.
@@ -39,6 +70,9 @@ enum DirectFileWriteExecution {
     /// Le signet d'écriture ne s'ouvre pas. Ce n'est pas un message à afficher.
     static let unusableWriteGrant = "unusable-write-grant"
 
+    /// Slice 072 : l'empreinte du geste ne refuse plus l'écriture. La note du fichier est relue
+    /// juste avant d'écrire ; une note plus récente posée ailleurs gagne (`superseded`). Un fichier
+    /// qui change pendant l'écriture elle-même donne un second essai, puis un échec.
     static func write(
         catalog: Catalog,
         access: LibraryAccess,
@@ -50,27 +84,28 @@ enum DirectFileWriteExecution {
         backups: URL
     ) async -> DirectFileOutcome {
         if epochs.current(target.assetID) != epoch { return .skipped }
-        var liveTarget = currentOwnFile(catalog: catalog, observer: observer, target: target)
-        if let reason = changed(catalog: catalog, observer: observer, target: liveTarget) {
+        if let reason = identityRefusal(catalog: catalog, target: target) {
             return .refused(reason, nil)
         }
         await DirectFileWriteProbe.shared.beforeWrite()
         // Un abandon pendant l'attente est encore à temps. Un remplacement déjà
         // fait par un appel précédent ne se défait pas ici.
-        // Une décision écrite pendant l'attente reprend le fichier produit.
-        // Une modification externe, elle, reste refusée.
         if epochs.current(target.assetID) != epoch { return .skipped }
         if (try? catalog.library(id: target.libraryID))?.notesWriteEnabled != true {
             return .skipped
         }
-        liveTarget = currentOwnFile(catalog: catalog, observer: observer, target: target)
-        if let reason = changed(catalog: catalog, observer: observer, target: liveTarget) {
+        if let reason = identityRefusal(catalog: catalog, target: target) {
             return .refused(reason, nil)
         }
         DirectFileWriteProbe.shared.noteCallingThread()
+        let first = replace(
+            catalog: catalog, access: access, observer: observer,
+            target: target, valeur: valeur, backups: backups
+        )
+        guard first.isExternalChange else { return first }
         return replace(
             catalog: catalog, access: access, observer: observer,
-            target: liveTarget, valeur: valeur, backups: backups
+            target: target, valeur: valeur, backups: backups
         )
     }
 
@@ -89,57 +124,51 @@ enum DirectFileWriteExecution {
         )
     }
 
-    /// Une décision écrite par Culling a changé la taille et la date. Ce n'est pas
-    /// une modification externe : la cible reprend le fichier produit. Un fichier
-    /// qui ne correspond ni au geste ni à cette décision reste externe.
-    private static func currentOwnFile(
-        catalog: Catalog, observer: any FileObserving, target: DirectFileTarget
-    ) -> DirectFileTarget {
-        let root = URL(fileURLWithPath: target.rootPath)
-        let identity = observer.rootIdentity(of: root)
-        guard let seen = observer.observe(
-            fileAt: root.appendingPathComponent(target.relativePath), root: identity, at: Date()
-        ) else { return target }
-        if seen.size == target.size, seen.mtimeNs == target.mtimeNs, seen.fileNo == target.fileNo {
-            return target
-        }
-        let modified = Double(seen.mtimeNs) / 1_000_000_000
-        guard (try? catalog.ownDecisionExplainsFile(
-            assetID: target.assetID, size: seen.size, modifiedAt: modified
-        )) == true,
-              let photo = try? catalog.photo(id: target.assetID),
-              photo.libraryId == target.libraryID,
-              photo.relativePath == target.relativePath
-        else { return target }
-        return DirectFileTarget(
-            assetID: photo.id, relativePath: photo.relativePath, libraryID: photo.libraryId,
-            rootPath: target.rootPath, state: photo.state, byteSize: photo.byteSize,
-            modifiedAt: photo.modifiedAt.timeIntervalSince1970,
-            fileNo: seen.fileNo, size: seen.size, mtimeNs: seen.mtimeNs
-        )
-    }
-
-    /// `stat` et ligne du catalogue. Aucune lecture du contenu.
-    private static func changed(
-        catalog: Catalog, observer: any FileObserving, target: DirectFileTarget
-    ) -> FileWriteFailure? {
+    /// Photo encore la même dans le catalogue (identifiant, bibliothèque, chemin, présence) et
+    /// dossier inchangé. Ni la taille ni la date : un fichier retouché ailleurs reste écrivable.
+    private static func identityRefusal(catalog: Catalog, target: DirectFileTarget) -> FileWriteFailure? {
         do {
             guard let photo = try catalog.photo(id: target.assetID),
-                  photo.id == target.assetID,
                   photo.libraryId == target.libraryID,
                   photo.relativePath == target.relativePath,
-                  photo.state == target.state,
-                  photo.byteSize == target.byteSize,
-                  photo.modifiedAt.timeIntervalSince1970 == target.modifiedAt
-            else { return .externalChange }
+                  photo.state == .present
+            else { return .missing }
             guard let library = try catalog.library(id: target.libraryID) else { return .access }
             guard PathNormalization.canonicalPath(of: URL(fileURLWithPath: library.lastPath)) == target.rootPath
             else { return .externalChange }
         } catch {
             return .unreadable
         }
-        guard fileMatches(observer: observer, target: target) else { return .externalChange }
         return nil
+    }
+
+    /// Identité légère du fichier tel qu'il est maintenant.
+    private static func liveTarget(observer: any FileObserving, target: DirectFileTarget) -> DirectFileTarget? {
+        let root = URL(fileURLWithPath: target.rootPath)
+        let identity = observer.rootIdentity(of: root)
+        guard let seen = observer.observe(
+            fileAt: root.appendingPathComponent(target.relativePath), root: identity, at: Date()
+        ) else { return nil }
+        var live = target
+        live.fileNo = seen.fileNo
+        live.size = seen.size
+        live.mtimeNs = seen.mtimeNs
+        return live
+    }
+
+    /// Le fichier a changé depuis le geste (taille, date ou identité) et sa note n'est plus celle
+    /// que Culling connaissait au geste, ou Culling ne la connaissait pas : elle est plus récente et gagne.
+    /// Un fichier inchangé depuis le geste est écrit, même si Culling avait une lecture périmée : le geste
+    /// est alors le dernier changement. Une note illisible ou à vérifier ne gagne pas.
+    static func newerNoteElsewhere(current: ExternalRatingToken, live: DirectFileTarget, atGesture: DirectFileTarget) -> Bool {
+        let changed = live.size != atGesture.size || live.mtimeNs != atGesture.mtimeNs || live.fileNo != atGesture.fileNo
+        guard changed else { return false }
+        switch current {
+        case .absent, .zero, .stars: break
+        default: return false
+        }
+        if let base = atGesture.baseNoteCode, NoteCodeComparison.same(current.code, base) { return false }
+        return true
     }
 
     private static func fileMatches(observer: any FileObserving, target: DirectFileTarget) -> Bool {
@@ -173,10 +202,17 @@ enum DirectFileWriteExecution {
         }
         let fileURL = session.url.appendingPathComponent(target.relativePath)
         if !FileManager.default.fileExists(atPath: fileURL.path) { return .refused(.missing, nil) }
-        guard fileMatches(observer: observer, target: target) else { return .refused(.externalChange, nil) }
+        guard let live = liveTarget(observer: observer, target: target) else { return .refused(.missing, nil) }
+        let current = RatingFileWrite.relectureApplication(fileURL)
+        if newerNoteElsewhere(current: current, live: live, atGesture: target) {
+            return .superseded(FileRatingRead(
+                imageToken: current, imageFailed: false, sidecarToken: nil, sidecarFailed: false, readAt: Date()
+            ))
+        }
         guard let empreinte = RatingFileWrite.observer(fileURL) else { return .refused(.unreadable, nil) }
-        // Le condensat ne sert que si l'identité du geste est encore celle du fichier.
-        guard fileMatches(observer: observer, target: target) else { return .refused(.externalChange, nil) }
+        // Le condensat ne sert que si le fichier n'a pas bougé depuis la relecture de sa note.
+        guard fileMatches(observer: observer, target: live) else { return .refused(.externalChange, nil) }
+        let target = live
         do {
             let etat = try FileWriteCoordination.ecrireUnePhoto(
                 catalog: catalog, assetID: target.assetID, url: fileURL, valeur: valeur,

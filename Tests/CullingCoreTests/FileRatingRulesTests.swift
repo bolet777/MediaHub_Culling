@@ -52,13 +52,14 @@ final class FileRatingRulesTests: XCTestCase {
         }
     }
 
-    func testSidecarWinsAndAZeroIsUnratedWithFileProvenance() {
-        let sidecar = ExternalRatingRules.external(from: FileRatingRead(
+    /// Slice 072 : un fichier annexe ne compte pas ; la note est celle de l'image.
+    func testTheImageWinsOverASidecarAndAZeroIsUnratedWithFileProvenance() {
+        let image = ExternalRatingRules.external(from: FileRatingRead(
             imageToken: .stars(3), imageFailed: false, sidecarToken: .stars(5), sidecarFailed: false
         ))
-        XCTAssertEqual(sidecar.source, .sidecar)
+        XCTAssertEqual(image.source, .file)
         XCTAssertEqual(
-            ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: sidecar).starValue, 5
+            ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: image).starValue, 3
         )
         let zero = ExternalRatingRules.external(from: FileRatingRead(
             imageToken: .zero, imageFailed: false, sidecarToken: nil, sidecarFailed: false
@@ -69,16 +70,15 @@ final class FileRatingRulesTests: XCTestCase {
         XCTAssertFalse(ExternalRatingRules.recordsClear(stars: nil, clearIdentity: nil, external: zero))
     }
 
-    func testAnUnreadableSidecarDoesNotFallThroughToTheFile() {
+    /// Slice 072 : un annexe illisible ne rend pas la note de l'image « à vérifier ».
+    func testAnUnreadableSidecarDoesNotHideTheImageNote() {
         let read = FileRatingRead(
             imageToken: .stars(4), imageFailed: false, sidecarToken: .unreadable, sidecarFailed: true
         )
         let external = ExternalRatingRules.external(from: read)
-        XCTAssertEqual(external.source, .sidecar)
-        XCTAssertEqual(external.review, .unreadable)
-        XCTAssertFalse(NoteFilterChoice.unrated.matches(
-            ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: external)
-        ))
+        XCTAssertEqual(external.source, .file)
+        XCTAssertNil(external.review)
+        XCTAssertEqual(ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: external).starValue, 4)
     }
 
     func testCountsKeepReviewSeparateFromUnrated() {

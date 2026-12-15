@@ -4,6 +4,8 @@ import Foundation
 
 /// Photo figée au geste : identifiant, dossier, chemin, état du catalogue, et identité
 /// légère du fichier (`stat`). Pas de condensat : il ne se calcule pas au geste.
+/// Slice 072 : l'identité légère au geste et la note du fichier connue au geste (`baseNoteCode`)
+/// disent, au moment d'écrire, si le fichier a reçu ailleurs une note plus récente.
 struct DirectFileTarget: Equatable, Sendable {
     var assetID: Int64
     var relativePath: String
@@ -15,12 +17,15 @@ struct DirectFileTarget: Equatable, Sendable {
     var fileNo: UInt64?
     var size: Int64
     var mtimeNs: Int64
+    /// Code de la note de l'image connue au geste (`ExternalRatingToken.code`). `nil` : jamais lue.
+    var baseNoteCode: String?
 
     init(
         assetID: Int64, relativePath: String, libraryID: Int64,
         rootPath: String = "", state: PhotoState = .present,
         byteSize: Int64 = 0, modifiedAt: TimeInterval = 0,
-        fileNo: UInt64? = nil, size: Int64 = 0, mtimeNs: Int64 = 0
+        fileNo: UInt64? = nil, size: Int64 = 0, mtimeNs: Int64 = 0,
+        baseNoteCode: String? = nil
     ) {
         self.assetID = assetID
         self.relativePath = relativePath
@@ -32,6 +37,7 @@ struct DirectFileTarget: Equatable, Sendable {
         self.fileNo = fileNo
         self.size = size
         self.mtimeNs = mtimeNs
+        self.baseNoteCode = baseNoteCode
     }
 }
 
@@ -77,14 +83,13 @@ struct DirectFileWriteQueue: Equatable {
         if active == assetID { active = nil }
     }
 
-    /// Une intention posée avant l'écriture en cours reprend l'identité que cette écriture vient de produire.
-    mutating func rebasePendingWrite(assetID: Int64, from old: DirectFileTarget, to fresh: DirectFileTarget) {
-        guard case let .write(current, valeur, epoch) = pending[assetID] else { return }
-        guard current.assetID == old.assetID, current.libraryID == old.libraryID,
-              current.relativePath == old.relativePath, current.rootPath == old.rootPath,
-              current.fileNo == old.fileNo, current.size == old.size, current.mtimeNs == old.mtimeNs
-        else { return }
-        pending[assetID] = .write(fresh, valeur, epoch)
+    /// Slice 072 : une intention posée avant l'écriture qui vient de réussir attend désormais
+    /// la note que Culling a écrite, pas celle connue à son geste. Son identité de geste reste :
+    /// le fichier a changé (par Culling), mais sa note est celle attendue.
+    mutating func rebasePendingWrite(assetID: Int64, writtenNoteCode: String) {
+        guard case .write(var current, let valeur, let epoch) = pending[assetID] else { return }
+        current.baseNoteCode = writtenNoteCode
+        pending[assetID] = .write(current, valeur, epoch)
     }
 }
 

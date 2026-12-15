@@ -1,19 +1,3 @@
-<!--
-Sync Impact Report
-Version: 2.11.1 → 2.12.0 (MINOR : nouveau principe, pas de changement de sens)
-Principes modifiés :
-- V — clarification : un accès disque bloquant est un travail lourd
-- VI — clarification : un test ne fige pas un découpage interne
-- VII — clarification : langues livrées = AppLanguage.shippedLanguages
-Sections ajoutées : VIII. Évolution progressive du code
-Sections retirées : aucune
-Précision de gouvernance : `.cursor/rules/` ne fait que renvoyer ici.
-Le modèle `constitution-template` est le socle générique. La structure déjà
-ratifiée (principes I à VII, contraintes, méthode, gouvernance) est conservée.
-Le rapport 2.11.0 → 2.11.1, encore en tête, est remplacé par celui-ci.
-À retirer avant un commit de cette constitution.
--->
-
 # Constitution de MediaHubCulling
 
 ## Core Principles
@@ -191,12 +175,16 @@ ne l'efface pas. Une valeur hors `0`…`3` n'est pas une décision. Si Culling e
 le fichier ont changé vers des sens différents depuis ce dernier état, les
 deux restent visibles et aucun n'est choisi à la place de la personne.
 
-Exception limitée à la note, version 2.7.0. Une relecture peut changer la note
-de Culling seulement si le dernier état commun montre que le fichier seul est
-passé à une note lisible de 1 à 5, ou à l'absence d'une telle note. Une note
-locale en attente et une note de fichier différente restent toutes les deux
-visibles : aucune n'est choisie à la place de la personne. Une valeur illisible,
-contradictoire ou non prise en charge ne remplace pas la note locale. Cette
+Exception limitée à la note, version 3.0.0. Le dernier changement gagne, et
+Culling n'écrit jamais sur une version plus récente. Une relecture change la
+note de Culling quand la note du fichier est passée, depuis la dernière lecture,
+à une note lisible de 1 à 5 ou à l'absence d'une telle note, même si une note
+locale attendait d'être écrite. Une écriture de note relit le fichier juste
+avant de le remplacer : si le fichier a changé depuis le geste et que sa note
+n'est plus celle que Culling connaissait au geste, rien n'est écrit et cette
+note devient celle de Culling, sans échec ni choix. Une valeur illisible,
+contradictoire ou non prise en charge ne remplace pas la note locale. La note
+d'une photo est celle de l'image ; un fichier annexe ne la donne pas. Cette
 relecture n'écrit pas dans le fichier.
 
 Exception limitée aux mots-clés, version 2.10.0. Une relecture de fichier ne
@@ -469,4 +457,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.12.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14
+**Version**: 3.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15

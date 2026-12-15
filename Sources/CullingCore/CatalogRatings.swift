@@ -343,7 +343,8 @@ extension Catalog {
     }
 
     static func storeFileRating(
-        _ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database, preserveLocal: Bool = false
+        _ read: FileRatingRead, photoID: Int64, readAt: Date, db: Database, preserveLocal: Bool = false,
+        adopt: Bool = false
     ) throws {
         // Une lecture commencée avant la note déjà rangée ne la remplace pas,
         // et ne rapproche pas non plus la note locale.
@@ -384,7 +385,8 @@ extension Catalog {
                 readAt.timeIntervalSince1970,
             ])
         try reconcileRating(
-            photoID: photoID, previousFileCode: previousCode, at: readAt, db: db, preserveLocal: preserveLocal
+            photoID: photoID, previousFileCode: previousCode, at: readAt, db: db, preserveLocal: preserveLocal,
+            adopt: adopt
         )
     }
 
@@ -396,6 +398,19 @@ extension Catalog {
                 guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]) != nil
                 else { continue }
                 try Self.storeFileRating(read, photoID: photoID, readAt: date, db: db)
+            }
+        }
+    }
+
+    /// Slice 072 : notes lues au moment d'écrire, plus récentes que la note locale (écriture abandonnée).
+    /// Chacune devient la note de Culling si elle est lisible.
+    public func adoptFileRatings(_ reads: [Int64: FileRatingRead], at date: Date = Date()) throws {
+        guard !reads.isEmpty else { return }
+        try pool.write { db in
+            for (photoID, read) in reads {
+                guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [photoID]) != nil
+                else { continue }
+                try Self.storeFileRating(read, photoID: photoID, readAt: date, db: db, adopt: true)
             }
         }
     }
@@ -427,7 +442,8 @@ extension Catalog {
     }
 
     static func reconcileRating(
-        photoID: Int64, previousFileCode: String?, at date: Date, db: Database, preserveLocal: Bool = false
+        photoID: Int64, previousFileCode: String?, at date: Date, db: Database, preserveLocal: Bool = false,
+        adopt: Bool = false
     ) throws {
         guard let row = try Row.fetchOne(
             db, sql: """
@@ -448,10 +464,12 @@ extension Catalog {
         let clear = stars == nil && mark != nil
         let state = try fetchRatingSync(photoID, db: db)
         let external = ExternalRatingRules.external(from: read)
-        var decision = RatingSyncRules.reconcile(
-            localStars: stars, localClear: clear, external: external,
-            state: state, previousFileCode: state == nil ? previousFileCode : nil
-        )
+        var decision = adopt
+            ? RatingSyncRules.adopting(localStars: stars, localClear: clear, external: external, state: state)
+            : RatingSyncRules.reconcile(
+                localStars: stars, localClear: clear, external: external,
+                state: state, previousFileCode: state == nil ? previousFileCode : nil
+            )
         if preserveLocal {
             decision = RatingSyncRules.keepingLocalNote(
                 localStars: stars, localClear: clear, fileCode: external.token.code, proposed: decision
@@ -487,6 +505,16 @@ extension Catalog {
                 decision.agreedClear ? 1 : 0, decision.pendingFileCode, decision.relation.rawValue,
                 decision.observedCode, date.timeIntervalSince1970,
             ])
+    }
+
+    /// Migration 072 : chaque accord « conflit » est rapproché avec les règles actuelles,
+    /// qui adoptent la note de fichier lisible vue en dernier. Aucun fichier n'est lu.
+    static func adoptRatingConflicts(_ db: Database) throws {
+        let ids = try Int64.fetchAll(db, sql: "SELECT asset_id FROM cull_rating_sync WHERE relation = 'conflict'")
+        let now = Date()
+        for id in ids {
+            try reconcileRating(photoID: id, previousFileCode: nil, at: now, db: db)
+        }
     }
 
     static func fetchRatingSync(_ photoID: Int64, db: Database) throws -> RatingSyncState? {

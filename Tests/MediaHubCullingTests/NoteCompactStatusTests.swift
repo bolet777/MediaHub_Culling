@@ -2,21 +2,19 @@ import CullingCore
 @testable import MediaHubCulling
 import XCTest
 
+/// Slice 071, réduite en 072 : l'entrée ne porte plus ni écriture en cours, ni différence, ni conflit.
+/// La ligne dit la note ; seuls un échec et une note de fichier à vérifier demandent l'attention.
 final class NoteCompactStatusTests: XCTestCase {
   private func base(
     displayed: DisplayedNote = .stars(2, provenance: .culling, differs: false, review: nil),
-    difference: NoteDifferenceContent? = nil, conflict: String? = nil,
-    record: FileWriteRecord? = nil, readAgrees: Bool = true, failed: FileWriteFailure? = nil,
-    writingNow: Bool = false, queued: Bool = false, ecrivable: Bool = true,
-    notesEnabled: Bool = true, needsGrant: Bool = false, detailCaption: String = "détail"
+    record: FileWriteRecord? = nil, failed: FileWriteFailure? = nil, ecrivable: Bool = true,
+    notesEnabled: Bool = true, needsGrant: Bool = false, detailCaption: String = "détail",
+    showManualWrite: Bool = false
   ) -> NoteCompactInput {
     NoteCompactInput(
-      hasSelection: true, displayed: displayed, difference: difference, conflictText: conflict,
-      record: record, detailCaption: detailCaption, readAgrees: readAgrees, externalSource: .file,
-      extensionEcrivable: ecrivable, needsGrant: needsGrant, showsActivation: !notesEnabled,
-      notesWriteEnabled: notesEnabled, writingNow: writingNow, queuedWrite: queued, failure: failed,
-      canWrite: true, canRestore: false, showManualWrite: false, showRestore: false, showGrant: needsGrant,
-      resolveWriteEnabled: false, releaseEnabled: false, differenceSource: .file
+      hasSelection: true, displayed: displayed, record: record, detailCaption: detailCaption,
+      extensionEcrivable: ecrivable, needsGrant: needsGrant, notesWriteEnabled: notesEnabled,
+      failure: failed, canWrite: true, showManualWrite: showManualWrite
     )
   }
 
@@ -28,48 +26,17 @@ final class NoteCompactStatusTests: XCTestCase {
     )
   }
 
-  private let differs = NoteDifferenceContent(culling: .stars(4), file: .stars(2))
-
   private func status(_ input: NoteCompactInput) -> NoteCompactStatusLine? {
     NoteCompactPresentation.make(input).status
   }
 
-  // MARK: - Slice 071 : la ligne dit la note, pas l'écriture
-
-  func testTheLineSaysTheNoteWhateverTheWriteState() {
-    let cases: [(String, NoteCompactInput)] = [
-      ("aucun enregistrement", base(detailCaption: "")),
-      ("note retenue", base(record: record(.pending))),
-      ("en file", base(queued: true)),
-      ("en cours", base(writingNow: true, queued: true)),
-      ("vérifiée", base(record: record(.verified))),
-      ("vérifiée, relecture différente", base(record: record(.verified), readAgrees: false)),
-      ("différence", base(difference: differs)),
-      ("conflit", base(conflict: "Conflit", record: record(.verified))),
-    ]
-    for (name, input) in cases {
-      let line = status(input)
+  func testTheLineSaysTheNoteWhateverTheRecord() {
+    for (name, rec) in [("aucun", nil), ("local", record(.local)), ("retenue", record(.pending)), ("vérifiée", record(.verified))] as [(String, FileWriteRecord?)] {
+      let line = status(base(record: rec, detailCaption: ""))
       XCTAssertEqual(line?.id, .note, name)
       XCTAssertEqual(line?.shortLabel, DecisionRatingCopy.state(2), name)
       XCTAssertEqual(line?.needsAttention, false, name)
     }
-  }
-
-  func testTheLineDoesNotChangeFromQueuedToVerified() {
-    let queued = status(base(queued: true, detailCaption: ""))
-    let writing = status(base(writingNow: true, queued: true, detailCaption: ""))
-    let verified = status(base(record: record(.verified), detailCaption: ""))
-    XCTAssertEqual(queued, writing)
-    XCTAssertEqual(writing, verified)
-  }
-
-  func testAFreshnessChangeIsSilent() {
-    var changed = base(record: record(.verified))
-    changed.writtenFileFreshness = .changed
-    var unconfirmed = base(record: record(.verified))
-    unconfirmed.writtenFileFreshness = .unconfirmed
-    XCTAssertEqual(status(changed)?.id, .note)
-    XCTAssertEqual(status(unconfirmed)?.id, .note)
   }
 
   func testAnUnratedPhotoSaysSo() {
@@ -81,11 +48,6 @@ final class NoteCompactStatusTests: XCTestCase {
     let input = base(record: record(.failed, failure: .locked), failed: .locked)
     XCTAssertEqual(status(input)?.id, .writeFailed)
     XCTAssertEqual(status(input)?.needsAttention, true)
-  }
-
-  func testAFailureStaysVisibleDuringARetry() {
-    let input = base(record: record(.failed, failure: .locked), failed: .locked, writingNow: true)
-    XCTAssertEqual(status(input)?.id, .writeFailed)
   }
 
   func testAnUnwritableFormatIsNotAFailure() {
@@ -112,7 +74,7 @@ final class NoteCompactStatusTests: XCTestCase {
 
   func testTheFiveCasesToCheckShareOneLine() {
     for kind in [ReviewKind.rejected, .invalid, .contradictory, .unreadable, .unsupported] {
-      let line = status(base(displayed: .review(kind), writingNow: true, detailCaption: ""))
+      let line = status(base(displayed: .review(kind), detailCaption: ""))
       XCTAssertEqual(line?.id, .fileNoteToCheck, "\(kind)")
       XCTAssertEqual(line?.shortLabel, L10n.text("NoteCompactPresentation.noteFichierAVerifier"))
       XCTAssertEqual(line?.detailText, NoteFilterText.reviewTitle(kind), "la raison précise reste dans le détail")
@@ -120,8 +82,9 @@ final class NoteCompactStatusTests: XCTestCase {
     }
   }
 
-  func testNoResolutionIsEverOffered() {
-    let input = base(difference: differs, conflict: "Conflit")
-    XCTAssertEqual(NoteCompactPresentation.make(input).actions.map(\.id), [.clearNote])
+  func testRetryFollowsAFailureThatCanBeRetried() {
+    let failed = base(record: record(.failed, failure: .locked), failed: .locked, showManualWrite: true)
+    XCTAssertEqual(NoteCompactPresentation.make(failed).actions.map(\.id), [.clearNote, .retryWrite])
+    XCTAssertEqual(NoteCompactPresentation.make(base()).actions.map(\.id), [.clearNote])
   }
 }

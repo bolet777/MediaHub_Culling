@@ -151,7 +151,7 @@ final class NoteWriteCoordinator {
                 )
             }.value
         }
-        adoptRebase(of: outcome, from: target)
+        adoptRebase(of: outcome, from: target, valeur: valeur)
         onOutcome(outcome, target, valeur)
     }
 
@@ -170,20 +170,11 @@ final class NoteWriteCoordinator {
         onOutcome(outcome, target, nil)
     }
 
-    /// L’identité produite ne reprend une intention en attente que si le fichier est encore celui-là.
-    private func adoptRebase(of outcome: DirectFileOutcome, from old: DirectFileTarget) {
-        guard case let .completed(reason, rebase, _) = outcome, reason == nil, let rebase else { return }
-        guard fileStill(rebase) else { return }
-        queue.rebasePendingWrite(assetID: old.assetID, from: old, to: rebase)
-    }
-
-    private func fileStill(_ target: DirectFileTarget) -> Bool {
-        let root = URL(fileURLWithPath: target.rootPath)
-        let identity = observer().rootIdentity(of: root)
-        guard let seen = observer().observe(
-            fileAt: root.appendingPathComponent(target.relativePath), root: identity, at: Date()
-        ) else { return false }
-        return seen.size == target.size && seen.mtimeNs == target.mtimeNs && seen.fileNo == target.fileNo
+    /// Slice 072 : après une écriture réussie, une intention en attente pour la même photo
+    /// compare la note du fichier à celle que Culling vient d'écrire.
+    private func adoptRebase(of outcome: DirectFileOutcome, from old: DirectFileTarget, valeur: ValeurEcrite) {
+        guard case let .completed(reason, _, _) = outcome, reason == nil else { return }
+        queue.rebasePendingWrite(assetID: old.assetID, writtenNoteCode: valeur.noteCode)
     }
 }
 

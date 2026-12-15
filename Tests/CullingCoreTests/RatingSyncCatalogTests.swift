@@ -2,7 +2,8 @@ import CullingCore
 import CullingTestSupport
 import XCTest
 
-/// Relecture d'une note : adoption quand seul le fichier a bougé, conflit sinon.
+/// Relecture d'une note. Slice 072 : le dernier changement gagne ; une note de fichier lisible
+/// qui a bougé devient la note de Culling, même si une note locale attendait d'être écrite.
 final class RatingSyncCatalogTests: XCTestCase {
     private var store: TestCatalog!
     private var library: Bibliotheque!
@@ -45,19 +46,94 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .needsWrite)
     }
 
-    func testAPendingLocalRatingConflictsWhenTheFileMoves() throws {
+    func testAPendingLocalRatingYieldsToAFileThatMoves() throws {
         try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
         try catalog.recordReadRatings([photo.id: read(.stars(2))])
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .needsWrite)
         try catalog.recordReadRatings([photo.id: read(.stars(5))])
-        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4), "la note locale reste")
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5), "la note du fichier, plus récente, gagne")
         let state = try XCTUnwrap(try catalog.ratingSync(forPhoto: photo.id))
-        XCTAssertEqual(state.relation, .conflict)
-        XCTAssertEqual(state.pendingFileCode, "stars:2")
-        let facts = RatingSyncRules.conflictFacts(localStars: 4, file: .stars(5))
-        XCTAssertEqual(facts.localStars, 4)
-        if case let .stars(value) = facts.fileToken { XCTAssertEqual(value, 5) } else { XCTFail() }
+        XCTAssertEqual(state.relation, .synced)
+        XCTAssertEqual(state.agreedStars, 5)
+    }
+
+    func testAWrittenThenChangedLocalRatingYieldsToAFileChangedElsewhere() throws {
+        try catalog.setRating(PhotoRating(2), forPhoto: photo.id)
+        try catalog.recordReadRatings([photo.id: read(.stars(2))])
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .synced)
+        try catalog.setRating(PhotoRating(3), forPhoto: photo.id)
+        try catalog.reconcileCurrentRating(forPhoto: photo.id)
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .needsWrite)
+        try catalog.recordReadRatings([photo.id: read(.stars(4))])
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .synced)
+    }
+
+    func testAPendingLocalRatingStaysWhileTheFileNoteDoesNotMove() throws {
+        try catalog.setRating(PhotoRating(3), forPhoto: photo.id)
+        try catalog.recordReadRatings([photo.id: read(.stars(2))], at: Date(timeIntervalSince1970: 10))
+        try catalog.recordReadRatings([photo.id: read(.stars(2))], at: Date(timeIntervalSince1970: 20))
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(3))
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .needsWrite)
+    }
+
+    func testAPendingClearYieldsToAFileThatGainsStars() throws {
+        try catalog.recordReadRatings([photo.id: read(.stars(2))])
+        try catalog.clearRating(forPhoto: photo.id, identity: "stars:2")
+        try catalog.reconcileCurrentRating(forPhoto: photo.id)
+        XCTAssertNil(try catalog.rating(forPhoto: photo.id))
+        try catalog.recordReadRatings([photo.id: read(.stars(5))])
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5))
+    }
+
+    /// SC-001 : aucune combinaison d'état, de note locale et de note de fichier ne produit un conflit.
+    func testTheRulesNeverProduceAConflict() {
+        let tokens: [ExternalRatingToken] = [.absent, .zero, .stars(1), .stars(3), .stars(5), .rejected, .invalid, .unreadable]
+        let codes: [String?] = [nil, "absent", "zero", "stars:1", "stars:3", "stars:5"]
+        var states: [RatingSyncState?] = [nil]
+        for agreed in [true, false] { for code in codes { for stars in [nil, 1, 3] as [Int?] { for clear in [true, false] {
+            states.append(RatingSyncState(
+                agreed: agreed, agreedCode: agreed ? code : nil, agreedStars: stars, agreedClear: clear,
+                pendingFileCode: agreed ? nil : code, relation: agreed ? .synced : .needsWrite, observedCode: code
+            ))
+        } } } }
+        for token in tokens { for state in states { for local in [nil, 1, 3, 5] as [Int?] { for clear in [true, false] {
+            for previous in codes {
+                let external = ExternalRatingRules.external(from: read(token))
+                let decision = RatingSyncRules.reconcile(
+                    localStars: local, localClear: clear, external: external, state: state, previousFileCode: previous
+                )
+                XCTAssertNotEqual(decision.relation, .conflict, "\(token) \(String(describing: state)) \(String(describing: local)) \(clear)")
+            }
+        } } } }
+    }
+
+    /// Migration 072 : un accord « conflit » enregistré avant la slice est rapproché ; la note du fichier gagne.
+    func testTheMigrationAdoptsTheFileNoteOfAnOldConflict() throws {
+        try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
+        try catalog.recordReadRatings([photo.id: read(.stars(1))])
+        try store.rawExecute("UPDATE cull_rating_sync SET relation = 'conflict', pending_file_code = 'stars:2' WHERE asset_id = \(photo.id)")
+        try store.rawExecute("DELETE FROM grdb_migrations WHERE identifier = 'v21-rating-conflicts-adopt'")
+        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .conflict)
+        let reopened = try store.reopen()
+        XCTAssertEqual(try reopened.rating(forPhoto: photo.id), PhotoRating(1))
+        XCTAssertEqual(try reopened.ratingSync(forPhoto: photo.id)?.relation, .synced)
+    }
+
+    /// Slice 072 : un fichier annexe ne compte pas ; seule l'image donne la note.
+    func testASidecarTokenIsIgnored() throws {
+        let image = FileRatingRead(imageToken: .stars(2), imageFailed: false, sidecarToken: .stars(5), sidecarFailed: false)
+        XCTAssertEqual(ExternalRatingRules.external(from: image).token, .stars(2))
+        XCTAssertEqual(ExternalRatingRules.external(from: image).source, .file)
+        let broken = FileRatingRead(imageToken: .stars(3), imageFailed: false, sidecarToken: .unreadable, sidecarFailed: true)
+        XCTAssertNil(ExternalRatingRules.external(from: broken).review, "un annexe illisible ne rend pas la note à vérifier")
+        try catalog.recordReadRatings([photo.id: image])
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), nil)
+        XCTAssertEqual(
+            ExternalRatingRules.display(stars: nil, clearIdentity: nil, external: ExternalRatingRules.external(from: image)),
+            .stars(2, provenance: .file, differs: false, review: nil)
+        )
     }
 
     func testAnExternalChangeWithNoLocalRatingIsAdopted() throws {
@@ -68,7 +144,7 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .synced)
     }
 
-    func testAnOlderReadDoesNotReplaceANewerFileNoteOrThePendingLocalNote() throws {
+    func testAnOlderReadDoesNotReplaceANewerFileNote() throws {
         try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
         let first = Date(timeIntervalSince1970: 1_700_000_200)
         let moved = Date(timeIntervalSince1970: 1_700_000_300)
@@ -76,12 +152,12 @@ final class RatingSyncCatalogTests: XCTestCase {
         let newer = Date(timeIntervalSince1970: 1_700_000_400)
         try catalog.recordReadRatings([photo.id: read(.stars(2))], at: first)
         try catalog.recordReadRatings([photo.id: read(.stars(5))], at: moved)
-        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5), "slice 072 : le fichier a bougé, sa note gagne")
         XCTAssertEqual(try imageToken(), .stars(5))
 
         try catalog.recordReadRatings([photo.id: read(.stars(1))], at: older)
         XCTAssertEqual(try imageToken(), .stars(5))
-        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5), "une lecture plus ancienne ne change rien")
 
         let keyword = PhotoKeywordRead(
             imageSize: 10, imageMTime: 1_700_000_000, imageStatus: .read, sidecars: [], keywords: [],
@@ -91,12 +167,11 @@ final class RatingSyncCatalogTests: XCTestCase {
         )
         XCTAssertEqual(try catalog.writeKeywordRead(keyword, forPhoto: photo.id), .written)
         XCTAssertEqual(try imageToken(), .stars(5), "une lecture de mots-clés plus ancienne ne réécrit pas la note")
-        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
-        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .conflict)
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5))
 
         try catalog.recordReadRatings([photo.id: read(.stars(1))], at: newer)
         XCTAssertEqual(try imageToken(), .stars(1), "une lecture plus récente remplace la note du fichier")
-        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(4))
+        XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(1))
     }
 
     func testAnUnreadableRereadDoesNotReplaceTheLocalRating() throws {
@@ -141,7 +216,6 @@ final class RatingSyncCatalogTests: XCTestCase {
         let both = FileRatingRead(
             imageToken: .stars(2), imageFailed: false, sidecarToken: .stars(2), sidecarFailed: false
         )
-        XCTAssertFalse(ExternalRatingRules.sourcesContradict(both))
         try catalog.recordReadRatings([photo.id: both])
         try catalog.setRating(PhotoRating(2), forPhoto: photo.id)
         XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .synced)

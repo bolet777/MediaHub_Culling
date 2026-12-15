@@ -338,9 +338,10 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertTrue(self.containsPick(box.model, url: jpeg, label: "2"))
     }
 
-    /// Contrôle C de la slice 062, automatisé en 069 : le fichier change ailleurs pendant que l'écriture
-    /// attend juste avant son second contrôle. Le fichier externe est gardé, la note locale n'est pas écrite.
-    func testAnExternalChangeWhileTheWriteIsHeldBeforeReplaceIsRefused() async throws {
+    /// Contrôle C de la slice 062, automatisé en 069, règle 072 : une note posée ailleurs pendant que
+    /// l'écriture attend est plus récente. Le fichier externe est gardé, sa note devient celle de Culling,
+    /// sans échec ni message.
+    func testANewerNoteWrittenElsewhereWhileTheWriteIsHeldWins() async throws {
         let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
         defer { box.close() }
         let jpeg = box.url("note.jpg")
@@ -366,13 +367,74 @@ final class NotesWriteActivationTests: XCTestCase {
         )
         let frozen = try Data(contentsOf: jpeg)
         gate.release()
-        await box.wait { $0.fileWriteInFlight == false && $0.fileWrites[id]?.kind == .failed }
+        await box.wait { $0.fileWriteInFlight == false && $0.ratings[id]?.value == 1 }
         XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
-        XCTAssertEqual(box.model.fileWrites[id]?.failureReason, .externalChange)
-        XCTAssertTrue(box.model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.externalChange)))
-        XCTAssertEqual(box.model.ratings[id]?.value, 4)
+        XCTAssertNotEqual(box.model.fileWrites[id]?.kind, .failed, "aucun échec")
         XCTAssertNotEqual(box.model.fileWrites[id]?.kind, .verified)
+        XCTAssertNil(box.model.decisionError, "aucun message")
+        XCTAssertEqual(box.model.noteCompactPresentation.status?.id, .note)
+        XCTAssertEqual(box.model.ratingSync[id]?.relation, .synced)
+    }
+
+    /// Slice 072 (US2.1) : un autre changement que la note, fait ailleurs pendant l'attente, est gardé ;
+    /// la note est écrite à partir des octets actuels.
+    func testAnOtherChangeElsewhereWhileTheWriteIsHeldIsKept() async throws {
+        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
+        try await box.open()
+        let id = try XCTUnwrap(box.model.photos.first).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.performNotesWriteMenu()
+        try XCTUnwrap(box.model.catalog).recordReadRatings([id: NoteDisplayFlowTests.read(.stars(2))])
+        await box.wait { $0.displayedRatingKey(id) == 2 }
+        let gate = WriteHold()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        box.model.rate(PhotoRating(4))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        let retouched = try KeywordFixtures.jpeg(
+            xmp: XMPFields(dcSubject: ["retouche-ailleurs"], extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45
+        )
+        try retouched.write(to: jpeg)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
+        )
+        gate.release()
+        await box.wait { $0.fileWriteInFlight == false && $0.fileWrites[id]?.kind == .verified }
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
+        let bytes = try Data(contentsOf: jpeg)
+        XCTAssertNotNil(bytes.range(of: Data("retouche-ailleurs".utf8)), "la retouche faite ailleurs est gardée")
+        XCTAssertEqual(box.model.ratings[id]?.value, 4)
+    }
+
+    /// Slice 072 (US2.3) : un fichier changé ailleurs avant le clic, sans relecture par Culling,
+    /// est écrit : le clic est le dernier changement.
+    func testAClickAfterAnUnseenChangeElsewhereIsWritten() async throws {
+        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
+        try await box.open()
+        let id = try XCTUnwrap(box.model.photos.first).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.performNotesWriteMenu()
+        try XCTUnwrap(box.model.catalog).recordReadRatings([id: NoteDisplayFlowTests.read(.stars(2))])
+        await box.wait { $0.displayedRatingKey(id) == 2 }
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>5</xmp:Rating>"), shade: 0.45).write(to: jpeg)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-30)], ofItemAtPath: jpeg.path
+        )
+        box.model.rate(PhotoRating(3))
+        await box.wait { $0.fileWriteInFlight == false && $0.fileWrites[id]?.kind == .verified }
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(3))
+        XCTAssertEqual(box.model.ratings[id]?.value, 3)
     }
 
     /// Slice 071 (SC-001) : après le clic, la ligne dit la nouvelle note et ne change plus,

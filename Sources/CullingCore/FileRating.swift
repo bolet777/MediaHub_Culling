@@ -49,7 +49,8 @@ public enum ExternalRatingToken: Equatable, Sendable {
     }
 }
 
-/// Ce que la lecture d'une photo a vu. `sidecarToken == nil` : aucun sidecar retenu.
+/// Ce que la lecture d'une photo a vu. `sidecarToken` n'est plus lu ni utilisé pour la note (slice 072) ;
+/// la colonne reste pour les lignes anciennes.
 public struct FileRatingRead: Equatable, Sendable {
     public var imageToken: ExternalRatingToken
     public var imageFailed: Bool
@@ -195,29 +196,9 @@ public enum ExternalRatingRules {
         }
     }
 
-    /// L'image et le sidecar ne portent pas la même note valide, ou l'un des deux est contradictoire ou illisible.
-    /// Deux étoiles égales, même après un changement de taille du fichier, ne sont pas une contradiction.
-    public static func sourcesContradict(_ read: FileRatingRead) -> Bool {
-        guard let sidecar = read.sidecarToken, sidecar != .absent else { return false }
-        if read.imageFailed || read.sidecarFailed { return true }
-        switch (read.imageToken, sidecar) {
-        case (.contradictory, _), (_, .contradictory), (.invalid, _), (_, .invalid):
-            return true
-        default:
-            return read.imageToken != sidecar
-        }
-    }
-
-    /// Le sidecar l'emporte s'il contient le champ. Un sidecar illisible ne cède pas la place au fichier.
+    /// Slice 072 : la note est celle de l'image, comme digiKam réglé « dans le fichier ».
+    /// Un jeton de fichier annexe, même enregistré avant 072, est ignoré.
     public static func external(from read: FileRatingRead) -> ExternalNote {
-        if let sidecar = read.sidecarToken {
-            if read.sidecarFailed {
-                return failed(sidecar, source: .sidecar)
-            }
-            if sidecar != .absent {
-                return plain(sidecar, source: .sidecar)
-            }
-        }
         if read.imageFailed {
             return failed(read.imageToken, source: .file)
         }

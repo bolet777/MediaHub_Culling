@@ -27,19 +27,10 @@ public struct RatingSyncState: Equatable, Sendable {
     }
 }
 
-public struct RatingConflictFacts: Equatable, Sendable {
-    public var localStars: Int?
-    public var fileToken: ExternalRatingToken
-
-    public init(localStars: Int?, fileToken: ExternalRatingToken) {
-        self.localStars = localStars
-        self.fileToken = fileToken
-    }
-}
-
 public enum RatingRelation: String, Equatable, Sendable {
     case synced
     case needsWrite
+    /// Plus produit depuis la slice 072 ; lu seulement sur une ligne ancienne.
     case conflict
     case unreadable
     case unsupported
@@ -78,9 +69,10 @@ public struct RatingSyncDecision: Equatable, Sendable {
     }
 }
 
-/// Règles pures. Une note locale en attente et une note de fichier qui a bougé
-/// restent toutes les deux. Seul un fichier qui change pendant que la note locale
-/// est encore l'accord précédent est repris.
+/// Règles pures. Slice 072 (constitution 3.0.0) : le dernier changement gagne.
+/// Une note de fichier lisible qui a bougé depuis la dernière lecture devient la note
+/// de Culling, même si une note locale attendait d'être écrite. `conflict` n'est plus produit ;
+/// la valeur reste connue pour les lignes anciennes, rapprochées par la migration 072.
 public enum RatingSyncRules {
     public static func reconcile(
         localStars: Int?, localClear: Bool, external: ExternalNote, state: RatingSyncState?,
@@ -94,14 +86,7 @@ public enum RatingSyncRules {
         let fileCode = external.token.code
         guard let state else {
             if let previous = previousFileCode, comparable(previous), previous != fileCode {
-                let untouched = stars == nil && !clear
-                if untouched || same(stars: stars, clear: clear, fileCode: previous) {
-                    return adopt(fileCode: fileCode, external: external)
-                }
-                return RatingSyncDecision(
-                    relation: .conflict, localUpdate: .keep, agreed: false, agreedCode: nil,
-                    agreedStars: nil, agreedClear: false, pendingFileCode: previous, observedCode: fileCode
-                )
+                return adopt(fileCode: fileCode, external: external)
             }
             return first(stars: stars, clear: clear, fileCode: fileCode, external: external)
         }
@@ -115,8 +100,15 @@ public enum RatingSyncRules {
         )
     }
 
-    public static func conflictFacts(localStars: Int?, file: ExternalRatingToken) -> RatingConflictFacts {
-        RatingConflictFacts(localStars: localStars, fileToken: file)
+    /// Slice 072 : la note du fichier est connue comme plus récente que la note locale (écriture
+    /// abandonnée). Elle est adoptée si elle est lisible ; sinon la règle ordinaire s'applique.
+    public static func adopting(
+        localStars: Int?, localClear: Bool, external: ExternalNote, state: RatingSyncState?
+    ) -> RatingSyncDecision {
+        if blockedRelation(external) == nil {
+            return adopt(fileCode: external.token.code, external: external)
+        }
+        return reconcile(localStars: localStars, localClear: localClear, external: external, state: state)
     }
 
     private static func blockedRelation(_ external: ExternalNote) -> RatingRelation? {
@@ -166,21 +158,17 @@ public enum RatingSyncRules {
         if !localChanged, !fileChanged {
             return agree(fileCode: fileCode, external: external, localUpdate: .keep, clear: clear, stars: stars)
         }
-        if fileChanged, !localChanged {
+        if fileChanged {
             return adopt(fileCode: fileCode, external: external)
         }
-        if !fileChanged, localChanged {
+        if localChanged {
             return RatingSyncDecision(
                 relation: .needsWrite, localUpdate: .keep, agreed: true,
                 agreedCode: state.agreedCode, agreedStars: state.agreedStars,
                 agreedClear: state.agreedClear, pendingFileCode: nil, observedCode: fileCode
             )
         }
-        return RatingSyncDecision(
-            relation: .conflict, localUpdate: .keep, agreed: true,
-            agreedCode: state.agreedCode, agreedStars: state.agreedStars,
-            agreedClear: state.agreedClear, pendingFileCode: nil, observedCode: fileCode
-        )
+        return agree(fileCode: fileCode, external: external, localUpdate: .keep, clear: clear, stars: stars)
     }
 
     private static func pending(
@@ -198,11 +186,7 @@ public enum RatingSyncRules {
                 agreedStars: nil, agreedClear: false, pendingFileCode: fileCode, observedCode: fileCode
             )
         }
-        return RatingSyncDecision(
-            relation: .conflict, localUpdate: .keep, agreed: false, agreedCode: nil,
-            agreedStars: nil, agreedClear: false, pendingFileCode: state.pendingFileCode,
-            observedCode: fileCode
-        )
+        return adopt(fileCode: fileCode, external: external)
     }
 
     /// Une restauration remet des octets. Elle ne remplace pas la note locale par celle du fichier remis.

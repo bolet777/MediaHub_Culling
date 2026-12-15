@@ -39,8 +39,6 @@ enum DecisionRatingCopy {
     static let starCount = 5
     static var help: String { L10n.text("DecisionRatingCopy.help") }
     static var clearLabel: String { L10n.text("DecisionRatingCopy.clearLabel") }
-    static var releaseLabel: String { L10n.text("DecisionRatingCopy.releaseLabel") }
-    static var releaseHelp: String { L10n.text("DecisionRatingCopy.releaseHelp") }
 
     static func starLabel(_ rank: Int) -> String {
         rank == 1
@@ -59,26 +57,7 @@ enum DecisionRatingCopy {
     }
 
     static var sectionTitle: String { L10n.text("DecisionRatingCopy.sectionTitle") }
-    static var differTitle: String { L10n.text("DecisionRatingCopy.differTitle") }
-    static var cullingSide: String { L10n.text("DecisionRatingCopy.cullingSide") }
-    static var imageSide: String { L10n.text("DecisionRatingCopy.imageSide") }
-    static var fileSide: String { L10n.text("DecisionRatingCopy.fileSide") }
-    static var resolve: String { L10n.text("DecisionRatingCopy.resolve") }
-    static var resolveKeep: String { L10n.text("DecisionRatingCopy.resolveKeep") }
-    static var resolveTake: String { L10n.text("DecisionRatingCopy.resolveTake") }
-    static var readDisagrees: String { L10n.text("DecisionRatingCopy.readDisagrees") }
-    static var sidecarKeeps: String { L10n.text("DecisionRatingCopy.sidecarKeeps") }
 
-    static func resolveTake(from source: NoteProvenance) -> String {
-        source == .sidecar
-            ? L10n.text("DecisionRatingCopy.resolveTakeSidecar")
-            : resolveTake
-    }
-
-    static var resolveHelp: String { L10n.text("DecisionRatingCopy.resolveHelp") }
-    static var storedInCulling: String { L10n.text("DecisionRatingCopy.storedInCulling") }
-    static var writtenInFile: String { L10n.text("DecisionRatingCopy.writtenInFile") }
-    static var untouched: String { L10n.text("DecisionRatingCopy.untouched") }
 
     /// « Sans note » quand il n'y a pas de note. Zéro n'est pas une note enregistrée.
     static func fraction(_ stars: Int?) -> String {
@@ -87,154 +66,12 @@ enum DecisionRatingCopy {
     }
 }
 
-/// Marque courte d'un côté de la carte « Notes différentes ».
-enum NoteMark: Equatable {
-    case stars(Int)
-    case words(String)
-
-    var spoken: String {
-        switch self {
-        case let .stars(count): return DecisionRatingCopy.state(count)
-        case let .words(text): return text
-        }
-    }
-}
-
-struct NoteDifferenceContent: Equatable {
-    var culling: NoteMark
-    var file: NoteMark
-    var source: NoteProvenance = .file
-    var leadingTitle: String = DecisionRatingCopy.cullingSide
-
-    var sideTitle: String {
-        source == .sidecar ? L10n.text("DecisionRatingCopy.sidecarSide") : DecisionRatingCopy.fileSide
-    }
-
-    var spoken: String {
-        L10n.text(
-            "NoteDifferenceContent.spoken",
-            DecisionRatingCopy.differTitle,
-            leadingTitle,
-            culling.spoken,
-            sideTitle,
-            file.spoken,
-            DecisionRatingCopy.untouched
-        )
-    }
-}
-
-enum NoteStorageLine: Equatable {
-    case lock(String)
-    case explanation(String)
-
-    var text: String {
-        switch self {
-        case let .lock(value), let .explanation(value): return value
-        }
-    }
-}
-
 /// Présentation de la zone Note. Elle ne décide pas quelle note garder.
 enum NotePanelPresentation {
-    static func difference(
-        displayed: DisplayedNote, external: ExternalNote, conflict: Bool, read: FileRatingRead? = nil
-    ) -> NoteDifferenceContent? {
-        if let read, ExternalRatingRules.sourcesContradict(read) {
-            return NoteDifferenceContent(
-                culling: mark(token: read.imageToken, failed: read.imageFailed),
-                file: mark(token: read.sidecarToken ?? .unreadable, failed: read.sidecarFailed),
-                source: .sidecar,
-                leadingTitle: DecisionRatingCopy.imageSide
-            )
-        }
-        // `conflict` peut rester vrai une observation trop tard, alors que les deux notes
-        // normalisées sont déjà les mêmes. Ce retard n'est pas une différence de note.
-        _ = conflict
-        let culling: NoteMark
-        let diverges: Bool
-        switch displayed {
-        case let .stars(value, provenance, differs, _):
-            guard provenance == .culling else { return nil }
-            diverges = differs
-            culling = .stars(value)
-        case let .unrated(provenance, differs, _):
-            guard provenance == .culling else { return nil }
-            diverges = differs
-            culling = .words(DecisionRatingCopy.state(nil))
-        default:
-            return nil
-        }
-        guard diverges else { return nil }
-        return NoteDifferenceContent(culling: culling, file: fileMark(external), source: external.source)
-    }
-
-    private static func mark(token: ExternalRatingToken, failed: Bool) -> NoteMark {
-        let note = failed
-            ? ExternalNote(token: token, failed: true, source: .file, identity: "unreadable:\(token.code)")
-            : ExternalNote(token: token, failed: false, source: .file, identity: token.code)
-        return fileMark(note)
-    }
-
-    static func fileMark(_ external: ExternalNote) -> NoteMark {
-        if let review = external.review {
-            return .words(NoteFilterText.reviewTitle(review))
-        }
-        if case let .stars(value) = external.token, (1 ... 5).contains(value) {
-            return .stars(value)
-        }
-        return .words(DecisionRatingCopy.state(nil))
-    }
-
-    static func storage(
-        caption: String, kind: FileWriteKind?, readAgrees: Bool = true, source: NoteProvenance = .file
-    ) -> NoteStorageLine {
-        switch kind {
-        case nil, .local:
-            return caption == FileWriteCopy.local
-                ? .lock(DecisionRatingCopy.storedInCulling)
-                : .explanation(caption)
-        case .pending:
-            return caption == FileWriteCopy.pending
-                ? .lock(FileWriteCopy.pending)
-                : .explanation(caption)
-        case .verified:
-            guard calmWritten(caption) else { return .explanation(caption) }
-            if readAgrees { return .lock(DecisionRatingCopy.writtenInFile) }
-            if source == .sidecar { return .explanation(DecisionRatingCopy.sidecarKeeps) }
-            return .explanation(DecisionRatingCopy.readDisagrees)
-        case .failed:
-            return .explanation(caption)
-        }
-    }
-
-    /// La dernière écriture vérifiée ne prouve l'accord que si la note lue est cette valeur.
-    static func readAgrees(record: FileWriteRecord?, external: ExternalNote) -> Bool {
-        guard let record, record.kind == .verified else { return true }
-        if record.requestedClear || record.stars == nil {
-            return external.token == .absent || external.token == .zero
-        }
-        guard let stars = record.stars else { return false }
-        return external.token == .stars(stars)
-    }
-
-    /// Le bouton d'écriture reste hors de la carte. « Résoudre » s'en charge quand les notes diffèrent.
-    static func showsManualWrite(
-        canWrite: Bool, kind: FileWriteKind?, failure: FileWriteFailure?, hasDifference: Bool
-    ) -> Bool {
-        guard canWrite, !hasDifference else { return false }
-        switch kind {
-        case .pending: return true
-        case .failed: return FileWriteCopy.retries(failure)
-        default: return false
-        }
-    }
-
-    private static func calmWritten(_ caption: String) -> Bool {
-        if caption == FileWriteCopy.writtenAbsentInFile { return true }
-        let one = caption.hasSuffix(FileWriteCopy.writtenInFileSingularSuffix)
-        let many = caption.hasSuffix(FileWriteCopy.writtenInFilePluralSuffix)
-        guard one || many else { return false }
-        return !caption.contains(". ")
+    /// « Réessayer » n'a de sens qu'après un échec qu'un nouvel essai peut lever.
+    static func showsManualWrite(canWrite: Bool, kind: FileWriteKind?, failure: FileWriteFailure?) -> Bool {
+        guard canWrite, kind == .failed else { return false }
+        return FileWriteCopy.retries(failure)
     }
 }
 

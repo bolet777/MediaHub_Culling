@@ -162,9 +162,6 @@ public struct KeywordIndexer: KeywordIndexing {
 
         var records: [SidecarRecord] = []
         var keywords = image.status == .read ? image.keywords : []
-        var sidecarToken: ExternalRatingToken?
-        var sidecarFailed = false
-        var sawSidecar = false
         for observation in observations.sorted(by: { $0.relativePath < $1.relativePath }) {
             switch observation.role {
             case .ambiguous:
@@ -175,9 +172,6 @@ public struct KeywordIndexer: KeywordIndexing {
                 let url = root.appendingPathComponent(observation.relativePath)
                 guard let stat = FileStat(url: url) else {
                     records.append(record(observation, .unreadable))
-                    sawSidecar = true
-                    sidecarFailed = true
-                    sidecarToken = .unreadable
                     continue
                 }
                 let sidecarRead = reader.readSidecarWithPeople(at: url)
@@ -185,16 +179,11 @@ public struct KeywordIndexer: KeywordIndexing {
                 case let .ok(values):
                     keywords.append(contentsOf: values)
                     if let sidecarPeople = sidecarRead.people { people?.formUnion(sidecarPeople) } else { people = nil }
-                    sawSidecar = true
-                    sidecarToken = reader.readSidecarRating(at: url) ?? .absent
                     records.append(SidecarRecord(
                         relativePath: observation.relativePath, naming: observation.naming,
                         size: stat.size, mtime: stat.mtime, state: .ok
                     ))
                 case .unreadable:
-                    sawSidecar = true
-                    sidecarFailed = true
-                    sidecarToken = .unreadable
                     records.append(SidecarRecord(
                         relativePath: observation.relativePath, naming: observation.naming,
                         size: stat.size, mtime: stat.mtime, state: .unreadable
@@ -202,10 +191,11 @@ public struct KeywordIndexer: KeywordIndexing {
                 }
             }
         }
+        // Slice 072 : la note est celle de l'image ; la note d'un fichier annexe n'est pas lue.
         let fileRating = image.rating.map { token in
             FileRatingRead(
                 imageToken: token, imageFailed: image.status == .unreadable,
-                sidecarToken: sawSidecar ? sidecarToken : nil, sidecarFailed: sidecarFailed
+                sidecarToken: nil, sidecarFailed: false
             )
         }
         return PhotoKeywordRead(

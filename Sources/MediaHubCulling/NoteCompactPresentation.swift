@@ -47,30 +47,14 @@ struct NoteMenuAction: Equatable, Sendable, Identifiable {
 struct NoteCompactInput: Equatable, Sendable {
     var hasSelection: Bool
     var displayed: DisplayedNote
-    var difference: NoteDifferenceContent?
-    var conflictText: String?
     var record: FileWriteRecord?
     var detailCaption: String
-    var readAgrees: Bool
-    var externalSource: NoteProvenance
     var extensionEcrivable: Bool
     var needsGrant: Bool
-    var showsActivation: Bool
     var notesWriteEnabled: Bool
-    var writingNow: Bool
-    var queuedWrite: Bool
     var failure: FileWriteFailure?
-
     var canWrite: Bool
-    var canRestore: Bool
     var showManualWrite: Bool
-    var showRestore: Bool
-    var showGrant: Bool
-    var resolveWriteEnabled: Bool
-    var releaseEnabled: Bool
-    var differenceSource: NoteProvenance
-    /// Fraîcheur de l'écriture vérifiée. Par défaut `fresh` : les appels qui ne la connaissent pas gardent leur sens.
-    var writtenFileFreshness: WrittenFileFreshness = .fresh
 }
 
 enum NoteCompactPresentation {

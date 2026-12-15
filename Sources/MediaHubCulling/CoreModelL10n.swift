@@ -83,26 +83,10 @@ enum CoreModelL10n {
         L10n.text(relation.localizationKey)
     }
 
-    static func ratingConflictSentence(_ facts: RatingConflictFacts) -> String {
-        L10n.text(
-            "RatingSync.conflictSentence",
-            ratingLabel(facts.localStars),
-            ratingTokenLabel(facts.fileToken)
-        )
-    }
-
     static func ratingLabel(_ stars: Int?) -> String {
         guard let stars else { return L10n.text("RatingLabel.none") }
         if stars == 1 { return L10n.text("RatingLabel.oneStar") }
         return L10n.text("RatingLabel.manyStars", stars)
-    }
-
-    private static func ratingTokenLabel(_ token: ExternalRatingToken) -> String {
-        switch token {
-        case let .stars(value): return ratingLabel(value)
-        case .absent, .zero: return L10n.text("RatingLabel.none")
-        default: return L10n.text("RatingLabel.unreadable")
-        }
     }
 
     static func groupRatingStateName(_ rating: PhotoRating?) -> String {

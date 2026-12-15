@@ -50,7 +50,7 @@ final class RatingMetadataReadTests: XCTestCase {
         XCTAssertEqual(reader.readImage(at: folder.url("photo.jpg"), fileExtension: "jpg").rating, .stars(2))
     }
 
-    func testTheNewestSidecarSuppliesTheRatingAndTheOlderOneIsKeptAside() async throws {
+    func testTheImageSuppliesTheRatingAndSidecarsAreStillClassified() async throws {
         let folder = try TemporaryLibrary(prefix: "culling-rating-two-sidecars")
         defer { folder.remove() }
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"))
@@ -75,9 +75,10 @@ final class RatingMetadataReadTests: XCTestCase {
             library: library, root: folder.root, sidecarFiles: sidecars, retryUnreadable: false
         ) { _, _ in }
         guard case .completed = outcome else { return XCTFail("\(outcome)") }
+        // Slice 072 : la note d'un fichier annexe n'est plus lue ; seule celle de l'image est enregistrée.
         XCTAssertEqual(
             try store.rawQuery("SELECT image_token, sidecar_token FROM src_file_rating"),
-            [["stars:2", "stars:5"]]
+            [["stars:2", "NULL"]]
         )
         XCTAssertEqual(
             try store.rawQuery("SELECT state FROM src_sidecar ORDER BY rel_path"),
