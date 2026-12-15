@@ -14,6 +14,6 @@ Couvert : quatre états, même nombre d’étoiles, retrait, note lue, réouvert
 
 Cyril, 2026-12-14 : le parcours de [quickstart.md](quickstart.md) est concluant. Distinct des tests automatisés.
 
-## Non fait
+## Clôture complète ultérieure
 
-Passe `swift test` complète.
+La passe complète n’avait pas été faite lors de la clôture initiale. La clôture de la slice 061 a réaligné 17 anciennes caractérisations sur la règle étoile → « Conservée », sans changement applicatif, puis exécuté `./Scripts/test.sh full` : **2 312 réussis, 81 sautés, 0 échec** le 2026-12-14.

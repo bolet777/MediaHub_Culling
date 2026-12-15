@@ -135,7 +135,7 @@ final class SelectAllTests: XCTestCase {
 
         model.toggleDecisionFilter(.keep)
         model.setStarFilter(.atLeast(4))
-        XCTAssertEqual(Set(shown()), [a, b])
+        XCTAssertEqual(Set(shown()), [a, b], "c est Conservée, mais sa note de 3 reste sous le seuil de 4")
         XCTAssertFalse(model.selection.ids.contains(try host.id(c)))
         XCTAssertFalse(model.selection.ids.contains(try host.id(e)))
 
@@ -144,8 +144,8 @@ final class SelectAllTests: XCTestCase {
         model.decide(.reject)
         let aID = try host.id(a), bID = try host.id(b), cID = try host.id(c)
         await host.waitUntil { self.model.decisions[aID] == .reject && self.model.decisions[bID] == .reject }
-        XCTAssertEqual(model.decisions[cID], .maybe, "c était sélectionnée, puis masquée : sa décision ne change pas")
-        XCTAssertNil(model.decisions[try host.id(e)])
+        XCTAssertEqual(model.decisions[cID], .keep, "c est masquée par le seuil d'étoiles : sa conservation ne change pas")
+        XCTAssertNil(model.decisions[try host.id(e)], "e était sélectionnée, puis masquée : sa décision ne change pas")
         XCTAssertNil(model.decisions[try host.id(d)])
         XCTAssertFalse(model.selection.ids.contains(cID))
         XCTAssertEqual(try SelectionFixtures.fingerprint(of: host.library.root), folder)

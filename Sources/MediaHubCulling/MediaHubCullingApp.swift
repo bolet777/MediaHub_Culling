@@ -613,44 +613,19 @@ final class AppModel: ObservableObject {
     /// (`nil` : aucune). Posé **de façon synchrone** au lancement et levé à la toute fin,
     /// entre la découverte et la lecture comprises : une demande d'actualisation qui
     /// arrive entre les deux phases est donc ignorée, jamais doublée.
-    @Published private(set) var activeRun: LibraryRunKind?
+    @Published private(set) var activeRun: LibraryRunKind? {
+        didSet { relocationModel?.updateCanMutate(canRefresh) }
+    }
     /// Les mots-clés affichés viennent-ils de la dernière lecture réussie ?
     /// Remis à « à jour » seulement par une lecture qui va au bout ; un échec le
     /// marque « ancien » avec sa cause, jamais « aucun mot-clé ».
     @Published private(set) var keywordFreshness: KeywordFreshness = .current
     /// Bilan de la dernière actualisation (fermable). Effacé par la suivante et par un changement de bibliothèque.
     @Published private(set) var refreshReport: KeywordRefreshReport?
-    /// Slice 008 : ce que la dernière découverte a fait des départs (avis fermable), l'historique des
-    /// rapprochements de la bibliothèque affichée, la feuille « Rapprochements » et le refus d'une annulation.
-    @Published private(set) var relocationNotice: RelocationNotice?
-    @Published private(set) var relocationOverview: RelocationOverview = .empty
-    @Published private(set) var isRelocationSheetPresented = false
-    @Published private(set) var relocationUndoRefusal: RelocationUndoRefusal?
-    @Published private(set) var pendingRelocationUndoID: Int64?
-    /// Livraison 2 : propositions (calculées à la demande, jamais écrites), confirmation en cours, recherche.
-    @Published private(set) var relocationProposals: [RelocationProposalGroup] = []
-    /// Total **exact** des photos mises à part qui ont au moins un candidat (`relocationProposals` n'en charge
-    /// qu'une page) et leurs identifiants : jamais un compteur plafonné présenté comme un total.
-    @Published private(set) var relocationProposalTotal = 0
-    @Published private(set) var relocationProposedIDs: Set<Int64> = []
-    @Published private(set) var relocationDraft: RelocationDraft?
-    @Published private(set) var relocationSearch: RelocationSearch?
-    private var relocationProposalTask: Task<Void, Never>?
-    /// Pages affichées (slice 008) : chaque liste montre une page et dit combien il en reste ; « Afficher
-    /// davantage » charge la suivante. Remises à la première page à l'ouverture de la feuille.
-    @Published private(set) var relocationShownEntries = RelocationPaging.entries
-    @Published private(set) var relocationShownOthers = RelocationPaging.setAside
-    @Published private(set) var relocationShownProposals = RelocationPaging.proposalGroups
-    /// Tailles de page ; remplacées **seulement** par les tests du modèle, pour franchir les limites avec peu de
-    /// fichiers (les tailles réelles sont franchies par les tests du catalogue).
-    var relocationPageSizes = RelocationPageSizes()
-    private var relocationCandidateLimits: [Int64: Int] = [:]
-    private var relocationSubscribedLimits: [Int] = []
     /// Ce que la découverte apprend des fichiers (un `stat`, jamais le contenu) ; remplacé dans les tests.
     var fileObserver: any FileObserving = SystemFileObserver()
     /// Geste « Retirer quand même » : la prochaine découverte n'applique pas l'heuristique du dossier suspect.
     private var bypassSuspectGuardOnce = false
-    private var relocationSubscription: CatalogSubscription?
     /// Ce que le catalogue contient pour `keywordInfoPhotoID`, jamais pour une autre photo.
     @Published private var keywordInfo: PhotoKeywordInfo = .pending
     private var keywordInfoPhotoID: Int64?
@@ -712,6 +687,7 @@ final class AppModel: ObservableObject {
     let chooseSemanticModelRemovalConfirmation: @MainActor () -> Bool
     private(set) var catalog: Catalog?
     private(set) var access: LibraryAccess?
+    private(set) var relocationModel: RelocationModel?
     let preferences: UserDefaults
     var scope: WorkScope?
     var semanticScope: WorkScope?
@@ -855,9 +831,19 @@ final class AppModel: ObservableObject {
             let catalog = try Catalog(directory: try catalogDirectory ?? Catalog.defaultDirectory())
             self.catalog = catalog
             self.access = LibraryAccess(catalog: catalog, folders: folders)
+            relocationModel = RelocationModel(
+                catalog: catalog,
+                requestGridFocus: { [weak self] in self?.requestGridFocus() },
+                presentError: { [weak self] message in self?.notice = message },
+                useCurrentVolume: { [weak self] libraryID, volumeUUID in
+                    self?.applyRelocationVolume(libraryID: libraryID, volumeUUID: volumeUUID) ?? false
+                },
+                removeAnyway: { [weak self] in self?.applyRelocationSuspectFolderBypass() }
+            )
         } catch {
             catalog = nil
             access = nil
+            relocationModel = nil
             fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
             isRestoring = false
         }
@@ -1573,6 +1559,7 @@ final class AppModel: ObservableObject {
     func select(libraryID: Int64, restart: Bool = false, retryUnreadable: Bool = false) {
         guard let catalog else { return }
         if libraryID == selectedLibraryID, !restart { return }
+        relocationModel?.deactivate()
         displayedCheckToken &+= 1
         if libraryID != selectedLibraryID {
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
@@ -1581,20 +1568,7 @@ final class AppModel: ObservableObject {
             expandedYears = []
             isPeriodTreeCollapsed = false
             keywordFreshness = .current
-            relocationNotice = nil
-            relocationOverview = .empty
-            isRelocationSheetPresented = false
-            relocationUndoRefusal = nil
-            pendingRelocationUndoID = nil
-            relocationProposals = []
-            relocationProposalTotal = 0
-            relocationProposedIDs = []
-            relocationDraft = nil
-            relocationSearch = nil
-            resetRelocationPaging()
         }
-        relocationProposalTask?.cancel()
-        relocationSubscription = nil
         semanticIndexingWillChangeDisplayedLibrary()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
@@ -1644,6 +1618,7 @@ final class AppModel: ObservableObject {
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = libraryID
+        relocationModel?.activate(libraryID: libraryID, canMutate: canRefresh)
         rememberDisplayedLibrary(libraryID)
         requestGridFocus()
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
@@ -1733,8 +1708,6 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.technicalReadings = readings
         }
-        // Historique des rapprochements et photos mises à part de CETTE bibliothèque (slice 008).
-        startRelocationSubscription(libraryID: libraryID)
         refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: retryUnreadable, kind: .opening)
         scheduleSemanticAutoStartIfNeeded()
     }
@@ -1766,278 +1739,22 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    // MARK: - Rapprochements (slice 008)
+    // MARK: - Façade de rapprochement
 
-    func showRelocations() {
-        relocationUndoRefusal = nil
-        pendingRelocationUndoID = nil
-        relocationDraft = nil
-        relocationSearch = nil
-        isRelocationSheetPresented = true
-        resetRelocationPaging()
-        adjustRelocationSubscriptionIfNeeded()
-        refreshRelocationProposals()
-    }
-
-    /// L'aperçu est observé avec les tailles de page **courantes** : les photos mises à part sans proposition
-    /// sont chargées en plus de celles qui en ont une, pour qu'une page entière en reste visible.
-    private var relocationSetAsideFetchLimit: Int { relocationShownOthers + relocationProposedIDs.count }
-
-    private func startRelocationSubscription(libraryID: Int64) {
-        guard let catalog else { return }
-        relocationSubscribedLimits = [relocationShownEntries, relocationSetAsideFetchLimit]
-        relocationSubscription = catalog.observeRelocationOverview(
-            inLibrary: libraryID, entryLimit: relocationShownEntries, setAsideLimit: relocationSetAsideFetchLimit
-        ) { [weak self] overview in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            let changed = overview.setAside != self.relocationOverview.setAside
-            self.relocationOverview = overview
-            if changed { self.refreshRelocationProposals() }
-        }
-    }
-
-    private func adjustRelocationSubscriptionIfNeeded() {
-        guard let libraryID = selectedLibraryID, relocationSubscription != nil else { return }
-        if [relocationShownEntries, relocationSetAsideFetchLimit] != relocationSubscribedLimits {
-            startRelocationSubscription(libraryID: libraryID)
-        }
-    }
-
-    private func resetRelocationPaging() {
-        relocationShownEntries = relocationPageSizes.entries
-        relocationShownOthers = relocationPageSizes.setAside
-        relocationShownProposals = relocationPageSizes.proposalGroups
-        relocationCandidateLimits = [:]
-    }
-
-    /// Les photos mises à part qui n'ont **aucun** candidat, parmi celles chargées.
-    var relocationOthers: [SetAsideEntry] {
-        relocationOverview.setAside.filter { !relocationProposedIDs.contains($0.id) }
-    }
-
-    /// Total exact de celles qui n'ont aucun candidat.
-    var relocationOthersTotal: Int { max(0, relocationOverview.setAsideTotal - relocationProposedIDs.count) }
-
-    /// « Afficher davantage » : chaque geste charge la page suivante de **sa** liste ; rien n'est écrit.
-    func showMoreRelocationEntries() {
-        guard relocationOverview.hasMoreEntries else { return }
-        relocationShownEntries += relocationPageSizes.entries
-        adjustRelocationSubscriptionIfNeeded()
-    }
-
-    func showMoreRelocationSetAside() {
-        guard relocationOthers.count < relocationOthersTotal else { return }
-        relocationShownOthers += relocationPageSizes.setAside
-        adjustRelocationSubscriptionIfNeeded()
-    }
-
-    func showMoreRelocationProposals() {
-        guard relocationProposals.count < relocationProposalTotal else { return }
-        relocationShownProposals += relocationPageSizes.proposalGroups
-        refreshRelocationProposals()
-    }
-
-    func showMoreRelocationCandidates(departureID: Int64) {
-        relocationCandidateLimits[departureID] = (relocationCandidateLimits[departureID] ?? relocationPageSizes.candidates)
-            + relocationPageSizes.candidates
-        refreshRelocationProposals()
-    }
-
-    func closeRelocations() {
-        isRelocationSheetPresented = false
-        pendingRelocationUndoID = nil
-        relocationUndoRefusal = nil
-        relocationDraft = nil
-        relocationSearch = nil
-        requestGridFocus()
-    }
-
-    // MARK: Propositions (livraison 2)
-
-    /// Recalcule les propositions hors du thread d'interface. Lecture seule : rien n'est écrit, rien n'est appliqué.
-    func refreshRelocationProposals() {
-        guard let catalog, let libraryID = selectedLibraryID else { return }
-        relocationProposalTask?.cancel()
-        let groupLimit = relocationShownProposals
-        let candidateLimits = relocationCandidateLimits
-        let defaultCandidates = relocationPageSizes.candidates
-        relocationProposalTask = Task { [weak self] in
-            let page = await Task.detached(priority: .utility) {
-                (try? catalog.relocationProposalPage(
-                    inLibrary: libraryID, groupLimit: groupLimit, candidateLimits: candidateLimits,
-                    defaultCandidateLimit: defaultCandidates
-                )) ?? .empty
-            }.value
-            guard let self, !Task.isCancelled, self.selectedLibraryID == libraryID else { return }
-            if self.relocationProposals != page.groups { self.relocationProposals = page.groups }
-            if self.relocationProposalTotal != page.total { self.relocationProposalTotal = page.total }
-            if self.relocationProposedIDs != page.proposedDepartureIDs { self.relocationProposedIDs = page.proposedDepartureIDs }
-            self.adjustRelocationSubscriptionIfNeeded()
-        }
-    }
-
-    /// « Examiner » : ouvre l'écran de confirmation, avec ce qui serait fait. **Rien n'est écrit.** Aucun choix
-    /// n'est préselectionné.
-    func beginRelocationAttach(departureID: Int64, candidatePhotoID: Int64) {
-        guard let catalog else { return }
-        relocationUndoRefusal = nil
-        relocationSearch = nil
+    private func applyRelocationVolume(libraryID: Int64, volumeUUID: String) -> Bool {
+        guard canRefresh, libraryID == selectedLibraryID, let catalog else { return false }
         do {
-            guard let preview = try catalog.relocationAttachPreview(departureID: departureID, candidatePhotoID: candidatePhotoID)
-            else {
-                relocationDraft = nil
-                notice = RelocationText.attachUnavailable
-                refreshRelocationProposals()
-                return
-            }
-            relocationDraft = RelocationDraft(preview: preview, choice: nil, refusal: nil)
-        } catch {
-            notice = AppShellText.relocationPrepareFailed(cause: error.localizedDescription)
-        }
-    }
-
-    func chooseRelocationDecision(_ choice: RelocationDecisionChoice) {
-        guard var draft = relocationDraft, draft.preview.needsDecisionChoice else { return }
-        draft.choice = choice
-        draft.refusal = nil
-        relocationDraft = draft
-    }
-
-    func chooseRelocationRating(_ choice: RelocationRatingChoice) {
-        guard var draft = relocationDraft, draft.preview.needsRatingChoice else { return }
-        draft.ratingChoice = choice
-        draft.refusal = nil
-        relocationDraft = draft
-    }
-
-    func cancelRelocationDraft() { relocationDraft = nil }
-
-    /// Confirme **à la demande de l'utilisateur** : les données affichées sont revérifiées dans la transaction.
-    func confirmRelocationDraft() {
-        guard canRefresh, let draft = relocationDraft, draft.canConfirm, let catalog else { return }
-        do {
-            switch try catalog.confirmRelocation(
-                departureID: draft.preview.departureID, candidatePhotoID: draft.preview.candidate.photoID,
-                keeping: draft.choice, keepingRating: draft.ratingChoice, expecting: draft.preview.fingerprint
-            ) {
-            case .applied:
-                relocationDraft = nil
-                relocationUndoRefusal = nil
-                refreshRelocationProposals()
-            case let .refused(refusal):
-                var updated = draft
-                updated.refusal = refusal
-                if refusal == .changedSinceShown,
-                   let fresh = try catalog.relocationAttachPreview(
-                       departureID: draft.preview.departureID, candidatePhotoID: draft.preview.candidate.photoID
-                   ) {
-                    // Ce qui était affiché n'est plus vrai : on relit, le choix est à refaire.
-                    updated = RelocationDraft(preview: fresh, choice: nil, refusal: refusal)
-                }
-                relocationDraft = updated
-            }
-        } catch {
-            notice = AppShellText.relocationFailed(cause: error.localizedDescription)
-        }
-    }
-
-    /// « Ce n'est pas la même » : le refus est mémorisé pour ce fichier tel qu'il est.
-    func refuseRelocationProposal(departureID: Int64, candidatePhotoID: Int64) {
-        guard canRefresh, let catalog else { return }
-        do {
-            try catalog.refuseRelocationProposal(departureID: departureID, candidatePhotoID: candidatePhotoID)
-            refreshRelocationProposals()
-        } catch {
-            notice = AppShellText.relocationRefusalSaveFailed(cause: error.localizedDescription)
-        }
-    }
-
-    // MARK: Rattachement à la main
-
-    func beginRelocationSearch(departureID: Int64) {
-        relocationDraft = nil
-        let path = relocationOverview.setAside.first { $0.id == departureID }?.path
-            ?? relocationProposals.first { $0.departure.id == departureID }?.departure.path
-        relocationSearch = RelocationSearch(
-            departureID: departureID, query: "", results: [], limit: relocationPageSizes.search, departurePath: path
-        )
-    }
-
-    /// Une nouvelle requête repart de la première page.
-    func updateRelocationSearch(_ query: String) {
-        guard var search = relocationSearch else { return }
-        search.query = query
-        search.limit = relocationPageSizes.search
-        relocationSearch = loadedSearch(search)
-    }
-
-    /// « Afficher davantage » dans la recherche : la page suivante de la **même** requête.
-    func showMoreRelocationSearchResults() {
-        guard var search = relocationSearch, search.results.count < search.total else { return }
-        search.limit += relocationPageSizes.search
-        relocationSearch = loadedSearch(search)
-    }
-
-    private func loadedSearch(_ search: RelocationSearch) -> RelocationSearch {
-        guard let catalog, let libraryID = selectedLibraryID else { return search }
-        var loaded = search
-        let page = (try? catalog.relocationAttachSearch(inLibrary: libraryID, matching: search.query, limit: search.limit))
-            ?? RelocationSearchPage(results: [], total: 0)
-        loaded.results = page.results
-        loaded.total = page.total
-        return loaded
-    }
-
-    func cancelRelocationSearch() { relocationSearch = nil }
-
-    func dismissRelocationNotice() {
-        relocationNotice = nil
-        requestGridFocus()
-    }
-
-    /// Demande à défaire un rapprochement : une confirmation s'ouvre, rien n'est écrit encore.
-    func requestUndoRelocation(_ id: Int64) {
-        relocationUndoRefusal = nil
-        pendingRelocationUndoID = id
-    }
-
-    func cancelUndoRelocation() { pendingRelocationUndoID = nil }
-
-    /// Défait le rapprochement : aucun fichier n'est touché ; refusé et expliqué si une décision ou une
-    /// appartenance a changé depuis.
-    func confirmUndoRelocation() {
-        guard let id = pendingRelocationUndoID, let catalog else { return }
-        pendingRelocationUndoID = nil
-        do {
-            switch try catalog.undoRelocation(id: id) {
-            case .undone: relocationUndoRefusal = nil
-            case let .refused(reason): relocationUndoRefusal = reason
-            }
-        } catch {
-            notice = AppShellText.relocationUndoFailed(cause: error.localizedDescription)
-        }
-    }
-
-    /// « Utiliser ce volume » : l'identité du volume enregistrée est remplacée **par ce geste seulement**,
-    /// puis la bibliothèque est actualisée.
-    func useCurrentVolume() {
-        guard canRefresh, case let .skipped(.volumeChanged(current)) = relocationNotice,
-              let libraryID = selectedLibraryID, let catalog else { return }
-        do {
-            try catalog.updateVolumeUUID(current, forLibrary: libraryID)
+            try catalog.updateVolumeUUID(volumeUUID, forLibrary: libraryID)
+            refresh()
+            return true
         } catch {
             notice = AppShellText.volumeIdentityUpdateFailed(cause: error.localizedDescription)
-            return
+            return false
         }
-        relocationNotice = nil
-        refresh()
     }
 
-    /// « Retirer quand même » : une bibliothèque réellement vidée. La découverte est refaite en entier, sans
-    /// l'heuristique du dossier suspect ; les autres contrôles restent appliqués.
-    func removeAnywayAfterSuspectFolder() {
-        guard canRefresh, case .skipped(.suspectFolder) = relocationNotice else { return }
-        relocationNotice = nil
+    private func applyRelocationSuspectFolderBypass() {
+        guard canRefresh else { return }
         bypassSuspectGuardOnce = true
         refresh()
     }
@@ -3421,9 +3138,7 @@ final class AppModel: ObservableObject {
         displayedCheckToken &+= 1
         closeViewer()
         closeComparison()
-        relocationProposalTask?.cancel()
-        relocationProposalTask = nil
-        relocationSubscription = nil
+        relocationModel?.deactivate()
         semanticIndexingWillChangeDisplayedLibrary()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
@@ -3456,17 +3171,6 @@ final class AppModel: ObservableObject {
         limitsSubscription = nil
         expandedYears = []
         isPeriodTreeCollapsed = false
-        relocationNotice = nil
-        relocationOverview = .empty
-        isRelocationSheetPresented = false
-        relocationUndoRefusal = nil
-        pendingRelocationUndoID = nil
-        relocationProposals = []
-        relocationProposalTotal = 0
-        relocationProposedIDs = []
-        relocationDraft = nil
-        relocationSearch = nil
-        resetRelocationPaging()
         compareMark = nil
         selectedPhotoID = nil
         photos = []
@@ -3482,6 +3186,7 @@ final class AppModel: ObservableObject {
         fileWrites = [:]
         technicalReadings = [:]
         selectedLibraryID = nil
+        relocationModel?.updateCanMutate(false)
         forgetDisplayedLibrary()
         resetKeywordFilterState()
         requestGridFocus()
@@ -4884,7 +4589,7 @@ final class AppModel: ObservableObject {
         self.scope = scope
         activeRun = kind
         refreshReport = nil
-        relocationNotice = nil
+        relocationModel?.discoveryStarted(libraryID: libraryID)
         discovery = .running(found: 0)
         cancelSemanticAutoStartSchedule()
         let observer = fileObserver
@@ -5013,8 +4718,7 @@ final class AppModel: ObservableObject {
             keywordFreshness = .stale(.discoveryFailed(message))
             notice = AppShellText.discoveryFailed(message: message)
         case .completed:
-            relocationNotice = RelocationNotice(relocation)
-            refreshRelocationProposals()
+            relocationModel?.discoveryCompleted(relocation, libraryID: libraryID)
             recomputeDisplayedPhotos()
         case .cancelled:
             break
@@ -5729,7 +5433,7 @@ final class AppModel: ObservableObject {
         pickAttentionSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
-        relocationSubscription = nil
+        relocationModel?.shutDown()
         keywordSubscription = nil
         filterSubscription = nil
         limitsSubscription = nil

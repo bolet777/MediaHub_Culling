@@ -7,40 +7,6 @@ import SwiftUI
 // défaut est toujours « Annuler ». Aucun fichier n'est déplacé, renommé ni modifié.
 // Contrat : `specs/008-photo-relocation/contracts/rapprochements-interface.md`.
 
-/// La confirmation en cours : ce qui est affiché, le choix éventuel, et le dernier refus.
-struct RelocationDraft: Equatable {
-    var preview: RelocationAttachPreview
-    var choice: RelocationDecisionChoice?
-    var ratingChoice: RelocationRatingChoice? = nil
-    var refusal: RelocationConfirmRefusal?
-
-    /// Confirmable seulement quand chaque conflit a reçu un choix explicite.
-    var canConfirm: Bool {
-        (!preview.needsDecisionChoice || choice != nil) && (!preview.needsRatingChoice || ratingChoice != nil)
-    }
-}
-
-/// La recherche d'une photo pour un rattachement à la main.
-struct RelocationSearch: Equatable {
-    var departureID: Int64
-    var query: String
-    var results: [RelocationCandidateInfo]
-    /// Total exact des correspondances (`results` n'en montre qu'une page) et taille de la page demandée.
-    var total = 0
-    var limit = RelocationPaging.search
-    /// Chemin de la photo mise à part, relevé à l'ouverture (la ligne peut ne plus être chargée ensuite).
-    var departurePath: String?
-}
-
-/// Tailles des pages des listes de la feuille (par défaut `RelocationPaging`).
-struct RelocationPageSizes: Equatable {
-    var entries = RelocationPaging.entries
-    var setAside = RelocationPaging.setAside
-    var proposalGroups = RelocationPaging.proposalGroups
-    var candidates = RelocationPaging.candidates
-    var search = RelocationPaging.search
-}
-
 // MARK: - Textes (purs, donc testables sans fenêtre)
 
 extension RelocationText {
@@ -279,7 +245,7 @@ extension RelocationText {
 
 /// « N photos mises à part ont peut-être été déplacées » : visible tant que des propositions existent, jamais bloquant.
 struct RelocationProposalBanner: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
 
     var body: some View {
         if model.relocationProposalTotal > 0, !model.isRelocationSheetPresented {
@@ -312,7 +278,7 @@ struct RelocationProposalBanner: View {
 // MARK: - Section « À rapprocher »
 
 struct RelocationProposalGroupView: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
     let group: RelocationProposalGroup
 
     var body: some View {
@@ -397,7 +363,7 @@ struct RelocationProposalGroupView: View {
 // MARK: - Confirmation
 
 struct RelocationAttachPanel: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
     let draft: RelocationDraft
 
     var body: some View {
@@ -569,7 +535,7 @@ struct RelocationAttachPanel: View {
 // MARK: - Rattachement à la main
 
 struct RelocationSearchPanel: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
     let search: RelocationSearch
     @State private var query = ""
 

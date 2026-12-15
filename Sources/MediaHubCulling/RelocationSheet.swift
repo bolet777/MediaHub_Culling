@@ -193,7 +193,7 @@ enum RelocationText {
 
 /// Avis sous l'en-tête de la bibliothèque : non modal, fermable, jamais une alerte.
 struct RelocationBanner: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
     @State private var confirmsRemoval = false
     @State private var confirmsVolume = false
 
@@ -283,7 +283,7 @@ struct RelocationBanner: View {
 
 /// Ligne « Rapprochements », **seulement** s'il y a quelque chose à voir pour la bibliothèque affichée.
 struct RelocationSidebarRow: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
 
     var body: some View {
         if !model.relocationOverview.isEmpty || model.relocationProposalTotal > 0 {
@@ -314,7 +314,7 @@ struct RelocationSidebarRow: View {
 // MARK: - Feuille
 
 struct RelocationSheet: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: RelocationModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

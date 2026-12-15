@@ -226,8 +226,10 @@ final class NotesWriteActivationTests: XCTestCase {
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
-        box.model.decide(.keep)
         await box.wait { $0.ratings[id]?.value == 4 && $0.decisions[id] == .keep && $0.fileWriteInFlight == false }
+        XCTAssertEqual(decisions.count, 0, "la conservation liée aux étoiles reste une décision locale")
+        box.model.decide(.maybe)
+        await box.wait { $0.decisions[id] == .maybe && $0.fileWriteInFlight == false }
         XCTAssertEqual(notes.count, 1)
         XCTAssertEqual(decisions.count, 1)
         XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, false)
@@ -290,7 +292,14 @@ final class NotesWriteActivationTests: XCTestCase {
     }
 
     func testDisablingNotesStopsTheWriteHeldBeforeReplace() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true }, decisions: { _ in false })
+        let decisionPrompts = PromptCount()
+        let box = try NotesBox(
+            access: BothGrantsAccess(), prompt: { _ in true },
+            decisions: { _ in
+                decisionPrompts.count += 1
+                return decisionPrompts.count > 1
+            }
+        )
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.45)
@@ -316,17 +325,17 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: jpeg), original, "une note désactivée ne reprend pas")
-        box.model.decide(.keep)
-        await box.wait { $0.decisions[id] == .keep }
+        box.model.decide(.maybe)
+        await box.wait { $0.decisions[id] == .maybe }
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.performDecisionsWriteMenu()
-        await box.wait { self.containsPick($0, url: jpeg, label: "3") }
+        await box.wait { self.containsPick($0, url: jpeg, label: "2") }
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         box.model.performNotesWriteMenu()
         await box.wait {
             RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
         }
-        XCTAssertTrue(self.containsPick(box.model, url: jpeg, label: "3"))
+        XCTAssertTrue(self.containsPick(box.model, url: jpeg, label: "2"))
     }
 
     func testDisablingDecisionsStopsTheQueuedWrite() async throws {

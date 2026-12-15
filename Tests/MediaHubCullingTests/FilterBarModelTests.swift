@@ -37,6 +37,7 @@ final class FilterBarModelTests: XCTestCase {
         let id = try host.id(path)
         model.rate(PhotoRating(stars))
         await host.waitUntil { self.model.ratings[id]?.value == stars }
+        XCTAssertEqual(model.selectedPhotoID, id, "noter n'avance pas")
     }
 
     private func tag(_ path: String, _ values: [String]) throws {
@@ -50,7 +51,8 @@ final class FilterBarModelTests: XCTestCase {
 
     private func shown() -> Set<String> { Set(model.displayedPhotos.map(\.relativePath)) }
 
-    /// a, b conservées ; c à revoir ; d rejetée ; a 5 étoiles, b 3 étoiles, c 5 étoiles.
+    /// a, b conservées ; c passe d'À revoir à Conservée avec ses étoiles ; d rejetée.
+    /// Notes : a 5 étoiles, b 3 étoiles, c 5 étoiles.
     private func prepare() async throws {
         try await decide(a, .keep, expecting: .keep)
         try await decide(b, .keep, expecting: .keep)
@@ -59,6 +61,7 @@ final class FilterBarModelTests: XCTestCase {
         try await rate(a, 5)
         try await rate(b, 3)
         try await rate(c, 5)
+        XCTAssertEqual(model.decisions[try host.id(c)], .keep, "étoiler une photo À revoir la conserve")
     }
 
     // MARK: - Combinaisons, compteurs, chips
@@ -71,9 +74,9 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertFalse(model.canSaveCollection, "sans critère, rien à enregistrer")
 
         model.toggleDecisionFilter(.keep)
-        XCTAssertEqual(shown(), [a, b])
+        XCTAssertEqual(shown(), [a, b, c])
         model.toggleDecisionFilter(.maybe)
-        XCTAssertEqual(shown(), [a, b, c], "OU entre décisions")
+        XCTAssertEqual(shown(), [a, b, c], "c n'est plus À revoir après sa notation")
         model.setStarFilter(.atLeast(4))
         XCTAssertEqual(shown(), [a, c], "ET entre catégories")
         XCTAssertEqual(FilterBarText.count(shown: model.displayedPhotoCount, total: model.libraryPhotoCount), FilterBarText.count(shown: 2, total: 8))
@@ -81,11 +84,11 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertTrue(model.canSaveCollection)
 
         model.removeFilterChip(.decision(.maybe))
-        XCTAssertEqual(shown(), [a])
+        XCTAssertEqual(shown(), [a, c])
         model.removeFilterChip(.stars)
-        XCTAssertEqual(shown(), [a, b])
+        XCTAssertEqual(shown(), [a, b, c])
         model.toggleDecisionFilter(.undecided)
-        XCTAssertEqual(shown().count, 2 + 4, "conservées + sans décision (e, f, g, h)")
+        XCTAssertEqual(shown().count, 3 + 4, "conservées + sans décision (e, f, g, h)")
         model.toggleDecisionFilter(.undecided)
         model.toggleDecisionFilter(.keep)
         XCTAssertTrue(model.filters.isEmpty)
@@ -245,7 +248,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filters.stars, .atLeast(4))
         XCTAssertEqual(model.filters.formats, [.jpeg])
         XCTAssertEqual(model.filters.name, "jpg", "Appliquer conserve le nom saisi")
-        XCTAssertEqual(shown(), [a])
+        XCTAssertEqual(shown(), [a, c])
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertFalse(model.isFilterPanelOpen)
         XCTAssertEqual(model.appliedFilterCount, 4)
@@ -262,7 +265,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertEqual(model.filters.decisions, [.keep])
         XCTAssertNil(model.filters.stars)
-        XCTAssertEqual(shown(), [a, b])
+        XCTAssertEqual(shown(), [a, b, c])
         model.openFilterPanel()
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.keep], "le brouillon rouvert est une copie des critères appliqués")
         XCTAssertNil(model.filterPanel.draft?.stars)
@@ -650,7 +653,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
         let keep = try XCTUnwrap(again.collections.first { $0.collection.name == "À garder" })
         again.selectCollection(id: keep.id)
-        await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
+        await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
 
         again.beginRenamingCollection(id: keep.id)
         again.setCollectionDraftName("Conservées")
@@ -667,7 +670,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(third.collections.map(\.collection.name), ["Conservées"])
         XCTAssertEqual(third.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
         third.selectCollection(id: try XCTUnwrap(third.collections.first).id)
-        await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b] }
+        await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
         third.shutDown()
     }
 

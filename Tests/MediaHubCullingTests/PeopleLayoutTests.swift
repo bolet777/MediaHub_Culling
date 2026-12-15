@@ -259,13 +259,17 @@ final class PeopleLayoutTests: XCTestCase {
     func testThePanelWithAPhotoOfFortyOneLongNamesKeepsTheLayout() async throws {
         try addManyPeople()
         await mount()
+        model.selectedPhotoID = nil
         let bare = await settle()
         model.selectedPhotoID = try XCTUnwrap(model.photos.first { $0.relativePath == "portrait-camille.jpg" }).id
         await waitUntil { self.model.selectedPeopleInfo.state != .pending }
         let reference = await settle()
         XCTAssertEqual(reference.fitting, bare.fitting, "ouvrir l'inspecteur ne change pas la taille minimale")
         XCTAssertEqual(reference.sidebar, bare.sidebar)
-        XCTAssertEqual(reference.grid.width, bare.grid.width - 341, accuracy: 2, "340 pt et le séparateur quittent la grille")
+        XCTAssertEqual(
+            reference.grid.width, bare.grid.width, accuracy: 0.5,
+            "la colonne d'inspection déjà réservée ne réduit pas une seconde fois la grille"
+        )
         let oneName = scrollContentHeights().preview
 
         model.selectedPhotoID = try XCTUnwrap(model.photos.first { $0.relativePath == "tous.jpg" }).id
@@ -289,13 +293,14 @@ final class PeopleLayoutTests: XCTestCase {
 
     func testEveryPanelStateKeepsTheLayoutForEveryFixture() async throws {
         await mount()
+        model.selectedPhotoID = nil
         let bare = await settle()
         let paths = ["portrait-camille.jpg", "zone-sans-nom.jpg", "geometrie-invalide.jpg", "regions-non-interpretables.jpg",
                      "jpeg-tronque.jpg", "animation.gif", "heic-mwg.heic", "sidecar-illisible.png", "mot-cle-prenom.jpg"]
         model.selectedPhotoID = try XCTUnwrap(model.photos.first { $0.relativePath == paths[0] }).id
         await waitUntil { self.model.selectedPeopleInfo.state != .pending }
         let reference = await settle()
-        XCTAssertEqual(reference.grid.width, bare.grid.width - 341, accuracy: 2)
+        XCTAssertEqual(reference.grid.width, bare.grid.width, accuracy: 0.5)
         XCTAssertEqual(reference.fitting, bare.fitting)
         for path in paths {
             model.selectedPhotoID = try XCTUnwrap(model.photos.first { $0.relativePath == path }, path).id

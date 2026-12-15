@@ -30,6 +30,7 @@ final class RelocationLimitsModelTests: XCTestCase {
     private var support: URL!
     private var preferencesName = ""
     private var model: AppModel!
+    private var relocation: RelocationModel { model.relocationModel! }
 
     private var catalogFile: URL { support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName) }
 
@@ -134,7 +135,7 @@ final class RelocationLimitsModelTests: XCTestCase {
     }
 
     private func smallPages(_ size: Int = 2) {
-        model.relocationPageSizes = RelocationPageSizes(
+        relocation.relocationPageSizes = RelocationPageSizes(
             entries: size, setAside: size, proposalGroups: size, candidates: size, search: size
         )
     }
@@ -156,7 +157,7 @@ final class RelocationLimitsModelTests: XCTestCase {
         XCTAssertEqual(held.missingCount, 1)
         XCTAssertEqual(held.awaitingRelocationCount, 1)
         XCTAssertEqual(held.forgettableCount, 0)
-        XCTAssertEqual(model.relocationOverview.setAside.first?.membershipCount, 1, "la collection est à restituer")
+        XCTAssertEqual(relocation.relocationOverview.setAside.first?.membershipCount, 1, "la collection est à restituer")
 
         model.selectManualCollection(id: collection)
         let before = try memberRows()
@@ -196,17 +197,17 @@ final class RelocationLimitsModelTests: XCTestCase {
         try copyKeepingDate("p/img03.jpg", to: "p/copy03.jpg")
         try FileManager.default.removeItem(at: library.url("p/img03.jpg"))
         await refreshAndWait(model)
-        await waitUntil { !model.relocationProposals.isEmpty && self.summary(collection)?.missingCount == 2 }
+        await waitUntil { !self.relocation.relocationProposals.isEmpty && self.summary(collection)?.missingCount == 2 }
         let mixed = try XCTUnwrap(summary(collection))
         XCTAssertEqual(mixed.awaitingRelocationCount, 1)
         XCTAssertEqual(mixed.forgettableCount, 1)
 
         // Un écran de confirmation de rapprochement est ouvert.
-        model.showRelocations()
-        let group = try XCTUnwrap(model.relocationProposals.first)
+        relocation.showRelocations()
+        let group = try XCTUnwrap(relocation.relocationProposals.first)
         let candidate = try XCTUnwrap(group.proposals.first).candidate.photoID
-        model.beginRelocationAttach(departureID: group.departure.id, candidatePhotoID: candidate)
-        let draft = try XCTUnwrap(model.relocationDraft)
+        relocation.beginRelocationAttach(departureID: group.departure.id, candidatePhotoID: candidate)
+        let draft = try XCTUnwrap(relocation.relocationDraft)
         XCTAssertEqual(draft.preview.mergedCollectionNames, ["À imprimer"])
 
         // « Oublier » ne porte que sur l'ancien introuvable ; la confirmation ouverte n'en est pas affectée.
@@ -216,16 +217,16 @@ final class RelocationLimitsModelTests: XCTestCase {
         model.confirmForgetMissingMembers()
         await waitUntil { self.summary(collection)?.missingCount == 1 }
         XCTAssertEqual(summary(collection)?.missing.map(\.assetID), [id], "la photo en attente garde son appartenance")
-        XCTAssertEqual(model.relocationDraft, draft, "l'écran de confirmation ouvert n'a pas changé")
-        XCTAssertNil(model.relocationDraft?.refusal)
+        XCTAssertEqual(relocation.relocationDraft, draft, "l'écran de confirmation ouvert n'a pas changé")
+        XCTAssertNil(relocation.relocationDraft?.refusal)
 
         // La confirmation restitue la collection au fichier retrouvé.
-        model.confirmRelocationDraft()
-        XCTAssertNil(model.relocationDraft, "rattaché")
+        relocation.confirmRelocationDraft()
+        XCTAssertNil(relocation.relocationDraft, "rattaché")
         await waitUntil { self.summary(collection)?.presentCount == 1 && self.summary(collection)?.missingCount == 0 }
         XCTAssertEqual(summary(collection)?.presentCount, 1)
         XCTAssertEqual(summary(collection)?.missingCount, 0)
-        XCTAssertEqual(model.relocationOverview.entries.count, 1)
+        XCTAssertEqual(relocation.relocationOverview.entries.count, 1)
     }
 
     // MARK: - Listes tronquées
@@ -246,75 +247,78 @@ final class RelocationLimitsModelTests: XCTestCase {
         }
         await refreshAndWait(model)
         smallPages(2)
-        model.showRelocations()
-        await waitUntil { model.relocationProposalTotal == 5 && model.relocationOverview.setAsideTotal == 10 }
-        XCTAssertEqual(model.relocationProposalTotal, 5)
-        XCTAssertEqual(model.relocationOverview.setAsideTotal, 10)
+        relocation.showRelocations()
+        await waitUntil { self.relocation.relocationProposalTotal == 5 && self.relocation.relocationOverview.setAsideTotal == 10 }
+        XCTAssertEqual(relocation.relocationProposalTotal, 5)
+        XCTAssertEqual(relocation.relocationOverview.setAsideTotal, 10)
 
         // Page 1 : deux propositions sur cinq, jamais un total plafonné.
-        await waitUntil { model.relocationProposals.count == 2 && model.relocationProposedIDs.count == 5 }
-        XCTAssertEqual(model.relocationProposals.count, 2)
-        XCTAssertEqual(model.relocationProposedIDs.count, 5, "les cinq sont connues, même si deux seulement sont chargées")
-        XCTAssertEqual(RelocationText.proposalNotice(count: model.relocationProposalTotal), RelocationText.proposalNotice(count: 5))
-        XCTAssertEqual(RelocationText.sidebarCount(model.relocationOverview), "10", "exact, pas la taille de la page")
-        XCTAssertTrue(RelocationText.sidebarLabel(model.relocationOverview).contains("10 mises à part"))
+        await waitUntil { self.relocation.relocationProposals.count == 2 && self.relocation.relocationProposedIDs.count == 5 }
+        XCTAssertEqual(relocation.relocationProposals.count, 2)
+        XCTAssertEqual(relocation.relocationProposedIDs.count, 5, "les cinq sont connues, même si deux seulement sont chargées")
+        XCTAssertEqual(RelocationText.proposalNotice(count: relocation.relocationProposalTotal), RelocationText.proposalNotice(count: 5))
+        XCTAssertEqual(RelocationText.sidebarCount(relocation.relocationOverview), "10", "exact, pas la taille de la page")
+        XCTAssertTrue(RelocationText.sidebarLabel(relocation.relocationOverview).contains("10 mises à part"))
         XCTAssertEqual(
             RelocationText.partialLine(shown: 2, total: 5, page: .proposals),
             "2 photos à rapprocher affichées sur 5."
         )
         // Une photo qui a une proposition non chargée n'est JAMAIS présentée comme « sans proposition ».
-        XCTAssertTrue(Set(model.relocationOthers.map(\.id)).isDisjoint(with: model.relocationProposedIDs))
-        XCTAssertEqual(model.relocationOthersTotal, 5)
-        XCTAssertGreaterThanOrEqual(model.relocationOthers.count, 2)
+        XCTAssertTrue(Set(relocation.relocationOthers.map(\.id)).isDisjoint(with: relocation.relocationProposedIDs))
+        XCTAssertEqual(relocation.relocationOthersTotal, 5)
+        XCTAssertGreaterThanOrEqual(relocation.relocationOthers.count, 2)
 
         // « Afficher davantage » (propositions) jusqu'au bout : toutes sont atteintes.
         var guardCount = 0
-        while model.relocationProposals.count < model.relocationProposalTotal, guardCount < 10 {
-            let before = model.relocationProposals.count
-            model.showMoreRelocationProposals()
-            guard await waitUntil({ model.relocationProposals.count > before }, timeout: 5) else { break }
+        while relocation.relocationProposals.count < relocation.relocationProposalTotal, guardCount < 10 {
+            let before = relocation.relocationProposals.count
+            relocation.showMoreRelocationProposals()
+            guard await waitUntil({ self.relocation.relocationProposals.count > before }, timeout: 5) else { break }
             guardCount += 1
         }
-        XCTAssertEqual(model.relocationProposals.count, 5)
-        XCTAssertEqual(Set(model.relocationProposals.map(\.departure.id)), model.relocationProposedIDs)
+        XCTAssertEqual(relocation.relocationProposals.count, 5)
+        XCTAssertEqual(Set(relocation.relocationProposals.map(\.departure.id)), relocation.relocationProposedIDs)
 
         // « Afficher davantage » (mises à part sans proposition) jusqu'au bout.
         guardCount = 0
-        while model.relocationOthers.count < model.relocationOthersTotal, guardCount < 10 {
-            let before = model.relocationOthers.count
-            model.showMoreRelocationSetAside()
-            guard await waitUntil({ model.relocationOthers.count > before }, timeout: 5) else { break }
+        while relocation.relocationOthers.count < relocation.relocationOthersTotal, guardCount < 10 {
+            let before = relocation.relocationOthers.count
+            relocation.showMoreRelocationSetAside()
+            guard await waitUntil({ self.relocation.relocationOthers.count > before }, timeout: 5) else { break }
             guardCount += 1
         }
         let plain = (0 ..< 5).compactMap { departed["p/img\(String(format: "%02d", $0)).jpg"] }
-        XCTAssertEqual(Set(model.relocationOthers.map(\.photoID)), Set(plain), "aucune photo n'est restée inaccessible")
-        XCTAssertEqual(model.relocationOthers.count, 5)
-        model.showMoreRelocationSetAside()
-        XCTAssertEqual(model.relocationOthers.count, 5, "rien à charger de plus")
+        XCTAssertEqual(Set(relocation.relocationOthers.map(\.photoID)), Set(plain), "aucune photo n'est restée inaccessible")
+        XCTAssertEqual(relocation.relocationOthers.count, 5)
+        relocation.showMoreRelocationSetAside()
+        XCTAssertEqual(relocation.relocationOthers.count, 5, "rien à charger de plus")
 
         // Historique : trois rapprochements confirmés, deux affichés, le compteur dit trois.
-        for group in Array(model.relocationProposals.prefix(3)) {
+        for group in Array(relocation.relocationProposals.prefix(3)) {
             let candidate = try XCTUnwrap(group.proposals.first).candidate.photoID
-            model.beginRelocationAttach(departureID: group.departure.id, candidatePhotoID: candidate)
-            model.confirmRelocationDraft()
-            await waitUntil { model.relocationDraft == nil }
+            relocation.beginRelocationAttach(departureID: group.departure.id, candidatePhotoID: candidate)
+            relocation.confirmRelocationDraft()
+            await waitUntil { self.relocation.relocationDraft == nil }
         }
-        await waitUntil { model.relocationOverview.historyTotal == 3 && model.relocationOverview.entries.count == 2 }
-        let overview = model.relocationOverview
+        await waitUntil { self.relocation.relocationOverview.historyTotal == 3 && self.relocation.relocationOverview.entries.count == 2 }
+        let overview = relocation.relocationOverview
         XCTAssertEqual(overview.entries.count, 2)
         XCTAssertEqual(overview.historyTotal, 3)
         XCTAssertEqual(overview.appliedCount, 3, "le compteur des retrouvées est le total, pas la page")
         XCTAssertTrue(overview.hasMoreEntries)
         XCTAssertEqual(RelocationText.sidebarCount(overview), "10", "3 retrouvées + 7 mises à part")
-        model.showMoreRelocationEntries()
-        await waitUntil { model.relocationOverview.entries.count == 3 }
-        XCTAssertEqual(model.relocationOverview.entries.count, 3)
-        XCTAssertFalse(model.relocationOverview.hasMoreEntries)
+        relocation.showMoreRelocationEntries()
+        await waitUntil { self.relocation.relocationOverview.entries.count == 3 }
+        XCTAssertEqual(relocation.relocationOverview.entries.count, 3)
+        XCTAssertFalse(relocation.relocationOverview.hasMoreEntries)
 
         // Rouvrir la feuille repart de la première page.
-        model.closeRelocations()
-        model.showRelocations()
-        XCTAssertEqual([model.relocationShownEntries, model.relocationShownOthers, model.relocationShownProposals], [2, 2, 2])
+        relocation.closeRelocations()
+        relocation.showRelocations()
+        XCTAssertEqual(
+            [relocation.relocationShownEntries, relocation.relocationShownOthers, relocation.relocationShownProposals],
+            [2, 2, 2]
+        )
     }
 
     func testTheCandidatesOfOnePhotoAreShownByPageAndAllReachable() async throws {
@@ -324,16 +328,16 @@ final class RelocationLimitsModelTests: XCTestCase {
         try FileManager.default.removeItem(at: library.url("p/img03.jpg"))
         await refreshAndWait(model)
         smallPages(2)
-        model.showRelocations()
-        await waitUntil { model.relocationProposals.first?.proposals.count == 2 }
-        let group = try XCTUnwrap(model.relocationProposals.first)
+        relocation.showRelocations()
+        await waitUntil { self.relocation.relocationProposals.first?.proposals.count == 2 }
+        let group = try XCTUnwrap(relocation.relocationProposals.first)
         XCTAssertEqual(group.proposals.count, 2)
         XCTAssertEqual(group.hiddenProposals, 1)
         XCTAssertTrue(RelocationText.hiddenProposals(1).contains("n'est pas montré"))
 
-        model.showMoreRelocationCandidates(departureID: group.departure.id)
-        await waitUntil { model.relocationProposals.first?.proposals.count == 3 }
-        let all = try XCTUnwrap(model.relocationProposals.first)
+        relocation.showMoreRelocationCandidates(departureID: group.departure.id)
+        await waitUntil { self.relocation.relocationProposals.first?.proposals.count == 3 }
+        let all = try XCTUnwrap(relocation.relocationProposals.first)
         XCTAssertEqual(all.hiddenProposals, 0)
         XCTAssertEqual(Set(all.proposals.map(\.candidate.path)), ["p/copy03a.jpg", "p/copy03b.jpg", "p/copy03c.jpg"])
     }
@@ -344,38 +348,38 @@ final class RelocationLimitsModelTests: XCTestCase {
         try FileManager.default.removeItem(at: library.url("p/img03.jpg"))
         await refreshAndWait(model)
         smallPages(5)
-        model.showRelocations()
-        await waitUntil { model.relocationOverview.setAsideTotal == 1 }
-        let departure = try XCTUnwrap(model.relocationOverview.setAside.first)
-        model.beginRelocationSearch(departureID: departure.id)
-        XCTAssertEqual(model.relocationSearch?.departurePath, "p/img03.jpg")
+        relocation.showRelocations()
+        await waitUntil { self.relocation.relocationOverview.setAsideTotal == 1 }
+        let departure = try XCTUnwrap(relocation.relocationOverview.setAside.first)
+        relocation.beginRelocationSearch(departureID: departure.id)
+        XCTAssertEqual(relocation.relocationSearch?.departurePath, "p/img03.jpg")
 
-        model.updateRelocationSearch("img")
-        var search = try XCTUnwrap(model.relocationSearch)
+        relocation.updateRelocationSearch("img")
+        var search = try XCTUnwrap(relocation.relocationSearch)
         XCTAssertEqual(search.total, 11, "12 photos moins celle qui est partie")
         XCTAssertEqual(search.results.count, 5)
         XCTAssertEqual(
             RelocationText.partialLine(shown: 5, total: 11, page: .search), "5 photos affichées sur 11."
         )
-        model.showMoreRelocationSearchResults()
-        XCTAssertEqual(model.relocationSearch?.results.count, 10)
-        model.showMoreRelocationSearchResults()
-        search = try XCTUnwrap(model.relocationSearch)
+        relocation.showMoreRelocationSearchResults()
+        XCTAssertEqual(relocation.relocationSearch?.results.count, 10)
+        relocation.showMoreRelocationSearchResults()
+        search = try XCTUnwrap(relocation.relocationSearch)
         XCTAssertEqual(search.results.count, 11, "toutes les correspondances sont atteintes")
         XCTAssertEqual(Set(search.results.map(\.path)).count, 11)
-        model.showMoreRelocationSearchResults()
-        XCTAssertEqual(model.relocationSearch?.results.count, 11, "rien à charger de plus")
+        relocation.showMoreRelocationSearchResults()
+        XCTAssertEqual(relocation.relocationSearch?.results.count, 11, "rien à charger de plus")
         XCTAssertEqual(search.departurePath, "p/img03.jpg", "le chemin de la photo reste affiché")
 
         // Une nouvelle requête repart de la première page.
-        model.updateRelocationSearch("img0")
-        search = try XCTUnwrap(model.relocationSearch)
+        relocation.updateRelocationSearch("img0")
+        search = try XCTUnwrap(relocation.relocationSearch)
         XCTAssertEqual(search.total, 9)
         XCTAssertEqual(search.results.count, 5)
 
         // Un résultat choisi ouvre l'écran de confirmation, comme avant.
-        model.beginRelocationAttach(departureID: departure.id, candidatePhotoID: try XCTUnwrap(search.results.first).photoID)
-        XCTAssertNotNil(model.relocationDraft)
-        XCTAssertNil(model.relocationSearch)
+        relocation.beginRelocationAttach(departureID: departure.id, candidatePhotoID: try XCTUnwrap(search.results.first).photoID)
+        XCTAssertNotNil(relocation.relocationDraft)
+        XCTAssertNil(relocation.relocationSearch)
     }
 }

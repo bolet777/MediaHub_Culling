@@ -370,14 +370,14 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertTrue(press(DecisionCommandID.star(3), in: view), outline(view))
         await host.waitUntil { self.host.model.ratings[id]?.value == 3 }
         settle(view)
-        XCTAssertEqual(try host.decisions(), untouched, "une note n'écrit pas de décision")
+        XCTAssertEqual(untouched, [])
+        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
+        XCTAssertEqual(host.model.selectedPhotoID, id, "la note n'avance pas")
         XCTAssertEqual(value(DecisionCommandID.star(3), in: view), DecisionChoiceCopy.selected)
         XCTAssertEqual(value(DecisionCommandID.star(2), in: view), DecisionChoiceCopy.notSelected)
         XCTAssertTrue(text(DecisionCommandID.rating, in: view).contains("3 étoiles"))
 
-        XCTAssertTrue(press(DecisionCommandID.choice(.keep), in: view), outline(view))
-        await host.waitUntil { self.host.model.decisions[id] == .keep }
-        settle(view)
         assertChoiceRow(in: view, marked: .keep)
         XCTAssertEqual(text(DecisionCommandID.state, in: view), "", "la ligne « Conservée » disparaît (spec 040)")
         XCTAssertEqual(value("decision-group", in: view), "Conservée", "l'état reste dit, une fois, au groupe de boutons")

@@ -25,7 +25,8 @@ final class InspectorRatingClickTests: XCTestCase {
         let click = scene.click(DecisionCommandID.star(4))
         await scene.waitUntil(host) { host.model.ratings[id]?.value == 4 }
         XCTAssertEqual(host.model.ratings[id]?.value, 4, click)
-        XCTAssertNil(host.model.decisions[id], "la note ne pose pas de décision")
+        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        XCTAssertEqual(host.model.selectedPhotoID, id, "la note n'avance pas")
 
         let down = scene.click(DecisionCommandID.star(1))
         await scene.waitUntil(host) { host.model.ratings[id]?.value == 1 }
@@ -34,6 +35,7 @@ final class InspectorRatingClickTests: XCTestCase {
         let clear = scene.click(DecisionCommandID.star(1))
         await scene.waitUntil(host) { host.model.ratings[id] == nil }
         XCTAssertNil(host.model.ratings[id], clear)
+        XCTAssertEqual(host.model.decisions[id], .keep, "retirer la note ne retire pas la décision")
     }
 
     func testAMixedSelectionClickAppliesOneRatingAndDoesNotReadTheMixAsOneStar() async throws {

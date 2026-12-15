@@ -69,14 +69,7 @@ struct LibraryWindow: View {
             .background(Theme.background.ignoresSafeArea(edges: .top))
         }
         .modifier(CollectionDialogs(model: model))
-        .sheet(
-            isPresented: Binding(
-                get: { model.isRelocationSheetPresented },
-                set: { if !$0 { model.closeRelocations() } }
-            )
-        ) {
-            RelocationSheet(model: model)
-        }
+        .relocationSheet(using: model.relocationModel)
         .alert(
             L10n.text("LibraryWindow.windowAlertTitle"),
             isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
@@ -199,7 +192,9 @@ private struct SidebarView: View {
                         PeopleSection(model: model)
                         SidebarSeparator()
                         NoteFilterSection(model: model)
-                        RelocationSidebarRow(model: model)
+                        if let relocationModel = model.relocationModel {
+                            RelocationSidebarRow(model: relocationModel)
+                        }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -226,6 +221,32 @@ private struct SidebarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
+    }
+}
+
+private struct RelocationSheetPresenter: ViewModifier {
+    @ObservedObject var model: RelocationModel
+
+    func body(content: Content) -> some View {
+        content.sheet(
+            isPresented: Binding(
+                get: { model.isRelocationSheetPresented },
+                set: { if !$0 { model.closeRelocations() } }
+            )
+        ) {
+            RelocationSheet(model: model)
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func relocationSheet(using model: RelocationModel?) -> some View {
+        if let model {
+            modifier(RelocationSheetPresenter(model: model))
+        } else {
+            self
+        }
     }
 }
 
@@ -387,8 +408,10 @@ private struct LibraryContent: View {
                 header.zIndex(model.openPresentationMenu == nil ? 0 : 1)
             }
             if library.state != .online { banner }
-            RelocationBanner(model: model)
-            RelocationProposalBanner(model: model)
+            if let relocationModel = model.relocationModel {
+                RelocationBanner(model: relocationModel)
+                RelocationProposalBanner(model: relocationModel)
+            }
             if model.photosLoaded, !model.photos.isEmpty {
                 KeywordRefreshStatusLine(model: model)
                 if let indicator = model.librarySemanticAnalysisGlobalIndicator {

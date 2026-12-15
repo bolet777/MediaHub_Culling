@@ -36,13 +36,15 @@ final class ContentSearchStatusLineLayoutTests: XCTestCase {
         await host.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
         host.model.validateContentSearch(description: "test")
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
+        host.model.selectedPhotoID = nil
 
         let scene = StatusLineLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
         defer { scene.close() }
         try await scene.settle()
 
         if let banner = scene.marker("content-search-weak-banner") {
-            XCTAssertLessThanOrEqual(banner.frame.height, 56)
+            XCTAssertGreaterThanOrEqual(banner.frame.height, 80, "la forme étroite place l'action sous le texte")
+            XCTAssertLessThanOrEqual(banner.frame.height, 120, "le bandeau étroit reste borné à deux niveaux")
         }
         if let line = scene.marker("content-search-status-line") {
             XCTAssertLessThanOrEqual(line.frame.height, 32)

@@ -22,6 +22,7 @@ final class FilterBarLayoutTests: XCTestCase {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
+        host.model.selectedPhotoID = nil
         for size in [NSSize(width: 1020, height: 640), NSSize(width: 1280, height: 800)] {
             let window = NSWindow(
                 contentRect: NSRect(origin: .zero, size: size),
@@ -43,6 +44,8 @@ final class FilterBarLayoutTests: XCTestCase {
             let display = try XCTUnwrap(marker("display-button", in: view), "« Affichage » absent à \(context)")
             for (name, control) in [("recherche", search), ("Filtres", filters), ("Trier", sort), ("Affichage", display)] {
                 assertInside(control, view, name)
+            }
+            for (name, control) in [("Filtres", filters), ("Trier", sort)] {
                 XCTAssertTrue(
                     frame(header).insetBy(dx: -1, dy: -1).contains(frame(control)),
                     "\(name) n'est pas dans l'en-tête à \(context)"

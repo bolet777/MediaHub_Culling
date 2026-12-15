@@ -69,11 +69,14 @@ final class SemanticIndexerParallelTests: XCTestCase {
             await indexer.run(
                 catalog: store.catalog, library: disk.library, libraryRoot: disk.root,
                 vectorSpace: space, encoder: DeterministicSemanticImageEncoder(space: space),
-                assetIDs: photos.map(\.id), progress: { _, _ in }
+                assetIDs: photos.map(\.id),
+                publish: { status in
+                    guard case .encoding(_, let completed, _) = status.phase, completed >= 4 else { return }
+                    withUnsafeCurrentTask { $0?.cancel() }
+                },
+                progress: { _, _ in }
             )
         }
-        try await Task.sleep(nanoseconds: 5_000_000)
-        task.cancel()
         let outcome = await task.value
         guard case let .cancelled(encoded, _) = outcome else {
             return XCTFail("expected cancelled, got \(outcome)")

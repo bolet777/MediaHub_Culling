@@ -61,7 +61,8 @@ final class NoteFilterModelTests: XCTestCase {
         await host.waitUntil { self.host.model.ratings[id] == nil && self.host.model.ratingClears[id] == nil }
         XCTAssertEqual(host.model.displayedNote(for: id).starValue, 5)
         XCTAssertEqual(try host.library.snapshot(), before)
-        XCTAssertEqual(try host.decisions(), [])
+        XCTAssertEqual(host.model.decisions[id], .keep, "reprendre la note du fichier ne retire pas la conservation créée par les étoiles")
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
     }
 
     func testAnotherViewLeavesTheNoteFilterAndAChangeKeepsOnlyVisiblePhotos() async throws {

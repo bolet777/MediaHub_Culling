@@ -37,14 +37,16 @@ final class RatingModelTests: XCTestCase {
         host.model.rate(nil)
         await host.waitUntil { self.host.model.ratings[id] == nil }
         XCTAssertEqual(host.model.selectedPhotoID, id)
-        XCTAssertEqual(try host.decisions(), [])
+        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
         host.model.rate(PhotoRating(4))
         await host.waitUntil { self.host.model.ratings[id]?.value == 4 }
-        host.model.decide(.keep)
+        XCTAssertEqual(host.model.selectedPhotoID, id, "noter de nouveau n'avance pas")
+        host.model.decide(.maybe)
         await host.waitUntil {
-            self.host.model.decisions[id] == .keep && self.host.model.selectedPhotoID == nextID
+            self.host.model.decisions[id] == .maybe && self.host.model.selectedPhotoID == nextID
         }
-        XCTAssertEqual(host.model.decisions[id], .keep)
+        XCTAssertEqual(host.model.decisions[id], .maybe)
         XCTAssertEqual(host.model.ratings[id]?.value, 4)
     }
 

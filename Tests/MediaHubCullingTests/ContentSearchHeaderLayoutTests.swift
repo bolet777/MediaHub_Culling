@@ -62,12 +62,17 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
             maxUpdatedAt: frozen.maxUpdatedAt + 1
         )
         host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchLatestCorpusToken!)
+        host.model.selectedPhotoID = nil
 
         let scene = ContentSearchHeaderLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
         defer { scene.close() }
         try await scene.settle()
         XCTAssertNotNil(scene.marker("content-search-header"))
-        XCTAssertNotNil(scene.marker("content-search-refresh"))
+        XCTAssertTrue(host.model.contentSearchStatusLineModel?.actions.contains(.refresh) == true)
+        XCTAssertTrue(
+            scene.marker("content-search-refresh") != nil || scene.marker("content-search-details-menu") != nil,
+            "Actualiser doit rester directement visible ou dans le repli compact"
+        )
         XCTAssertNotNil(scene.marker("content-search-status-line"))
         XCTAssertNotNil(scene.marker("content-search-limits-field"))
         XCTAssertNil(scene.marker("content-search-limits"))

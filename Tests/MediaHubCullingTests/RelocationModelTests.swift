@@ -31,6 +31,7 @@ final class RelocationModelTests: XCTestCase {
     private var model: AppModel!
     private var window: NSWindow?
     private var host: NSHostingView<AnyView>?
+    private var relocation: RelocationModel { model.relocationModel! }
 
     override func setUp() async throws {
         _ = NSApplication.shared
@@ -94,24 +95,24 @@ final class RelocationModelTests: XCTestCase {
         for index in 0 ..< 20 { try FileManager.default.removeItem(at: library.url("p/img\(String(format: "%02d", index)).jpg")) }
 
         await refreshAndWait(model)
-        XCTAssertEqual(model.relocationNotice, .skipped(.suspectFolder(seen: 10, known: 30)))
+        XCTAssertEqual(relocation.relocationNotice, .skipped(.suspectFolder(seen: 10, known: 30)))
         XCTAssertEqual(model.photos.count, 30, "rien n'est retiré")
-        let text = RelocationText.notice(try XCTUnwrap(model.relocationNotice))
+        let text = RelocationText.notice(try XCTUnwrap(relocation.relocationNotice))
         XCTAssertTrue(text.contains("Rien n'a été retiré"))
         XCTAssertTrue(text.contains("retirer quand même"))
 
         // Le geste est sans effet sur un autre avis.
-        model.dismissRelocationNotice()
-        model.removeAnywayAfterSuspectFolder()
+        relocation.dismissRelocationNotice()
+        relocation.removeAnywayAfterSuspectFolder()
         XCTAssertEqual(model.activeRun, nil)
         XCTAssertEqual(model.photos.count, 30, "sans avis affiché, le geste ne fait rien")
 
         await refreshAndWait(model)
-        XCTAssertEqual(model.relocationNotice, .skipped(.suspectFolder(seen: 10, known: 30)), "l'avertissement revient tant que le dossier reste ainsi")
-        model.removeAnywayAfterSuspectFolder()
+        XCTAssertEqual(relocation.relocationNotice, .skipped(.suspectFolder(seen: 10, known: 30)), "l'avertissement revient tant que le dossier reste ainsi")
+        relocation.removeAnywayAfterSuspectFolder()
         await waitUntil { model.photos.count == 10 && model.activeRun == nil }
         XCTAssertEqual(model.photos.count, 10)
-        XCTAssertNil(model.relocationNotice, "plus rien à signaler")
+        XCTAssertNil(relocation.relocationNotice, "plus rien à signaler")
     }
 
     // MARK: - Volume
@@ -122,14 +123,14 @@ final class RelocationModelTests: XCTestCase {
         model.fileObserver = VolumeOverrideFileObserver(volumeUUID: "AUTRE-VOLUME")
 
         await refreshAndWait(model)
-        XCTAssertEqual(model.relocationNotice, .skipped(.volumeChanged(current: "AUTRE-VOLUME")))
+        XCTAssertEqual(relocation.relocationNotice, .skipped(.volumeChanged(current: "AUTRE-VOLUME")))
         XCTAssertNotEqual(model.libraries.first?.volumeUUID, "AUTRE-VOLUME", "l'identité enregistrée n'est pas remplacée toute seule")
         XCTAssertEqual(model.photos.count, 30)
 
-        model.useCurrentVolume()
+        relocation.useCurrentVolume()
         await waitUntil { model.activeRun == nil && model.libraries.first?.volumeUUID == "AUTRE-VOLUME" }
         XCTAssertEqual(model.libraries.first?.volumeUUID, "AUTRE-VOLUME")
-        XCTAssertNil(model.relocationNotice)
+        XCTAssertNil(relocation.relocationNotice)
     }
 
     func testAnUnreadableSubfolderShowsAnIncompleteNotice() async throws {
@@ -139,7 +140,7 @@ final class RelocationModelTests: XCTestCase {
         chmod(locked, 0o000)
         defer { chmod(locked, 0o755) }
         await refreshAndWait(model)
-        XCTAssertEqual(model.relocationNotice, .skipped(.unreadableFolders))
+        XCTAssertEqual(relocation.relocationNotice, .skipped(.unreadableFolders))
         XCTAssertEqual(model.photos.count, 31, "rien n'est retiré")
     }
 
@@ -153,7 +154,7 @@ final class RelocationModelTests: XCTestCase {
         XCTAssertEqual(model.decisions[id], .keep)
         try FileManager.default.moveItem(at: library.url("p/img03.jpg"), to: library.url("p/renamed03.jpg"))
         await refreshAndWait(model)
-        await waitUntil { model.relocationOverview.entries.count == 1 }
+        await waitUntil { self.relocation.relocationOverview.entries.count == 1 }
         return id
     }
 
@@ -161,55 +162,55 @@ final class RelocationModelTests: XCTestCase {
         let model = await ready()
         let id = try await relocateADecidedPhoto(model)
 
-        XCTAssertEqual(model.relocationNotice, .summary(RelocationSummary(relocated: 1)))
+        XCTAssertEqual(relocation.relocationNotice, .summary(RelocationSummary(relocated: 1)))
         XCTAssertEqual(try photoID("p/renamed03.jpg"), id, "la même photo")
         XCTAssertEqual(model.decisions[id], .keep)
-        let entry = try XCTUnwrap(model.relocationOverview.entries.first)
+        let entry = try XCTUnwrap(relocation.relocationOverview.entries.first)
         XCTAssertEqual([entry.fromPath, entry.toPath], ["p/img03.jpg", "p/renamed03.jpg"])
-        XCTAssertFalse(model.relocationOverview.isEmpty, "la ligne « Rapprochements » est affichée")
+        XCTAssertFalse(relocation.relocationOverview.isEmpty, "la ligne « Rapprochements » est affichée")
 
         let token = model.gridFocusToken
-        model.showRelocations()
-        XCTAssertTrue(model.isRelocationSheetPresented)
-        model.requestUndoRelocation(entry.id)
-        XCTAssertEqual(model.pendingRelocationUndoID, entry.id)
-        XCTAssertEqual(model.relocationOverview.entries.first?.state, .applied, "rien n'est défait avant la confirmation")
-        model.cancelUndoRelocation()
-        XCTAssertNil(model.pendingRelocationUndoID)
-        XCTAssertEqual(model.relocationOverview.entries.first?.state, .applied, "annuler la confirmation ne change rien")
+        relocation.showRelocations()
+        XCTAssertTrue(relocation.isRelocationSheetPresented)
+        relocation.requestUndoRelocation(entry.id)
+        XCTAssertEqual(relocation.pendingRelocationUndoID, entry.id)
+        XCTAssertEqual(relocation.relocationOverview.entries.first?.state, .applied, "rien n'est défait avant la confirmation")
+        relocation.cancelUndoRelocation()
+        XCTAssertNil(relocation.pendingRelocationUndoID)
+        XCTAssertEqual(relocation.relocationOverview.entries.first?.state, .applied, "annuler la confirmation ne change rien")
 
         // L'utilisateur change la décision : défaire est refusé, expliqué, sans écrire.
         model.selectedPhotoID = id
         model.decide(.reject)
         await waitUntil { model.decisions[id] == .reject }
         XCTAssertEqual(model.decisions[id], .reject)
-        model.requestUndoRelocation(entry.id)
-        model.confirmUndoRelocation()
-        XCTAssertEqual(model.relocationUndoRefusal, .decisionChangedSince)
+        relocation.requestUndoRelocation(entry.id)
+        relocation.confirmUndoRelocation()
+        XCTAssertEqual(relocation.relocationUndoRefusal, .decisionChangedSince)
         XCTAssertTrue(RelocationText.undoRefusal(.decisionChangedSince).contains("Rien n'a été modifié"))
         XCTAssertEqual(model.decisions[id], .reject, "le changement de l'utilisateur est préservé")
-        XCTAssertEqual(model.relocationOverview.entries.first?.state, .applied)
+        XCTAssertEqual(relocation.relocationOverview.entries.first?.state, .applied)
 
-        model.closeRelocations()
-        XCTAssertFalse(model.isRelocationSheetPresented)
-        XCTAssertNil(model.relocationUndoRefusal)
+        relocation.closeRelocations()
+        XCTAssertFalse(relocation.isRelocationSheetPresented)
+        XCTAssertNil(relocation.relocationUndoRefusal)
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier revient à la grille")
     }
 
     func testConfirmedUndoMovesNoFileAndTheNoticeDoesNotSurviveALibraryChange() async throws {
         let model = await ready()
         let id = try await relocateADecidedPhoto(model)
-        let entry = try XCTUnwrap(model.relocationOverview.entries.first)
+        let entry = try XCTUnwrap(relocation.relocationOverview.entries.first)
         let snapshot = try library.snapshot()
 
-        model.requestUndoRelocation(entry.id)
-        model.confirmUndoRelocation()
-        await waitUntil { model.relocationOverview.entries.first?.state == .undone }
-        XCTAssertNil(model.relocationUndoRefusal)
+        relocation.requestUndoRelocation(entry.id)
+        relocation.confirmUndoRelocation()
+        await waitUntil { self.relocation.relocationOverview.entries.first?.state == .undone }
+        XCTAssertNil(relocation.relocationUndoRefusal)
         XCTAssertEqual(try library.snapshot(), snapshot, "aucun fichier déplacé ni modifié")
         XCTAssertNotEqual(try photoID("p/renamed03.jpg"), id)
         XCTAssertNil(model.decisions[try photoID("p/renamed03.jpg")])
-        XCTAssertEqual(model.relocationOverview.setAside.map(\.path), ["p/img03.jpg"])
+        XCTAssertEqual(relocation.relocationOverview.setAside.map(\.path), ["p/img03.jpg"])
     }
 
     // MARK: - Textes
@@ -334,7 +335,7 @@ final class RelocationModelTests: XCTestCase {
         // Avis le plus long : dossier suspect.
         for index in 0 ..< 20 { try FileManager.default.removeItem(at: library.url("p/img\(String(format: "%02d", index)).jpg")) }
         await refreshAndWait(model)
-        XCTAssertNotNil(model.relocationNotice)
+        XCTAssertNotNil(relocation.relocationNotice)
         var measured = await settle()
         var now = try XCTUnwrap(measured)
         XCTAssertEqual(now.fitting, reference.fitting, "avis du dossier suspect : la taille minimale a changé")
@@ -342,25 +343,25 @@ final class RelocationModelTests: XCTestCase {
         XCTAssertEqual(now.sidebar, reference.sidebar, "barre latérale inchangée")
 
         // Rapprochement : avis, ligne de la barre latérale.
-        model.dismissRelocationNotice()
-        model.removeAnywayAfterSuspectFolder()
+        relocation.dismissRelocationNotice()
+        relocation.removeAnywayAfterSuspectFolder()
         await waitUntil { model.photos.count == 10 && model.activeRun == nil }
         let id = try photoID("p/img25.jpg")
         model.selectedPhotoID = id
         model.decide(.maybe)
         try FileManager.default.moveItem(at: library.url("p/img25.jpg"), to: library.url("p/very-long-name-\(String(repeating: "x", count: 120)).jpg"))
         await refreshAndWait(model)
-        await waitUntil { model.relocationOverview.entries.count == 1 }
+        await waitUntil { self.relocation.relocationOverview.entries.count == 1 }
         measured = await settle()
         now = try XCTUnwrap(measured)
         XCTAssertEqual(now.fitting, reference.fitting, "avis de rapprochement et ligne « Rapprochements » : taille minimale changée")
         XCTAssertEqual(now.sidebar.width, reference.sidebar.width, accuracy: 0.5)
 
         // Feuille.
-        model.showRelocations()
+        relocation.showRelocations()
         await waitUntil { self.window?.attachedSheet != nil }
         XCTAssertNotNil(window?.attachedSheet, "la feuille « Rapprochements » est présentée")
-        model.closeRelocations()
+        relocation.closeRelocations()
         await waitUntil { self.window?.attachedSheet == nil }
         XCTAssertNil(window?.attachedSheet)
         measured = await settle()

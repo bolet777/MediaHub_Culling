@@ -175,12 +175,16 @@ final class ManualCollectionLayoutTests: XCTestCase {
 
     func testTheMembershipBlockWithAPhotoInFortyOneCollectionsOfLongNamesKeepsTheLayout() async throws {
         await mount()
+        model.selectedPhotoID = nil
         let bare = await settle()
         model.selectedPhotoID = try XCTUnwrap(model.photos.first).id
         let reference = await settle()
         XCTAssertEqual(reference.fitting, bare.fitting, "ouvrir l'inspecteur ne change pas la taille minimale")
         XCTAssertEqual(reference.sidebar, bare.sidebar)
-        XCTAssertEqual(reference.grid.width, bare.grid.width - 341, accuracy: 2, "340 pt et le séparateur quittent la grille")
+        XCTAssertEqual(
+            reference.grid.width, bare.grid.width, accuracy: 0.5,
+            "la colonne d'inspection déjà réservée ne réduit pas une seconde fois la grille"
+        )
         XCTAssertTrue(model.selectedPhotoCollections.isEmpty)
 
         for index in 0..<41 {
