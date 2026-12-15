@@ -263,9 +263,8 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         XCTAssertFalse(try scene.store.rawQuery("SELECT image_token FROM src_file_rating").flatMap { $0 }.contains("stars:4"))
     }
 
-    // MARK: Restauration
-
-    func testRestoreGivesBackTheExactOriginalBytes() async throws {
+    /// Slice 073 : la restauration manuelle est retirée ; une écriture HEIC vérifiée ne garde pas de sauvegarde.
+    func testAVerifiedHEICWriteLeavesNoBackup() async throws {
         let original = try gainHEIC()
         let scene = try await Scene(octets: original)
         defer { scene.remove() }
@@ -278,58 +277,8 @@ final class HEICFileWriteProtectionTests: XCTestCase {
         )
         XCTAssertEqual(etat.kind, .verified)
         XCTAssertNotEqual(try Data(contentsOf: scene.url), original)
-        let rendu = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.store.catalog, assetID: id, url: scene.url, backups: scene.sauvegardes.root,
-            observer: SystemFileObserver(), root: scene.dossier.root
-        )
-        XCTAssertEqual(rendu.kind, .local)
-        XCTAssertEqual(try Data(contentsOf: scene.url), original)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.sauvegardes.root.path), [])
         XCTAssertEqual(try scene.store.catalog.decision(forPhoto: id), .keep)
-    }
-
-    func testRestoreKeepsAnExternalChange() async throws {
-        let scene = try await Scene(octets: try gainHEIC())
-        defer { scene.remove() }
-        let id = scene.photo.id
-        _ = try FileWriteCoordination.ecrireUnePhoto(
-            catalog: scene.store.catalog, assetID: id, url: scene.url, valeur: try XCTUnwrap(ValeurEcrite(etoiles: 3)),
-            backups: scene.sauvegardes.root, empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
-            observer: SystemFileObserver(), root: scene.dossier.root
-        )
-        let autre = try gainHEIC(0.9, xmp: true)
-        try autre.write(to: scene.url)
-        let rendu = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.store.catalog, assetID: id, url: scene.url, backups: scene.sauvegardes.root,
-            observer: SystemFileObserver(), root: scene.dossier.root
-        )
-        XCTAssertEqual(rendu.failureReason, .externalChange)
-        XCTAssertEqual(try Data(contentsOf: scene.url), autre)
-    }
-
-    func testInterruptedRestoreResumesOnTheSameHEIC() async throws {
-        let original = try gainHEIC()
-        let scene = try await Scene(octets: original)
-        defer { scene.remove() }
-        let id = scene.photo.id
-        _ = try FileWriteCoordination.ecrireUnePhoto(
-            catalog: scene.store.catalog, assetID: id, url: scene.url, valeur: try XCTUnwrap(ValeurEcrite(etoiles: 2)),
-            backups: scene.sauvegardes.root, empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
-            observer: SystemFileObserver(), root: scene.dossier.root
-        )
-        let ecrits = try Data(contentsOf: scene.url)
-        let coupe = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.store.catalog, assetID: id, url: scene.url, backups: scene.sauvegardes.root,
-            observer: SystemFileObserver(), root: scene.dossier.root, injection: .apresRemplacement
-        )
-        XCTAssertEqual(coupe.failureReason, .interrupted)
-        XCTAssertNotEqual(try Data(contentsOf: scene.url), ecrits)
-        XCTAssertEqual(try scene.store.catalog.fileWrites(inLibrary: scene.library.id)[id]?.intent, .restore)
-        _ = try FileWriteCoordination.reprendre(
-            catalog: scene.store.catalog, libraryID: scene.library.id, root: scene.dossier.root,
-            backups: scene.sauvegardes.root, observer: SystemFileObserver()
-        )
-        XCTAssertEqual(try Data(contentsOf: scene.url), original)
-        XCTAssertEqual(try scene.store.catalog.fileWrites(inLibrary: scene.library.id)[id]?.kind, .local)
     }
 
     // MARK: Filtre d'extension

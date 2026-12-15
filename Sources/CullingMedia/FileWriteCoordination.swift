@@ -52,15 +52,6 @@ public actor FileActivitySerializer {
     }
 }
 
-/// Coupure d'essai d'une restauration, après le journal et avant l'adoption.
-public enum RestaurationInjection: Equatable, Sendable {
-    case aucune
-    /// Le journal `restore` est posé. Le fichier n'a pas encore été remplacé.
-    case apresJournal
-    /// Les octets de la sauvegarde sont en place. L'adoption n'a pas eu lieu.
-    case apresRemplacement
-}
-
 /// Relie le remplacement du JPEG au catalogue. Une reprise ne conclut pas
 /// `verified` sur le seul condensat : elle rejoue la note et la préservation
 /// avec la sauvegarde. Elle ne réécrit pas un état qu'elle ne peut pas relire.
@@ -74,13 +65,14 @@ public enum FileWriteCoordination {
         empreinte: EmpreinteFichier,
         observer: any FileObserving,
         root: URL,
-        at date: Date = Date()
+        at date: Date = Date(),
+        injection: InjectionEcriture = .aucune
     ) throws -> EtatEcriture {
         let started = Started()
         let bilan = RatingFileWrite.ecrire(
             au: url, valeur: valeur, sauvegardeDans: backups, empreinte: empreinte,
-            relecture: RatingFileWrite.relectureApplication
-        ) { backupURL, nouveau in
+            relecture: RatingFileWrite.relectureApplication,
+            journal: { backupURL, nouveau in
             try catalog.recordFileWrite(
                 assetID: assetID, kind: .pending, failure: nil,
                 stars: valeur.etoiles, requestedClear: valeur.etoiles == nil,
@@ -89,9 +81,9 @@ public enum FileWriteCoordination {
                 adoption: nil, imageToken: nil, at: date
             )
             started.flag = true
-        } noterTemporaire: { temporaire in
+        }, noterTemporaire: { temporaire in
             try catalog.noteFileWriteTemporary(assetID: assetID, name: temporaire.lastPathComponent)
-        }
+        }, injection: injection)
         if !started.flag {
             try catalog.recordFileWrite(
                 assetID: assetID, kind: .failed, failure: raisonFichier(bilan.etat.failureReason),
@@ -112,78 +104,14 @@ public enum FileWriteCoordination {
             etat.diagnostic = bilan.diagnostic
             return etat
         }
-        var rendu = (try catalog.fileWrites(inLibrary: library))[assetID].map { etat(de: $0) } ?? bilan.etat
+        let record = try catalog.fileWrites(inLibrary: library)[assetID]
+        var rendu = record.map { etat(de: $0) } ?? bilan.etat
         rendu.diagnostic = bilan.diagnostic
+        // La ligne d'échec ne nomme une sauvegarde que si l'original n'a pas été remis (`conclure`).
+        if rendu.kind == .failed, let nom = record?.backupName {
+            rendu.sauvegardeGardee = backups.appendingPathComponent(nom)
+        }
         return rendu
-    }
-
-    public static func restaurerUnePhoto(
-        catalog: Catalog,
-        assetID: Int64,
-        url: URL,
-        backups: URL,
-        observer: any FileObserving,
-        root: URL,
-        at date: Date = Date(),
-        injection: RestaurationInjection = .aucune
-    ) throws -> EtatEcriture {
-        guard let library = try libraryID(catalog, assetID: assetID),
-              let record = try catalog.fileWrites(inLibrary: library)[assetID],
-              record.kind == .verified,
-              let backupName = record.backupName,
-              let written = record.writtenSHA256,
-              let actuel = try? Data(contentsOf: url)
-        else {
-            return .echec(.access)
-        }
-        let backupURL = backups.appendingPathComponent(backupName)
-        guard let sauvegarde = try? Data(contentsOf: backupURL) else { return .echec(.access) }
-        let decision = FileWriteResume.decide(
-            fileSHA: FileWriteHash.hex(actuel), writtenSHA: written, backupSHA: FileWriteHash.hex(sauvegarde)
-        )
-        guard decision == .octetsPrepares else {
-            try catalog.recordFileWrite(
-                assetID: assetID, kind: .failed, failure: .externalChange,
-                stars: record.stars, requestedClear: record.requestedClear,
-                backupName: backupName, writtenSHA256: written,
-                contentSHA256: FileWriteHash.hex(actuel),
-                adoption: nil, imageToken: nil, intent: .write, at: date
-            )
-            return .echec(.externalChange)
-        }
-        guard let confirme = try? Data(contentsOf: url), confirme == actuel else {
-            return .echec(.externalChange)
-        }
-        try catalog.recordFileWrite(
-            assetID: assetID, kind: .pending, failure: nil,
-            stars: record.stars, requestedClear: record.requestedClear,
-            backupName: backupName, writtenSHA256: written,
-            contentSHA256: FileWriteHash.hex(sauvegarde),
-            adoption: nil, imageToken: nil, intent: .restore, at: date
-        )
-        if injection == .apresJournal { return .echec(.interrupted) }
-        let etat = RatingFileWrite.restaurer(
-            au: url,
-            sauvegarde: SauvegardeEcriture(emplacement: backupURL, restaurable: true),
-            octetsAttendus: confirme
-        ) { temporaire in
-            try catalog.noteFileWriteTemporary(assetID: assetID, name: temporaire.lastPathComponent)
-        }
-        if injection == .apresRemplacement { return .echec(.interrupted) }
-        guard etat.kind == .local, let remis = try? Data(contentsOf: url), remis == sauvegarde else {
-            try catalog.recordFileWrite(
-                assetID: assetID, kind: .failed, failure: raisonFichier(etat.failureReason ?? .externalChange),
-                stars: record.stars, requestedClear: record.requestedClear,
-                backupName: backupName, writtenSHA256: written, contentSHA256: nil,
-                adoption: nil, imageToken: nil, intent: .write, at: date
-            )
-            return etat.kind == .local ? .echec(.access) : etat
-        }
-        try adopterRestauration(
-            catalog: catalog, record: record, url: url, remis: remis,
-            backupName: backupName, written: written, observer: observer, root: root, at: date
-        )
-        return etat
     }
 
     /// Avant une découverte : termine les écritures interrompues sans écraser une modification externe.
@@ -215,6 +143,12 @@ public enum FileWriteCoordination {
                 fileSHA: FileWriteHash.hex(actuel), writtenSHA: written,
                 backupSHA: FileWriteHash.hex(sauvegarde)
             )
+            defer {
+                effacerSiReglee(
+                    catalog: catalog, libraryID: libraryID, assetID: record.assetID, url: url,
+                    sauvegarde: sauvegarde, emplacement: backups.appendingPathComponent(backupName)
+                )
+            }
             if record.intent == .restore {
                 try reprendreRestauration(
                     catalog: catalog, record: record, url: url, actuel: actuel,
@@ -253,7 +187,8 @@ public enum FileWriteCoordination {
     }
 
     /// Slice 073 : une écriture vérifiée se conclut sur les octets confirmés par la transaction, sans relire
-    /// le fichier ni la sauvegarde.
+    /// le fichier ni la sauvegarde. Une fois l'issue enregistrée, la sauvegarde est effacée si elle ne sert
+    /// plus : écriture vérifiée, ou fichier encore égal à l'original. Elle reste sinon.
     private static func conclure(
         catalog: Catalog, assetID: Int64, url: URL, valeur: ValeurEcrite,
         bilan: BilanEcriture, observer: any FileObserving, root: URL, at date: Date
@@ -286,14 +221,26 @@ public enum FileWriteCoordination {
             writerFailure: bilan.etat.failureReason
         )
         let adopte = decision != .externalConflict
+        let reglee = decided.kind == .verified || decision == .interrupted
         try catalog.recordFileWrite(
             assetID: assetID, kind: decided.kind, failure: decided.failure,
             stars: record.stars, requestedClear: record.requestedClear,
-            backupName: backupName, writtenSHA256: written,
+            backupName: reglee ? nil : backupName, writtenSHA256: written,
             contentSHA256: contenu,
             adoption: adopte ? adoption(url: url, observer: observer, root: root, at: date) : nil,
             imageToken: decided.imageToken, at: date
         )
+        if reglee { try? FileManager.default.removeItem(at: backupURL) }
+    }
+
+    /// Slice 073 : après une reprise, la sauvegarde ne sert plus si l'écriture est vérifiée ou si le fichier
+    /// est encore l'original. Sinon elle reste.
+    private static func effacerSiReglee(
+        catalog: Catalog, libraryID: Int64, assetID: Int64, url: URL, sauvegarde: Data, emplacement: URL
+    ) {
+        let verifiee = (try? catalog.fileWrites(inLibrary: libraryID))?[assetID]?.kind == .verified
+        guard verifiee || (try? Data(contentsOf: url)) == sauvegarde else { return }
+        try? FileManager.default.removeItem(at: emplacement)
     }
 
     /// Une relecture qui ne confirme pas la valeur demandée n'est pas une écriture vérifiée.

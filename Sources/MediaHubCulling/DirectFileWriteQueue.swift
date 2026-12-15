@@ -44,12 +44,10 @@ struct DirectFileTarget: Equatable, Sendable {
 enum DirectFileWork: Equatable, Sendable {
     /// La troisième valeur est l'époque du geste. Un abandon ou un groupe l'incrémente.
     case write(DirectFileTarget, ValeurEcrite, UInt64)
-    case restore(DirectFileTarget)
 
     var assetID: Int64 {
         switch self {
         case let .write(target, _, _): return target.assetID
-        case let .restore(target): return target.assetID
         }
     }
 }

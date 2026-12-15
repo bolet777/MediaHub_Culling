@@ -4,6 +4,17 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 073 — écriture allégée, close
+
+```bash
+swift test --filter NotePreservationCheckTests
+swift test --filter FileWriteIntegrationTests
+swift test --filter HEICFileWriteProtectionTests
+CULLING_MEASURE_TESTS=1 swift test --filter NoteWriteMeasureTests
+```
+
+Vérification après écriture par segments JPEG : note seule identique, octet de scan ou DQT modifié refusé, sortie tronquée non vérifiée, segments couvrant chaque octet (`NotePreservationCheckTests`). Sauvegarde effacée après écriture vérifiée (JPEG et HEIC), gardée jusqu'à la reprise après interruption, gardée et nommée si l'original n'a pas pu être remis ; anciens journaux de restauration repris (`FileWriteIntegrationTests`, `HEICFileWriteProtectionTests`). Mesure clic → écriture vérifiée, hors passe complète (`NoteWriteMeasureTests`, médiane 49 ms contre 3 349 ms). Passe complète du 2026-12-15 : **2 433 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/073-ecriture-allegee/verification.md).
+
 ## Slice 072 — règle unique de relecture, close
 
 Relecture : le dernier changement gagne, plus de conflit (`RatingSyncCatalogTests`, dont la propriété « jamais de conflit » et la migration v21). La note vient de l'image ; un `.xmp` est ignoré (`FileRatingRulesTests`, `RatingMetadataReadTests`, `FileWriteModelTests.testASidecarIsIgnoredAndNotRewritten`). Écriture : une note posée ailleurs pendant l'attente gagne, une autre retouche est gardée, un clic après un changement non vu est écrit (`NotesWriteActivationTests`). 21 migrations (`RelocationCatalogTests`, `PeriodIndexTests`). Passe complète du 2026-12-15 : **2 427 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/072-regle-unique-relecture/verification.md).

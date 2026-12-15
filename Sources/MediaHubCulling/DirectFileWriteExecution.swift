@@ -25,12 +25,13 @@ final class FileWriteEpochs: @unchecked Sendable {
 enum DirectFileOutcome: Sendable {
     /// L'intention a été abandonnée avant le remplacement des octets.
     case skipped
-    /// Refus avant `ecrireUnePhoto` / `restaurerUnePhoto`. La ligne n'est pas encore posée.
+    /// Refus avant `ecrireUnePhoto`. La ligne n'est pas encore posée.
     case refused(FileWriteFailure, String?)
     /// Le remplacement a été tenté. La cible suivante, s'il y en a une, est l'identité
     /// produite par CETTE écriture. Elle ne reprend pas un fichier arrivé d'ailleurs.
-    /// Le troisième élément est le détail technique, s'il existe.
-    case completed(FileWriteFailure?, DirectFileTarget?, String?)
+    /// Le troisième élément est le détail technique, s'il existe. Le quatrième, la copie de l'original
+    /// gardée quand l'original n'a pas été remis (slice 073).
+    case completed(FileWriteFailure?, DirectFileTarget?, String?, URL?)
     /// Slice 072 : le fichier a reçu ailleurs, après le geste, une autre note. Elle est plus récente :
     /// rien n'est écrit, aucun échec. La lecture faite est rendue pour être enregistrée (et adoptée).
     case superseded(FileRatingRead)
@@ -40,7 +41,7 @@ extension DirectFileOutcome {
     /// Le fichier a changé entre la relecture de sa note et le remplacement.
     var isExternalChange: Bool {
         switch self {
-        case .refused(.externalChange, _), .completed(.externalChange?, _, _): return true
+        case .refused(.externalChange, _), .completed(.externalChange?, _, _, _): return true
         default: return false
         }
     }
@@ -105,21 +106,6 @@ enum DirectFileWriteExecution {
         return replace(
             catalog: catalog, access: access, observer: observer,
             target: target, valeur: valeur, backups: backups
-        )
-    }
-
-    static func restore(
-        catalog: Catalog,
-        access: LibraryAccess,
-        observer: any FileObserving,
-        target: DirectFileTarget,
-        backups: URL
-    ) async -> DirectFileOutcome {
-        await DirectFileWriteProbe.shared.beforeWrite()
-        DirectFileWriteProbe.shared.noteCallingThread()
-        return restoreFile(
-            catalog: catalog, access: access, observer: observer,
-            target: target, backups: backups
         )
     }
 
@@ -223,34 +209,11 @@ enum DirectFileWriteExecution {
             let reason = failure(of: etat)
             let rebase = reason == nil
                 ? adoptedTarget(catalog: catalog, observer: observer, previous: target) : nil
-            return .completed(reason, rebase, etat.diagnostic)
+            return .completed(reason, rebase, etat.diagnostic, etat.sauvegardeGardee)
         } catch {
             let classe = EcritureDiagnostic.classify(error)
             let reason = FileWriteFailure(rawValue: classe.reason.rawValue) ?? .access
             return .refused(reason == .unreadable ? .access : reason, classe.detail)
-        }
-    }
-
-    private static func restoreFile(
-        catalog: Catalog,
-        access: LibraryAccess,
-        observer: any FileObserving,
-        target: DirectFileTarget,
-        backups: URL
-    ) -> DirectFileOutcome {
-        guard let library = try? catalog.library(id: target.libraryID) else { return .refused(.access, nil) }
-        let opened = access.openWrite(library)
-        guard case let .granted(session, _) = opened else { return .refused(.access, unusableWriteGrant) }
-        defer { session.stop() }
-        let fileURL = session.url.appendingPathComponent(target.relativePath)
-        do {
-            let etat = try FileWriteCoordination.restaurerUnePhoto(
-                catalog: catalog, assetID: target.assetID, url: fileURL, backups: backups,
-                observer: observer, root: session.url
-            )
-            return .completed(failure(of: etat), nil, etat.diagnostic)
-        } catch {
-            return .refused(.access, nil)
         }
     }
 

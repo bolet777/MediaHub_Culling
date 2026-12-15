@@ -1,10 +1,12 @@
 import CullingCore
 import CullingMedia
+import CryptoKit
 import CullingTestSupport
 import XCTest
 
 final class FileWriteIntegrationTests: XCTestCase {
-    func testWriteAndRestoreKeepTheSamePhotoDecisionsAndCollections() async throws {
+    /// Slice 073 : une écriture vérifiée ne laisse aucune sauvegarde et n'en nomme aucune.
+    func testAVerifiedWriteKeepsTheSamePhotoDecisionsAndCollectionsAndLeavesNoBackup() async throws {
         let scene = try await SceneEcriture()
         defer { scene.remove() }
         let id = scene.photo.id
@@ -22,6 +24,8 @@ final class FileWriteIntegrationTests: XCTestCase {
             observer: SystemFileObserver(), root: scene.folder.root
         )
         XCTAssertEqual(etat.kind, .verified)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path), [])
+        XCTAssertNil(try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]?.backupName)
         try await assertMemePhoto(scene, id: id, decision: .keep, collection: collection.id, stars: 4)
         let apres = try XCTUnwrap(scene.catalog.photo(id: id))
         XCTAssertNotEqual(apres.byteSize, avant?.byteSize)
@@ -39,24 +43,17 @@ final class FileWriteIntegrationTests: XCTestCase {
         try assertPasDeDepart(scene)
         let noms = try FileManager.default.contentsOfDirectory(atPath: scene.folder.root.path)
         XCTAssertFalse(noms.contains { $0.hasSuffix(".xmp") })
-
-        let rendu = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.catalog, assetID: id, url: scene.url, backups: scene.backups.root,
-            observer: SystemFileObserver(), root: scene.folder.root
-        )
-        XCTAssertEqual(rendu.kind, .local)
-        try await assertMemePhoto(scene, id: id, decision: .keep, collection: collection.id, stars: 4)
-        try assertPasDeDepart(scene)
-        let record = try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]
-        XCTAssertEqual(record?.kind, .local)
     }
 
-    func testInterruptedRestoreResumesOnTheSamePhoto() async throws {
+    /// Slice 073 : la restauration manuelle est retirée ; un journal de restauration laissé par une version
+    /// antérieure reprend encore sur la même photo, puis sa sauvegarde est effacée.
+    func testAnOldRestoreJournalResumesOnTheSamePhoto() async throws {
         let scene = try await SceneEcriture()
         defer { scene.remove() }
         let id = scene.photo.id
         try scene.catalog.setDecision(.maybe, forPhoto: id)
         let collection = try scene.catalog.createManualCollection(libraryID: scene.library.id, name: "Suite", addingPhotoID: id)
+        let original = try Data(contentsOf: scene.url)
         _ = try FileWriteCoordination.ecrireUnePhoto(
             catalog: scene.catalog, assetID: id, url: scene.url,
             valeur: try XCTUnwrap(ValeurEcrite(etoiles: 2)),
@@ -65,45 +62,108 @@ final class FileWriteIntegrationTests: XCTestCase {
             observer: SystemFileObserver(), root: scene.folder.root
         )
         let ecrits = try Data(contentsOf: scene.url)
-        let coupe = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.catalog, assetID: id, url: scene.url, backups: scene.backups.root,
-            observer: SystemFileObserver(), root: scene.folder.root, injection: .apresRemplacement
-        )
-        XCTAssertEqual(coupe.failureReason, .interrupted)
-        XCTAssertNotEqual(try Data(contentsOf: scene.url), ecrits)
-        let pending = try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]
-        XCTAssertEqual(pending?.kind, .pending)
-        XCTAssertEqual(pending?.intent, .restore)
+
+        // Coupure après le remplacement : le fichier est déjà l'original.
+        try journalDeRestauration(scene, id: id, original: original, ecrits: ecrits, nom: "a.octets")
+        try original.write(to: scene.url)
         _ = try FileWriteCoordination.reprendre(
             catalog: scene.catalog, libraryID: scene.library.id, root: scene.folder.root,
             backups: scene.backups.root, observer: SystemFileObserver()
         )
         try await assertMemePhoto(scene, id: id, decision: .maybe, collection: collection.id, stars: nil)
-        let repris = try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]
-        XCTAssertEqual(repris?.kind, .local)
+        XCTAssertEqual(try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]?.kind, .local)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path), [])
         try assertPasDeDepart(scene)
 
-        _ = try FileWriteCoordination.ecrireUnePhoto(
-            catalog: scene.catalog, assetID: id, url: scene.url,
-            valeur: try XCTUnwrap(ValeurEcrite(etoiles: 5)),
-            backups: scene.backups.root,
-            empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
-            observer: SystemFileObserver(), root: scene.folder.root
-        )
-        let encore = try Data(contentsOf: scene.url)
-        let journal = try FileWriteCoordination.restaurerUnePhoto(
-            catalog: scene.catalog, assetID: id, url: scene.url, backups: scene.backups.root,
-            observer: SystemFileObserver(), root: scene.folder.root, injection: .apresJournal
-        )
-        XCTAssertEqual(journal.failureReason, .interrupted)
-        XCTAssertEqual(try Data(contentsOf: scene.url), encore)
+        // Coupure après le journal : le fichier est encore l'écriture précédente.
+        try ecrits.write(to: scene.url)
+        try journalDeRestauration(scene, id: id, original: original, ecrits: ecrits, nom: "b.octets")
         _ = try FileWriteCoordination.reprendre(
             catalog: scene.catalog, libraryID: scene.library.id, root: scene.folder.root,
             backups: scene.backups.root, observer: SystemFileObserver()
         )
-        XCTAssertEqual(try Data(contentsOf: scene.url), encore)
+        XCTAssertEqual(try Data(contentsOf: scene.url), ecrits)
         XCTAssertEqual(try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]?.kind, .verified)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path), [])
         XCTAssertEqual(try scene.catalog.photos(inLibrary: scene.library.id).map(\.id), [id])
+    }
+
+    /// Slice 073 : une coupure avant la conclusion garde la sauvegarde ; la reprise s'en sert puis l'efface.
+    func testAnInterruptedWriteKeepsItsBackupUntilTheResume() async throws {
+        let scene = try await SceneEcriture()
+        defer { scene.remove() }
+        let id = scene.photo.id
+        let original = try Data(contentsOf: scene.url)
+        let valeur = try XCTUnwrap(ValeurEcrite(etoiles: 3))
+        let bilan = RatingFileWrite.ecrire(
+            au: scene.url, valeur: valeur, sauvegardeDans: scene.backups.root,
+            empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
+            relecture: RatingFileWrite.relectureApplication,
+            journal: { url, nouveau in
+                try scene.catalog.recordFileWrite(
+                    assetID: id, kind: .pending, failure: nil, stars: 3, requestedClear: false,
+                    backupName: url.lastPathComponent, writtenSHA256: sha(nouveau), contentSHA256: nil,
+                    adoption: nil, imageToken: nil
+                )
+            },
+            injection: .avantRemplacement
+        )
+        XCTAssertEqual(bilan.etat.failureReason, .interrupted)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path).count, 1)
+        XCTAssertEqual(try Data(contentsOf: scene.url), original)
+        _ = try FileWriteCoordination.reprendre(
+            catalog: scene.catalog, libraryID: scene.library.id, root: scene.folder.root,
+            backups: scene.backups.root, observer: SystemFileObserver()
+        )
+        XCTAssertEqual(try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]?.failureReason, .interrupted)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path), [])
+    }
+
+    /// Slice 073 : un fichier remplacé ailleurs juste après l'écriture n'est pas écrasé ; l'original n'est pas
+    /// remis, sa copie est gardée et l'échec la nomme.
+    func testAnOriginalThatCannotBePutBackKeepsItsCopyAndNamesIt() async throws {
+        let scene = try await SceneEcriture()
+        defer { scene.remove() }
+        let id = scene.photo.id
+        let original = try Data(contentsOf: scene.url)
+        let intrus = try KeywordFixtures.jpeg(shade: 0.9)
+        let etat = try FileWriteCoordination.ecrireUnePhoto(
+            catalog: scene.catalog, assetID: id, url: scene.url,
+            valeur: try XCTUnwrap(ValeurEcrite(etoiles: 4)),
+            backups: scene.backups.root,
+            empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
+            observer: SystemFileObserver(), root: scene.folder.root,
+            injection: .remplacementExterne(intrus)
+        )
+        XCTAssertEqual(etat.kind, .failed)
+        XCTAssertEqual(etat.failureReason, .externalChange)
+        XCTAssertEqual(try Data(contentsOf: scene.url), intrus, "le fichier arrivé d'ailleurs reste")
+        let copie = try XCTUnwrap(etat.sauvegardeGardee)
+        XCTAssertEqual(copie.deletingLastPathComponent().standardizedFileURL, scene.backups.root.standardizedFileURL)
+        XCTAssertEqual(try Data(contentsOf: copie), original)
+        XCTAssertEqual(
+            try scene.catalog.fileWrites(inLibrary: scene.library.id)[id]?.backupName, copie.lastPathComponent
+        )
+    }
+
+    /// Slice 073 : un original remis ne nomme aucune copie et n'en garde aucune.
+    func testAnOriginalPutBackNamesNoCopy() async throws {
+        let scene = try await SceneEcriture()
+        defer { scene.remove() }
+        let id = scene.photo.id
+        let original = try Data(contentsOf: scene.url)
+        let etat = try FileWriteCoordination.ecrireUnePhoto(
+            catalog: scene.catalog, assetID: id, url: scene.url,
+            valeur: try XCTUnwrap(ValeurEcrite(etoiles: 4)),
+            backups: scene.backups.root,
+            empreinte: try XCTUnwrap(RatingFileWrite.observer(scene.url)),
+            observer: SystemFileObserver(), root: scene.folder.root,
+            injection: .apresRemplacement
+        )
+        XCTAssertEqual(etat.kind, .failed)
+        XCTAssertEqual(try Data(contentsOf: scene.url), original)
+        XCTAssertNil(etat.sauvegardeGardee)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scene.backups.root.path), [])
     }
 
     func testActivitiesDoNotOverlap() async {
@@ -216,4 +276,20 @@ private final class Compteur: @unchecked Sendable {
         running -= 1
         lock.unlock()
     }
+}
+
+private func sha(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
+
+/// Journal `restore` tel qu'une version antérieure à 073 le posait : sauvegarde de l'original, octets écrits.
+private func journalDeRestauration(
+    _ scene: SceneEcriture, id: Int64, original: Data, ecrits: Data, nom: String
+) throws {
+    try original.write(to: scene.backups.root.appendingPathComponent(nom))
+    try scene.catalog.recordFileWrite(
+        assetID: id, kind: .pending, failure: nil, stars: 2, requestedClear: false,
+        backupName: nom, writtenSHA256: sha(ecrits), contentSHA256: sha(original),
+        adoption: nil, imageToken: nil, intent: .restore
+    )
 }

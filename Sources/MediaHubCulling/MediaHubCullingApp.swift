@@ -3502,21 +3502,6 @@ final class AppModel: ObservableObject {
         scheduleDirectFileWrite(photoID: photo.id, valeur: valeur, askForGrant: false)
     }
 
-    /// Retire une écriture pas commencée, ou restaure ensuite la sauvegarde vérifiée.
-    func restoreSelectedFileRating() {
-        guard let photo = selectedPhoto, selectionCount < 2 else { return }
-        let target = DirectFileTarget(
-            assetID: photo.id, relativePath: photo.relativePath, libraryID: photo.libraryId
-        )
-        let record = fileWrites[photo.id]
-        let hasBackup = record?.kind == .verified && record?.backupName != nil && record?.writtenSHA256 != nil
-        if hasBackup || noteWrites?.isWriting(photo.id) == true {
-            noteWrites?.stageRestore(target)
-        } else {
-            noteWrites?.dropPendingWrite(photo.id)
-        }
-    }
-
     /// Pose l'intention figée. Le panneau accepté pour ce dossier poursuit cette intention.
     /// Annulation ou autre dossier : la note locale reste, rien n'est mis en file.
     @discardableResult
@@ -3628,14 +3613,14 @@ final class AppModel: ObservableObject {
                 assetID: target.assetID, valeur: valeur, reason: reason,
                 detail: visibleDiagnostic(detail, libraryID: target.libraryID), announce: !grouped
             )
-        case let .completed(reason, _, detail):
+        case let .completed(reason, _, detail, keptBackup):
             let shown = visibleDiagnostic(detail, libraryID: target.libraryID)
             if let reason {
                 absorbGroupOutcome(target, reason: reason)
                 if !grouped {
                     decisionError = FileWriteCopy.blocked(
                         fileName: URL(fileURLWithPath: target.relativePath).lastPathComponent,
-                        reason: reason, detail: shown
+                        reason: reason, detail: shown, keptBackup: keptBackup
                     )
                 }
                 if let shown { writeDiagnostics[target.assetID] = shown }

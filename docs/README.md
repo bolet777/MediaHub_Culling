@@ -1,6 +1,6 @@
 # Documentation de MediaHubCulling
 
-Slice **072**, [072-regle-unique-relecture](../specs/072-regle-unique-relecture/spec.md) (**règle unique de relecture des notes**) : **close le 2026-12-15**. Le dernier changement gagne ; Culling n’écrit jamais sur une note posée ailleurs après le clic et adopte la note du fichier sans message. Plus de conflit ni de choix ; la note vient de l’image, pas des `.xmp`. Constitution 3.0.0. Reste l’écriture allégée (073). Passe complète : **2 427 réussis, 81 sautés, 0 échec**.
+Slice **073**, [073-ecriture-allegee](../specs/073-ecriture-allegee/spec.md) (**écriture allégée des notes**) : **close le 2026-12-15**. Écrire une note JPEG passe de 3,3 s à 49 ms : découpage JPEG par `memchr`, vérification par segments sans décodage des pixels. La sauvegarde de l’original est effacée après une écriture vérifiée, gardée et nommée dans le message seulement si l’original n’a pas pu être remis. Restauration manuelle retirée. Passe complète : **2 433 réussis, 82 sautés, 0 échec**.
 
 Slice **070**, [070-note-affichee-coherente](../specs/070-note-affichee-coherente/spec.md) (**une note affichée cohérente**) : **close le 2026-12-15**. Un couple JPEG + DNG montre la note du JPEG dans la vignette et l’inspecteur, l’écart avec le DNG est dit en texte. Les sources de la note arrivent ensemble ; pendant une écriture, la ligne d’état dit qu’on écrit. Passe complète : **2 434 réussis, 81 sautés, 0 échec**.
 

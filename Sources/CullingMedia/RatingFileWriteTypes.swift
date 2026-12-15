@@ -17,6 +17,8 @@ public struct EtatEcriture: Equatable, Sendable {
     public var kind: Kind
     public var failureReason: EcritureFailure?
     public var diagnostic: String?
+    /// Slice 073 : échec où l'original n'a pas été remis ; emplacement de la copie gardée.
+    public var sauvegardeGardee: URL?
 
     public enum Kind: String, Equatable, Sendable {
         case local, pending, verified, failed

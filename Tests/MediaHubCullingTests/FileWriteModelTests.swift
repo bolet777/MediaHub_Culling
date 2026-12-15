@@ -197,9 +197,6 @@ final class FileWriteModelTests: XCTestCase {
         queue.stage(.write(second, ValeurEcrite(etoiles: 1)!, 0))
         let taken = queue.takeNext()
         XCTAssertEqual(taken, .write(first, ValeurEcrite(etoiles: 4)!, 0))
-        queue.stage(.restore(first))
-        queue.finish(1)
-        XCTAssertEqual(queue.takeNext(), .restore(first))
         queue.finish(1)
         XCTAssertEqual(queue.takeNext(), .write(second, ValeurEcrite(etoiles: 1)!, 0))
     }
@@ -260,7 +257,9 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(box.model.fileWrites[id]?.requestedClear, true)
     }
 
-    func testAPendingCancelARefusedFormatAndAGroupDoNotWrite() async throws {
+    /// Slice 073 : l'annulation d'une écriture en attente (« restaurer ») est retirée ; l'interface ne la
+    /// proposait plus depuis 071.
+    func testARefusedFormatAndAGroupDoNotWrite() async throws {
         let box = try DirectWriteBox()
         defer { box.close() }
         let jpeg = box.url("note.jpg")
@@ -276,13 +275,6 @@ final class FileWriteModelTests: XCTestCase {
         let jpegID = try XCTUnwrap(model.photos.first { $0.relativePath == "note.jpg" }).id
         let otherID = try XCTUnwrap(model.photos.first { $0.relativePath == "autre.jpg" }).id
         let pngID = try XCTUnwrap(model.photos.first { $0.relativePath == "format-refuse.gif" }).id
-        model.applySelection(SelectionState(order: [jpegID], anchor: jpegID))
-        model.rate(PhotoRating(4))
-        model.restoreSelectedFileRating()
-        await wait(model) { $0.fileWriteInFlight == false }
-        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
-        XCTAssertEqual(model.ratings[jpegID]?.value, 4)
-
         model.applySelection(SelectionState(order: [pngID], anchor: pngID))
         model.rate(PhotoRating(3))
         await wait(model) { $0.fileWrites[pngID]?.failureReason == .formatRefused }

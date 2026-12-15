@@ -187,11 +187,14 @@ enum FileWriteCopy {
         return L10n.text("FileWriteCopy.failed", part.why, part.action)
     }
 
-    static func blocked(fileName: String, reason: FileWriteFailure, detail: String?) -> String {
+    static func blocked(fileName: String, reason: FileWriteFailure, detail: String?, keptBackup: URL? = nil) -> String {
         var text = L10n.text("FileWriteCopy.blocked.lead", fileName, failed(reason))
         if let detail, !detail.isEmpty,
            reason == .unreadable || reason == .structure || reason == .preservation {
             text += L10n.text("FileWriteCopy.blocked.detail", detail)
+        }
+        if let keptBackup {
+            text += L10n.text("FileWriteCopy.blocked.backupKept", keptBackup.path)
         }
         return text
     }

@@ -67,16 +67,7 @@ final class NoteWriteCoordinator {
         startPump()
     }
 
-    func stageRestore(_ target: DirectFileTarget) {
-        queue.stage(.restore(target))
-        startPump()
-    }
-
-    func dropPendingWrite(_ assetID: Int64) {
-        queue.dropPendingWrite(assetID)
-    }
-
-    /// Avance l’époque et retire les écritures pas commencées. Une restauration en attente reste.
+    /// Avance l’époque et retire les écritures pas commencées.
     func abandonUnstarted(_ ids: [Int64]) {
         epochs.bump(ids)
         for id in ids { queue.dropPendingWrite(id) }
@@ -118,8 +109,6 @@ final class NoteWriteCoordinator {
                 valueInFlight[target.assetID] = valeur
                 await performWrite(target, valeur: valeur, epoch: epoch, backups: backups)
                 valueInFlight[target.assetID] = nil
-            case let .restore(target):
-                await performRestore(target, backups: backups)
             }
             queue.finish(work.assetID)
             activeLibraryID = nil
@@ -155,25 +144,10 @@ final class NoteWriteCoordinator {
         onOutcome(outcome, target, valeur)
     }
 
-    private func performRestore(_ target: DirectFileTarget, backups: URL) async {
-        let currentObserver = observer()
-        let writeCatalog = catalog
-        let writeAccess = access
-        let outcome = await FileActivitySerializer.shared.run {
-            await Task.detached(priority: .userInitiated) {
-                await DirectFileWriteExecution.restore(
-                    catalog: writeCatalog, access: writeAccess, observer: currentObserver,
-                    target: target, backups: backups
-                )
-            }.value
-        }
-        onOutcome(outcome, target, nil)
-    }
-
     /// Slice 072 : après une écriture réussie, une intention en attente pour la même photo
     /// compare la note du fichier à celle que Culling vient d'écrire.
     private func adoptRebase(of outcome: DirectFileOutcome, from old: DirectFileTarget, valeur: ValeurEcrite) {
-        guard case let .completed(reason, _, _) = outcome, reason == nil else { return }
+        guard case let .completed(reason, _, _, _) = outcome, reason == nil else { return }
         queue.rebasePendingWrite(assetID: old.assetID, writtenNoteCode: valeur.noteCode)
     }
 }
@@ -182,7 +156,6 @@ private extension DirectFileWork {
     var libraryID: Int64 {
         switch self {
         case let .write(target, _, _): return target.libraryID
-        case let .restore(target): return target.libraryID
         }
     }
 }

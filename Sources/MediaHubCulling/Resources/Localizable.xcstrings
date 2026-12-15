@@ -4897,6 +4897,22 @@
         }
       }
     },
+    "FileWriteCopy.blocked.backupKept": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " L'original n'a pas été remis ; sa copie est gardée ici : %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " The original was not put back; its copy is kept here: %@."
+          }
+        }
+      }
+    },
     "FileWriteCopy.blocked.detail": {
       "localizations": {
         "fr": {

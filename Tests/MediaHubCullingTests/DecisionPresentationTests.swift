@@ -83,6 +83,13 @@ final class DecisionChoiceStyleTests: XCTestCase {
         )
         XCTAssertTrue(refused.contains("n'a pas été écrite"))
         XCTAssertTrue(refused.contains("La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."))
+        // Slice 073 : l'original non remis nomme la copie gardée ; sinon, aucune phrase de copie.
+        let kept = FileWriteCopy.blocked(
+            fileName: "IMG.JPG", reason: .externalChange, detail: nil,
+            keptBackup: URL(fileURLWithPath: "/sauvegardes/1234.octets")
+        )
+        XCTAssertTrue(kept.contains("L'original n'a pas été remis ; sa copie est gardée ici : /sauvegardes/1234.octets."), kept)
+        XCTAssertFalse(refused.contains("copie est gardée"))
         XCTAssertEqual(FileWriteCopy.decisionsTitle, "Enregistrer les décisions dans les photos ?")
         XCTAssertEqual(FileWriteCopy.activateDecisionsButton, "Activer l'écriture des décisions")
         XCTAssertEqual(FileWriteCopy.activateDecisionsMenu, "Activer l'écriture des décisions")
