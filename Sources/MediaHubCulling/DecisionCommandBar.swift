@@ -1115,9 +1115,25 @@ private struct FileWriteRow: View {
     }
 }
 
+/// Cadre du libellé visible et du contenu (icône + libellé), dans l'espace de la carte.
+private struct DecisionChoiceGeometry: Equatable {
+    var labels: [CGRect] = []
+    var content: CGRect = .zero
+}
+
+private struct DecisionChoiceGeometryKey: PreferenceKey {
+    static var defaultValue = DecisionChoiceGeometry()
+    static func reduce(value: inout DecisionChoiceGeometry, nextValue: () -> DecisionChoiceGeometry) {
+        let next = nextValue()
+        value.labels.append(contentsOf: next.labels)
+        if next.content.width > 0, next.content.height > 0 { value.content = next.content }
+    }
+}
+
 /// Bouton de décision de la rangée basse (symbole et libellé, 36 pt au moins). Le raccourci quitte la face : il reste dans
 /// l'aide et dans le libellé accessible. Atteignable par Tab et VoiceOver ; les raccourcis de la grille ne changent pas.
 private struct DecisionChoiceCard: View {
+    private var cardSpace: String { "decision-choice-card-\(DecisionCommandID.choice(action))" }
     let action: DecisionAction
     let isActive: Bool
     let isEnabled: Bool
@@ -1203,6 +1219,26 @@ private struct DecisionChoiceCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .allowsTightening(true)
+                .background { labelGeometry }
+        }
+    }
+
+    /// Cadre du libellé visible, pour que le trait suive le texte et non l'icône.
+    private var labelGeometry: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: DecisionChoiceGeometryKey.self,
+                value: DecisionChoiceGeometry(labels: [proxy.frame(in: .named(cardSpace))])
+            )
+        }
+    }
+
+    private var contentGeometry: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: DecisionChoiceGeometryKey.self,
+                value: DecisionChoiceGeometry(content: proxy.frame(in: .named(cardSpace)))
+            )
         }
     }
 
@@ -1223,6 +1259,7 @@ private struct DecisionChoiceCard: View {
                     ViewThatFits(in: .horizontal) { horizontal; vertical }
                 }
             }
+            .background { contentGeometry }
             .padding(.horizontal, 4)
             .padding(.top, 4)
             .padding(.bottom, 4 + reservedMark / 2)
@@ -1243,7 +1280,10 @@ private struct DecisionChoiceCard: View {
             value: isActive ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected,
             enabled: isEnabled
         ))
-        .overlay(alignment: .bottom) { activeMark }
+        .coordinateSpace(name: cardSpace)
+        .overlayPreferenceValue(DecisionChoiceGeometryKey.self, alignment: .bottomLeading) { geometry in
+            activeMark(geometry)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(DecisionChoiceCopy.accessibilityLabel(for: action))
         .accessibilityValue(isActive ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected)
@@ -1271,16 +1311,39 @@ private struct DecisionChoiceCard: View {
             .stroke(isActive ? tint : (increasedContrast ? Theme.textSecondary : Theme.separator), lineWidth: style.borderWidth)
     }
 
+    /// Le trait a la largeur du libellé visible et son centre. S'il y a deux mesures
+    /// (les deux mises en page essayées), on garde celle du contenu réellement posé.
+    private func labelSpan(in geometry: DecisionChoiceGeometry) -> CGRect? {
+        let candidates = geometry.labels.filter { $0.width > 1 && $0.height > 1 }
+        let content = geometry.content
+        let visible: [CGRect]
+        if content.width > 1, content.height > 1 {
+            let host = content.insetBy(dx: -2, dy: -2)
+            visible = candidates.filter { host.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        } else {
+            visible = candidates
+        }
+        guard let first = visible.first else { return nil }
+        guard visible.count > 1 else { return first }
+        let stacked = content.height > iconSize * 1.25 + 8
+        if stacked {
+            return visible.min { abs($0.midX - content.midX) < abs($1.midX - content.midX) }
+        }
+        return visible.max { $0.midX < $1.midX }
+    }
+
     @ViewBuilder
-    private var activeMark: some View {
-        if style.markHeight > 0 {
+    private func activeMark(_ geometry: DecisionChoiceGeometry) -> some View {
+        if style.markHeight > 0, let text = labelSpan(in: geometry) {
             ZStack {
                 Capsule().fill(activeBarColor)
                 LayoutMarker(name: DecisionCommandID.activeMark)
             }
-            .frame(width: 28, height: style.markHeight)
+            .frame(width: text.width, height: style.markHeight)
             .padding(.bottom, 4)
+            .offset(x: text.minX)
             .accessibilityIdentifier(DecisionCommandID.activeMark)
+            .allowsHitTesting(false)
         }
     }
 }
