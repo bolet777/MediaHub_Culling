@@ -109,6 +109,11 @@ enum CoreModelL10n {
         rating.map { ratingLabel($0.value) } ?? L10n.text("RatingLabel.none")
     }
 
+    /// Slice 070 : couple dont le JPEG et le DNG n'ont pas la même note.
+    static func coupleRatingDifference(jpeg: String, dng: String) -> String {
+        L10n.text("CapturePairText.ratingsDiffer", jpeg, dng)
+    }
+
     static func groupRatingMixedPhrase(_ segments: [GroupRatingPhraseSegment]) -> String {
         let body = segments.map(groupRatingSegment).joined(separator: " · ")
         return L10n.text("GroupRatingSummary.mixedLead", body)

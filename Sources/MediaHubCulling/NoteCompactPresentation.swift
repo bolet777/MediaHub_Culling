@@ -100,6 +100,15 @@ enum NoteCompactPresentation {
             return reviewStatus(review, detail: input.detailCaption)
         }
 
+        // Slice 070 : l'écriture lancée par Culling explique à elle seule l'écart avec le fichier.
+        // Tant qu'elle est en attente ou en cours, la ligne le dit ; la règle suivante reprend après.
+        if input.writingNow {
+            return line(.writingNow, icon: "arrow.triangle.2.circlepath", short: L10n.text("NoteCompactPresentation.ecritureCours"), detail: input.detailCaption)
+        }
+        if writeIsActive(input) {
+            return line(.pendingWrite, icon: "clock", short: L10n.text("NoteCompactPresentation.attenteEcriture"), detail: input.detailCaption)
+        }
+
         if input.conflictText != nil {
             return line(
                 .syncConflict, icon: "arrow.left.arrow.right", short: L10n.text("NoteCompactPresentation.notesConflit"),
@@ -112,16 +121,12 @@ enum NoteCompactPresentation {
             return line(.notesDiffer, icon: "arrow.left.arrow.right", short: DecisionRatingCopy.differTitle, detail: spoken)
         }
 
-        if input.writingNow {
-            return line(.writingNow, icon: "arrow.triangle.2.circlepath", short: L10n.text("NoteCompactPresentation.ecritureCours"), detail: input.detailCaption)
-        }
-
         if input.record?.kind == .failed {
             let why = input.failure.map { FileWriteCopy.failed($0) } ?? input.detailCaption
             return line(.writeFailed, icon: "exclamationmark.triangle", short: L10n.text("NoteCompactPresentation.echecEcriture"), detail: input.detailCaption.isEmpty ? why : input.detailCaption)
         }
 
-        if input.record?.kind == .pending || (input.queuedWrite && !input.writingNow) {
+        if input.record?.kind == .pending {
             return line(.pendingWrite, icon: "clock", short: L10n.text("NoteCompactPresentation.attenteEcriture"), detail: input.detailCaption)
         }
 
@@ -258,7 +263,7 @@ enum NoteCompactPresentation {
             ))
         }
 
-        if input.difference != nil || status?.id == .syncConflict {
+        if !writeIsActive(input), input.difference != nil || status?.id == .syncConflict {
             items.append(.init(
                 id: .resolveWrite, title: DecisionRatingCopy.resolveKeep, enabled: input.resolveWriteEnabled,
                 systemImage: "square.and.arrow.down"
@@ -279,6 +284,12 @@ enum NoteCompactPresentation {
     }
 
     /// Statut court d'un groupe ou d'un couple : la phrase de groupe actuelle, sans détail ni écriture de fichier.
+    /// Écriture de Culling en file ou en cours pour cette photo, dans cette session.
+    /// Un enregistrement `pending` seul (note retenue, pas écrite) n'en est pas une : un conflit reste visible.
+    private static func writeIsActive(_ input: NoteCompactInput) -> Bool {
+        input.writingNow || input.queuedWrite
+    }
+
     static func groupStatus(_ phrase: String) -> NoteCompactStatusLine {
         NoteCompactStatusLine(
             id: .groupNote, iconName: "star", shortLabel: phrase, detailText: phrase, showsInfoButton: false

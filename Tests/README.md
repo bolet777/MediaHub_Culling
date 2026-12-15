@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 070 — note affichée cohérente, close
+
+```bash
+swift test --filter 'DecisionPanelState|InspectorModels|InspectorNote|InspectorRating|NoteCompact|NoteBand|NoteFilter|Rating|FileWriteModel|FileWriteFreshness|NotesWriteActivation|CapturePair|StarGrid|CatalogNoteSources|NoteDisplayFlow|LocalizationLiteral|LocalizationCatalog'
+```
+
+Note d'un couple (`DecisionPanelStateTests`, `NoteDisplayFlowTests`), instantané des sources de note (`CatalogNoteSourcesTests`), priorité de l'écriture active (`NoteCompactStatusTests`, `NotesWriteActivationTests.testTheStatusSaysWritingUntilTheWriteIsVerified`). Passe complète du 2026-12-15 : **2 434 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/070-note-affichee-coherente/verification.md).
+
 ## Slice 069 — transaction et codec de note, close
 
 ```bash
@@ -413,6 +421,8 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | exécutable `Slice046EtiquetageTool` | slice 046 T000 : planche HTML `.build/slice046-etiquetage/` ; voir `specs/046-rien-ne-ressort/outils/README.md` |
 | `CullingMediaTests/SemanticHEICEncodingTests.swift` | slice 042 T050 : HEIC/HEIF synthétiques ImageIO (`public.heic`, sauté si encodeur absent) ; admission, casse, corrompu, ancien `encoder-refuses-heic`, couple DNG+HEIC non regroupé, compteurs `E+Σ=T`, alpha et Display P3 via prétraitement ; pas opt-in |
 | `CullingCoreTests/SemanticIndexServeV2Tests.swift` | slice 043 : espace v2, base v1 rouverte sans perte, vecteur v1 non servi (M-a) |
+| `CullingCoreTests/CatalogNoteSourcesTests.swift` | slice 070 : les cinq sources de la note dans un seul instantané ; une écriture vérifiée n'arrive jamais avec l'ancienne lecture du fichier |
+| `MediaHubCullingTests/NoteDisplayFlowTests.swift` | slice 070 : couple JPEG + DNG, vignette et inspecteur montrent la note du JPEG, écart DNG dit |
 | `CullingMediaTests/NoteFileTransactionTests.swift` | slice 069 : transaction d'écriture de note appelée seule (`@testable`), octets quelconques et constat fourni ; succès, restauration, refus, journal, temporaire |
 | `CullingMediaTests/NoteWriteFormatSymmetryTests.swift` | slice 069 : chaque sortie de la transaction (injections, empreinte, sauvegarde, restauration) sur JPEG, PNG et TIFF |
 | `CullingCoreTests/SemanticIndexFileMutationTests.swift` | mutations exclusives du fichier d'index (effacement, quarantaine) et création initiale concurrente ; slice 068 : la seconde ouverture attend les migrations de la première |

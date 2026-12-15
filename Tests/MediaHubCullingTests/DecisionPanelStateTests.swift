@@ -120,4 +120,64 @@ final class DecisionPanelStateTests: XCTestCase {
         )
         XCTAssertNil(asGroup.active, "sans couple seul, la règle de groupe s'applique")
     }
+
+    // MARK: - Slice 070 : un couple seul montre la note de sa vignette (le JPEG)
+
+    private func couple(jpeg: Int?, dng: Int?) -> DecisionPanelState {
+        var keys: [Int64: Int] = [:]
+        if let jpeg { keys[10] = jpeg }
+        if let dng { keys[11] = dng }
+        return DecisionPanelState.group(
+            ids: [10, 11], decisions: [:], ratingKeys: keys,
+            coupleIdentity: 10, canRelease: false, writeReport: nil
+        )
+    }
+
+    func testACoupleShowsTheJPEGRatingAndNamesTheDNGDifference() {
+        let state = couple(jpeg: 2, dng: 0)
+        XCTAssertEqual(state.rating, PhotoRating(2), "les étoiles de l'inspecteur sont celles de la vignette")
+        XCTAssertFalse(state.ratingMixed)
+        XCTAssertEqual(
+            state.ratingCaption,
+            CoreModelL10n.coupleRatingDifference(jpeg: CoreModelL10n.ratingLabel(2), dng: L10n.text("CapturePairText.ratingNone"))
+        )
+        XCTAssertTrue(state.ratingCaption.contains("JPEG") && state.ratingCaption.contains("DNG"))
+        XCTAssertEqual(state.noteStatus?.detailText, state.ratingCaption)
+    }
+
+    func testACoupleWithEqualRatingsHasNoDifferenceLine() {
+        let state = couple(jpeg: 3, dng: 3)
+        XCTAssertEqual(state.rating, PhotoRating(3))
+        XCTAssertFalse(state.ratingMixed)
+        XCTAssertEqual(state.ratingCaption, CoreModelL10n.groupRatingStateName(PhotoRating(3)))
+    }
+
+    func testACoupleWhoseDNGAloneIsRatedShowsNoStarLikeItsThumbnail() {
+        let state = couple(jpeg: nil, dng: 4)
+        XCTAssertNil(state.rating)
+        XCTAssertFalse(state.ratingMixed)
+        XCTAssertEqual(
+            state.ratingCaption,
+            CoreModelL10n.coupleRatingDifference(jpeg: L10n.text("CapturePairText.ratingNone"), dng: CoreModelL10n.ratingLabel(4))
+        )
+    }
+
+    func testACoupleWhoseJPEGIsToVerifySaysVerify() {
+        let same = couple(jpeg: -1, dng: -1)
+        XCTAssertNil(same.rating)
+        XCTAssertFalse(same.ratingMixed)
+        XCTAssertEqual(same.ratingCaption, L10n.text("GroupActionPanel.verifier"))
+        let differs = couple(jpeg: -1, dng: 2)
+        XCTAssertNil(differs.rating)
+        XCTAssertTrue(differs.ratingCaption.contains("DNG"))
+    }
+
+    func testSeveralEntriesKeepTheGroupRule() {
+        let state = DecisionPanelState.group(
+            ids: [10, 11, 12], decisions: [:], ratingKeys: [10: 2, 11: 0, 12: 2],
+            coupleIdentity: nil, canRelease: false, writeReport: nil
+        )
+        XCTAssertNil(state.rating)
+        XCTAssertTrue(state.ratingMixed)
+    }
 }

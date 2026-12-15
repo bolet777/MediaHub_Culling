@@ -375,6 +375,45 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertNotEqual(box.model.fileWrites[id]?.kind, .verified)
     }
 
+    /// Slice 070 : pendant l'écriture que Culling vient de lancer, la ligne d'état dit qu'on écrit,
+    /// jamais « Notes différentes » ni « En conflit » ; puis « Écrite dans le fichier ».
+    func testTheStatusSaysWritingUntilTheWriteIsVerified() async throws {
+        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        defer { box.close() }
+        let jpeg = box.url("note.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
+        try await box.open()
+        let id = try XCTUnwrap(box.model.photos.first).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.performNotesWriteMenu()
+        try XCTUnwrap(box.model.catalog).recordReadRatings([id: NoteDisplayFlowTests.read(.stars(2))])
+        await box.wait { $0.displayedRatingKey(id) == 2 }
+        var seen: [NoteCompactStatusID] = []
+        let sampler = box.model.objectWillChange.sink { [weak model = box.model] _ in
+            DispatchQueue.main.async {
+                if let status = model?.noteCompactPresentation.status?.id { seen.append(status) }
+            }
+        }
+        defer { sampler.cancel() }
+        let gate = WriteHold()
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+        }
+        box.model.rate(PhotoRating(4))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        let held = box.model.noteCompactPresentation.status?.id
+        XCTAssertTrue(held == .writingNow || held == .pendingWrite, "écriture retenue : \(String(describing: held))")
+        gate.release()
+        await box.wait { $0.noteCompactPresentation.status?.id == .writtenVerified }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
+        XCTAssertFalse(seen.contains(.notesDiffer), "\(seen)")
+        XCTAssertFalse(seen.contains(.syncConflict), "\(seen)")
+    }
+
     func testDisablingDecisionsStopsTheQueuedWrite() async throws {
         let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in false }, decisions: { _ in true })
         defer { box.close() }

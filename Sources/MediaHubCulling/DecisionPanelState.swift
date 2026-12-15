@@ -68,22 +68,49 @@ extension DecisionPanelState {
         writeReport: String?
     ) -> DecisionPanelState {
         let decision = CompactDecisionState.make(ids: ids, decisions: decisions, coupleIdentity: coupleIdentity)
-        let ratings = GroupRatingSummary.make(ids: ids, keys: ratingKeys)
-        let caption = groupRatingCaption(ratings)
+        let note: (rating: PhotoRating?, mixed: Bool, caption: String)
+        if let identity = coupleIdentity, ids.contains(identity) {
+            note = coupleNote(identity: identity, ids: ids, keys: ratingKeys)
+        } else {
+            let ratings = GroupRatingSummary.make(ids: ids, keys: ratingKeys)
+            note = (ratings.uniformRating, !ratings.isUniform && ratings.total > 0, groupRatingCaption(ratings))
+        }
+        let caption = note.caption
         return DecisionPanelState(
             active: decision.active,
             commandsEnabled: true,
             clearEnabled: decision.clearEnabled,
             decisionAccessibleValue: decision.accessibleValue,
             variedSummary: decision.variedSummary,
-            rating: ratings.uniformRating,
-            ratingMixed: !ratings.isUniform && ratings.total > 0,
+            rating: note.rating,
+            ratingMixed: note.mixed,
             ratingCaption: caption,
             ratingEnabled: true,
             noteStatus: NoteCompactPresentation.groupStatus(caption),
             noteMenuActions: NoteCompactPresentation.groupActions(canRelease: canRelease),
             writeReport: writeReport
         )
+    }
+
+    /// Slice 070 : un couple seul montre la note de sa vignette (le JPEG), jamais un état mixte.
+    /// Une note différente sur le DNG est dite en texte, les deux fichiers nommés.
+    private static func coupleNote(
+        identity: Int64, ids: [Int64], keys: [Int64: Int]
+    ) -> (rating: PhotoRating?, mixed: Bool, caption: String) {
+        let own = keys[identity] ?? 0
+        let rating = (1 ... 5).contains(own) ? PhotoRating(own) : nil
+        let other = ids.first { $0 != identity }.map { keys[$0] ?? 0 }
+        if let other, other != own {
+            return (rating, false, CoreModelL10n.coupleRatingDifference(jpeg: coupleLabel(own), dng: coupleLabel(other)))
+        }
+        if own == -1 { return (nil, false, L10n.text("GroupActionPanel.verifier")) }
+        return (rating, false, CoreModelL10n.groupRatingStateName(rating))
+    }
+
+    private static func coupleLabel(_ key: Int) -> String {
+        if key == -1 { return L10n.text("CapturePairText.ratingToVerify") }
+        guard (1 ... 5).contains(key) else { return L10n.text("CapturePairText.ratingNone") }
+        return CoreModelL10n.ratingLabel(key)
     }
 
     /// Phrase mixte, « Vérifier » si tout est à vérifier, sinon le nom de la note commune.

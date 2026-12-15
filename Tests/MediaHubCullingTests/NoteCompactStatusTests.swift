@@ -80,4 +80,52 @@ final class NoteCompactStatusTests: XCTestCase {
     let input = base(record: verified, readAgrees: false)
     XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .readDisagrees)
   }
+
+  // MARK: - Slice 070 : pendant l'écriture lancée par Culling, la ligne dit qu'on écrit
+
+  private let differs = NoteDifferenceContent(culling: .stars(4), file: .stars(2))
+
+  private var pendingRecord: FileWriteRecord {
+    FileWriteRecord(
+      assetID: 1, kind: .pending, failureReason: nil, stars: 4, requestedClear: false,
+      backupName: nil, writtenSHA256: nil, contentSHA256: nil, updatedAt: Date()
+    )
+  }
+
+  func testAWriteInFlightComesBeforeTheDifference() {
+    let writing = base(difference: differs, writingNow: true, queued: true)
+    XCTAssertEqual(NoteCompactPresentation.make(writing).status?.id, .writingNow)
+    let queued = base(difference: differs, queued: true)
+    XCTAssertEqual(NoteCompactPresentation.make(queued).status?.id, .pendingWrite)
+    let remembered = base(difference: differs, record: pendingRecord)
+    XCTAssertEqual(
+      NoteCompactPresentation.make(remembered).status?.id, .notesDiffer,
+      "une note retenue sans écriture en cours n'est pas une écriture active"
+    )
+    XCTAssertEqual(NoteCompactPresentation.make(base(record: pendingRecord)).status?.id, .pendingWrite)
+  }
+
+  func testAWriteInFlightComesBeforeTheConflict() {
+    let input = base(conflict: "Conflit", writingNow: true, queued: true)
+    XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .writingNow)
+  }
+
+  func testAStateToVerifyStaysFirstDuringAWrite() {
+    let input = base(displayed: .review(.contradictory), difference: differs, writingNow: true)
+    XCTAssertEqual(NoteCompactPresentation.make(input).status?.shortLabel, NoteFilterText.reviewTitle(.contradictory))
+  }
+
+  func testNoResolutionIsOfferedWhileWriting() {
+    let input = base(difference: differs, writingNow: true, queued: true)
+    let ids = NoteCompactPresentation.make(input).actions.map(\.id)
+    XCTAssertFalse(ids.contains(.resolveWrite))
+    XCTAssertFalse(ids.contains(.resolveTake))
+  }
+
+  func testWithoutAnActiveWriteTheDifferenceStillShows() {
+    let input = base(difference: differs)
+    XCTAssertEqual(NoteCompactPresentation.make(input).status?.id, .notesDiffer)
+    let ids = NoteCompactPresentation.make(input).actions.map(\.id)
+    XCTAssertTrue(ids.contains(.resolveWrite))
+  }
 }

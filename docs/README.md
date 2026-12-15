@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **070**, [070-note-affichee-coherente](../specs/070-note-affichee-coherente/spec.md) (**une note affichée cohérente**) : **close le 2026-12-15**. Un couple JPEG + DNG montre la note du JPEG dans la vignette et l’inspecteur, l’écart avec le DNG est dit en texte. Les sources de la note arrivent ensemble ; pendant une écriture, la ligne d’état dit qu’on écrit. Passe complète : **2 434 réussis, 81 sautés, 0 échec**.
+
 Slice **069**, [069-transaction-codec-note](../specs/069-transaction-codec-note/spec.md) (**séparer transaction fichier et codec JPEG/XMP**) : **close le 2026-12-15**. La transaction d’écriture de note (sauvegarde, remplacement, relectures, restauration) est séparée du codec JPEG, de l’édition XMP et du contrôle de préservation ; surface publique et octets produits inchangés. Le contrôle C de 062 est automatisé. Passe complète : **2 419 réussis, 81 sautés, 0 échec**.
 
 Slice **068**, [068-stockage-index-semantique](../specs/068-stockage-index-semantique/spec.md) (**séparer le stockage interne de `SemanticIndex`**) : **close le 2026-12-15**. Schéma, SQL et cycle de vie du fichier sortent de `SemanticIndex.swift` (1 343 → 222 lignes) ; surface publique et SQL inchangés. Une ouverture concurrente attend désormais la fin de la création initiale du fichier d’index. Passe complète : **2 399 réussis, 81 sautés, 0 échec**.

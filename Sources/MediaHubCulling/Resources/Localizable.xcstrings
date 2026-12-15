@@ -193,6 +193,54 @@
         }
       }
     },
+    "CapturePairText.ratingNone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans note"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no rating"
+          }
+        }
+      }
+    },
+    "CapturePairText.ratingToVerify": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à vérifier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "to verify"
+          }
+        }
+      }
+    },
+    "CapturePairText.ratingsDiffer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes différentes : JPEG %1$@ · DNG %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different ratings: JPEG %1$@ · DNG %2$@"
+          }
+        }
+      }
+    },
     "CapturePairText.regroup": {
       "localizations": {
         "fr": {

@@ -100,7 +100,7 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertTrue(scene.contains("group-panel"))
         XCTAssertEqual(
             scene.text(DecisionCommandID.noteStatus),
-            "Notes variées : 2 étoiles : 1 · sans note : 1",
+            "Notes différentes : JPEG 2 étoiles · DNG sans note",
             scene.outline()
         )
         XCTAssertEqual(scene.markerEnabled(DecisionCommandID.star(4)), true)
