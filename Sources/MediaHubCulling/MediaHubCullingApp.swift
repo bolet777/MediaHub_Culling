@@ -699,13 +699,9 @@ final class AppModel: ObservableObject {
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
     private var decisionSubscription: CatalogSubscription?
-    private var ratingSubscription: CatalogSubscription?
-    private var ratingClearSubscription: CatalogSubscription?
-    private var fileRatingSubscription: CatalogSubscription?
-    private var ratingSyncSubscription: CatalogSubscription?
+    private var noteSourcesSubscription: CatalogSubscription?
     /// Invalide une vérification des photos affichées devenue périmée.
     private var displayedCheckToken = 0
-    private var fileWriteSubscription: CatalogSubscription?
     private var technicalSubscription: CatalogSubscription?
     var technicalTask: Task<Void, Never>?
     var technicalGate: TechnicalRunGate?
@@ -1583,11 +1579,7 @@ final class AppModel: ObservableObject {
         keywordError = nil
         photoSubscription = nil
         decisionSubscription = nil
-        ratingSubscription = nil
-        ratingClearSubscription = nil
-        fileRatingSubscription = nil
-        ratingSyncSubscription = nil
-        fileWriteSubscription = nil
+        noteSourcesSubscription = nil
         technicalSubscription = nil
         if libraryID != selectedLibraryID { abandonTechnicalReading() }
         decisionError = nil
@@ -1673,33 +1665,11 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.pickAttention = attention
         }
-        ratingSubscription = catalog.observeRatings(inLibrary: libraryID) { [weak self] ratings in
+        // Slice 070 : les cinq sources de la note arrivent ensemble. Une écriture enregistrée
+        // en une transaction (état et nouvelle lecture du fichier) n'est jamais vue à moitié.
+        noteSourcesSubscription = catalog.observeNoteSources(inLibrary: libraryID) { [weak self] sources in
             guard let self, self.selectedLibraryID == libraryID else { return }
-            self.ratings = ratings
-            self.noteSourcesChanged()
-            self.settleAgreedNotes()
-        }
-        ratingClearSubscription = catalog.observeRatingClears(inLibrary: libraryID) { [weak self] clears in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.ratingClears = clears
-            self.noteSourcesChanged()
-            self.settleAgreedNotes()
-        }
-        fileRatingSubscription = catalog.observeFileRatings(inLibrary: libraryID) { [weak self] ratings in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.fileRatings = ratings
-            self.noteSourcesChanged()
-            self.settleAgreedNotes()
-        }
-        ratingSyncSubscription = catalog.observeRatingSync(inLibrary: libraryID) { [weak self] rows in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.ratingSync = rows
-            self.settleAgreedNotes()
-        }
-        fileWriteSubscription = catalog.observeFileWrites(inLibrary: libraryID) { [weak self] writes in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.fileWrites = writes
-            self.publishMemberWriteReport()
+            self.applyNoteSources(sources)
         }
         technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
             guard let self, self.selectedLibraryID == libraryID else { return }
@@ -3099,11 +3069,7 @@ final class AppModel: ObservableObject {
         keywordFreshness = .current
         photoSubscription = nil
         decisionSubscription = nil
-        ratingSubscription = nil
-        ratingClearSubscription = nil
-        fileRatingSubscription = nil
-        ratingSyncSubscription = nil
-        fileWriteSubscription = nil
+        noteSourcesSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()
         decisionError = nil
@@ -4082,6 +4048,21 @@ final class AppModel: ObservableObject {
     func clearNoteFilter() {
         guard activeNoteFilter != nil else { return }
         leaveActiveScope()
+    }
+
+    /// Applique un instantané des cinq sources de la note, puis recalcule une seule fois.
+    private func applyNoteSources(_ sources: NoteSourcesSnapshot) {
+        let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
+            || fileRatings != sources.fileRatings
+        if ratings != sources.ratings { ratings = sources.ratings }
+        if ratingClears != sources.clears { ratingClears = sources.clears }
+        if fileRatings != sources.fileRatings { fileRatings = sources.fileRatings }
+        if ratingSync != sources.sync { ratingSync = sources.sync }
+        let writesChanged = fileWrites != sources.fileWrites
+        if writesChanged { fileWrites = sources.fileWrites }
+        if notesChanged { noteSourcesChanged() }
+        settleAgreedNotes()
+        if writesChanged { publishMemberWriteReport() }
     }
 
     private func noteSourcesChanged() {
@@ -5275,11 +5256,7 @@ final class AppModel: ObservableObject {
         scope = nil
         photoSubscription = nil
         decisionSubscription = nil
-        ratingSubscription = nil
-        ratingClearSubscription = nil
-        fileRatingSubscription = nil
-        ratingSyncSubscription = nil
-        fileWriteSubscription = nil
+        noteSourcesSubscription = nil
         pickAttentionSubscription = nil
         technicalSubscription = nil
         abandonTechnicalReading()

@@ -54,6 +54,7 @@
     "Sources/CullingCore/SemanticIndexPaths.swift": 0,
     "Sources/CullingCore/SemanticIndexSchema.swift": 0,
     "Sources/CullingCore/SemanticIndexStore.swift": 0,
+    "Sources/CullingCore/CatalogNoteSources.swift": 0,
     "Sources/CullingCore/SemanticSearchCorpus.swift": 0,
     "Sources/CullingCore/SemanticSearchTypes.swift": 0,
     "Sources/CullingCore/SemanticSourceBinding.swift": 0,
