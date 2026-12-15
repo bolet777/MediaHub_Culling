@@ -82,13 +82,24 @@ struct PeachButtonStyle: ButtonStyle {
 /// Bouton discret, bordé de cuivre.
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Theme.peach)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.copper.opacity(0.7), lineWidth: 1))
-            .background(Theme.copper.opacity(configuration.isPressed ? 0.25 : 0.1), in: RoundedRectangle(cornerRadius: 8))
+        QuietButtonBody(configuration: configuration)
+    }
+
+    /// Désactivé, le bouton s'atténue : sans cela il garde l'air actif et un clic semble perdu.
+    private struct QuietButtonBody: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.peach)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.copper.opacity(0.7), lineWidth: 1))
+                .background(Theme.copper.opacity(configuration.isPressed ? 0.25 : 0.1), in: RoundedRectangle(cornerRadius: 8))
+                .opacity(isEnabled ? 1 : 0.45)
+        }
     }
 }
 

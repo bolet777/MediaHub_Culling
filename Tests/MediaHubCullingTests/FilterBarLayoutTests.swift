@@ -69,6 +69,12 @@ final class FilterBarLayoutTests: XCTestCase {
                     "Trier chevauche la recherche (recherche maxX=\(searchFrame.maxX), Trier minX=\(sortFrame.minX)) à \(context)"
                 )
             }
+            // Sur la rangée de la recherche, les boutons prennent sa hauteur.
+            for (name, control) in [("Filtres", filters), ("Trier", sort), ("Affichage", display)]
+            where abs(frame(control).midY - searchFrame.midY) < 2 {
+                XCTAssertEqual(frame(control).height, searchFrame.height, accuracy: 1, "\(name) n'a pas la hauteur de la recherche à \(context)")
+            }
+            XCTAssertEqual(frame(filters).midY, searchFrame.midY, accuracy: 2, "Filtres reste sur la rangée de la recherche à \(context)")
             if size.width > 1200 {
                 XCTAssertGreaterThan(frame(sort).minX, frame(filters).maxX - 1, "Trier est à droite de Filtres")
                 XCTAssertGreaterThan(frame(display).minX, frame(sort).maxX - 1, "Affichage est à droite de Trier")

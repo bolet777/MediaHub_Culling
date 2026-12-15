@@ -85,6 +85,45 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(gridFrame.maxY, content.maxY + 2)
         XCTAssertGreaterThanOrEqual(try scene.topGap("header-title"), TitleBarChrome.contentTopInset)
     }
+
+    /// Recherche de proximité + un filtre : à 1 280, les pastilles tiennent sur une rangée et la ligne d'état prend
+    /// le reste (avant le correctif, le `HStack` leur donnait une part égale et elles s'empilaient). À la fenêtre
+    /// minimale, elles peuvent passer à la ligne, mais la ligne d'état garde un plancher lisible.
+    func testProximitySearchChipsStayOnOneRowBesideTheStatusLine() async throws {
+        let host = try SelectionTestHost()
+        await host.open()
+        defer { host.close() }
+        ContentSearchTestSupport.attachDeterministicContentSearch(to: host.model)
+        host.model.startSemanticIndexing()
+        await host.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
+        host.model.setFilterSearchMode(.content)
+        host.model.setContentSearchDraftText("chien")
+        host.model.submitFilterSearchField()
+        try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
+        XCTAssertTrue(host.model.isProximitySearchActive)
+        host.model.openFilterPanel()
+        host.model.toggleDraftDecision(.keep)
+        XCTAssertTrue(host.model.applyFilterDraft())
+        host.model.selectedPhotoID = nil
+
+        for size in [NSSize(width: 1020, height: 640), NSSize(width: 1280, height: 800)] {
+            let scene = ContentSearchHeaderLayoutScene(model: host.model, size: size)
+            defer { scene.close() }
+            try await scene.settle()
+            let context = "\(Int(size.width)) × \(Int(size.height))"
+            let decision = try XCTUnwrap(scene.marker("filter-chip"), "pastille de décision absente à \(context)")
+            let content = try XCTUnwrap(scene.marker("content-search-chip"), "pastille de contenu absente à \(context)")
+            let status = try XCTUnwrap(scene.marker("content-search-status-line"), "ligne d'état absente à \(context)")
+            let decisionFrame = decision.convert(decision.bounds, to: nil)
+            let contentFrame = content.convert(content.bounds, to: nil)
+            let statusFrame = status.convert(status.bounds, to: nil)
+            if size.width > 1200 {
+                XCTAssertEqual(decisionFrame.midY, contentFrame.midY, accuracy: 2, "pastilles empilées à \(context)")
+            }
+            XCTAssertGreaterThanOrEqual(statusFrame.minX, max(decisionFrame.maxX, contentFrame.maxX) - 1, "ligne d'état sur les pastilles à \(context)")
+            XCTAssertGreaterThanOrEqual(statusFrame.width, 159, "ligne d'état écrasée à \(context)")
+        }
+    }
 }
 
 @MainActor

@@ -178,6 +178,9 @@ extension View {
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
     var rowSpacing: CGFloat = 8
+    /// Propose à chaque élément la hauteur de sa rangée : un élément extensible en hauteur (bouton d'en-tête)
+    /// prend la hauteur du plus haut de sa rangée (le champ de recherche).
+    var stretchesRowHeight = false
 
     private func arrange(_ subviews: Subviews, maxWidth: CGFloat) -> (frames: [CGRect], size: CGSize) {
         var frames: [CGRect] = []
@@ -225,6 +228,26 @@ struct FlowLayout: Layout {
                 stretched = true
             }
             if stretched { width = maxWidth }
+        }
+        if stretchesRowHeight {
+            // Hauteur mesurée à la largeur finale : la hauteur idéale du champ, sans largeur proposée, dépasse sa
+            // hauteur réelle. Les rangées suivantes se décalent si une rangée change de hauteur.
+            var rowHeights: [Int: CGFloat] = [:]
+            for index in frames.indices {
+                let measured = subviews[index].sizeThatFits(ProposedViewSize(width: frames[index].width, height: nil)).height
+                rowHeights[rows[index]] = max(rowHeights[rows[index]] ?? 0, measured)
+            }
+            var top: CGFloat = 0
+            for current in rowHeights.keys.sorted() {
+                let height = rowHeights[current] ?? 0
+                for index in frames.indices where rows[index] == current {
+                    frames[index].origin.y = top
+                    frames[index].size.height = height
+                }
+                top += height + rowSpacing
+            }
+            y = max(0, top - rowSpacing)
+            rowHeight = 0
         }
         return (frames, CGSize(width: width, height: frames.isEmpty ? 0 : y + rowHeight))
     }
@@ -282,7 +305,7 @@ struct FilterSearchRow: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        FlowLayout(spacing: 8, rowSpacing: 8) {
+        FlowLayout(spacing: 8, rowSpacing: 8, stretchesRowHeight: true) {
             FilterSearchField(model: model).flowGrows()
             FiltersButton(model: model)
             HeaderMenuButton(
@@ -345,6 +368,7 @@ struct HeaderMenuButton: View {
             .foregroundStyle(open ? Theme.peach : Theme.textPrimary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+            .frame(maxHeight: .infinity)
             .background(open ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(open ? Theme.copper : Theme.separator, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -352,7 +376,7 @@ struct HeaderMenuButton: View {
         .buttonStyle(.plain)
         .focusable()
         .focused($focused)
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .bottomLeading) {
             if open {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(choices) { choice in
@@ -366,7 +390,8 @@ struct HeaderMenuButton: View {
                 .frame(width: 168, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.separator, lineWidth: 1))
-                .offset(y: 34)
+                // Le menu s'ouvre 6 pt sous le bouton, quelle que soit sa hauteur.
+                .alignmentGuide(.bottom) { $0[.top] - 6 }
                 .onExitCommand { model.closePresentationMenu() }
             }
         }
@@ -412,6 +437,7 @@ struct FiltersButton: View {
             .foregroundStyle(active ? Theme.peach : Theme.textPrimary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+            .frame(maxHeight: .infinity)
             .background(active ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.copper : Theme.separator, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -532,6 +558,8 @@ struct FilterSearchField: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textPrimary)
+                // Une ligne : étroit, le champ ne double pas de hauteur et ne déborde pas de l'en-tête.
+                .lineLimit(1)
                 .focused($focused)
                 .onSubmit { model.submitFilterSearchField() }
                 .onExitCommand { model.leaveFilterSearch() }
@@ -600,6 +628,8 @@ struct FilterSearchField: View {
         return Button { model.setFilterSearchMode(mode) } label: {
             Text(title)
                 .font(.system(size: 11, weight: active ? .bold : .regular))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -637,11 +667,15 @@ struct FilterChips: View {
                 }
             }
             .frame(maxWidth: model.isProximitySearchActive ? nil : .infinity, alignment: .leading)
+            // Les pastilles passent avant la ligne d'état : sans priorité, le `HStack` leur donne une part égale,
+            // trop étroite, et elles s'empilent une par rangée.
+            .layoutPriority(1)
             if model.isContentSearchActive {
                 ContentSearchStatusLine(
                     model: model, includeOuterBanner: false, includeNominalRow: true, nominalOmitsClear: true
                 )
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Plancher : quand la place manque, les pastilles passent à la ligne plutôt que d'écraser l'état.
+                .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
                 if !statusActions.isEmpty {
                     Rectangle()
                         .fill(Theme.separator)

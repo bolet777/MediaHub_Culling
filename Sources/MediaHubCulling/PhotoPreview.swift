@@ -437,7 +437,6 @@ struct TechnicalReadingControls: View {
             }
             .buttonStyle(QuietButtonStyle())
             .disabled(!action.isEnabled)
-            .opacity(action.isEnabled ? 1 : 0.45)
             .accessibilityIdentifier("technical-reading-action")
             .background(LayoutMarker(name: "technical-reading-action", label: TechnicalL10n.readingActionTitle(action)))
         }
