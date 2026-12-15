@@ -16,6 +16,7 @@ final class SemanticIndexFileMutationTests: XCTestCase {
         coordination.testingAfterOpeningAdmissionBarrier = nil
         coordination.testingAfterSessionAdmissionBarrier = nil
         coordination.testingBeforeInitialDatabasePoolOpen = nil
+        coordination.testingAfterInitialDatabasePoolOpen = nil
         coordination.testingFileMutationBarrier = nil
         coordination.testingFileMutationProceed = nil
         SemanticIndexLiveCoordination.activeEncodingSessions = { [] }
@@ -273,6 +274,77 @@ final class SemanticIndexFileMutationTests: XCTestCase {
             }
             XCTAssertEqual(set, [session])
         }
+    }
+}
+
+// MARK: - Slice 068 : ouverture concurrente pendant la création initiale
+
+extension SemanticIndexFileMutationTests {
+    /// La première ouverture a créé le fichier (pool ouvert) mais pas encore migré. Une seconde ouverture concurrente
+    /// attend la fin de la création au lieu de migrer en parallèle (`duplicate column`) ou de refuser un fichier
+    /// « sans identité ». Avant la slice 068, la seconde ouverture échouait aussitôt.
+    func testSecondOpenWaitsForTheInitialBootstrapMigrations() throws {
+        let library = try store.addLibrary()
+        let photo = try store.insertPhotos(1, inLibrary: library.id)[0]
+        let space = SemanticVectorSpace.testMockV1
+        let catalog = store.catalog
+        let vector = try SemanticTestSupport.mockValidVector(space: space, seed: 0xB2)
+
+        let poolOpened = expectation(description: "first pool opened, migrations pending")
+        let release = DispatchSemaphore(value: 0)
+        let hookLock = NSLock()
+        var held = false
+        coordination.testingAfterInitialDatabasePoolOpen = {
+            hookLock.lock()
+            let hold = !held
+            held = true
+            hookLock.unlock()
+            if hold {
+                poolOpened.fulfill()
+                release.wait()
+            }
+        }
+
+        let firstDone = expectation(description: "first open finished")
+        let firstError = LockedBox<Error>()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { firstDone.fulfill() }
+            do {
+                let opened = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
+                try opened.storeValid(photo: photo, vectorSpaceID: space.id, vector: vector)
+                try opened.shutDown()
+            } catch {
+                firstError.set(error)
+            }
+        }
+        wait(for: [poolOpened], timeout: 3)
+
+        let secondDone = expectation(description: "second open finished")
+        let secondFinished = LockedBox<Bool>()
+        let secondError = LockedBox<Error>()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer {
+                secondFinished.set(true)
+                secondDone.fulfill()
+            }
+            do {
+                let opened = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
+                try opened.shutDown()
+            } catch {
+                secondError.set(error)
+            }
+        }
+
+        Thread.sleep(forTimeInterval: 0.3)
+        XCTAssertNil(secondFinished.get(), "la seconde ouverture doit attendre la fin de la création initiale")
+        release.signal()
+        wait(for: [firstDone, secondDone], timeout: 10)
+
+        XCTAssertNil(firstError.get())
+        XCTAssertNil(secondError.get())
+        let reopened = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
+        defer { try? reopened.shutDown() }
+        XCTAssertEqual(try reopened.storedEmbedding(assetID: photo.id, vectorSpaceID: space.id)?.vector, vector)
     }
 }
 

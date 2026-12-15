@@ -32,6 +32,8 @@ public final class SemanticIndexPathCoordination: @unchecked Sendable {
     public var testingFileMutationProceed: (() -> Void)?
     /// Juste avant `DatabasePool` sur un fichier encore absent (bootstrap initial).
     public var testingBeforeInitialDatabasePoolOpen: (() -> Void)?
+    /// Création initiale seulement : après création du pool (fichier présent), avant les migrations (slice 068).
+    var testingAfterInitialDatabasePoolOpen: (() -> Void)?
 
     private init() {}
 
@@ -136,26 +138,42 @@ public final class SemanticIndexPathCoordination: @unchecked Sendable {
                 lock.unlock()
                 throw SemanticIndexError.fileMutationInProgress
             }
+            // Une autre création est en cours : le fichier peut déjà exister sans ses migrations (slice 068).
+            if pathState(path).initialFileBootstrap {
+                lock.unlock()
+                sched_yield()
+                continue
+            }
             if FileManager.default.fileExists(atPath: filePath) {
                 lock.unlock()
                 return try body()
             }
-            if !pathState(path).initialFileBootstrap {
-                var s = pathState(path)
-                s.initialFileBootstrap = true
-                state[path] = s
-                lock.unlock()
-                defer {
-                    lock.lock()
-                    if var current = state[path] {
-                        current.initialFileBootstrap = false
-                        state[path] = current
-                    }
-                    lock.unlock()
-                }
-                return try body()
-            }
+            var s = pathState(path)
+            s.initialFileBootstrap = true
+            state[path] = s
             lock.unlock()
+            defer {
+                lock.lock()
+                if var current = state[path] {
+                    current.initialFileBootstrap = false
+                    state[path] = current
+                }
+                lock.unlock()
+            }
+            return try body()
+        }
+    }
+
+    /// Attend la fin d'une création initiale en cours sur ce fichier : tant qu'elle dure, le fichier peut exister sans
+    /// migrations ni identité (slice 068). Refus si une mutation exclusive est engagée.
+    func awaitInitialFileBootstrap(databaseURL: URL) throws {
+        let path = key(for: databaseURL)
+        while true {
+            lock.lock()
+            let s = pathState(path)
+            lock.unlock()
+            if s.exclusiveFileMutation { throw SemanticIndexError.fileMutationInProgress }
+            if !s.initialFileBootstrap { return }
             sched_yield()
         }
     }

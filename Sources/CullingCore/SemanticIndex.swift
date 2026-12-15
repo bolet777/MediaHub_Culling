@@ -106,12 +106,13 @@ public final class SemanticIndex: @unchecked Sendable {
     public static var testingDatabasePoolOpener: ((String, Configuration) throws -> DatabasePool)?
 
     /// Ouverture handle : l'appelant doit tenir une `withOpeningAdmission` sur `databaseURL`.
-    init(databaseURL: URL, catalogInstanceID: UUID) throws {
+    init(databaseURL: URL, catalogInstanceID: UUID, initialBootstrap: Bool = false) throws {
         try SemanticIndexPathCoordination.shared.requireOpeningAdmissionHeld(for: databaseURL)
         self.databaseURL = databaseURL
         self.catalogInstanceID = catalogInstanceID
         let configuration = Self.makeDatabaseConfiguration()
         pool = try Self.openDatabasePool(path: databaseURL.path, configuration: configuration)
+        if initialBootstrap { SemanticIndexPathCoordination.shared.testingAfterInitialDatabasePoolOpen?() }
         try Self.migrator.migrate(pool)
         try pool.write { db in try Self.assertCatalogInstanceID(catalogInstanceID, in: db) }
         SemanticIndexOpenHandleRegistry.shared.didOpen(databaseURL: databaseURL)
@@ -189,6 +190,7 @@ public final class SemanticIndex: @unchecked Sendable {
         )
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try SemanticIndexPathCoordination.shared.awaitInitialFileBootstrap(databaseURL: url)
 
         if !FileManager.default.fileExists(atPath: url.path) {
             return .absent
@@ -386,7 +388,7 @@ public final class SemanticIndex: @unchecked Sendable {
                 return index
             }
             SemanticIndexPathCoordination.shared.testingBeforeInitialDatabasePoolOpen?()
-            let index = try SemanticIndex(databaseURL: url, catalogInstanceID: instanceID)
+            let index = try SemanticIndex(databaseURL: url, catalogInstanceID: instanceID, initialBootstrap: true)
             try index.register(vectorSpace: activeVectorSpace)
             return index
         }
@@ -433,6 +435,7 @@ public final class SemanticIndex: @unchecked Sendable {
     ) throws -> SemanticIndex {
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try SemanticIndexPathCoordination.shared.awaitInitialFileBootstrap(databaseURL: url)
         if !FileManager.default.fileExists(atPath: url.path) {
             return try createWhileOpeningAdmissionHeld(
                 catalog: catalog,
