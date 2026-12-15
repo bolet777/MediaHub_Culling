@@ -843,6 +843,9 @@ final class AppModel: ObservableObject {
                 access: access,
                 observer: { [weak self] in self?.fileObserver ?? SystemFileObserver() },
                 backupDirectory: fileWriteBackups,
+                notesWriteEnabled: { [weak self] id in
+                    self?.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
+                },
                 onOutcome: { [weak self] outcome, target, valeur in
                     self?.applyDirectOutcome(outcome, target: target, valeur: valeur)
                 },

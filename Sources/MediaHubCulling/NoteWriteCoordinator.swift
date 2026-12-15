@@ -15,6 +15,7 @@ final class NoteWriteCoordinator {
     private let access: LibraryAccess
     private let observer: @MainActor () -> any FileObserving
     private let backupDirectory: URL?
+    private let notesWriteEnabled: @MainActor (_ libraryID: Int64) -> Bool
     private let onOutcome: @MainActor (DirectFileOutcome, DirectFileTarget, ValeurEcrite?) -> Void
     private let onActivity: @MainActor (NoteWriteActivity) -> Void
     private let onNotesWithdrawn: @MainActor (Int64, ValeurEcrite) -> Void
@@ -31,6 +32,7 @@ final class NoteWriteCoordinator {
         access: LibraryAccess,
         observer: @escaping @MainActor () -> any FileObserving,
         backupDirectory: URL?,
+        notesWriteEnabled: @escaping @MainActor (_ libraryID: Int64) -> Bool,
         onOutcome: @escaping @MainActor (DirectFileOutcome, DirectFileTarget, ValeurEcrite?) -> Void,
         onActivity: @escaping @MainActor (NoteWriteActivity) -> Void,
         onNotesWithdrawn: @escaping @MainActor (Int64, ValeurEcrite) -> Void
@@ -39,6 +41,7 @@ final class NoteWriteCoordinator {
         self.access = access
         self.observer = observer
         self.backupDirectory = backupDirectory
+        self.notesWriteEnabled = notesWriteEnabled
         self.onOutcome = onOutcome
         self.onActivity = onActivity
         self.onNotesWithdrawn = onNotesWithdrawn
@@ -131,9 +134,8 @@ final class NoteWriteCoordinator {
     private func performWrite(
         _ target: DirectFileTarget, valeur: ValeurEcrite, epoch: UInt64, backups: URL
     ) async {
-        // Une ligne absente ou illisible vaut un accord retiré : rien n’est remplacé.
-        let notesEnabled = (try? catalog.library(id: target.libraryID))?.notesWriteEnabled == true
-        guard notesEnabled else {
+        // État en mémoire : aucune lecture du catalogue sur le fil d’interface.
+        guard notesWriteEnabled(target.libraryID) else {
             onNotesWithdrawn(target.assetID, valeur)
             return
         }
