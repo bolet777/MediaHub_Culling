@@ -472,6 +472,8 @@ changement de bibliothèque.
 **Manuel nécessaire.** Sur des copies temporaires seulement : noter deux fois
 rapidement, désactiver avant le second remplacement, puis vérifier un refus.
 
+**Clôture.** Close le 2026-12-15, avec réserves. Contrôle A réalisé. Contrôles B et C réservés ; couverts par les tests automatisés.
+
 ### Slice 063 — Isoler la portée et la projection de la bibliothèque
 
 **Problème et bénéfice.** `recomputeDisplayedPhotos` est le carrefour de la

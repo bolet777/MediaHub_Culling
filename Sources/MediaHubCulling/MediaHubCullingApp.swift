@@ -415,13 +415,10 @@ final class AppModel: ObservableObject {
     /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
     @Published private(set) var fileWriteInFlight = false
     private(set) var fileWriteLaunches = 0
-    private var directQueue = DirectFileWriteQueue()
-    /// Valeur déjà sortie de la file. Une demande identique n'en ajoute pas une autre.
-    private var directValueInFlight: [Int64: ValeurEcrite] = [:]
     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
     private var settlingNotes = false
-    private let fileWriteEpochs = FileWriteEpochs()
-    private var directWritePump: Task<Void, Never>?
+    /// File, époques et drainage des notes. Absent si le catalogue n'a pas pu s'ouvrir.
+    private var noteWrites: NoteWriteCoordinator?
     private let fileWriteBackups: URL?
     /// Décisions visibles dans la grille, pour lire d'abord leur fichier.
     let pickVisible = PickVisibleIDs()
@@ -830,7 +827,8 @@ final class AppModel: ObservableObject {
         do {
             let catalog = try Catalog(directory: try catalogDirectory ?? Catalog.defaultDirectory())
             self.catalog = catalog
-            self.access = LibraryAccess(catalog: catalog, folders: folders)
+            let access = LibraryAccess(catalog: catalog, folders: folders)
+            self.access = access
             relocationModel = RelocationModel(
                 catalog: catalog,
                 requestGridFocus: { [weak self] in self?.requestGridFocus() },
@@ -840,10 +838,26 @@ final class AppModel: ObservableObject {
                 },
                 removeAnyway: { [weak self] in self?.applyRelocationSuspectFolderBypass() }
             )
+            noteWrites = NoteWriteCoordinator(
+                catalog: catalog,
+                access: access,
+                observer: { [weak self] in self?.fileObserver ?? SystemFileObserver() },
+                backupDirectory: fileWriteBackups,
+                onOutcome: { [weak self] outcome, target, valeur in
+                    self?.applyDirectOutcome(outcome, target: target, valeur: valeur)
+                },
+                onActivity: { [weak self] activity in
+                    self?.applyNoteWriteActivity(activity)
+                },
+                onNotesWithdrawn: { [weak self] assetID, valeur in
+                    self?.rememberUnwritten(assetID, valeur: valeur)
+                }
+            )
         } catch {
             catalog = nil
             access = nil
             relocationModel = nil
+            noteWrites = nil
             fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
             isRestoring = false
         }
@@ -964,13 +978,12 @@ final class AppModel: ObservableObject {
 
     var selectedPhotoWritingNow: Bool {
         guard let id = selectedPhotoID else { return false }
-        return directQueue.active == id
+        return noteWrites?.isWriting(id) ?? false
     }
 
     var selectedPhotoWriteQueued: Bool {
         guard let id = selectedPhotoID else { return false }
-        if case .write = directQueue.pending[id] { return true }
-        return false
+        return noteWrites?.hasPendingWrite(id) ?? false
     }
 
     var noteCompactInput: NoteCompactInput {
@@ -1123,14 +1136,13 @@ final class AppModel: ObservableObject {
     }
 
     private func sameWriteAlreadyQueued(_ photoID: Int64, _ valeur: ValeurEcrite) -> Bool {
-        if case let .write(_, queued, _) = directQueue.pending[photoID], queued == valeur { return true }
-        return directValueInFlight[photoID] == valeur && directQueue.pending[photoID] == nil
+        noteWrites?.sameWriteAlreadyQueued(photoID, valeur) ?? false
     }
 
     var canRestoreSelectedFile: Bool {
         guard selectionCount < 2, let id = selectedPhotoID else { return false }
-        if case .write = directQueue.pending[id] { return true }
-        if directQueue.active == id { return true }
+        if noteWrites?.hasPendingWrite(id) == true { return true }
+        if noteWrites?.isWriting(id) == true { return true }
         guard let record = fileWrites[id] else { return false }
         return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
     }
@@ -3660,11 +3672,10 @@ final class AppModel: ObservableObject {
         )
         let record = fileWrites[photo.id]
         let hasBackup = record?.kind == .verified && record?.backupName != nil && record?.writtenSHA256 != nil
-        if hasBackup || directQueue.active == photo.id {
-            directQueue.stage(.restore(target))
-            startDirectFilePump()
+        if hasBackup || noteWrites?.isWriting(photo.id) == true {
+            noteWrites?.stageRestore(target)
         } else {
-            directQueue.dropPendingWrite(photo.id)
+            noteWrites?.dropPendingWrite(photo.id)
         }
     }
 
@@ -3708,8 +3719,7 @@ final class AppModel: ObservableObject {
             resumePendingFileWrites(in: library.id, excluding: photo.id)
         }
         deferredFileWrites.remove(photo.id)
-        directQueue.stage(.write(target, valeur, fileWriteEpochs.current(photo.id)))
-        startDirectFilePump()
+        noteWrites?.stageWrite(target, valeur: valeur)
         return true
     }
 
@@ -3732,8 +3742,7 @@ final class AppModel: ObservableObject {
     /// Retire les écritures pas encore remplacées. Une écriture dont les octets
     /// ont déjà été remplacés n'est pas défaite.
     private func abandonUnstartedWrites(_ ids: [Int64]) {
-        fileWriteEpochs.bump(ids)
-        for id in ids { directQueue.dropPendingWrite(id) }
+        noteWrites?.abandonUnstarted(ids)
     }
 
     private func recordDirectFailure(
@@ -3769,7 +3778,7 @@ final class AppModel: ObservableObject {
                 assetID: target.assetID, valeur: valeur, reason: reason,
                 detail: visibleDiagnostic(detail, libraryID: target.libraryID), announce: !grouped
             )
-        case let .completed(reason, rebase, detail):
+        case let .completed(reason, _, detail):
             let shown = visibleDiagnostic(detail, libraryID: target.libraryID)
             if let reason {
                 absorbGroupOutcome(target, reason: reason)
@@ -3783,7 +3792,6 @@ final class AppModel: ObservableObject {
             } else {
                 absorbGroupOutcome(target, reason: nil)
                 if !grouped { decisionError = nil }
-                if let rebase { rebasePendingWrite(from: target, to: rebase) }
             }
         }
         if grouped {
@@ -3801,20 +3809,14 @@ final class AppModel: ObservableObject {
         return nil
     }
 
-    /// L'intention suivante, capturée avant ce remplacement, vise encore le fichier produit ici.
-    /// Un fichier différent au moment de la relecture n'est pas repris.
-    private func rebasePendingWrite(from old: DirectFileTarget, to fresh: DirectFileTarget) {
-        guard fileStill(fresh) else { return }
-        directQueue.rebasePendingWrite(assetID: old.assetID, from: old, to: fresh)
-    }
-
-    private func fileStill(_ target: DirectFileTarget) -> Bool {
-        let root = URL(fileURLWithPath: target.rootPath)
-        let identity = fileObserver.rootIdentity(of: root)
-        guard let seen = fileObserver.observe(
-            fileAt: root.appendingPathComponent(target.relativePath), root: identity, at: Date()
-        ) else { return false }
-        return seen.size == target.size && seen.mtimeNs == target.mtimeNs && seen.fileNo == target.fileNo
+    private func applyNoteWriteActivity(_ activity: NoteWriteActivity) {
+        switch activity {
+        case .started:
+            fileWriteLaunches += 1
+            fileWriteInFlight = true
+        case .idle:
+            fileWriteInFlight = false
+        }
     }
 
     private struct WriteAccessPrep {
@@ -3912,17 +3914,7 @@ final class AppModel: ObservableObject {
 
     /// Écritures de notes encore en file, et celle qui attend avant le remplacement.
     private func pendingNoteWriteIDs(in libraryID: Int64) -> [Int64] {
-        var ids: [Int64] = []
-        for (id, work) in directQueue.pending {
-            if case let .write(target, _, _) = work, target.libraryID == libraryID {
-                ids.append(id)
-            }
-        }
-        if let active = directQueue.active,
-           photos.first(where: { $0.id == active })?.libraryId == libraryID {
-            ids.append(active)
-        }
-        return ids
+        noteWrites?.pendingWriteIDs(in: libraryID) ?? []
     }
 
     /// Commande du menu. Désactiver n'efface pas `digiKam:PickLabel` déjà écrit.
@@ -4101,74 +4093,6 @@ final class AppModel: ObservableObject {
         let prefix = groupResult?.text ?? ""
         let text = prefix.isEmpty ? balance : "\(prefix) \(balance)"
         groupResult = GroupResult(text: text, undoAvailable: keepUndo, retryFileWrite: retry)
-    }
-
-    private func startDirectFilePump() {
-        guard directWritePump == nil else { return }
-        fileWriteLaunches += 1
-        fileWriteInFlight = true
-        directWritePump = Task { await self.drainDirectFileWrites() }
-    }
-
-    private func drainDirectFileWrites() async {
-        let backups = fileWriteBackups ?? FileWriteBackup.directory()
-        while !Task.isCancelled, let work = directQueue.takeNext() {
-            switch work {
-            case let .write(target, valeur, epoch):
-                directValueInFlight[target.assetID] = valeur
-                await performDirectWrite(target, valeur: valeur, epoch: epoch, backups: backups)
-                directValueInFlight[target.assetID] = nil
-            case let .restore(target):
-                await performDirectRestore(target, backups: backups)
-            }
-            directQueue.finish(work.assetID)
-        }
-        directWritePump = nil
-        fileWriteInFlight = false
-        if !directQueue.pending.isEmpty, !Task.isCancelled {
-            startDirectFilePump()
-        }
-    }
-
-    private func performDirectWrite(
-        _ target: DirectFileTarget, valeur: ValeurEcrite, epoch: UInt64, backups: URL
-    ) async {
-        guard let catalog, let access else {
-            recordDirectFailure(assetID: target.assetID, valeur: valeur, reason: .access)
-            return
-        }
-        guard libraries.first(where: { $0.id == target.libraryID })?.notesWriteEnabled == true else {
-            rememberUnwritten(target.assetID, valeur: valeur)
-            return
-        }
-        let observer = fileObserver
-        let epochs = fileWriteEpochs
-        let outcome = await FileActivitySerializer.shared.run {
-            await Task.detached {
-                await DirectFileWriteExecution.write(
-                    catalog: catalog, access: access, observer: observer, target: target,
-                    valeur: valeur, epoch: epoch, epochs: epochs, backups: backups
-                )
-            }.value
-        }
-        applyDirectOutcome(outcome, target: target, valeur: valeur)
-    }
-
-    private func performDirectRestore(_ target: DirectFileTarget, backups: URL) async {
-        guard let catalog, let access else {
-            decisionError = FileWriteCopy.failed(.access)
-            return
-        }
-        let observer = fileObserver
-        let outcome = await FileActivitySerializer.shared.run {
-            await Task.detached {
-                await DirectFileWriteExecution.restore(
-                    catalog: catalog, access: access, observer: observer,
-                    target: target, backups: backups
-                )
-            }.value
-        }
-        applyDirectOutcome(outcome, target: target, valeur: nil)
     }
 
     /// Choix explicite du dossier déjà parcouru. Le signet de lecture reste en place.
@@ -5405,13 +5329,11 @@ final class AppModel: ObservableObject {
     // MARK: - Fermeture
 
     func shutDown() {
-        directWritePump?.cancel()
-        directWritePump = nil
+        noteWrites?.shutDown()
         pickPump?.cancel()
         pickPump = nil
         pickJobs.removeAll()
         pickWrittenIdentity.removeAll()
-        directQueue = DirectFileWriteQueue()
         expireGroupUndo()
         closeViewer()
         closeComparison()

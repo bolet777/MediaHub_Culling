@@ -206,6 +206,7 @@
     "Sources/MediaHubCulling/MediaHubCullingApp.swift": 0,
     "Sources/MediaHubCulling/NoteCompactPresentation.swift": 0,
     "Sources/MediaHubCulling/NoteFilterSection.swift": 0,
+    "Sources/MediaHubCulling/NoteWriteCoordinator.swift": 0,
     "Sources/MediaHubCulling/PeopleSection.swift": 0,
     "Sources/MediaHubCulling/PeriodTree.swift": 0,
     "Sources/MediaHubCulling/PersonPanel.swift": 0,

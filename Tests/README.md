@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 062 — coordination des écritures de note, implémentée, non close
+
+```bash
+swift test --filter 'FileWriteModelTests|NotesWriteActivationTests|FileWriteFreshnessTests|InspectorNoteGroupTests|GroupActionModelTests|FileWriteProtectionTests|HEICFileWriteProtectionTests|FileWriteIntegrationTests'
+```
+
+`NoteWriteCoordinator` possède la file de notes. `FileWriteModelTests` ajoute la caractérisation portée active, écriture retenue, changement de bibliothèque. Les suites média de protection ne changent pas. Passe complète du 2026-12-14 : **2 313 réussis, 81 sautés, 0 échec**. Les trois contrôles manuels de [quickstart.md](../specs/062-extraire-ecritures-note/quickstart.md) ne sont pas faits. Détail dans [verification.md](../specs/062-extraire-ecritures-note/verification.md).
+
 ## Slice 060 — conserver une photo étoilée
 
 ```bash

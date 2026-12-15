@@ -847,6 +847,92 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.ratings[id]?.value, 2)
         XCTAssertNil(noteCard(model, id))
     }
+
+    /// Portée active, écriture retenue, puis une autre bibliothèque.
+    /// L'intention reste celle de la photo d'origine et n'écrit pas la seconde copie.
+    func testAnActiveScopeWithAPendingNoteWriteKeepsThatPhotoWhenTheLibraryChanges() async throws {
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-note-switch-\(UUID().uuidString)")
+        let preferencesName = "culling-note-switch-\(UUID().uuidString)"
+        let firstLibrary = try TemporaryLibrary(prefix: "culling-note-switch-a")
+        let secondLibrary = try TemporaryLibrary(prefix: "culling-note-switch-b")
+        let backups = try TemporaryLibrary(prefix: "culling-note-switch-bak")
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil },
+            chooseNotesActivation: { _ in true },
+            fileWriteBackups: backups.root
+        )
+        let gate = SuspendGate()
+        defer {
+            DirectFileWriteProbe.shared.setHook(nil)
+            gate.release()
+            model.shutDown()
+            firstLibrary.remove()
+            secondLibrary.remove()
+            backups.remove()
+            try? FileManager.default.removeItem(at: support)
+            UserDefaults().removePersistentDomain(forName: preferencesName)
+        }
+        let firstJPEG = firstLibrary.url("note.jpg")
+        let secondJPEG = secondLibrary.url("note.jpg")
+        let firstOriginal = try KeywordFixtures.jpeg(shade: 0.21)
+        let secondOriginal = try KeywordFixtures.jpeg(shade: 0.79)
+        try firstOriginal.write(to: firstJPEG)
+        try secondOriginal.write(to: secondJPEG)
+
+        await model.start()?.value
+        await model.add(folder: firstLibrary.root)
+        await wait(model) { $0.photos.count == 1 && $0.activeRun == nil }
+        let firstLibraryID = try XCTUnwrap(model.selectedLibraryID)
+        let firstPhotoID = try XCTUnwrap(model.photos.first).id
+        let listed = try XCTUnwrap(model.selectedLibrary)
+        try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: firstLibraryID)
+        try model.catalog?.setNotesWriteEnabled(true, forLibrary: firstLibraryID)
+        await wait(model) { $0.selectedLibrary?.notesWriteEnabled == true && $0.selectedLibrary?.writeBookmark != nil }
+
+        await model.add(folder: secondLibrary.root)
+        await wait(model) { $0.selectedLibraryID != firstLibraryID && $0.photos.count == 1 && $0.activeRun == nil }
+        let secondLibraryID = try XCTUnwrap(model.selectedLibraryID)
+        let secondPhotoID = try XCTUnwrap(model.photos.first).id
+        XCTAssertNotEqual(firstPhotoID, secondPhotoID)
+
+        model.select(libraryID: firstLibraryID)
+        await wait(model) {
+            $0.selectedLibraryID == firstLibraryID && $0.photos.contains { $0.id == firstPhotoID } && $0.activeRun == nil
+        }
+        DirectFileWriteProbe.shared.setHook { await gate.enter() }
+        model.applySelection(SelectionState(order: [firstPhotoID], anchor: firstPhotoID))
+        model.rate(PhotoRating(4))
+        let entered = await gate.waitUntilEntered()
+        XCTAssertTrue(entered)
+        await wait(model) { $0.ratings[firstPhotoID]?.value == 4 }
+        model.applyNoteFilter(.atLeast(4))
+        XCTAssertEqual(model.activeNoteFilter, .atLeast(4))
+        XCTAssertTrue(model.displayedPhotos.contains { $0.id == firstPhotoID })
+
+        model.select(libraryID: secondLibraryID)
+        await wait(model) {
+            $0.selectedLibraryID == secondLibraryID && $0.photos.contains { $0.id == secondPhotoID }
+        }
+        XCTAssertTrue(model.fileWriteInFlight)
+        XCTAssertEqual(try Data(contentsOf: secondJPEG), secondOriginal)
+        XCTAssertNil(model.ratings[secondPhotoID])
+        XCTAssertNil(model.fileWrites[secondPhotoID])
+        XCTAssertEqual(model.libraries.first { $0.id == firstLibraryID }?.notesWriteEnabled, true)
+
+        gate.release()
+        await wait(model) { $0.fileWriteInFlight == false }
+        XCTAssertEqual(RatingFileWrite.relectureApplication(firstJPEG), .stars(4))
+        XCTAssertEqual(try Data(contentsOf: secondJPEG), secondOriginal)
+        let records = try XCTUnwrap(model.catalog).fileWrites(inLibrary: firstLibraryID)
+        XCTAssertEqual(records[firstPhotoID]?.kind, .verified)
+        XCTAssertNil(model.ratings[secondPhotoID])
+        XCTAssertNil(model.fileWrites[secondPhotoID])
+    }
 }
 
 @MainActor
