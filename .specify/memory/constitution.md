@@ -1,9 +1,16 @@
 <!--
 Sync Impact Report
-Version: 2.11.0 → 2.11.1 (PATCH : fin clause transitoire principe VII)
-Principes modifiés : VII — retrait tolérance migration slice 050
-Sections ajoutées : aucune
-Sections retirées : clause transitoire (l.291-292)
+Version: 2.11.1 → 2.12.0 (MINOR : nouveau principe, pas de changement de sens)
+Principes modifiés :
+- V — clarification : un accès disque bloquant est un travail lourd
+- VI — clarification : un test ne fige pas un découpage interne
+- VII — clarification : langues livrées = AppLanguage.shippedLanguages
+Sections ajoutées : VIII. Évolution progressive du code
+Sections retirées : aucune
+Précision de gouvernance : `.cursor/rules/` ne fait que renvoyer ici.
+Le modèle `constitution-template` est le socle générique. La structure déjà
+ratifiée (principes I à VII, contraintes, méthode, gouvernance) est conservée.
+Le rapport 2.11.0 → 2.11.1, encore en tête, est remplacé par celui-ci.
 À retirer avant un commit de cette constitution.
 -->
 
@@ -215,10 +222,10 @@ JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise,
 après un droit d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
 pris en charge, après une activation propre aux décisions, distincte de celle des notes. Le même signet couvre les champs de mots-clés de la slice 036, après une activation propre aux mots-clés, distincte de celle des notes et de celle des décisions. Activer les notes ou les décisions n'autorise pas l'écriture des mots-clés. Un format refusé ne crée aucun fichier à côté de la photo.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
-sources, ni lire le conteneur privé d'une autre application. Le travail lourd
-DOIT rester hors du thread d'interface. Un chargement long DOIT montrer sa
-progression et DOIT pouvoir être annulé lorsque l'utilisateur quitte le
-contexte ou ferme l'application.
+sources, ni lire le conteneur privé d'une autre application. Le travail lourd,
+y compris un accès disque bloquant, DOIT rester hors du thread d'interface.
+Un chargement long DOIT montrer sa progression et DOIT pouvoir être annulé
+lorsque l'utilisateur quitte le contexte ou ferme l'application.
 
 **Rationale** : une lecture ne doit ni adopter un dossier ni figer la fenêtre
 (`docs/02-architecture.md`, sections 4 et 5).
@@ -229,7 +236,8 @@ Les tests automatisés DOIVENT utiliser des données synthétiques ou un dossier
 temporaire créé pour le test. Ils NE DOIVENT PAS ouvrir les bibliothèques, les
 images, les sidecars ni le catalogue digiKam réels. Un test DOIT vérifier un
 comportement attendu ou un risque identifié. Il NE DOIT PAS recopier
-l'implémentation, ni être ajouté sans nouveau risque. L'essai manuel d'une
+l'implémentation, ni figer un découpage interne de fichiers ou de types, ni
+être ajouté sans nouveau risque. L'essai manuel d'une
 slice et les futurs essais à grande échelle DOIVENT rester distingués.
 
 La stratégie est **proportionnée aux risques** : elle réduit les délais sans
@@ -287,12 +295,98 @@ langue.
 Les pluriels et accords DOIVENT utiliser les variations du catalogue, pas la
 concaténation de fragments traduits.
 
+Les langues livrées sont exactement celles de `AppLanguage.shippedLanguages`.
+Un texte de catalogue NE DOIT PAS en viser une autre. Ajouter ou retirer une
+langue livrée met à jour cette liste, le catalogue et les garde-fous existants.
+
 Les messages des scripts shell d'assemblage ou d'installation restent hors
 du périmètre de ce principe.
 
 **Rationale** : préparer l'anglais et les locales suivantes sans changer le
 français source, garder les tests déterministes et éviter les régressions de
 tri ou de filtre liées à la langue (`specs/049-fondations-localisation/`).
+
+### VIII. Évolution progressive du code
+
+Ces règles valent pour les changements à venir. Elles NE DOIVENT PAS
+déclencher une remise en conformité du dépôt. Un fichier ou un type déjà
+hors seuil est une dette : le changement la signale et NE DOIT PAS
+l'aggraver sans une justification écrite. DOIT et NE DOIT PAS sont des
+obligations. DEVRAIT est une recommandation : s'en écarter exige une raison
+dans le changement.
+
+Les principes I à VII restent la règle sur le produit, les originaux, les
+données, l'interface, les tests et les textes. Ce principe ne les réécrit pas.
+
+**Taille et cohésion.** Les seuils sont des alertes, pas des quotas. Ils
+visent les fichiers sources écrits à la main. Ils NE S'APPLIQUENT PAS aux
+fichiers générés ni aux catalogues de ressources, dont
+`Localizable.xcstrings`. Un fichier concerné DEVRAIT rester sous 500 lignes.
+Une fonction DEVRAIT rester courte et lisible, et n'être coupée que pour une
+responsabilité distincte. Un type DEVRAIT n'avoir qu'une responsabilité
+principale. Au-delà de 800 lignes, le changement DOIT signaler le hotspot et
+justifier son maintien ou proposer un découpage par responsabilité. Il NE
+DOIT PAS découper seulement pour atteindre un chiffre. Une responsabilité
+indépendante NE DOIT PAS être ajoutée, sans justification écrite, à un
+fichier de plus de 800 lignes ni à un type qui en cumule déjà plusieurs.
+`docs/06-audit-complexite-et-slices.md` liste ceux constatés au 2026-12-14.
+Il n'est pas une règle et n'ouvre aucune remise en conformité.
+
+**Frontières.** Le code nouveau DOIT rester dans la cible du rôle, selon
+`Package.swift` : `CullingCore` pour le modèle, le catalogue, les règles et
+les dossiers choisis ; `CullingMedia` et `CullingMediaBlas` pour les
+fichiers, les images, les métadonnées, les écritures contrôlées et le calcul
+média ; `MediaHubCulling` pour la présentation et la coordination. Le
+partage SwiftUI / AppKit reste le principe II et `docs/02-architecture.md`,
+section 5. Un écart entre ce tableau et les cibles se signale. Il NE DOIT
+PAS être effacé en silence. Une vue, SwiftUI ou AppKit, transmet une
+intention et affiche un état déjà préparé. Elle NE DOIT PAS décider une
+règle, écrire le catalogue ni traiter un média. `AppModel` NE DOIT PAS
+recevoir une responsabilité indépendante supplémentaire sans justification.
+Un composant cohérent, avec un usage présent, DEVRAIT être préféré à une
+abstraction spéculative.
+
+**Concurrence et performances.** Le principe V reste la règle du thread
+d'interface, de l'accès disque bloquant et de l'annulation d'un chargement
+long. Un état ou une opération qui appartient à l'acteur principal utilise
+`MainActor`. Ce marquage NE DOIT PAS y ramener un travail lourd. Toute tâche
+a un propriétaire, une durée de vie et une annulation. Un résultat arrivé
+après annulation, changement de contexte ou remplacement de génération NE
+DOIT PAS modifier le nouvel état. Un changement NE DOIT PAS ajouter une
+publication observable, un recalcul ou un rechargement sans besoin établi.
+Un cache nouveau ou étendu DOIT avoir un plafond et une éviction. Un
+changement NE DOIT PAS être présenté comme une optimisation sans mesure
+avant et après. Un contournement du contrôle de concurrence
+(`nonisolated(unsafe)`, `@unchecked Sendable`, ou équivalent) DOIT être
+justifié au point d'usage.
+
+**Encapsulation.** Le niveau d'accès est le plus étroit qui suffit. Une
+extraction NE DOIT PAS élargir en bloc des membres `private` ou `internal`.
+Le changement NE DOIT PAS ajouter de dépendance circulaire ni d'état global
+mutable : un état partagé a un propriétaire. Le code de production NE DOIT
+PAS utiliser `try!`, un déballage forcé (`!`, `as!`) ni ignorer une erreur
+(`try?` jeté, `catch` vide). L'exception nécessaire est locale et commentée :
+elle dit pourquoi l'échec est impossible, ou pourquoi l'erreur est traitée
+sans être propagée. Les principes III et
+IV restent la règle des originaux, des identités stables, des transactions
+et des décisions. Un changement NE DOIT PAS les affaiblir.
+
+**Interface native.** Un changement qui touche la sélection, le focus
+clavier, la navigation, le défilement ou l'accessibilité NE DOIT PAS les
+altérer hors d'un comportement demandé, couvert par le principe VI. Le
+calcul ou le dessin d'une vue NE DOIT PAS écrire d'état, lancer une tâche
+ni toucher au disque. Ces effets passent par une intention.
+
+**Périmètre.** Le principe VI reste la règle des tests, des données
+temporaires et des assertions. Un même changement NE DOIT PAS mêler un
+refactoring structurel et une évolution fonctionnelle indépendante. Le
+principe I n'exige pas d'ajouter une fonction pour découper : le
+comportement déjà essayable reste le critère, et le découpage NE DOIT PAS
+le changer en passant.
+
+**Rationale** : l'audit `docs/06-audit-complexite-et-slices.md` et la
+slice 061. La taille seule ne mesure pas la complexité. Les seuils
+empêchent d'aggraver les carrefours sans lancer de réécriture générale.
 
 ## Contraintes techniques et hypothèses ouvertes
 
@@ -323,7 +417,9 @@ Spec Kit est le cadre léger des agents. `docs/` conserve l'étude
 d'architecture et ses justifications. Cette constitution contient les règles
 durables. Les documents sous `specs/` décrivent les slices. `Maquette/` contient
 les maquettes ; la référence visuelle est `maquette2.png`. Ces documents se référencent. Ils NE DOIVENT PAS être
-recopiés au point de former une seconde étude.
+recopiés au point de former une seconde étude. `.cursor/rules/` amorce les
+agents : il se limite à un renvoi vers cette constitution et NE DOIT PAS
+en recopier les règles.
 
 Pour chaque slice :
 
@@ -373,4 +469,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 2.11.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13
+**Version**: 2.12.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14

@@ -1,5 +1,9 @@
 # Tests
 
+Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
+Évolution du code et périmètre des changements : principe VIII. Cette page
+liste les commandes par slice. Elle ne répète pas ces règles.
+
 ## Slice 060 — conserver une photo étoilée
 
 ```bash

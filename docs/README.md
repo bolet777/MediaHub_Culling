@@ -66,7 +66,7 @@ Objectif produit : trier et retrouver ses images. Les mots-clés, les personnes,
 
 Lecture rapide : la synthèse est à la fin de [03-plan.md](03-plan.md). La référence visuelle validée est `Maquette/maquette2.png` ; les ajustements proposés, établis d'abord d'après `Maquette/maquette1.png`, sont dans [02-architecture.md](02-architecture.md), section 5.
 
-Les slices de réalisation sont dans [../specs/README.md](../specs/README.md). Les règles durables sont dans la constitution (`.specify/memory/constitution.md`). Cette étude n'y est pas recopiée.
+Les slices de réalisation sont dans [../specs/README.md](../specs/README.md). Les règles durables sont dans la constitution (`.specify/memory/constitution.md`) : principe VIII pour l'évolution du code, principes II à VII pour le reste. Cette étude n'y est pas recopiée. `.cursor/rules/` ne fait que renvoyer à la constitution.
 
 ## Règles de l'étude, à conserver pour la suite
 

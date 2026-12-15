@@ -1,0 +1,24 @@
+---
+description: Règles d'ingénierie — renvoi vers la constitution, sans les recopier
+alwaysApply: true
+---
+
+# Ingénierie
+
+Source unique : `.specify/memory/constitution.md`. Ce fichier ne fait que
+renvoyer. Il ne contient pas le texte des règles.
+
+Avant de modifier le code, lire et appliquer tels quels :
+
+- **VIII** — taille, cohésion, frontières, concurrence, encapsulation,
+  interface native, périmètre. DOIT est une obligation, DEVRAIT une
+  recommandation.
+- **VII** — textes visibles, `L10n`, `AppLocale`, pluriels, langues livrées.
+- **VI** — tests proportionnés, données temporaires, assertions.
+- **V** — travail lourd et disque bloquant hors du thread d'interface,
+  annulation.
+- **III et IV** — originaux, écritures, identités, décisions, transactions.
+- **II** — SwiftUI et AppKit (`docs/02-architecture.md`, section 5).
+
+Un écart avec `docs/` se signale. Il ne devient pas une règle silencieuse.
+Un amendement de la constitution suit sa section Governance.
