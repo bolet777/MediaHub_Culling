@@ -65,7 +65,6 @@ enum NoteCodeComparison {
 }
 
 /// Vérification et remplacement hors du fil d'interface.
-/// Le condensat n'est calculé qu'après la correspondance légère, dans cette tâche.
 enum DirectFileWriteExecution {
     /// Le signet d'écriture ne s'ouvre pas. Ce n'est pas un message à afficher.
     static let unusableWriteGrant = "unusable-write-grant"
@@ -209,9 +208,12 @@ enum DirectFileWriteExecution {
                 imageToken: current, imageFailed: false, sidecarToken: nil, sidecarFailed: false, readAt: Date()
             ))
         }
-        guard let empreinte = RatingFileWrite.observer(fileURL) else { return .refused(.unreadable, nil) }
-        // Le condensat ne sert que si le fichier n'a pas bougé depuis la relecture de sa note.
+        // Slice 073 : pas d'empreinte complète. Taille et date suffisent ; la transaction relit les octets
+        // avant de remplacer.
         guard fileMatches(observer: observer, target: live) else { return .refused(.externalChange, nil) }
+        let empreinte = EmpreinteFichier(
+            octets: Int(live.size), modifiee: Double(live.mtimeNs) / 1_000_000_000, somme: nil, note: current
+        )
         let target = live
         do {
             let etat = try FileWriteCoordination.ecrireUnePhoto(

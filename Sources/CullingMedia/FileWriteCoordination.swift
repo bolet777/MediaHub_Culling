@@ -252,19 +252,32 @@ public enum FileWriteCoordination {
         return pending.count
     }
 
+    /// Slice 073 : une écriture vérifiée se conclut sur les octets confirmés par la transaction, sans relire
+    /// le fichier ni la sauvegarde.
     private static func conclure(
         catalog: Catalog, assetID: Int64, url: URL, valeur: ValeurEcrite,
         bilan: BilanEcriture, observer: any FileObserving, root: URL, at date: Date
     ) throws {
         guard let library = try libraryID(catalog, assetID: assetID),
               let record = try catalog.fileWrites(inLibrary: library)[assetID],
-              let backupName = record.backupName, let written = record.writtenSHA256,
-              let actuel = try? Data(contentsOf: url),
-              let sauvegarde = try? Data(contentsOf: recordBackup(backupsOf: bilan, fallbackName: backupName))
+              let backupName = record.backupName, let written = record.writtenSHA256
         else { return }
-        let decision = FileWriteResume.decide(
-            fileSHA: FileWriteHash.hex(actuel), writtenSHA: written, backupSHA: FileWriteHash.hex(sauvegarde)
-        )
+        let backupURL = recordBackup(backupsOf: bilan, fallbackName: backupName)
+        let actuel: Data
+        let decision: FileWriteResume.Decision
+        let contenu: String
+        if let confirmes = bilan.confirmes {
+            actuel = confirmes.ecrit
+            decision = .octetsPrepares
+            contenu = written
+        } else {
+            guard let lu = try? Data(contentsOf: url), let sauvegarde = try? Data(contentsOf: backupURL) else { return }
+            actuel = lu
+            decision = FileWriteResume.decide(
+                fileSHA: FileWriteHash.hex(lu), writtenSHA: written, backupSHA: FileWriteHash.hex(sauvegarde)
+            )
+            contenu = FileWriteHash.hex(lu)
+        }
         let decided = conclusion(
             writerVerified: bilan.etat.kind == .verified,
             resume: decision,
@@ -277,7 +290,7 @@ public enum FileWriteCoordination {
             assetID: assetID, kind: decided.kind, failure: decided.failure,
             stars: record.stars, requestedClear: record.requestedClear,
             backupName: backupName, writtenSHA256: written,
-            contentSHA256: FileWriteHash.hex(actuel),
+            contentSHA256: contenu,
             adoption: adopte ? adoption(url: url, observer: observer, root: root, at: date) : nil,
             imageToken: decided.imageToken, at: date
         )

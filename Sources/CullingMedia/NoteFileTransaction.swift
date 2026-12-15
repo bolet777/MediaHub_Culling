@@ -89,10 +89,12 @@ enum NoteFileTransaction {
             if constats.autorisentVerification {
                 var conservee = sauvegarde
                 conservee.restaurable = true
-                return bilan(
+                var verifie = bilan(
                     etat: EtatEcriture(kind: .verified, failureReason: nil),
                     format: format, constats: constats, sauvegarde: conservee
                 )
+                verifie.confirmes = OctetsConfirmes(original: data, ecrit: confirmation)
+                return verifie
             }
             let refus = restaurerAutomatique(url, depuis: sauvegardeURL, attendus: ecrit)
             return bilan(

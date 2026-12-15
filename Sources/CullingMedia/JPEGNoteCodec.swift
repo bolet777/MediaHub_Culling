@@ -66,23 +66,11 @@ func segmentsJPEG(_ data: Data) throws -> [SegmentJPEG] {
         let charge = data.subdata(in: index ..< index + longueur - 2)
         index += longueur - 2
         if marqueur == 0xDA {
-            let debutScan = index
-            while index < data.count {
-                if data[index] == 0xFF {
-                    let suivant = index + 1 < data.count ? data[index + 1] : 0
-                    if suivant == 0x00 || (0xD0 ... 0xD7).contains(suivant) {
-                        index += 2
-                        continue
-                    }
-                    break
-                }
-                index += 1
-            }
+            index = finDuScan(data, depuis: index)
             segments.append(SegmentJPEG(
                 brut: data.subdata(in: debut ..< index), estXMP: false, xmpEtendu: false,
                 exifContientUneNote: false, paquet: nil
             ))
-            _ = debutScan
             continue
         }
         let brut = data.subdata(in: debut ..< index)
@@ -94,6 +82,27 @@ func segmentsJPEG(_ data: Data) throws -> [SegmentJPEG] {
         segments.append(SegmentJPEG(brut: brut, estXMP: xmp, xmpEtendu: etendu, exifContientUneNote: exif, paquet: paquet))
     }
     throw EcritureFailure.unreadable
+}
+
+/// Slice 073 : fin des données compressées d'un scan, cherchée dans le tampon brut (`memchr`).
+/// Même règle qu'avant : `FF 00` et `FF D0`–`FF D7` restent dans le scan ; tout autre `FF` le termine.
+private func finDuScan(_ data: Data, depuis debut: Int) -> Int {
+    data.withUnsafeBytes { brut -> Int in
+        guard let base = brut.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return debut }
+        let fin = brut.count
+        var index = debut
+        while index < fin {
+            guard let trouve = memchr(base + index, 0xFF, fin - index) else { return fin }
+            index = base.distance(to: trouve.assumingMemoryBound(to: UInt8.self))
+            let suivant = index + 1 < fin ? base[index + 1] : 0
+            if suivant == 0x00 || (0xD0 ... 0xD7).contains(suivant) {
+                index += 2
+                continue
+            }
+            return index
+        }
+        return fin
+    }
 }
 
 private func exifContientNote(_ charge: Data) -> Bool {

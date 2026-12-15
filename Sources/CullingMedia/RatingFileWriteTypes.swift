@@ -66,11 +66,20 @@ public enum EcritureDiagnostic {
     }
 }
 
+/// État attendu du fichier au moment d'écrire. Slice 073 : `somme` nil n'épingle pas les octets ;
+/// la taille et la date suffisent, la transaction relisant les octets avant le remplacement.
 public struct EmpreinteFichier: Equatable, Sendable {
     public var octets: Int
     public var modifiee: TimeInterval
-    public var somme: Data
+    public var somme: Data?
     public var note: ExternalRatingToken
+
+    public init(octets: Int, modifiee: TimeInterval, somme: Data?, note: ExternalRatingToken) {
+        self.octets = octets
+        self.modifiee = modifiee
+        self.somme = somme
+        self.note = note
+    }
 }
 
 public enum FormatEcriture: String, Equatable, Sendable {
@@ -118,6 +127,14 @@ public struct BilanEcriture: Equatable, Sendable {
     public var sauvegarde: SauvegardeEcriture?
     /// Détail technique quand la cause précise n'est pas établie, ou le message du système.
     public var diagnostic: String?
+    /// Slice 073 : octets d'origine et octets écrits, confirmés par la dernière relecture d'une écriture vérifiée.
+    /// La conclusion s'en sert au lieu de relire le fichier et la sauvegarde.
+    var confirmes: OctetsConfirmes?
+}
+
+struct OctetsConfirmes: Equatable, Sendable {
+    var original: Data
+    var ecrit: Data
 }
 
 public enum InjectionEcriture: Equatable, Sendable {
@@ -144,5 +161,7 @@ func bilan(
     sauvegarde: SauvegardeEcriture? = nil, diagnostic: String? = nil
 ) -> BilanEcriture {
     let preuve = format.map { PreuveFormat(format: $0, acceptee: etat.kind == .verified && constats.autorisentVerification) }
-    return BilanEcriture(etat: etat, preuve: preuve, constats: constats, sauvegarde: sauvegarde, diagnostic: diagnostic)
+    return BilanEcriture(
+        etat: etat, preuve: preuve, constats: constats, sauvegarde: sauvegarde, diagnostic: diagnostic, confirmes: nil
+    )
 }

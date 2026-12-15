@@ -154,11 +154,15 @@ private func formatDe(_ extensionNom: String, data: Data) -> FormatEcriture? {
     }
 }
 
+/// Slice 073 : comparé aux octets déjà lus, sans relire le fichier. Des octets identiques portent la même note.
 private func empreinteCorrespond(_ empreinte: EmpreinteFichier, url: URL, data: Data) -> Bool {
-    guard let actuel = RatingFileWrite.observer(url) else { return false }
-    return actuel.octets == empreinte.octets
-        && abs(actuel.modifiee - empreinte.modifiee) < 0.001
-        && actuel.somme == empreinte.somme
-        && actuel.note == empreinte.note
-        && actuel.octets == data.count
+    guard let attributs = try? FileManager.default.attributesOfItem(atPath: url.path),
+          let taille = attributs[.size] as? NSNumber,
+          let date = attributs[.modificationDate] as? Date
+    else { return false }
+    guard taille.intValue == empreinte.octets, data.count == empreinte.octets,
+          abs(date.timeIntervalSince1970 - empreinte.modifiee) < 0.001
+    else { return false }
+    guard let somme = empreinte.somme else { return true }
+    return Data(SHA256.hash(data: data)) == somme
 }
