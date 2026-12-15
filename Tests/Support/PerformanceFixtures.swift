@@ -231,7 +231,6 @@ public enum PerfFixtures {
             ImageKeywordResult(status: .read, keywords: keywords(forIndex: PerfFixtures.index(ofFileNamed: url.lastPathComponent)))
         }
 
-        public func readSidecar(at url: URL) -> SidecarKeywordResult { .ok([]) }
 
         public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             let index = PerfFixtures.index(ofFileNamed: url.lastPathComponent)
@@ -241,9 +240,6 @@ public enum PerfFixtures {
             return (image, PeopleExtraction(people: [RawPerson(container: .image, schema: .iptc, ord: 0, value: name, isRegion: false)]))
         }
 
-        public func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
-            (.ok([]), PeopleExtraction())
-        }
 
         func keywords(forIndex index: Int) -> [RawKeyword] {
             switch set {

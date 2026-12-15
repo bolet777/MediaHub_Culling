@@ -193,7 +193,7 @@ final class PerformanceCatalogMeasureTests: XCTestCase {
         let start = PerfClock.now()
         let outcome = await Task.detached {
             await KeywordIndexer(catalog: catalog, reader: reader).run(
-                library: bibliotheque, root: root, sidecarFiles: [], retryUnreadable: false
+                library: bibliotheque, root: root, retryUnreadable: false
             ) { done, _ in recorder.noteProgress(done: done) }
         }.value
         let seconds = PerfClock.seconds(from: start)
@@ -354,12 +354,6 @@ final class PerformanceCatalogMeasureTests: XCTestCase {
         let folder = try PerfFixtures.Folder(prefix: "culling-perf-reader")
         defer { folder.remove() }
         try folder.populate(count: count, contents: try PerfFixtures.tinyJPEG())
-        let xmp = """
-            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:subject><rdf:Bag><rdf:li>Lieux</rdf:li></rdf:Bag></dc:subject></rdf:Description></rdf:RDF></x:xmpmeta>
-            """
-        for index in 0..<count {
-            try Data(xmp.utf8).write(to: folder.root.appendingPathComponent(PerfFixtures.relativePath(index) + ".xmp"))
-        }
         let reader = MetadataReader()
         var times: [Double] = []
         for pass in 0..<(PerfConfig.warmups + PerfConfig.passes) {
@@ -368,7 +362,6 @@ final class PerformanceCatalogMeasureTests: XCTestCase {
                 for index in 0..<count {
                     let url = folder.root.appendingPathComponent(PerfFixtures.relativePath(index))
                     _ = reader.readImageWithPeople(at: url, fileExtension: "jpg")
-                    _ = reader.readSidecarWithPeople(at: URL(fileURLWithPath: url.path + ".xmp"))
                 }
             }
             if pass >= PerfConfig.warmups { times.append(seconds) }

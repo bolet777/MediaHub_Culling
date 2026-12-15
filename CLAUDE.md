@@ -44,7 +44,7 @@ The semantic model (`.vendor/semantic-msiglip-paquet-v2/`) is **not required** f
 
 **SwiftUI vs AppKit split (Principle II):** SwiftUI for structure and navigation; AppKit for the photo grid, the viewer canvas, zoom, and keyboard handling where fine-grained event control is needed. See `docs/02-architecture.md` §5.
 
-**Four data families (Principle IV):** `src_` (file/sidecar reads), `dk_` (optional digiKam snapshot), `ai_` (analysis results), `cull_` (Culling decisions/collections/ratings). These are never silently merged. A file re-read does not overwrite a manual decision.
+**Four data families (Principle IV):** `src_` (image file reads; no `.xmp` sidecar is read), `dk_` (optional digiKam snapshot), `ai_` (analysis results), `cull_` (Culling decisions/collections/ratings). These are never silently merged. A file re-read does not overwrite a manual decision.
 
 **Originals are immutable by default (Principle III).** The only authorised writes are:
 - Star rating (`xmp:Rating`) in JPEG, PNG, TIFF, HEIC — after explicit per-library write activation

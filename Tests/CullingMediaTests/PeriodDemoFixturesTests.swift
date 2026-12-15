@@ -82,7 +82,7 @@ final class PeriodDemoFixturesTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let root = try LibraryAccess(catalog: store.catalog).add(folder: library.root)
-        _ = await LibraryDiscovery(catalog: store.catalog).runCollectingSidecars(library: root, root: library.root) { _ in }
+        _ = await LibraryDiscovery(catalog: store.catalog).runReporting(library: root, root: library.root) { _ in }
         let photos = try store.catalog.photos(inLibrary: root.id)
         XCTAssertEqual(photos.count, PeriodLibraryFixtures.refreshedPhotoCount, "29 + 4")
         let index = PeriodIndex.build(from: photos)

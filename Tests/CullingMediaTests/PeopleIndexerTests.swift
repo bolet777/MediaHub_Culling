@@ -36,29 +36,20 @@ final class PeopleIndexerTests: XCTestCase {
             record("readImage", url)
             return inner.readImage(at: url, fileExtension: fileExtension)
         }
-        func readSidecar(at url: URL) -> SidecarKeywordResult {
-            record("readSidecar", url)
-            return inner.readSidecar(at: url)
-        }
         func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             record("image", url)
             return inner.readImageWithPeople(at: url, fileExtension: fileExtension)
         }
-        func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
-            record("sidecar", url)
-            return inner.readSidecarWithPeople(at: url)
-        }
     }
 
-    private func discover() async -> [SidecarFile] {
-        await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }.sidecars
+    private func discover() async {
+        _ = await LibraryDiscovery(catalog: store.catalog).run(library: library, root: folder.root) { _ in }
     }
 
     @discardableResult
-    private func index(sidecars: [SidecarFile], retry: Bool = false, reader: KeywordMetadataReading = MetadataReader()) async -> KeywordIndexOutcome {
+    private func index(retry: Bool = false, reader: KeywordMetadataReading = MetadataReader()) async -> KeywordIndexOutcome {
         await KeywordIndexer(catalog: store.catalog, reader: reader)
-            .run(library: library, root: folder.root, sidecarFiles: sidecars, retryUnreadable: retry, progress: { _, _ in })
+            .run(library: library, root: folder.root, retryUnreadable: retry, progress: { _, _ in })
     }
 
     private func photo(_ path: String) throws -> Photo {
@@ -73,9 +64,9 @@ final class PeopleIndexerTests: XCTestCase {
 
     func testEveryFixtureIsReadAsExpected() async throws {
         XCTAssertEqual(fixtures.count, PeopleLibraryFixtures.photoCount)
-        let sidecars = await discover()
+        await discover()
         XCTAssertEqual(try store.catalog.photos(inLibrary: library.id).count, PeopleLibraryFixtures.photoCount)
-        let outcome = await index(sidecars: sidecars)
+        let outcome = await index()
         guard case let .completed(read, _, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(read, PeopleLibraryFixtures.photoCount)
 
@@ -90,7 +81,8 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testTheSectionHasExactlyTheExpectedPeopleAndNothingMore() async throws {
-        await index(sidecars: await discover())
+        await discover()
+        await index()
         let people = try store.catalog.people(inLibrary: library.id)
         XCTAssertEqual(people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
         let keys = Set(people.map(\.nameKey))
@@ -102,7 +94,8 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testEveryPersonCountEqualsTheNumberOfPhotosOfItsView() async throws {
-        await index(sidecars: await discover())
+        await discover()
+        await index()
         for person in try store.catalog.people(inLibrary: library.id) {
             let ids = try store.catalog.photoIDs(inLibrary: library.id, withPerson: person.nameKey)
             XCTAssertEqual(ids.count, person.photoCount, person.displayName)
@@ -111,7 +104,8 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testAKeywordRemainsAKeywordAndIsNotAPerson() async throws {
-        await index(sidecars: await discover())
+        await discover()
+        await index()
         let keywordInfo = try store.catalog.keywordInfo(forPhoto: photo("mot-cle-prenom.jpg").id)
         XCTAssertEqual(keywordInfo.keywords.map(\.displayText).sorted(), ["Camille", "People/Thomas"], "mots-clés intacts (dc:subject est à plat : « / » ne fait pas de hiérarchie)")
         XCTAssertEqual(try info("mot-cle-prenom.jpg").state, .noPerson)
@@ -119,8 +113,9 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testLibraryLimitsCountUnreadAndPotentiallyIncompletePhotos() async throws {
-        await index(sidecars: await discover())
-        // Non lues, sans aucun nom : JPEG tronqué (P19), GIF sans sidecar (P20), sidecar vide (P25).
+        await discover()
+        await index()
+        // Non lues, sans aucun nom : JPEG tronqué (P19), les deux GIF (P20, P29 : leur `.xmp` n'est pas lu).
         // Incomplètes : régions non interprétées (P17), HEIC/HEIF avec régions MWG (P26, P27, P28).
         XCTAssertEqual(
             try store.catalog.peopleReadLimits(inLibrary: library.id),
@@ -129,7 +124,8 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testHEICAndHEIFNeverConcludeNoPersonNorUnnamedFacesWhenTheMWGNamesAreUnsupported() async throws {
-        await index(sidecars: await discover())
+        await discover()
+        await index()
         let heic = try info("heic-mwg.heic")
         XCTAssertEqual(heic.state, .noPerson)
         XCTAssertTrue(heic.isPotentiallyIncomplete, "« Aucune personne lue », jamais « Aucune personne inscrite »")
@@ -140,9 +136,10 @@ final class PeopleIndexerTests: XCTestCase {
         XCTAssertTrue(try info("heif-adapte.heif").isPotentiallyIncomplete)
     }
 
-    func testGIFReadsOnlyItsSidecar() async throws {
-        await index(sidecars: await discover())
-        XCTAssertEqual(try info("animation-sidecar.gif").summary, ["\u{00C9}lo\u{00EF}se [sidecar · zone de visage]"])
+    func testAGIFStaysUnreadEvenWithANeighbouringXMP() async throws {
+        await discover()
+        await index()
+        XCTAssertEqual(try info("animation-sidecar.gif").state, .unread, "slice 074 : le `.xmp` n'est pas lu")
         XCTAssertEqual(try info("animation.gif").state, .unread)
     }
 
@@ -150,20 +147,21 @@ final class PeopleIndexerTests: XCTestCase {
 
     func testEachFileIsOpenedOnceForKeywordsAndPeopleTogether() async throws {
         let spy = SpyReader()
-        await index(sidecars: await discover(), reader: spy)
+        await discover()
+        await index(reader: spy)
         let calls = spy.all
-        XCTAssertFalse(calls.contains { $0.hasPrefix("readImage:") || $0.hasPrefix("readSidecar:") }, "la voie unique rend mots-clés et personnes")
+        XCTAssertFalse(calls.contains { $0.hasPrefix("readImage:") }, "la voie unique rend mots-clés et personnes")
         XCTAssertEqual(calls.count, Set(calls).count, "aucun fichier n'est ouvert deux fois")
         XCTAssertEqual(calls.filter { $0.hasPrefix("image:") }.count, PeopleLibraryFixtures.photoCount)
     }
 
-    func testSecondRunReadsNothingAndAChangedSidecarReadsOnlyItsPhoto() async throws {
-        var sidecars = await discover()
-        await index(sidecars: sidecars)
+    func testSecondRunReadsNothingAndAChangedXMPReadsNothing() async throws {
+        await discover()
+        await index()
         let before = try folder.snapshot()
 
         let spy = SpyReader()
-        let second = await index(sidecars: sidecars, reader: spy)
+        let second = await index(reader: spy)
         XCTAssertEqual(second, .completed(read: 0, failedPhotos: 0))
         XCTAssertEqual(spy.all, [], "0 fichier relu")
 
@@ -171,13 +169,13 @@ final class PeopleIndexerTests: XCTestCase {
             PeopleXMP.packet([PeopleXMP.mwg([PeopleRegion(name: "Camille"), PeopleRegion(name: "Thomas", x: 0.8), PeopleRegion(name: "Lucas", x: 0.2)])]),
             to: "image-et-sidecar.jpg.xmp", in: folder, modified: Date(timeIntervalSinceNow: 120)
         )
-        sidecars = await discover()
+        await discover()
         let spy2 = SpyReader()
-        let third = await index(sidecars: sidecars, reader: spy2)
-        XCTAssertEqual(third, .completed(read: 1, failedPhotos: 0))
-        XCTAssertEqual(Set(spy2.all), ["image:image-et-sidecar.jpg", "sidecar:image-et-sidecar.jpg.xmp"])
-        XCTAssertEqual(try info("image-et-sidecar.jpg").summary, ["Camille [image et sidecar · zone de visage]", "Lucas [sidecar · zone de visage]", "Thomas [sidecar · zone de visage]"])
-        XCTAssertEqual(try store.catalog.people(inLibrary: library.id).first { $0.nameKey == "lucas" }?.photoCount, 1)
+        let third = await index(reader: spy2)
+        XCTAssertEqual(third, .completed(read: 0, failedPhotos: 0), "slice 074 : un `.xmp` changé ne fait rien relire")
+        XCTAssertEqual(spy2.all, [])
+        XCTAssertEqual(try info("image-et-sidecar.jpg").summary, ["Camille [image · zone de visage]", "Thomas [image · zone de visage]"])
+        XCTAssertNil(try store.catalog.people(inLibrary: library.id).first { $0.nameKey == "lucas" })
 
         // Hors le seul fichier que le test a écrit lui-même, le dossier est inchangé.
         var after = try folder.snapshot()
@@ -186,27 +184,27 @@ final class PeopleIndexerTests: XCTestCase {
     }
 
     func testAPhotoReadByThe003WithoutPeopleIsReadOnceMore() async throws {
-        let sidecars = await discover()
-        await index(sidecars: sidecars)
+        await discover()
+        await index()
         // On remet le catalogue dans l'état d'un catalogue de la 005 : mots-clés lus, aucune personne.
         try store.rawExecute("DELETE FROM src_person; DELETE FROM src_person_read;")
         let keywordTables = try store.rawQuery("SELECT (SELECT COUNT(*) FROM src_meta), (SELECT COUNT(*) FROM src_tag)")
 
-        let first = await index(sidecars: sidecars)
+        let first = await index()
         XCTAssertEqual(first, .completed(read: PeopleLibraryFixtures.photoCount, failedPhotos: first.failedPhotos))
-        let second = await index(sidecars: sidecars)
+        let second = await index()
         XCTAssertEqual(second, .completed(read: 0, failedPhotos: 0), "relues une fois, pas deux")
         XCTAssertEqual(try store.rawQuery("SELECT (SELECT COUNT(*) FROM src_meta), (SELECT COUNT(*) FROM src_tag)"), keywordTables)
         XCTAssertEqual(try store.catalog.people(inLibrary: library.id).count, 5)
     }
 
     func testDecisionsAreUntouchedByReadingPeople() async throws {
-        let sidecars = await discover()
+        await discover()
         let photoOne = try photo("portrait-camille.jpg")
         try store.catalog.setDecision(.keep, forPhoto: photoOne.id)
         let decisions = try store.rawDecisionRows()
-        await index(sidecars: sidecars)
-        await index(sidecars: sidecars, retry: true)
+        await index()
+        await index(retry: true)
         XCTAssertEqual(try store.rawDecisionRows(), decisions)
     }
 }

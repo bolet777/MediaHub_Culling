@@ -197,7 +197,7 @@ final class PeopleCatalogTests: XCTestCase {
     func testAPhotoReadWithoutPeopleNeedsReadingOnceMoreAndOnlyOnce() throws {
         let id = photos[0].id
         try store.catalog.writeKeywordRead(read(nil), forPhoto: id)
-        func needing() throws -> [Int64] { try store.catalog.photosNeedingKeywordRead(inLibrary: library.id, sidecars: [:]).map(\.id) }
+        func needing() throws -> [Int64] { try store.catalog.photosNeedingKeywordRead(inLibrary: library.id).map(\.id) }
         // Les autres photos n'ont jamais été lues : elles sont à lire ; celle-ci l'est pour ses personnes.
         XCTAssertTrue(try needing().contains(id))
         try store.catalog.writeKeywordRead(read([]), forPhoto: id)

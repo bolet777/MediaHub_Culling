@@ -475,13 +475,11 @@ extension Catalog {
 
     // MARK: - Photos à lire
 
-    /// Photos de la bibliothèque dont les mots-clés sont à lire : jamais lues, ou
-    /// dont la taille ou la date de l'image, ou le sidecar (présence, nom, taille,
-    /// date, rôle), diffèrent de ce qui a été **lu**. Un fichier non lu mais
-    /// inchangé n'est relu que si `retryUnreadable` (« Actualiser »).
+    /// Photos à relire : jamais lues, image changée, personnes jamais lues, ou (slice 074) encore rattachées à un `.xmp`
+    /// par une lecture d'avant 074 ; la relecture, qui ne lit que l'image, retire ce rattachement et ses valeurs.
+    /// `retryUnreadable` ajoute les photos dont l'image n'a pas pu être lue.
     public func photosNeedingKeywordRead(
         inLibrary libraryId: Int64,
-        sidecars observed: [Int64: [SidecarObservation]],
         retryUnreadable: Bool = false
     ) throws -> [Photo] {
         try pool.read { db in
@@ -492,48 +490,20 @@ extension Catalog {
                 """, arguments: [libraryId]) {
                 meta[row["asset_id"]] = row
             }
-            var stored: [Int64: [SidecarRecord]] = [:]
-            for row in try Row.fetchAll(db, sql: """
-                SELECT s.* FROM src_sidecar s JOIN src_asset a ON a.id = s.asset_id WHERE a.root_id = ?
-                """, arguments: [libraryId]) {
-                guard let naming = SidecarNaming(rawValue: row["naming"]),
-                      let state = SidecarState(rawValue: row["state"]) else { continue }
-                stored[row["asset_id"], default: []].append(SidecarRecord(
-                    relativePath: row["rel_path"], naming: naming,
-                    size: row["size"], mtime: row["mtime"], state: state
-                ))
-            }
-
-            func signature(_ path: String, _ naming: SidecarNaming, _ size: Int64, _ mtime: Double, _ role: SidecarRole) -> String {
-                "\(path)|\(naming.rawValue)|\(size)|\(mtime)|\(role.rawValue)"
-            }
+            let withSidecar = Set(try Int64.fetchAll(db, sql: """
+                SELECT DISTINCT s.asset_id FROM src_sidecar s JOIN src_asset a ON a.id = s.asset_id WHERE a.root_id = ?
+                """, arguments: [libraryId]))
             // Slice 006 : une photo dont les personnes n'ont jamais été lues est à relire, une fois.
             let withoutPeople = try Self.fetchPhotoIDsWithoutPeopleRead(libraryId: libraryId, db: db)
             return photos.filter { photo in
                 guard let row = meta[photo.id] else { return true }
-                if withoutPeople.contains(photo.id) { return true }
+                if withoutPeople.contains(photo.id) || withSidecar.contains(photo.id) { return true }
                 let size: Int64 = row["image_size"]
                 let mtime: Double = row["image_mtime"]
                 if size != photo.byteSize || mtime != photo.modifiedAt.timeIntervalSince1970 { return true }
-
-                let before = Set((stored[photo.id] ?? []).map { record -> String in
-                    let role: SidecarRole
-                    switch record.state {
-                    case .ok, .unreadable: role = .retained
-                    case .ambiguous: role = .ambiguous
-                    case .superseded: role = .superseded
-                    }
-                    return signature(record.relativePath, record.naming, record.size, record.mtime, role)
-                })
-                let now = Set((observed[photo.id] ?? []).map {
-                    signature($0.relativePath, $0.naming, $0.size, $0.mtime, $0.role)
-                })
-                if before != now { return true }
-
                 if retryUnreadable {
                     let imageStatus: String = row["image_status"]
                     if imageStatus == ImageMetadataStatus.unreadable.rawValue { return true }
-                    if (stored[photo.id] ?? []).contains(where: { $0.state == .unreadable }) { return true }
                 }
                 return false
             }

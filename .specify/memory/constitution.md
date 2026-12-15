@@ -199,6 +199,12 @@ lorsqu'ils sont enregistrés. L'instantané facultatif du catalogue digiKam,
 prévu par l'étude, suit la même séparation. Une slice NE DOIT créer que les
 tables et les caches qu'elle utilise.
 
+Fichiers annexes, version 3.1.0. Les mots-clés et les personnes d'une photo
+sont ceux de son image, comme sa note. Culling NE DOIT lire aucun fichier
+`.xmp`, ni pour les mots-clés, ni pour les personnes, ni pour la note. Une
+valeur déjà enregistrée qui venait d'un `.xmp` disparaît à la relecture
+suivante de la photo ; une association posée dans Culling reste.
+
 **Rationale** : familles `src_`, `dk_`, `ai_` et `cull_` de
 `docs/02-architecture.md`, section 6.
 
@@ -457,4 +463,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 3.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15
+**Version**: 3.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15

@@ -27,36 +27,8 @@ public enum SidecarState: String, Sendable, Equatable {
     case superseded
 }
 
-/// Rôle d'un sidecar candidat, avant sa lecture.
-public enum SidecarRole: String, Sendable, Equatable {
-    /// Rattaché et retenu : il sera lu (`ok` ou `unreadable` ensuite).
-    case retained
-    /// `nom.xmp` alors que plusieurs photos du dossier portent ce nom de base.
-    case ambiguous
-    /// Un autre sidecar de la même photo est plus récent.
-    case superseded
-}
-
-/// Un sidecar rattaché à une photo tel que la découverte l'a vu.
-public struct SidecarObservation: Sendable, Equatable {
-    public var relativePath: String
-    public var naming: SidecarNaming
-    public var size: Int64
-    public var mtime: Double
-    public var role: SidecarRole
-
-    public init(relativePath: String, naming: SidecarNaming, size: Int64, mtime: Double, role: SidecarRole) {
-        self.relativePath = relativePath
-        self.naming = naming
-        self.size = size
-        self.mtime = mtime
-        self.role = role
-    }
-
-    public var fileName: String { (relativePath as NSString).lastPathComponent }
-}
-
-/// Un sidecar rattaché, après lecture (`src_sidecar`).
+/// Un sidecar rattaché par une lecture d'avant la slice 074 (`src_sidecar`). Plus aucune lecture n'en produit ;
+/// une photo qui en garde un est relue.
 public struct SidecarRecord: Sendable, Equatable {
     public var relativePath: String
     public var naming: SidecarNaming

@@ -41,7 +41,7 @@ enum KeywordFreshness: Equatable {
 struct KeywordRefreshReport: Equatable {
     /// Photos relues et rangées.
     var reread: Int
-    /// Photos relues dont un fichier (image ou sidecar) n'a pas pu être lu.
+    /// Photos relues dont l'image n'a pas pu être lue.
     var unreadablePhotos: Int
     /// Photos à relire dont le fichier n'était plus accessible.
     var notReread: Int

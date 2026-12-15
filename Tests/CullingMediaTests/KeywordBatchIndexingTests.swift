@@ -44,12 +44,10 @@ final class KeywordBatchIndexingTests: XCTestCase {
         let log: Log
         let onRead: @Sendable (Int, URL) -> Void
         func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult { inner.readImage(at: url, fileExtension: fileExtension) }
-        func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
         func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             onRead(log.read(), url)
             return inner.readImageWithPeople(at: url, fileExtension: fileExtension)
         }
-        func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) { inner.readSidecarWithPeople(at: url) }
     }
 
     private final class CommitCounter: TransactionObserver, @unchecked Sendable {
@@ -80,9 +78,8 @@ final class KeywordBatchIndexingTests: XCTestCase {
         func now() -> Date { lock.lock(); defer { lock.unlock() }; seconds += step; return Date(timeIntervalSince1970: 1_700_000_000 + seconds) }
     }
 
-    private func discover() async -> [SidecarFile] {
-        await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }.sidecars
+    private func discover() async {
+        _ = await LibraryDiscovery(catalog: store.catalog).run(library: library, root: folder.root) { _ in }
     }
 
     private func rowCount(_ catalog: Catalog? = nil) -> Int {
@@ -90,13 +87,13 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     private func index(
-        _ sidecars: [SidecarFile], policy: IndexerBatchPolicy, clock: @escaping @Sendable () -> Date = { Date() },
+        policy: IndexerBatchPolicy, clock: @escaping @Sendable () -> Date = { Date() },
         log: Log = Log(), onRead: @escaping @Sendable (Int, URL) -> Void = { _, _ in }
     ) async -> (outcome: KeywordIndexOutcome, log: Log) {
         let catalog = store.catalog
         let reader = HookReader(log: log, onRead: onRead)
         let outcome = await KeywordIndexer(catalog: catalog, reader: reader, policy: policy, clock: clock)
-            .run(library: library, root: folder.root, sidecarFiles: sidecars) { done, total in
+            .run(library: library, root: folder.root) { done, total in
                 log.record(done, total, rows: (try? catalog.pool.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM src_meta") ?? -1 }) ?? -1)
             }
         return (outcome, log)
@@ -107,12 +104,12 @@ final class KeywordBatchIndexingTests: XCTestCase {
     // MARK: Lots formés, progression cohérente
 
     func testBatchesAreFormedByCountAndEachBatchIsOneTransaction() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
 
-        let (outcome, log) = await index(sidecars, policy: neverDelay(15), clock: { Date(timeIntervalSince1970: 0) })
+        let (outcome, log) = await index(policy: neverDelay(15), clock: { Date(timeIntervalSince1970: 0) })
 
         XCTAssertEqual(outcome, .completed(read: Self.photoCount, failedPhotos: 0))
         XCTAssertEqual(commits.count - start, 3, "40 photos en lots de 15, 15, 10 : trois transactions")
@@ -121,8 +118,8 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     func testProgressNeverExceedsTheRowsOfValidatedPhotosAtEveryCall() async throws {
-        let sidecars = await discover()
-        let (outcome, log) = await index(sidecars, policy: neverDelay(7), clock: { Date(timeIntervalSince1970: 0) })
+        await discover()
+        let (outcome, log) = await index(policy: neverDelay(7), clock: { Date(timeIntervalSince1970: 0) })
         XCTAssertEqual(outcome, .completed(read: Self.photoCount, failedPhotos: 0))
         for entry in log.progress {
             XCTAssertEqual(entry.total, Self.photoCount)
@@ -133,22 +130,22 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     func testTheDelayWritesAfterEachPhotoWhenTheClockAdvancesPastIt() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
         let clock = Clock(step: 1)    // chaque appel de l'horloge avance d'une seconde : délai toujours dépassé
-        let (outcome, _) = await index(sidecars, policy: IndexerBatchPolicy(batchSize: 1_000, maximumWriteDelay: 0.25), clock: clock.now)
+        let (outcome, _) = await index(policy: IndexerBatchPolicy(batchSize: 1_000, maximumWriteDelay: 0.25), clock: clock.now)
         XCTAssertEqual(outcome, .completed(read: Self.photoCount, failedPhotos: 0))
         XCTAssertEqual(commits.count - start, Self.photoCount, "une transaction par photo quand le délai est toujours dépassé")
     }
 
     func testAFrozenClockAndAHugeBatchWriteOnlyAtTheEnd() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
-        let (outcome, log) = await index(sidecars, policy: neverDelay(1_000), clock: { Date(timeIntervalSince1970: 0) })
+        let (outcome, log) = await index(policy: neverDelay(1_000), clock: { Date(timeIntervalSince1970: 0) })
         XCTAssertEqual(outcome, .completed(read: Self.photoCount, failedPhotos: 0))
         XCTAssertEqual(commits.count - start, 1, "fin de lecture : tout est rangé en une transaction")
         XCTAssertEqual(log.progress.map(\.done), [0, Self.photoCount])
@@ -157,13 +154,13 @@ final class KeywordBatchIndexingTests: XCTestCase {
     // MARK: Annulation (W5, W6)
 
     func testCancellationAbandonsTheUnsavedReadsWithAnExactTallyAndTheNextRunResumes() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
 
         let task = Task { () -> KeywordIndexOutcome in
-            await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
+            await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
                 if number == 25 { withUnsafeCurrentTask { $0?.cancel() } }
             }.outcome
         }
@@ -173,7 +170,7 @@ final class KeywordBatchIndexingTests: XCTestCase {
         XCTAssertEqual(rowCount(), 20)
         XCTAssertEqual(commits.count - start, 2, "aucune transaction après l'annulation constatée")
 
-        let (rest, _) = await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
+        let (rest, _) = await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
         XCTAssertEqual(rest, .completed(read: 20, failedPhotos: 0), "la reprise relit exactement les photos abandonnées")
         XCTAssertEqual(rowCount(), Self.photoCount)
     }
@@ -181,12 +178,12 @@ final class KeywordBatchIndexingTests: XCTestCase {
     /// L'annulation survient **pendant la lecture qui remplit le lot** : la règle de rangement le déclenche aussitôt
     /// après, mais l'annulation constatée juste avant d'ouvrir la transaction l'empêche (W5).
     func testCancellationDuringTheReadThatFillsABatchStartsNoTransactionForIt() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
         let task = Task { () -> KeywordIndexOutcome in
-            await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
+            await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
                 if number == 30 { withUnsafeCurrentTask { $0?.cancel() } }
             }.outcome
         }
@@ -197,12 +194,12 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     func testCancellationBeforeTheFirstBatchWritesNothing() async throws {
-        let sidecars = await discover()
+        await discover()
         let commits = CommitCounter()
         store.catalog.pool.add(transactionObserver: commits)
         let start = commits.count
         let task = Task { () -> KeywordIndexOutcome in
-            await index(sidecars, policy: neverDelay(100), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
+            await index(policy: neverDelay(100), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
                 if number == 3 { withUnsafeCurrentTask { $0?.cancel() } }
             }.outcome
         }
@@ -215,12 +212,12 @@ final class KeywordBatchIndexingTests: XCTestCase {
     // MARK: Lecture périmée
 
     func testAStaleReadIsRefusedInsideTheBatchAndStillCountsAsSettledProgress() async throws {
-        let sidecars = await discover()
+        await discover()
         let catalog = store.catalog
         let photos = try catalog.photos(inLibrary: library.id)
         let newerID = photos[5].id
         // Pendant la lecture de la 10e photo, une lecture plus récente de la 6e photo est rangée par ailleurs.
-        let (outcome, log) = await index(sidecars, policy: neverDelay(20), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
+        let (outcome, log) = await index(policy: neverDelay(20), clock: { Date(timeIntervalSince1970: 0) }) { number, _ in
             guard number == 10 else { return }
             let newer = PhotoKeywordRead(
                 imageSize: 1, imageMTime: 1, imageStatus: .read, sidecars: [], keywords: [], iptcNotRead: false,
@@ -237,9 +234,9 @@ final class KeywordBatchIndexingTests: XCTestCase {
     // MARK: Premier échec du catalogue
 
     func testTheFirstCatalogFailureStopsReadingAndKeepsOnlyValidatedPhotos() async throws {
-        let sidecars = await discover()
+        await discover()
         try store.rawExecute("CREATE TRIGGER stop BEFORE INSERT ON src_meta WHEN (SELECT COUNT(*) FROM src_meta) >= 13 BEGIN SELECT RAISE(ABORT, 'disque plein'); END;")
-        let (outcome, log) = await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
+        let (outcome, log) = await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
         guard case let .catalogFailed(read, message) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(read, 13, "10 du premier lot + 3 du deuxième, validés avec lui")
         XCTAssertTrue(message.contains("disque plein"))
@@ -249,9 +246,9 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     func testAnEngineRollbackLeavesTheBatchAbsentAndKeepsEarlierBatches() async throws {
-        let sidecars = await discover()
+        await discover()
         try store.rawExecute("CREATE TRIGGER wipe BEFORE INSERT ON src_meta WHEN (SELECT COUNT(*) FROM src_meta) >= 13 BEGIN SELECT RAISE(ROLLBACK, 'annulation'); END;")
-        let (outcome, log) = await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
+        let (outcome, log) = await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
         guard case let .catalogFailed(read, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(read, 10, "le premier lot est validé ; le deuxième est annulé en entier")
         XCTAssertEqual(rowCount(), 10)
@@ -259,10 +256,10 @@ final class KeywordBatchIndexingTests: XCTestCase {
     }
 
     func testACommitFailureCountsNothingOfTheBatch() async throws {
-        let sidecars = await discover()
+        await discover()
         let refusing = RefusingObserver()    // GRDB ne retient pas l'observateur : on le garde vivant
         store.catalog.pool.add(transactionObserver: refusing)
-        let (outcome, log) = await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
+        let (outcome, log) = await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) })
         guard case let .catalogFailed(read, _) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(read, 0)
         XCTAssertEqual(rowCount(), 0)
@@ -273,9 +270,9 @@ final class KeywordBatchIndexingTests: XCTestCase {
     // MARK: Fichier disparu
 
     func testAVanishedFileIsCountedAsNotRereadAndSettled() async throws {
-        let sidecars = await discover()
+        await discover()
         let root = folder.root
-        let (outcome, log) = await index(sidecars, policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, url in
+        let (outcome, log) = await index(policy: neverDelay(10), clock: { Date(timeIntervalSince1970: 0) }) { number, url in
             // Pendant la 3e lecture, on supprime le fichier d'une photo **pas encore lue** (dossier jetable du test).
             guard number == 3 else { return }
             let target = root.appendingPathComponent(PerfFixtures.relativePath(30))

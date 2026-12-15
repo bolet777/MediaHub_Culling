@@ -324,7 +324,7 @@ private struct LateIndexer: KeywordIndexing {
     let gate: Gate
 
     func run(
-        library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+        library: Bibliotheque, root: URL, retryUnreadable: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
         let call = runs.next()

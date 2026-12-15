@@ -26,7 +26,7 @@ public enum PeopleLibraryFixtures {
 
     /// Nombres attendus par la section « PERSONNES », ordre d'affichage (nombre décroissant, puis nom).
     public static let expectedPeople: [(name: String, count: Int)] = [
-        ("Thomas", 8), ("Camille", 7), ("Sophie", 5), ("Éloïse", 2), ("Camille Durand", 1),
+        ("Thomas", 8), ("Camille", 7), ("Sophie", 5), ("Camille Durand", 1), ("Éloïse", 1),
     ]
 
     private static func face(_ name: String?, x: Double = 0.5, y: Double = 0.5) -> PeopleRegion {
@@ -56,7 +56,6 @@ public enum PeopleLibraryFixtures {
         }
         func sidecar(_ fragments: [PeopleXMP.Fragment]) -> Data { PeopleXMP.packet(fragments) }
         let zone = "image · zone de visage"
-        let sidecarZone = "sidecar · zone de visage"
 
         // P01 : un visage nommé, zone valide.
         try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face("Camille")])]), to: "portrait-camille.jpg", in: library)
@@ -87,15 +86,15 @@ public enum PeopleLibraryFixtures {
         ]), to: "meme-visage-deux-structures.jpg", in: library)
         add("P06", "meme-visage-deux-structures.jpg", .withPeople, ["Camille [\(zone)]"])
 
-        // P07 : sidecar seul, sur une image sans métadonnées.
-        try KeywordFixtures.write(KeywordFixtures.plainImage(type: "public.tiff", shade: 0.3), to: "sidecar-seul.tiff", in: library)
-        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Sophie")])]), to: "sidecar-seul.tiff.xmp", in: library)
-        add("P07", "sidecar-seul.tiff", .withPeople, ["Sophie [\(sidecarZone)]"])
+        // P07 : TIFF qui porte « Sophie » ; son `.xmp` (« Lucas ») n'est pas lu (074).
+        try KeywordFixtures.write(image(.tiff, [PeopleXMP.mwg([face("Sophie")])]), to: "sidecar-seul.tiff", in: library)
+        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Lucas")])]), to: "sidecar-seul.tiff.xmp", in: library)
+        add("P07", "sidecar-seul.tiff", .withPeople, ["Sophie [\(zone)]"])
 
-        // P08 : image et sidecar, sources réunies.
-        try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face("Camille")])]), to: "image-et-sidecar.jpg", in: library)
-        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Camille", x: 0.3), face("Thomas", x: 0.7)])]), to: "image-et-sidecar.jpg.xmp", in: library)
-        add("P08", "image-et-sidecar.jpg", .withPeople, ["Camille [image et sidecar · zone de visage]", "Thomas [\(sidecarZone)]"])
+        // P08 : image et `.xmp` : seules les personnes de l'image ; « Lucas », dans le `.xmp`, n'est pas lu.
+        try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face("Camille", x: 0.3), face("Thomas", x: 0.7)])]), to: "image-et-sidecar.jpg", in: library)
+        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Camille", x: 0.3), face("Lucas", x: 0.7)])]), to: "image-et-sidecar.jpg.xmp", in: library)
+        add("P08", "image-et-sidecar.jpg", .withPeople, ["Camille [\(zone)]", "Thomas [\(zone)]"])
 
         // P09 : des mots-clés « Camille » et « People/Thomas » ne sont pas des personnes.
         try KeywordFixtures.write(jpeg([PeopleXMP.keywords(["Camille", "People/Thomas"])]), to: "mot-cle-prenom.jpg", in: library)
@@ -129,23 +128,23 @@ public enum PeopleLibraryFixtures {
                                   to: "geometrie-invalide.jpg", in: library)
         add("P16", "geometrie-invalide.jpg", .withPeople, ["Sophie [\(zone)]"], invalid: 1)
 
-        // P17 : un élément `Regions` dont la liste n'est pas lisible : jamais « aucune personne ». Écrit dans un sidecar,
-        // pour que l'extracteur voie le paquet tel quel (ImageIO peut le re-sérialiser autrement).
-        try KeywordFixtures.write(KeywordFixtures.plainImage(type: "public.jpeg", shade: 0.4), to: "regions-non-interpretables.jpg", in: library)
+        // P17 : un élément `Regions` dont la liste n'est pas lisible, dans l'image : jamais « aucune personne ».
+        // Le `.xmp` voisin, qui porte le même paquet, n'est pas lu (074).
+        try KeywordFixtures.write(jpeg([PeopleXMP.opaqueRegions()]), to: "regions-non-interpretables.jpg", in: library)
         try KeywordFixtures.write(sidecar([PeopleXMP.opaqueRegions()]), to: "regions-non-interpretables.jpg.xmp", in: library)
         add("P17", "regions-non-interpretables.jpg", .noPerson, notices: [.namesPotentiallyIncomplete(.regionsNotInterpreted)])
 
-        // P18 : sidecar tronqué : les noms de l'image restent, l'avertissement dit le sidecar illisible.
+        // P18 : `.xmp` tronqué : ignoré, sans avis ; les noms de l'image restent.
         try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face("Thomas")])]), to: "sidecar-tronque.jpg", in: library)
         let whole = sidecar([PeopleXMP.mwg([face("Sophie")])])
         try KeywordFixtures.write(Data(whole.prefix(whole.count / 2)), to: "sidecar-tronque.jpg.xmp", in: library)
-        add("P18", "sidecar-tronque.jpg", .withPeople, ["Thomas [\(zone)]"], notices: [.sidecarUnreadable("sidecar-tronque.jpg.xmp")])
+        add("P18", "sidecar-tronque.jpg", .withPeople, ["Thomas [\(zone)]"])
 
         // P19 : JPEG tronqué : illisible.
         try KeywordFixtures.write(KeywordFixtures.truncatedJPEG(), to: "jpeg-tronque.jpg", in: library)
         add("P19", "jpeg-tronque.jpg", .unread, notices: [.imageUnreadable])
 
-        // P20 : GIF sans sidecar : non lu.
+        // P20 : GIF : non lu.
         try library.addImage("animation.gif", format: .gif, shade: 0.58)
         add("P20", "animation.gif", .unread, notices: [.imageFormatUnsupported])
 
@@ -157,20 +156,20 @@ public enum PeopleLibraryFixtures {
         try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face(""), face("   ", x: 0.8)])]), to: "noms-vides.jpg", in: library)
         add("P22", "noms-vides.jpg", .noPerson, unnamed: 2)
 
-        // P23 : sidecar, autre préfixe pour les mêmes URI, propriétés en attributs.
-        try KeywordFixtures.write(KeywordFixtures.plainImage(type: "public.tiff", shade: 0.5), to: "autre-prefixe.tiff", in: library)
-        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Sophie")], form: .attributes, prefix: "regions", areaPrefix: "zone", dimPrefix: "dims")]),
-                                  to: "autre-prefixe.tiff.xmp", in: library)
-        add("P23", "autre-prefixe.tiff", .withPeople, ["Sophie [\(sidecarZone)]"])
+        // P23 : autre préfixe pour les mêmes URI, propriétés en attributs, dans l'image ; le `.xmp` (« Lucas ») n'est pas lu.
+        try KeywordFixtures.write(image(.tiff, [PeopleXMP.mwg([face("Sophie")], form: .attributes, prefix: "regions", areaPrefix: "zone", dimPrefix: "dims")]),
+                                  to: "autre-prefixe.tiff", in: library)
+        try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("Lucas")])]), to: "autre-prefixe.tiff.xmp", in: library)
+        add("P23", "autre-prefixe.tiff", .withPeople, ["Sophie [\(zone)]"])
 
         // P24 : deux visages de même nom : une photo.
         try KeywordFixtures.write(jpeg([PeopleXMP.mwg([face("Camille", x: 0.25), face("Camille", x: 0.75)])]), to: "deux-camille.jpg", in: library)
         add("P24", "deux-camille.jpg", .withPeople, ["Camille [\(zone)]"])
 
-        // P25 : sidecar vide : illisible, jamais « aucune personne ».
+        // P25 : `.xmp` vide : ignoré ; l'image sans métadonnées n'a aucune personne.
         try KeywordFixtures.write(KeywordFixtures.plainImage(type: "public.png", shade: 0.55), to: "sidecar-illisible.png", in: library)
         try KeywordFixtures.write(Data(), to: "sidecar-illisible.png.xmp", in: library)
-        add("P25", "sidecar-illisible.png", .unread, notices: [.sidecarUnreadable("sidecar-illisible.png.xmp")])
+        add("P25", "sidecar-illisible.png", .noPerson)
 
         // P26 : HEIC, régions MWG seules : le nom MWG n'est pas rendu par ImageIO. Limite signalée, aucune conclusion.
         try KeywordFixtures.write(image(.heic, [PeopleXMP.mwg([face("Camille", x: 0.3), face("Thomas", x: 0.7)])]), to: "heic-mwg.heic", in: library)
@@ -192,10 +191,10 @@ public enum PeopleLibraryFixtures {
         try KeywordFixtures.write(heif, to: "heif-adapte.heif", in: library)
         add("P28", "heif-adapte.heif", .withPeople, ["Camille [\(zone)]"], notices: [.namesPotentiallyIncomplete(.mwgNamesUnsupported)])
 
-        // P29 : GIF avec un sidecar : seules les personnes du sidecar sont lues.
+        // P29 : GIF avec un `.xmp` : ni l'un ni l'autre n'est lu.
         try library.addImage("animation-sidecar.gif", format: .gif, shade: 0.6)
         try KeywordFixtures.write(sidecar([PeopleXMP.mwg([face("\u{00C9}lo\u{00EF}se")])]), to: "animation-sidecar.gif.xmp", in: library)
-        add("P29", "animation-sidecar.gif", .withPeople, ["\u{00C9}lo\u{00EF}se [\(sidecarZone)]"], notices: [.imageFormatUnsupported])
+        add("P29", "animation-sidecar.gif", .unread, notices: [.imageFormatUnsupported])
 
         return cases
     }
@@ -233,15 +232,15 @@ public extension PeopleLibraryFixtures {
 public extension PeopleLibraryFixtures {
     /// Les deux fichiers **nommés** que `refreshForDemo` touche.
     static let demoRewritten = "nom-complet.jpg"
-    static let demoNewSidecar = "sans-metadonnees.jpg.xmp"
+    static let demoGainsAName = "sans-metadonnees.jpg"
 
     /// Ce que `refreshForDemo` fait, en une phrase par changement (repris par `quickstart.md`).
     static let demoChanges: [String] = [
         "\(demoRewritten) : l'image est réécrite sans aucune personne (« Camille Durand » passe de 1 à 0 photo)",
-        "\(demoNewSidecar) : un sidecar est ajouté, avec le nom « Sophie » (« Sophie » passe de 5 à 6 photos)",
+        "\(demoGainsAName) : l'image est réécrite avec le nom « Sophie » (« Sophie » passe de 5 à 6 photos)",
     ]
 
-    /// Simule un autre outil qui retire un nom d'une image et en ajoute un dans un sidecar : deux changements, deux
+    /// Simule un autre outil qui retire un nom d'une image et en ajoute un à une autre : deux changements, deux
     /// noms de fichier fixes, **une seule fois**, **seulement** dans un dossier de démonstration reconnu
     /// (`KeywordFixtures.requireDemoFolder`). Toute garde est vérifiée avant la première écriture. Ne supprime
     /// jamais rien.
@@ -251,18 +250,19 @@ public extension PeopleLibraryFixtures {
             TemporaryLibraryError.notAFixtureFolder("\(library.root.path) : \(reason)")
         }
         try KeywordFixtures.requireDemoFolder(library)
-        guard !manager.fileExists(atPath: library.url(demoNewSidecar).path) else { throw refuse("déjà modifié") }
-        for name in [demoRewritten, "sans-metadonnees.jpg"] {
+        for name in [demoRewritten, demoGainsAName] {
             let url = library.url(name)
             guard !KeywordFixtures.isSymbolicLink(url) else { throw refuse("\(name) est un lien symbolique") }
             guard KeywordFixtures.isRegularFile(url) else { throw refuse("\(name) manque ou n'est pas un fichier") }
         }
+        let current = try Data(contentsOf: library.url(demoGainsAName))
+        guard current.range(of: Data("Sophie".utf8)) == nil else { throw refuse("déjà modifié") }
+        guard case let .written(named) = try PeopleImages.image(.jpeg, packet: PeopleXMP.packet([
+            PeopleXMP.mwg([PeopleRegion(name: "Sophie", x: 0.5, y: 0.5, w: 0.2, h: 0.3)]),
+        ])) else { throw TemporaryLibraryError.contextUnavailable }
         let later = Date(timeIntervalSinceNow: 5)
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.91), to: demoRewritten, in: library, modified: later)
-        try KeywordFixtures.write(
-            PeopleXMP.packet([PeopleXMP.mwg([PeopleRegion(name: "Sophie", x: 0.5, y: 0.5, w: 0.2, h: 0.3)])]),
-            to: demoNewSidecar, in: library, modified: later
-        )
+        try KeywordFixtures.write(named, to: demoGainsAName, in: library, modified: later)
     }
 }
 

@@ -101,14 +101,14 @@ final class KeywordRefreshModelTests: XCTestCase {
         let catalog: Catalog
         let behavior: @Sendable (Int) -> Behavior
         func run(
-            library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+            library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
             let call = runs.next(retry: retryUnreadable)
             switch behavior(call) {
             case .real:
                 return await KeywordIndexer(catalog: catalog).run(
-                    library: library, root: root, sidecarFiles: sidecarFiles, retryUnreadable: retryUnreadable, progress: progress
+                    library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
                 )
             case let .outcome(outcome):
                 return outcome
@@ -118,7 +118,7 @@ final class KeywordRefreshModelTests: XCTestCase {
                 progress(50, 100)
                 if let then { return then }
                 return await KeywordIndexer(catalog: catalog).run(
-                    library: library, root: root, sidecarFiles: sidecarFiles, retryUnreadable: retryUnreadable, progress: progress
+                    library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
                 )
             }
         }
@@ -269,18 +269,19 @@ final class KeywordRefreshModelTests: XCTestCase {
         await refreshAndWait(model)
 
         XCTAssertEqual(runs.retried, [false, true], "l'ouverture ne retente pas les fichiers illisibles, l'actualisation si")
-        // Six photos modifiées, plus les trois fichiers déjà illisibles retentés (F15, F16, F17).
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 9, unreadablePhotos: 4, notReread: 0))
+        // Cinq images modifiées, plus les deux images déjà illisibles retentées (F16, F17). Le `.xmp` tronqué
+        // d'image-et-sidecar.jpg ne fait rien relire (074).
+        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 7, unreadablePhotos: 2, notReread: 0))
         let text = KeywordRefreshText.report(try XCTUnwrap(model.refreshReport))
-        XCTAssertTrue(text.hasPrefix("Actualisation terminée : 9 photos relues."), text)
-        XCTAssertTrue(text.contains("4 photos ont un fichier illisible"), text)
+        XCTAssertTrue(text.hasPrefix("Actualisation terminée : 7 photos relues."), text)
+        XCTAssertTrue(text.contains("2 photos ont une image illisible"), text)
 
         model.dismissRefreshReport()
         XCTAssertNil(model.refreshReport)
 
         // Rien n'a changé depuis : seules les photos aux fichiers illisibles sont retentées.
         await refreshAndWait(model)
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 4, unreadablePhotos: 4, notReread: 0))
+        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 2, unreadablePhotos: 2, notReread: 0))
     }
 
     func testTheSelectionLeavingTheResultsIsClearedWithItsPreviewAndNothingElseIsSelected() async throws {
@@ -327,31 +328,27 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
 
-    func testProvenancesAndWarningsOfTheSelectedPhotoAreRecalculatedAndNeverBecomeNoKeyword() async throws {
+    func testKeywordsOfTheSelectedPhotoFollowItsImageAndIgnoreItsXMP() async throws {
         let (model, _) = await readyModel()
         try select("image-et-sidecar.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .withKeywords }
-        XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]", "Paris [sidecar]"])
+        XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]"], "slice 074 : le `.xmp` n'est pas lu")
 
         try KeywordFixtures.mutateForRefresh(library)
         await refreshAndWait(model)
-        await waitUntil { model.selectedKeywordInfo.notices == [.sidecarUnreadable("image-et-sidecar.jpg.xmp")] }
 
-        // Le sidecar est devenu illisible : ses mots-clés ne sont plus retenus, l'image reste, l'écart est dit.
-        XCTAssertEqual(model.selectedKeywordInfo.state, .withKeywords)
+        // Le `.xmp` tronqué ne change rien et n'est pas signalé.
         XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]"])
-        XCTAssertEqual(model.selectedKeywordInfo.notices, [.sidecarUnreadable("image-et-sidecar.jpg.xmp")])
+        XCTAssertEqual(model.selectedKeywordInfo.notices, [])
 
-        // Un sidecar ajouté change la provenance de la photo qui n'en avait pas.
+        // Une image réécrite avec un mot-clé : il apparaît, avec sa provenance.
         try select("sans-mot-cle.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .withKeywords }
-        XCTAssertEqual(model.selectedKeywordInfo.summary, ["Lieux › Architecture [sidecar]"])
-        // Un sidecar supprimé : plus aucun mot-clé, dit comme tel (l'image n'en portait pas).
+        XCTAssertEqual(model.selectedKeywordInfo.summary, ["Lieux › Architecture [image]"])
+        // Une image réécrite sans mot-clé : plus aucun mot-clé, dit comme tel.
         try select("sidecar-seul.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .noKeyword }
         XCTAssertEqual(model.selectedKeywordInfo.state, .noKeyword)
-        // Une photo dont le sidecar est illisible et dont l'image ne porte rien n'est jamais « Aucun mot-clé ».
-        XCTAssertNotEqual(model.keywordFreshness, .stale(.libraryUnavailable(.missing)))
     }
 
     // MARK: - Demandes répétées

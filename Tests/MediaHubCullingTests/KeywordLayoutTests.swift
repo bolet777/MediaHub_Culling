@@ -95,7 +95,7 @@ final class KeywordLayoutTests: XCTestCase {
         let catalog: Catalog
         let control: IndexerControl
         func run(
-            library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+            library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
             switch control.mode {
@@ -108,7 +108,7 @@ final class KeywordLayoutTests: XCTestCase {
                 break
             }
             return await KeywordIndexer(catalog: catalog).run(
-                library: library, root: root, sidecarFiles: sidecarFiles, retryUnreadable: retryUnreadable, progress: progress
+                library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
             )
         }
     }

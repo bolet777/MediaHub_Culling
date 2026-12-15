@@ -37,9 +37,9 @@ final class KeywordRefreshTests: XCTestCase {
     private func refresh(reader: KeywordMetadataReading = MetadataReader()) async -> (DiscoveryOutcome, KeywordIndexOutcome) {
         // Slice 008 : volume sans identifiant de fichier pris en charge ; le cas APFS est dans `RelocationDiscoveryTests`.
         let discovered = await LibraryDiscovery(catalog: store.catalog, observer: NoIdentifierFileObserver())
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }
+            .runReporting(library: library, root: folder.root) { _ in }
         let indexed = await KeywordIndexer(catalog: store.catalog, reader: reader).run(
-            library: library, root: folder.root, sidecarFiles: discovered.sidecars, retryUnreadable: true
+            library: library, root: folder.root, retryUnreadable: true
         ) { _, _ in }
         return (discovered.outcome, indexed)
     }
@@ -124,58 +124,33 @@ final class KeywordRefreshTests: XCTestCase {
         XCTAssertEqual(try decisionRows, decisions)
     }
 
-    // MARK: - Sidecars : ajout, modification, suppression, corruption
+    // MARK: - `.xmp` voisins : jamais lus (slice 074)
 
-    func testASidecarAddedChangedCorruptedAndDeletedIsFollowedWithoutTouchingTheDecision() async throws {
+    func testANeighbouringXMPAddedChangedCorruptedOrDeletedChangesNothing() async throws {
         try KeywordFixtures.write(jpeg(["Paris"], shade: 0.2), to: "a.jpg", in: folder)
         try KeywordFixtures.write(jpeg(shade: 0.4), to: "vide.jpg", in: folder)
         await refresh()
         try decide("a.jpg", .keep)
         try decide("vide.jpg", .maybe)
         let decisions = try decisionRows
-        XCTAssertEqual(try info("vide.jpg").state, .noKeyword)
 
-        // Ajout : le sidecar apporte « Rome » avec sa provenance, l'image garde « Paris ».
         try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Rome"]), to: "a.jpg.xmp", in: folder, modified: later())
         try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Lyon"]), to: "vide.jpg.xmp", in: folder, modified: later())
-        await assertRefreshRereads(2)
-        XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]", "Rome [sidecar]"])
-        XCTAssertEqual(try info("vide.jpg").summary, ["Lyon [sidecar]"])
+        await assertRefreshRereads(0)
+        XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]"])
+        XCTAssertEqual(try info("vide.jpg").state, .noKeyword)
 
-        // Modification : « Rome » devient « Nice » et « Paris » est aussi écrit dans le sidecar : provenance recalculée.
-        try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Nice", "Paris"]), to: "a.jpg.xmp", in: folder, modified: later(20))
-        await assertRefreshRereads(1)
-        XCTAssertEqual(try info("a.jpg").summary, ["Nice [sidecar]", "Paris [image et sidecar]"])
+        try KeywordFixtures.write(KeywordFixtures.truncatedSidecar(XMPFields(dcSubject: ["Nice"])), to: "a.jpg.xmp", in: folder, modified: later(30))
+        try KeywordFixtures.write(Data(), to: "vide.jpg.xmp", in: folder, modified: later(30))
+        await assertRefreshRereads(0)
+        XCTAssertEqual(try info("a.jpg").notices, [])
+        XCTAssertEqual(try info("vide.jpg").state, .noKeyword, "un `.xmp` illisible ne rend pas la photo « non lue »")
 
-        // Corruption : le sidecar tronqué n'est jamais lu à moitié ; l'image reste lue ; la photo sans image
-        // porteuse n'est PAS « Aucun mot-clé » : elle est « non lue » avec sa cause.
-        try KeywordFixtures.write(KeywordFixtures.truncatedSidecar(XMPFields(dcSubject: ["Nice", "Paris", "Lyon"])), to: "a.jpg.xmp", in: folder, modified: later(30))
-        try KeywordFixtures.write(KeywordFixtures.truncatedSidecar(XMPFields(dcSubject: ["Lyon", "Rome", "Nice"])), to: "vide.jpg.xmp", in: folder, modified: later(30))
-        let corrupted = await refresh()
-        XCTAssertEqual(reread(corrupted), 2)
-        guard case let .completed(_, failed, _) = corrupted.1 else { return XCTFail("\(corrupted.1)") }
-        XCTAssertEqual(failed, 2, "les deux sidecars illisibles sont comptés, ils ne sont pas passés sous silence")
-        XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]"], "plus aucun mot-clé du sidecar illisible")
-        XCTAssertEqual(try info("a.jpg").notices, [.sidecarUnreadable("a.jpg.xmp")])
-        XCTAssertEqual(try info("vide.jpg").state, .unread, "jamais « Aucun mot-clé » : le sidecar peut contenir ce qu'on ne sait pas lire")
-        XCTAssertNotEqual(try info("vide.jpg").state, .noKeyword)
-        XCTAssertEqual(try info("vide.jpg").notices, [.sidecarUnreadable("vide.jpg.xmp")])
-
-        // Réparé : relu, les mots-clés reviennent.
-        try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Lyon"]), to: "vide.jpg.xmp", in: folder, modified: later(40))
-        let repaired = reread(await refresh())
-        XCTAssertGreaterThanOrEqual(repaired, 1)
-        XCTAssertEqual(try info("vide.jpg").summary, ["Lyon [sidecar]"])
-
-        // Suppression : la photo revient aux mots-clés de son image, ou à « Aucun mot-clé » s'il n'y en a pas.
         try FileManager.default.removeItem(at: folder.url("a.jpg.xmp"))
         try FileManager.default.removeItem(at: folder.url("vide.jpg.xmp"))
-        _ = await refresh()
+        await assertRefreshRereads(0)
         XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]"])
-        XCTAssertEqual(try info("a.jpg").notices, [])
-        XCTAssertEqual(try info("vide.jpg").state, .noKeyword, "le mot-clé de l'ancien sidecar a disparu avec lui")
-
-        XCTAssertEqual(try decisionRows, decisions, "aucun de ces changements de mots-clés n'a touché une décision")
+        XCTAssertEqual(try decisionRows, decisions)
     }
 
     func testAnUnchangedSecondRefreshReadsNothing() async throws {
@@ -183,8 +158,8 @@ final class KeywordRefreshTests: XCTestCase {
         try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Rome"]), to: "a.jpg.xmp", in: folder)
         await refresh()
         let again = await refresh()
-        XCTAssertEqual(again.1, .completed(read: 0, failedPhotos: 0, notReread: 0), "ni l'image ni le sidecar ne sont relus")
-        XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]", "Rome [sidecar]"])
+        XCTAssertEqual(again.1, .completed(read: 0, failedPhotos: 0, notReread: 0), "l'image n'est pas relue")
+        XCTAssertEqual(try info("a.jpg").summary, ["Paris [image]"])
     }
 
     // MARK: - Avertissements
@@ -264,30 +239,20 @@ final class KeywordRefreshTests: XCTestCase {
         XCTAssertEqual(try decisionRows, before, "l'ancienne décision reste enregistrée, inerte, jamais réattribuée")
     }
 
-    func testARenamedPhotoWithItsSidecarIsANewPhotoAndASidecarMovedAloneChangesOnlyTheKeywords() async throws {
+    func testARenamedPhotoIsANewPhotoReadFromItsImage() async throws {
         try KeywordFixtures.write(jpeg(["Paris"], shade: 0.2), to: "a.jpg", in: folder)
         try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Rome"]), to: "a.jpg.xmp", in: folder)
-        try KeywordFixtures.write(jpeg(["Nice"], shade: 0.4), to: "b.jpg", in: folder)
-        try KeywordFixtures.writeSidecar(XMPFields(dcSubject: ["Lyon"]), to: "b.jpg.xmp", in: folder)
         await refresh()
         try decide("a.jpg", .keep)
-        try decide("b.jpg", .reject)
-        let idB = try photo("b.jpg").id
         let before = try decisionRows
 
-        // a.jpg et son sidecar sont renommés : nouvelle photo, ses mots-clés suivent son sidecar, sans décision.
         try FileManager.default.moveItem(at: folder.url("a.jpg"), to: folder.url("a2.jpg"))
         try FileManager.default.moveItem(at: folder.url("a.jpg.xmp"), to: folder.url("a2.jpg.xmp"))
-        // Le sidecar de b.jpg est déplacé seul, dans un autre dossier : il ne se rattache plus.
-        try FileManager.default.createDirectory(at: folder.url("autre"), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: folder.url("b.jpg.xmp"), to: folder.url("autre/b.jpg.xmp"))
         _ = await refresh()
 
-        XCTAssertEqual(try info("a2.jpg").summary, ["Paris [image]", "Rome [sidecar]"])
+        XCTAssertEqual(try info("a2.jpg").summary, ["Paris [image]"])
         XCTAssertNil(try store.catalog.decision(forPhoto: photo("a2.jpg").id))
         XCTAssertFalse(try store.catalog.photos(inLibrary: library.id).contains { $0.relativePath == "a.jpg" }, "l'ancien chemin n'est plus une photo")
-        XCTAssertEqual(try photo("b.jpg").id, idB, "le sidecar déplacé seul ne change pas la photo")
-        XCTAssertEqual(try info("b.jpg").summary, ["Nice [image]"], "ses mots-clés effectifs ont changé : plus de sidecar rattaché")
         XCTAssertEqual(try decisionRows, before, "les décisions enregistrées sont inchangées, celle de a.jpg est inerte")
     }
 
@@ -326,10 +291,10 @@ final class KeywordRefreshTests: XCTestCase {
         // a.jpg change, la découverte le voit, puis le fichier disparaît avant la lecture.
         try KeywordFixtures.write(jpeg(["Paris", "Nice"], shade: 0.25), to: "a.jpg", in: folder, modified: later())
         let discovered = await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }
+            .runReporting(library: library, root: folder.root) { _ in }
         try FileManager.default.removeItem(at: folder.url("a.jpg"))
         let outcome = await KeywordIndexer(catalog: store.catalog).run(
-            library: library, root: folder.root, sidecarFiles: discovered.sidecars, retryUnreadable: true
+            library: library, root: folder.root, retryUnreadable: true
         ) { _, _ in }
 
         XCTAssertEqual(outcome, .completed(read: 0, failedPhotos: 0, notReread: 1))
@@ -351,13 +316,12 @@ final class KeywordRefreshTests: XCTestCase {
             _ = release.wait(timeout: .now() + 10)
             return result
         }
-        func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
     }
 
     func testASlowOlderReadFinishingAfterANewerOneDoesNotOverwriteIt() async throws {
         try KeywordFixtures.write(jpeg(["Paris"], shade: 0.2), to: "a.jpg", in: folder)
         let discovered = await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }
+            .runReporting(library: library, root: folder.root) { _ in }
 
         // Lecture 1 : lit l'image (« Paris »), puis reste suspendue avant de la ranger.
         // Elle tient le verrou partagé avec la découverte. Une seconde découverte attendrait
@@ -366,7 +330,7 @@ final class KeywordRefreshTests: XCTestCase {
         let catalog = store.catalog, library = library!, root = folder.root
         let first = Task.detached {
             await KeywordIndexer(catalog: catalog, reader: slow).run(
-                library: library, root: root, sidecarFiles: discovered.sidecars, retryUnreadable: false
+                library: library, root: root, retryUnreadable: false
             ) { _, _ in }
         }
         defer { slow.release.signal() }

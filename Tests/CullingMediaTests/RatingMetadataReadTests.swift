@@ -35,22 +35,7 @@ final class RatingMetadataReadTests: XCTestCase {
         XCTAssertEqual(reader.readImage(at: folder.url("conflit.jpg"), fileExtension: "jpg").rating, .contradictory)
     }
 
-    func testTheSidecarRatingWinsWhenItContainsTheField() throws {
-        let folder = try TemporaryLibrary(prefix: "culling-rating-sidecar")
-        defer { folder.remove() }
-        try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"))
-            .write(to: folder.url("photo.jpg"))
-        let sidecar = """
-        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\
-        <rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:Rating>5</xmp:Rating></rdf:Description>\
-        </rdf:RDF></x:xmpmeta>
-        """
-        try sidecar.write(to: folder.url("photo.jpg.xmp"), atomically: true, encoding: .utf8)
-        XCTAssertEqual(reader.readSidecarRating(at: folder.url("photo.jpg.xmp")), .stars(5))
-        XCTAssertEqual(reader.readImage(at: folder.url("photo.jpg"), fileExtension: "jpg").rating, .stars(2))
-    }
-
-    func testTheImageSuppliesTheRatingAndSidecarsAreStillClassified() async throws {
+    func testTheImageSuppliesTheRatingAndNoXMPIsRead() async throws {
         let folder = try TemporaryLibrary(prefix: "culling-rating-two-sidecars")
         defer { folder.remove() }
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"))
@@ -69,10 +54,9 @@ final class RatingMetadataReadTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let library = try LibraryAccess(catalog: store.catalog).add(folder: folder.root)
-        let sidecars = await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }.sidecars
+        _ = await LibraryDiscovery(catalog: store.catalog).run(library: library, root: folder.root) { _ in }
         let outcome = await KeywordIndexer(catalog: store.catalog).run(
-            library: library, root: folder.root, sidecarFiles: sidecars, retryUnreadable: false
+            library: library, root: folder.root, retryUnreadable: false
         ) { _, _ in }
         guard case .completed = outcome else { return XCTFail("\(outcome)") }
         // Slice 072 : la note d'un fichier annexe n'est plus lue ; seule celle de l'image est enregistrée.
@@ -81,8 +65,7 @@ final class RatingMetadataReadTests: XCTestCase {
             [["stars:2", "NULL"]]
         )
         XCTAssertEqual(
-            try store.rawQuery("SELECT state FROM src_sidecar ORDER BY rel_path"),
-            [["ok"], ["superseded"]]
+            try store.rawQuery("SELECT COUNT(*) FROM src_sidecar"), [["0"]], "slice 074 : aucun `.xmp` rattaché"
         )
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM cull_rating"), [["0"]])
         XCTAssertEqual(try folder.snapshot(), before)

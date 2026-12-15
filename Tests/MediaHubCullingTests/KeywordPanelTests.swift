@@ -66,7 +66,7 @@ final class KeywordPanelTests: XCTestCase {
         let calls: Calls
         let script: @Sendable (Bibliotheque, @Sendable (Int, Int) -> Void) async -> KeywordIndexOutcome
         func run(
-            library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+            library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
             calls.add(retryUnreadable)

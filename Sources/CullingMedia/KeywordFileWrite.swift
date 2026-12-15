@@ -47,8 +47,6 @@ public enum KeywordFileWrite {
         let avant: Data
         do { avant = try Data(contentsOf: url) }
         catch { return .failure(.access, unchanged: true) }
-        let sidecar = url.deletingPathExtension().appendingPathExtension("xmp")
-        let sidecarAvant = try? Data(contentsOf: sidecar)
         let nouveau: Data
         do { nouveau = try prepare(avant, fileExtension: ext, additions: additions) }
         catch let refus as KeywordXMPRefusal {
@@ -79,10 +77,8 @@ public enum KeywordFileWrite {
         let conserves = dejaPresents.allSatisfy { present in
             valeurs.contains { KeywordNormalization.comparisonForm($0) == KeywordNormalization.comparisonForm(present) }
         }
-        let sidecarApres = try? Data(contentsOf: sidecar)
-        let motif: KeywordWriteFailureKind? = sidecarAvant != sidecarApres
-            ? .sidecarChanged
-            : (ajoutsPresents && conserves ? nil : .verificationFailed)
+        // Slice 074 : le `.xmp` voisin n'est pas lu ; l'écriture ne touche que l'image, que la relecture vérifie.
+        let motif: KeywordWriteFailureKind? = ajoutsPresents && conserves ? nil : .verificationFailed
         if motif == nil {
             return .success(unchanged: false)
         }

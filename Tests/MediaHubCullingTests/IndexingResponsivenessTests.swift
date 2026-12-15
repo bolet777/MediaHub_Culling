@@ -73,12 +73,10 @@ final class IndexingResponsivenessTests: XCTestCase {
         let inner = PerfFixtures.SyntheticReader(.uniform)
         let gate: Gate
         func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult { inner.readImage(at: url, fileExtension: fileExtension) }
-        func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
         func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             gate.pass(path: url.path)
             return inner.readImageWithPeople(at: url, fileExtension: fileExtension)
         }
-        func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) { inner.readSidecarWithPeople(at: url) }
     }
 
     private struct GatedFileObserver: FileObserving {

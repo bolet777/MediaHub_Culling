@@ -2,31 +2,18 @@ import CullingCore
 import Foundation
 import ImageIO
 
-/// Lit les mots-clés d'une image et d'un sidecar XMP. **Lecture seule** : rien
-/// n'est créé, modifié ni supprimé (`contracts/lecture-mots-cles.md`).
+/// Lit les mots-clés d'une image. **Lecture seule** : rien n'est créé, modifié ni supprimé
+/// (`contracts/lecture-mots-cles.md`). Slice 074 : aucun `.xmp` n'est lu.
 public protocol KeywordMetadataReading: Sendable {
     func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult
-    func readSidecar(at url: URL) -> SidecarKeywordResult
     /// Mots-clés **et** personnes d'une image en **une** ouverture du fichier (slice 006). Les doubles qui ne lisent
     /// pas les personnes gardent l'implémentation par défaut : `people == nil`, la photo reste « à lire » pour elles.
     func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?)
-    /// Mots-clés et personnes d'un sidecar, lus **une** fois.
-    func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?)
-    /// Note d'un sidecar déjà retenu. `nil` : ce lecteur ne l'évalue pas.
-    func readSidecarRating(at url: URL) -> ExternalRatingToken?
-}
-
-extension KeywordMetadataReading {
-    public func readSidecarRating(at url: URL) -> ExternalRatingToken? { nil }
 }
 
 extension KeywordMetadataReading {
     public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         (readImage(at: url, fileExtension: fileExtension), nil)
-    }
-
-    public func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
-        (readSidecar(at: url), nil)
     }
 }
 
@@ -61,17 +48,7 @@ public struct ImageKeywordResult: Sendable, Equatable {
     }
 }
 
-public enum SidecarKeywordResult: Sendable, Equatable {
-    /// Bien formé en entier et analysé ; peut ne contenir aucun mot-clé.
-    case ok([RawKeyword])
-    /// Mal formé, tronqué, vide, trop gros ou illisible : aucune valeur n'est retenue.
-    case unreadable(String)
-}
-
 public struct MetadataReader: KeywordMetadataReading {
-    /// Au-delà, un « sidecar » n'est pas un sidecar XMP : il est refusé plutôt que chargé.
-    static let maxSidecarBytes = 32 * 1024 * 1024
-
     public init() {}
 
     // MARK: - Image
@@ -97,7 +74,7 @@ public struct MetadataReader: KeywordMetadataReading {
 
     public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         let ext = fileExtension.lowercased()
-        // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; leurs sidecars le sont.
+        // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; un `.xmp` voisin non plus (074).
         if ext == "gif" || ext == "webp" {
             return (ImageKeywordResult(status: .unsupported, rating: .unsupported), PeopleExtraction())
         }
@@ -116,8 +93,8 @@ public struct MetadataReader: KeywordMetadataReading {
             status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC,
             rating: rating
         )
-        // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par le même
-        // extracteur que celui des sidecars (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
+        // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par
+        // l'extracteur de paquets XMP (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
         // « aucune personne » : la lecture est déclarée potentiellement incomplète.
         let reliable = !Self.isHEIFFamily(extension: ext, typeIdentifier: typeIdentifier)
         let people: PeopleExtraction
@@ -128,46 +105,6 @@ public struct MetadataReader: KeywordMetadataReading {
             people = PeopleExtraction(regionsNotInterpreted: true)
         }
         return (result, people)
-    }
-
-    // MARK: - Sidecar
-
-    public func readSidecar(at url: URL) -> SidecarKeywordResult {
-        readSidecarWithPeople(at: url).keywords
-    }
-
-    /// Le fichier est lu **une** fois : ses octets, validés en entier, servent aux mots-clés (ImageIO) et aux
-    /// personnes (extracteur pur).
-    public func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
-        let data: Data
-        do {
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size > 0 else { return (.unreadable("fichier vide"), nil) }
-            guard size <= Self.maxSidecarBytes else { return (.unreadable("fichier trop volumineux"), nil) }
-            data = try Data(contentsOf: url)
-        } catch {
-            return (.unreadable("lecture impossible"), nil)
-        }
-        guard !data.isEmpty else { return (.unreadable("fichier vide"), nil) }
-        // ImageIO tire un résultat partiel d'un sidecar tronqué (`research.md`,
-        // section 1) : le XML doit d'abord être bien formé EN ENTIER.
-        let parser = XMLParser(data: data)
-        parser.shouldResolveExternalEntities = false
-        guard parser.parse() else { return (.unreadable("XML mal formé ou tronqué"), nil) }
-        guard let metadata = CGImageMetadataCreateFromXMPData(data as CFData) else {
-            return (.unreadable("métadonnées XMP illisibles"), nil)
-        }
-        let keywords = Self.extract(from: metadata, container: .sidecar, mapIPTC: false).keywords
-        // Un paquet que l'extracteur refuse (trop profond) ne conclut pas « aucune personne ».
-        let people = PeopleXMPExtractor.extract(from: data, container: .sidecar)
-            ?? PeopleExtraction(regionsNotInterpreted: true)
-        return (.ok(keywords), people)
-    }
-
-    public func readSidecarRating(at url: URL) -> ExternalRatingToken? {
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= Self.maxSidecarBytes,
-              let metadata = CGImageMetadataCreateFromXMPData(data as CFData) else { return .unreadable }
-        return RatingMetadata.token(in: metadata)
     }
 
     // MARK: - Extraction

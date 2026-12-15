@@ -57,14 +57,9 @@ final class PeopleModelTests: XCTestCase {
         var all: [String] { lock.lock(); defer { lock.unlock() }; return calls }
         private func record(_ kind: String, _ url: URL) { lock.lock(); calls.append("\(kind):\(url.lastPathComponent)"); lock.unlock() }
         func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult { inner.readImage(at: url, fileExtension: fileExtension) }
-        func readSidecar(at url: URL) -> SidecarKeywordResult { inner.readSidecar(at: url) }
         func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             record("image", url)
             return inner.readImageWithPeople(at: url, fileExtension: fileExtension)
-        }
-        func readSidecarWithPeople(at url: URL) -> (keywords: SidecarKeywordResult, people: PeopleExtraction?) {
-            record("sidecar", url)
-            return inner.readSidecarWithPeople(at: url)
         }
     }
 
@@ -86,7 +81,7 @@ final class PeopleModelTests: XCTestCase {
     private struct GatedIndexer: KeywordIndexing {
         let gate: Gate
         func run(
-            library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+            library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
             progress(0, 29)
@@ -285,8 +280,8 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertEqual(model.people.filter { $0.nameKey.hasPrefix("camille") }.map(\.displayName).sorted(), ["Camille", "Camille Durand"])
         XCTAssertEqual(model.people.filter { $0.displayName.lowercased().hasPrefix("camille") && !$0.displayName.contains(" ") }.count, 1)
         try open("Éloïse", in: model)
-        XCTAssertEqual(model.displayedPhotoCount, 2, "« Éloïse » : IPTC et sidecar de GIF ; « Eloise » sans accent ne s'y mêle pas")
-        XCTAssertEqual(Set(shown(model)), Set([path("P05"), path("P29")]))
+        XCTAssertEqual(model.displayedPhotoCount, 1, "« Éloïse » : IPTC (le `.xmp` du GIF n'est pas lu) ; « Eloise » sans accent ne s'y mêle pas")
+        XCTAssertEqual(Set(shown(model)), Set([path("P05")]))
     }
 
     func testTheSelectionIsKeptWhenItsPhotoIsInTheViewAndClearedOtherwiseThenKeptOnLeaving() async throws {
@@ -469,8 +464,8 @@ final class PeopleModelTests: XCTestCase {
         let model = await readyModel()
         try select(path("P08"), in: model)
         await waitUntil { model.selectedPeopleInfo.people.count == 2 }
-        XCTAssertEqual(model.selectedPeopleInfo.summary, ["Camille [image et sidecar · zone de visage]", "Thomas [sidecar · zone de visage]"])
-        XCTAssertEqual(PeopleText.panelRowLabel(model.selectedPeopleInfo.people[0]), "Personne Camille, provenance image et sidecar, zone de visage")
+        XCTAssertEqual(model.selectedPeopleInfo.summary, ["Camille [image · zone de visage]", "Thomas [image · zone de visage]"])
+        XCTAssertEqual(PeopleText.panelRowLabel(model.selectedPeopleInfo.people[0]), "Personne Camille, provenance image, zone de visage")
         XCTAssertEqual(PeopleText.schemasText(model.selectedPeopleInfo.people[0]), "MWG")
 
         model.selectedPhotoID = nil
@@ -568,22 +563,25 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertEqual(model.people.map(\.displayName), ["Thomas", "Camille", "Sophie", "Éloïse"])
     }
 
-    func testRefreshAddingANameToASidecarUpdatesTheCountsAndTheOpenViewAndRereadsOnlyTheChangedOnesAndTheUnreadableOnes() async throws {
+    func testRefreshAddingANameToAnImageUpdatesTheCountsAndTheOpenViewAndRereadsOnlyTheChangedOnesAndTheUnreadableOnes() async throws {
         let model = await readyModel()
         try open("Sophie", in: model)
         XCTAssertEqual(model.displayedPhotoCount, 5)
 
-        let sidecar = PeopleXMP.packet([PeopleXMP.mwg([PeopleRegion(name: "Sophie", x: 0.5, y: 0.5, w: 0.2, h: 0.3)])])
-        try KeywordFixtures.write(sidecar, to: "sans-metadonnees.jpg.xmp", in: library)
+        // Un `.xmp` qui nomme « Sophie » ne change rien (074) ; l'image réécrite avec ce nom, si.
+        let packet = PeopleXMP.packet([PeopleXMP.mwg([PeopleRegion(name: "Sophie", x: 0.5, y: 0.5, w: 0.2, h: 0.3)])])
+        try KeywordFixtures.write(packet, to: "sans-metadonnees.jpg.xmp", in: library)
+        guard case let .written(named) = try PeopleImages.image(.jpeg, packet: packet) else { return XCTFail("image") }
+        try KeywordFixtures.write(named, to: "sans-metadonnees.jpg", in: library, modified: Date().addingTimeInterval(60))
         model.refresh()
         await waitUntil { model.activeRun == nil && model.displayedPhotoCount == 6 }
 
         XCTAssertEqual(model.displayedPhotoCount, 6, "la vue ouverte suit")
         XCTAssertEqual(model.people.first { $0.displayName == "Sophie" }?.photoCount, 6, "la ligne suit")
         XCTAssertEqual(model.activePerson?.displayName, "Sophie")
-        // « Actualiser » relit la photo dont le sidecar a changé, et retente les trois photos dont un fichier
-        // était illisible (P18, P19, P25) : c'est le comportement de la 003, pas une relecture de tout.
-        XCTAssertEqual(model.refreshReport?.reread, 4, "1 photo modifiée + 3 fichiers illisibles retentés, aucune autre")
+        // « Actualiser » relit la photo dont l'image a changé, et retente la photo dont l'image était illisible
+        // (P19) : c'est le comportement de la 003, pas une relecture de tout.
+        XCTAssertEqual(model.refreshReport?.reread, 2, "1 photo modifiée + 1 image illisible retentée, aucune autre")
     }
 
     func testDecisionsAreWrittenFromAPersonViewLikeAnywhereAndReadingNeverTouchesThem() async throws {

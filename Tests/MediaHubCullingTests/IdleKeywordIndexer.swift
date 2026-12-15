@@ -12,7 +12,7 @@ import Foundation
 /// elles ne testent pas les mots-clés.
 struct IdleKeywordIndexer: KeywordIndexing {
     func run(
-        library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+        library: Bibliotheque, root: URL, retryUnreadable: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
         .completed(read: 0, failedPhotos: 0)

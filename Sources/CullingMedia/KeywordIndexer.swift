@@ -18,7 +18,6 @@ public protocol KeywordIndexing: Sendable {
     func run(
         library: Bibliotheque,
         root: URL,
-        sidecarFiles: [SidecarFile],
         retryUnreadable: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome
@@ -27,8 +26,9 @@ public protocol KeywordIndexing: Sendable {
 /// Lit les mots-clés des photos d'une bibliothèque `online` et les range **par lots** : une transaction par lot,
 /// un point de sauvegarde par photo (slice 012 ; `specs/012-large-library-performance/contracts/ecritures-par-lots.md`,
 /// § 4 et 6). Une photo est donc toujours écrite entièrement ou pas du tout ; ce qui n'est pas encore rangé quand la
-/// lecture est annulée est **abandonné** (relu à la passe suivante). Ne relit que les photos dont l'image ou le
-/// sidecar ont changé. Lecture seule sur le dossier de photos.
+/// lecture est annulée est **abandonné** (relu à la passe suivante). Ne relit que les photos dont l'image a changé,
+/// et une fois celles qu'une lecture d'avant 074 a rattachées à un `.xmp`. Lecture seule sur le dossier de photos.
+/// Slice 074 : aucun `.xmp` n'est lu.
 ///
 /// Quand ranger ? Voir `IndexerBatchPolicy` : lot plein, délai dépassé ou fin de lecture, **vérifiés uniquement après
 /// qu'une photo a été lue** (pas de minuterie : le délai n'est pas une garantie de cadence).
@@ -54,15 +54,13 @@ public struct KeywordIndexer: KeywordIndexing {
     public func run(
         library: Bibliotheque,
         root: URL,
-        sidecarFiles: [SidecarFile],
         retryUnreadable: Bool = false,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
         await BackgroundWorkAdmission.shared.keywordBegan()
         let outcome = await FileActivitySerializer.shared.run {
             await self.runSerialized(
-                library: library, root: root, sidecarFiles: sidecarFiles,
-                retryUnreadable: retryUnreadable, progress: progress
+                library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
             )
         }
         await BackgroundWorkAdmission.shared.keywordEnded()
@@ -72,19 +70,12 @@ public struct KeywordIndexer: KeywordIndexing {
     private func runSerialized(
         library: Bibliotheque,
         root: URL,
-        sidecarFiles: [SidecarFile],
         retryUnreadable: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
-        let photos: [Photo]
         let pending: [Photo]
-        let observations: [Int64: [SidecarObservation]]
         do {
-            photos = try catalog.photos(inLibrary: library.id)
-            observations = SidecarMatcher.attach(photos: photos, sidecars: sidecarFiles)
-            pending = try catalog.photosNeedingKeywordRead(
-                inLibrary: library.id, sidecars: observations, retryUnreadable: retryUnreadable
-            )
+            pending = try catalog.photosNeedingKeywordRead(inLibrary: library.id, retryUnreadable: retryUnreadable)
         } catch {
             return .catalogFailed(read: 0, message: String(describing: error))
         }
@@ -107,8 +98,7 @@ public struct KeywordIndexer: KeywordIndexing {
             func count(_ results: [KeywordWriteResult]) {
                 for (index, result) in results.enumerated() where result == .written {
                     done += 1
-                    let read = batch[index].read
-                    if read.imageStatus == .unreadable || read.sidecars.contains(where: { $0.state == .unreadable }) { failed += 1 }
+                    if batch[index].read.imageStatus == .unreadable { failed += 1 }
                 }
                 settled += results.count
             }
@@ -130,7 +120,7 @@ public struct KeywordIndexer: KeywordIndexing {
         for photo in pending {
             if Task.isCancelled { return .cancelled(read: done) }
             // Rien n'est écrit tant que la photo n'est pas lue en entier.
-            guard let read = readPhoto(photo, root: root, observations: observations[photo.id] ?? []) else {
+            guard let read = readPhoto(photo, root: root) else {
                 // Le fichier a disparu depuis la découverte : la découverte suivante s'en charge.
                 // Compté, pour que l'actualisation dise que ces photos n'ont pas été relues.
                 notReread += 1
@@ -147,9 +137,9 @@ public struct KeywordIndexer: KeywordIndexing {
         return .completed(read: done, failedPhotos: failed, notReread: notReread)
     }
 
-    /// Lit une photo et ses sidecars. Taille et date sont relevées **avant** la
-    /// lecture : un fichier modifié pendant la lecture sera relu à la passe suivante.
-    private func readPhoto(_ photo: Photo, root: URL, observations: [SidecarObservation]) -> PhotoKeywordRead? {
+    /// Lit l'image d'une photo, mots-clés, personnes et note en une ouverture. Taille et date sont relevées **avant**
+    /// la lecture : un fichier modifié pendant la lecture sera relu à la passe suivante. Aucun `.xmp` n'est lu.
+    private func readPhoto(_ photo: Photo, root: URL) -> PhotoKeywordRead? {
         // L'instant de début sert à refuser, au rangement, une lecture plus ancienne
         // que celle que le catalogue contient déjà.
         let startedAt = Date()
@@ -157,41 +147,9 @@ public struct KeywordIndexer: KeywordIndexing {
         guard let imageStat = FileStat(url: imageURL) else { return nil }
         let imageRead = reader.readImageWithPeople(at: imageURL, fileExtension: photo.fileExtension)
         let image = imageRead.keywords
-        // Personnes : `nil` dès qu'une source lue n'a pas pu les rendre (lecteur qui ne les lit pas).
-        var people: PeopleExtraction? = image.status == .read ? imageRead.people : PeopleExtraction()
-
-        var records: [SidecarRecord] = []
-        var keywords = image.status == .read ? image.keywords : []
-        for observation in observations.sorted(by: { $0.relativePath < $1.relativePath }) {
-            switch observation.role {
-            case .ambiguous:
-                records.append(record(observation, .ambiguous))
-            case .superseded:
-                records.append(record(observation, .superseded))
-            case .retained:
-                let url = root.appendingPathComponent(observation.relativePath)
-                guard let stat = FileStat(url: url) else {
-                    records.append(record(observation, .unreadable))
-                    continue
-                }
-                let sidecarRead = reader.readSidecarWithPeople(at: url)
-                switch sidecarRead.keywords {
-                case let .ok(values):
-                    keywords.append(contentsOf: values)
-                    if let sidecarPeople = sidecarRead.people { people?.formUnion(sidecarPeople) } else { people = nil }
-                    records.append(SidecarRecord(
-                        relativePath: observation.relativePath, naming: observation.naming,
-                        size: stat.size, mtime: stat.mtime, state: .ok
-                    ))
-                case .unreadable:
-                    records.append(SidecarRecord(
-                        relativePath: observation.relativePath, naming: observation.naming,
-                        size: stat.size, mtime: stat.mtime, state: .unreadable
-                    ))
-                }
-            }
-        }
-        // Slice 072 : la note est celle de l'image ; la note d'un fichier annexe n'est pas lue.
+        // Personnes : `nil` quand le lecteur ne les lit pas ; rien quand l'image n'est pas lue.
+        let people: PeopleExtraction? = image.status == .read ? imageRead.people : PeopleExtraction()
+        // Slice 072 : la note est celle de l'image.
         let fileRating = image.rating.map { token in
             FileRatingRead(
                 imageToken: token, imageFailed: image.status == .unreadable,
@@ -200,15 +158,9 @@ public struct KeywordIndexer: KeywordIndexing {
         }
         return PhotoKeywordRead(
             imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
-            sidecars: records, keywords: keywords, iptcNotRead: image.iptcPossiblyUnread,
+            sidecars: [], keywords: image.status == .read ? image.keywords : [],
+            iptcNotRead: image.iptcPossiblyUnread,
             people: people, fileRating: fileRating, readAt: startedAt
-        )
-    }
-
-    private func record(_ observation: SidecarObservation, _ state: SidecarState) -> SidecarRecord {
-        SidecarRecord(
-            relativePath: observation.relativePath, naming: observation.naming,
-            size: observation.size, mtime: observation.mtime, state: state
         )
     }
 }

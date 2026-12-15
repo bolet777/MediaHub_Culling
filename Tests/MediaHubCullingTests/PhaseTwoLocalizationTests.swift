@@ -29,13 +29,13 @@ final class PhaseTwoLocalizationTests: XCTestCase {
         func report(_ reread: Int, _ unreadable: Int) -> String {
             KeywordRefreshText.report(.init(reread: reread, unreadablePhotos: unreadable, notReread: 0))
         }
-        let detail = " (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+        let detail = " : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
         XCTAssertEqual(report(0, 0), "Actualisation terminée : aucune photo relue, rien n'a changé.")
         XCTAssertEqual(report(1, 0), "Actualisation terminée : 1 photo relue.")
-        XCTAssertEqual(report(1, 1), "Actualisation terminée : 1 photo relue. 1 photo a un fichier illisible" + detail)
-        XCTAssertEqual(report(1, 2), "Actualisation terminée : 1 photo relue. 2 photos ont un fichier illisible" + detail)
-        XCTAssertEqual(report(1_234, 1), "Actualisation terminée : 1\u{202F}234 photos relues. 1 photo a un fichier illisible" + detail)
-        XCTAssertEqual(report(1_234, 567), "Actualisation terminée : 1\u{202F}234 photos relues. 567 photos ont un fichier illisible" + detail)
+        XCTAssertEqual(report(1, 1), "Actualisation terminée : 1 photo relue. 1 photo a une image illisible" + detail)
+        XCTAssertEqual(report(1, 2), "Actualisation terminée : 1 photo relue. 2 photos ont une image illisible" + detail)
+        XCTAssertEqual(report(1_234, 1), "Actualisation terminée : 1\u{202F}234 photos relues. 1 photo a une image illisible" + detail)
+        XCTAssertEqual(report(1_234, 567), "Actualisation terminée : 1\u{202F}234 photos relues. 567 photos ont une image illisible" + detail)
     }
 
     func testCollectionNoticesWithDifferentCountsAndPositionalArguments() {

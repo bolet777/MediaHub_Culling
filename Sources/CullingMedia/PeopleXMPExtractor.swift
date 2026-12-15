@@ -21,7 +21,7 @@ public enum PeopleXMPExtractor {
         public static let iptcExt = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
     }
 
-    /// Au-delà, un paquet n'est pas lu (même borne que les sidecars).
+    /// Au-delà, un paquet n'est pas lu.
     public static let maxPacketBytes = 32 * 1024 * 1024
     public static let maxDepth = 64
 

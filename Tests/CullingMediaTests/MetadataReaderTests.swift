@@ -131,52 +131,15 @@ final class MetadataReaderTests: XCTestCase {
         XCTAssertEqual(values(result), ["dc:subject=Paris"])
     }
 
-    // MARK: - Sidecar
-
-    private func readSidecar(_ data: Data, as path: String = "x.xmp") throws -> SidecarKeywordResult {
-        reader.readSidecar(at: try KeywordFixtures.write(data, to: path, in: folder))
-    }
-
-    func testValidSidecarIsReadWithItsContainer() throws {
-        let result = try readSidecar(KeywordFixtures.xmpData(XMPFields(dcSubject: ["Paris"], digiKamTagsList: ["Lieux/Architecture"])))
-        guard case let .ok(keywords) = result else { return XCTFail("\(result)") }
-        XCTAssertTrue(keywords.allSatisfy { $0.container == .sidecar })
-        XCTAssertEqual(keywords.map { "\($0.field.rawValue)=\($0.value)" }.sorted(), ["dc:subject=Paris", "digiKam:TagsList=Lieux/Architecture"])
-    }
-
-    func testValidSidecarWithoutKeywordIsOkAndEmpty() throws {
-        XCTAssertEqual(try readSidecar(KeywordFixtures.xmpData(XMPFields(extra: "<xmp:Rating>3</xmp:Rating>"))), .ok([]))
-    }
-
-    func testTruncatedEmptyAndForeignSidecarsAreUnreadableNeverPartial() throws {
-        for (name, data) in [
-            ("tronque", KeywordFixtures.truncatedSidecar(XMPFields(dcSubject: ["Architecture", "Paris"]))),
-            ("vide", Data()),
-            ("texte", Data("pas du XML".utf8)),
-            ("xml-sans-xmp", Data("<a><b/></a>".utf8)),
-        ] {
-            let result = try readSidecar(data, as: "\(name).xmp")
-            if case .unreadable = result { continue }
-            if name == "xml-sans-xmp", case let .ok(keywords) = result, keywords.isEmpty { continue } // XML valide sans mot-clé
-            XCTFail("\(name) : \(result)")
-        }
-    }
-
-    func testUnicodeInSidecarIsKept() throws {
-        let result = try readSidecar(KeywordFixtures.xmpData(XMPFields(dcSubject: ["\u{00C9}glise", "Caf\u{00E9} & <Bar>", "日本"])))
-        guard case let .ok(keywords) = result else { return XCTFail("\(result)") }
-        XCTAssertEqual(Set(keywords.map(\.value)), ["\u{00C9}glise", "Caf\u{00E9} & <Bar>", "日本"])
-    }
-
     // MARK: - Lecture seule
 
     func testReadingNeverModifiesAnyFile() throws {
         try KeywordFixtures.populate(folder)
         let before = try folder.snapshot()
         let reader = MetadataReader()
-        for (path, _) in before {
+        for (path, _) in before where !path.hasSuffix(".xmp") {
             let url = folder.url(path)
-            if path.hasSuffix(".xmp") { _ = reader.readSidecar(at: url) } else { _ = reader.readImage(at: url, fileExtension: url.pathExtension) }
+            _ = reader.readImage(at: url, fileExtension: url.pathExtension)
         }
         XCTAssertEqual(try folder.snapshot(), before, "taille et date de chaque fichier inchangées, aucun fichier créé")
     }

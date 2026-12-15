@@ -14,10 +14,9 @@ final class RatingMetadataIsolationTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let library = try LibraryAccess(catalog: store.catalog).add(folder: folder.root)
-        let sidecars = await LibraryDiscovery(catalog: store.catalog)
-            .runCollectingSidecars(library: library, root: folder.root) { _ in }.sidecars
+        _ = await LibraryDiscovery(catalog: store.catalog).run(library: library, root: folder.root) { _ in }
         let outcome = await KeywordIndexer(catalog: store.catalog).run(
-            library: library, root: folder.root, sidecarFiles: sidecars, retryUnreadable: false
+            library: library, root: folder.root, retryUnreadable: false
         ) { _, _ in }
         guard case .completed = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try store.rawQuery("SELECT COUNT(*) FROM cull_rating"), [["0"]])

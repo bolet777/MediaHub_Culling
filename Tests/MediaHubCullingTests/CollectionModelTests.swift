@@ -85,7 +85,7 @@ final class CollectionModelTests: XCTestCase {
         let catalog: Catalog
         let reads: Reads
         func run(
-            library: Bibliotheque, root: URL, sidecarFiles: [SidecarFile], retryUnreadable: Bool,
+            library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
             if let gate = reads.held {
@@ -93,7 +93,7 @@ final class CollectionModelTests: XCTestCase {
                 await gate.wait()
             }
             let outcome = await KeywordIndexer(catalog: catalog).run(
-                library: library, root: root, sidecarFiles: sidecarFiles, retryUnreadable: retryUnreadable, progress: progress
+                library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
             )
             if case let .completed(read, _, _) = outcome { reads.record(read) }
             return outcome

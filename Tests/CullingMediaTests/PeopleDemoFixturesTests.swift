@@ -39,11 +39,10 @@ final class PeopleDemoFixturesTests: XCTestCase {
         try PeopleLibraryFixtures.refreshForDemo(library)
         let after = try library.snapshot()
         XCTAssertNotEqual(after[PeopleLibraryFixtures.demoRewritten], before[PeopleLibraryFixtures.demoRewritten], "réécrit en place")
-        XCTAssertNil(before[PeopleLibraryFixtures.demoNewSidecar])
-        XCTAssertNotNil(after[PeopleLibraryFixtures.demoNewSidecar], "sidecar ajouté")
+        XCTAssertNotEqual(after[PeopleLibraryFixtures.demoGainsAName], before[PeopleLibraryFixtures.demoGainsAName], "réécrit en place")
         var expected = before
         expected[PeopleLibraryFixtures.demoRewritten] = after[PeopleLibraryFixtures.demoRewritten]
-        expected[PeopleLibraryFixtures.demoNewSidecar] = after[PeopleLibraryFixtures.demoNewSidecar]
+        expected[PeopleLibraryFixtures.demoGainsAName] = after[PeopleLibraryFixtures.demoGainsAName]
         XCTAssertEqual(after, expected, "aucun autre fichier ni dossier n'est touché, rien n'est supprimé")
         XCTAssertEqual(PeopleLibraryFixtures.demoChanges.count, 2)
     }
@@ -55,9 +54,9 @@ final class PeopleDemoFixturesTests: XCTestCase {
         defer { store.remove() }
         let root = try LibraryAccess(catalog: store.catalog).add(folder: library.root)
         // La lecture réelle voit « Camille Durand » à 0 et « Sophie » à 6.
-        let discovery = await LibraryDiscovery(catalog: store.catalog).runCollectingSidecars(library: root, root: library.root) { _ in }
+        _ = await LibraryDiscovery(catalog: store.catalog).run(library: root, root: library.root) { _ in }
         await KeywordIndexer(catalog: store.catalog).run(
-            library: root, root: library.root, sidecarFiles: discovery.sidecars, retryUnreadable: false, progress: { _, _ in })
+            library: root, root: library.root, retryUnreadable: false, progress: { _, _ in })
         let people = try store.catalog.people(inLibrary: root.id)
         XCTAssertEqual(people.first { $0.displayName == "Sophie" }?.photoCount, 6)
         XCTAssertNil(people.first { $0.displayName == "Camille Durand" })

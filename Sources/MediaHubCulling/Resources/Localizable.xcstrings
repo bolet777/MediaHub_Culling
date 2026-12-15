@@ -10482,13 +10482,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : %1$@ photos relues. %2$@ photos ont un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : %1$@ photos relues. %2$@ photos ont une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: %1$@ photos reread. %2$@ photos have an unreadable file (image or sidecar): this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
+            "value": "Refresh finished: %1$@ photos reread. %2$@ photos have an unreadable image: this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
           }
         }
       }
@@ -10514,13 +10514,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : %1$@ photos relues. 1 photo a un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : %1$@ photos relues. 1 photo a une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: %1$@ photos reread. 1 photo has an unreadable file (image or sidecar): this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
+            "value": "Refresh finished: %1$@ photos reread. 1 photo has an unreadable image: this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
           }
         }
       }
@@ -10530,13 +10530,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : aucune photo relue, rien n'a changé. %@ photos ont un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : aucune photo relue, rien n'a changé. %@ photos ont une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: no photos reread, nothing has changed. %@ photos have an unreadable file (image or sidecar): this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
+            "value": "Refresh finished: no photos reread, nothing has changed. %@ photos have an unreadable image: this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
           }
         }
       }
@@ -10562,13 +10562,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : aucune photo relue, rien n'a changé. 1 photo a un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : aucune photo relue, rien n'a changé. 1 photo a une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: no photos reread, nothing has changed. 1 photo has an unreadable file (image or sidecar): this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
+            "value": "Refresh finished: no photos reread, nothing has changed. 1 photo has an unreadable image: this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
           }
         }
       }
@@ -10578,13 +10578,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : %1$@ photo relue. %2$@ photos ont un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : %1$@ photo relue. %2$@ photos ont une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: %1$@ photo reread. %2$@ photos have an unreadable file (image or sidecar): this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
+            "value": "Refresh finished: %1$@ photo reread. %2$@ photos have an unreadable image: this is indicated in their \"Keywords\" block, and they will be reread on the next refresh."
           }
         }
       }
@@ -10610,13 +10610,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualisation terminée : %1$@ photo relue. 1 photo a un fichier illisible (image ou sidecar) : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
+            "value": "Actualisation terminée : %1$@ photo relue. 1 photo a une image illisible : c'est signalé dans leur bloc « Mots-clés », elles seront relues à la prochaine actualisation."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh finished: %1$@ photo reread. 1 photo has an unreadable file (image or sidecar): this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
+            "value": "Refresh finished: %1$@ photo reread. 1 photo has an unreadable image: this is indicated in its \"Keywords\" block, and it will be reread on the next refresh."
           }
         }
       }

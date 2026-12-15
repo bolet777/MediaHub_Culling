@@ -11,32 +11,15 @@ public enum DiscoveryOutcome: Equatable, Sendable {
     case failed(DiscoveryFailureReason)
 }
 
-/// Résultat complet d'une découverte (slice 008) : l'issue, les sidecars, et ce qui est advenu des départs.
+/// Résultat complet d'une découverte (slice 008) : l'issue et ce qui est advenu des départs.
 public struct DiscoveryReport: Sendable {
     public var outcome: DiscoveryOutcome
-    public var sidecars: [SidecarFile]
     public var relocation: RelocationSummary
-}
-
-/// Un fichier `.xmp` vu pendant le parcours (nom, taille, date). Ce n'est pas
-/// une photo : `SupportedFormats` ne le connaît pas. Le DNG, lui, est une photo.
-public struct SidecarFile: Sendable, Equatable {
-    /// Chemin relatif au dossier de la bibliothèque, forme NFC.
-    public var relativePath: String
-    public var size: Int64
-    public var mtime: Double
-
-    public init(relativePath: String, size: Int64, mtime: Double) {
-        self.relativePath = relativePath
-        self.size = size
-        self.mtime = mtime
-    }
 }
 
 /// Découverte annulable, par lots, des photos d'une bibliothèque `online`
 /// (`contracts/parcours-bibliotheque.md`). Lecture seule : rien n'est écrit
-/// dans le dossier de photos. Elle énumère aussi les sidecars `.xmp`, sans les
-/// compter comme photos (slice 003).
+/// dans le dossier de photos. Un `.xmp` n'est pas une photo et n'est pas relevé (slice 074).
 ///
 /// Les photos sont écrites par lots **croissants** (slice 012) : le premier lot compte `batchSize` photos (les premières
 /// apparaissent vite), puis la taille double après chaque lot validé jusqu'à `maximumBatchSize`. Un lot = une transaction
@@ -92,7 +75,7 @@ public struct LibraryDiscovery: Sendable {
         return outcome
     }
 
-    /// Comme `runCollectingSidecars`, et rend aussi ce que la découverte a fait des départs
+    /// Comme `run`, et rend aussi ce que la découverte a fait des départs
     /// (rapprochements, photos mises à part, découverte non destructive et pourquoi).
     public func runReporting(
         library: Bibliotheque,
@@ -102,41 +85,23 @@ public struct LibraryDiscovery: Sendable {
         await BackgroundWorkAdmission.shared.discoveryBegan()
         let report = await FileActivitySerializer.shared.run {
             let result = self.scan(library: library, root: root, progress: progress)
-            return DiscoveryReport(outcome: result.outcome, sidecars: result.sidecars, relocation: result.relocation)
+            return DiscoveryReport(outcome: result.outcome, relocation: result.relocation)
         }
         await BackgroundWorkAdmission.shared.discoveryEnded()
         return report
     }
 
-    /// Comme `run`, et rend aussi les sidecars `.xmp` vus pendant le parcours.
-    public func runCollectingSidecars(
-        library: Bibliotheque,
-        root: URL,
-        progress: @Sendable (Int) -> Void
-    ) async -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile]) {
-        await BackgroundWorkAdmission.shared.discoveryBegan()
-        let collected = await FileActivitySerializer.shared.run {
-            let result = self.scan(library: library, root: root, progress: progress)
-            return (result.outcome, result.sidecars)
-        }
-        await BackgroundWorkAdmission.shared.discoveryEnded()
-        return collected
-    }
-
     private func scan(
         library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void
-    ) -> (outcome: DiscoveryOutcome, sidecars: [SidecarFile], relocation: RelocationSummary) {
-        var sidecars: [SidecarFile] = []
+    ) -> (outcome: DiscoveryOutcome, relocation: RelocationSummary) {
         var relocation = RelocationSummary.none
-        let outcome = scanPhotos(
-            library: library, root: root, progress: progress, sidecars: &sidecars, relocation: &relocation
-        )
-        return (outcome, sidecars, relocation)
+        let outcome = scanPhotos(library: library, root: root, progress: progress, relocation: &relocation)
+        return (outcome, relocation)
     }
 
     private func scanPhotos(
         library: Bibliotheque, root: URL, progress: @Sendable (Int) -> Void,
-        sidecars: inout [SidecarFile], relocation: inout RelocationSummary
+        relocation: inout RelocationSummary
     ) -> DiscoveryOutcome {
         let fileManager = FileManager.default
 
@@ -207,18 +172,6 @@ public struct LibraryDiscovery: Sendable {
                       let values = try? url.resourceValues(forKeys: Set(keys)),
                       values.isRegularFile == true else { continue }
                 let ext = url.pathExtension.lowercased()
-                if ext == "xmp" {
-                    // Un sidecar n'est jamais une photo : on le note pour la lecture des mots-clés.
-                    if let relative = Self.relativePath(of: url, prefixes: prefixes) {
-                        sidecars.append(SidecarFile(
-                            relativePath: PathNormalization.nfc(relative),
-                            size: Int64(values.fileSize ?? 0),
-                            mtime: (values.contentModificationDate ?? Date(timeIntervalSince1970: 0))
-                                .timeIntervalSince1970
-                        ))
-                    }
-                    continue
-                }
                 guard SupportedFormats.isSupported(extension: ext),
                       let relative = Self.relativePath(of: url, prefixes: prefixes) else { continue }
 

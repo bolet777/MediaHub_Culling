@@ -4407,7 +4407,7 @@ final class AppModel: ObservableObject {
                 await model.keywordIndexingStarted(libraryID: libraryID, scope: scope)
                 let throttle = ProgressThrottle()
                 let outcome = await indexer.run(
-                    library: library, root: session.url, sidecarFiles: result.sidecars, retryUnreadable: retryUnreadable
+                    library: library, root: session.url, retryUnreadable: retryUnreadable
                 ) { done, total in
                     guard throttle.shouldReport(done: done, total: total) else { return }
                     Task { @MainActor in model.keywordProgress(done: done, total: total, libraryID: libraryID, scope: scope) }

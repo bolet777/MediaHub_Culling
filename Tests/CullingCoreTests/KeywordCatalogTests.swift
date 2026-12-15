@@ -424,12 +424,8 @@ final class KeywordCatalogTests: XCTestCase {
 
     // MARK: - Photos à lire
 
-    private func observed(_ photo: Photo, mtime: Double = 5, role: SidecarRole = .retained, size: Int64 = 5) -> [Int64: [SidecarObservation]] {
-        [photo.id: [SidecarObservation(relativePath: photo.relativePath + ".xmp", naming: .full, size: size, mtime: mtime, role: role)]]
-    }
-
-    private func need(retry: Bool = false, _ observations: [Int64: [SidecarObservation]] = [:]) throws -> Set<Int64> {
-        Set(try store.catalog.photosNeedingKeywordRead(inLibrary: library.id, sidecars: observations, retryUnreadable: retry).map(\.id))
+    private func need(retry: Bool = false) throws -> Set<Int64> {
+        Set(try store.catalog.photosNeedingKeywordRead(inLibrary: library.id, retryUnreadable: retry).map(\.id))
     }
 
     func testOnlyPhotosNeverReadOrChangedNeedReading() throws {
@@ -457,40 +453,37 @@ final class KeywordCatalogTests: XCTestCase {
         XCTAssertEqual(try need(), [photos[2].id, photos[3].id])
     }
 
-    func testAnAddedChangedOrRemovedSidecarMakesOnlyItsPhotoToBeRead() throws {
-        for photo in photos {
+    /// Slice 074 : une photo qu'une lecture d'avant 074 a rattachée à un `.xmp` est à relire, quel que soit l'état
+    /// de ce `.xmp` ; relue sans `.xmp`, elle ne l'est plus.
+    func testAPhotoStillAttachedToAnXMPIsReadOnce() throws {
+        func put(_ photo: Photo, sidecar: SidecarState?) throws {
             try store.catalog.writeKeywordRead(PhotoKeywordRead(
-                imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-                imageStatus: .read, sidecars: [], keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
+                imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: .read,
+                sidecars: sidecar.map { [SidecarRecord(relativePath: photo.relativePath + ".xmp", naming: .full, size: 5, mtime: 5, state: $0)] } ?? [],
+                keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
         }
-        XCTAssertEqual(try need(observed(photos[1])), [photos[1].id], "sidecar apparu")
-
-        // Lu avec ce sidecar.
-        try store.catalog.writeKeywordRead(PhotoKeywordRead(
-            imageSize: photos[1].byteSize, imageMTime: photos[1].modifiedAt.timeIntervalSince1970, imageStatus: .read,
-            sidecars: [SidecarRecord(relativePath: photos[1].relativePath + ".xmp", naming: .full, size: 5, mtime: 5, state: .ok)],
-            keywords: [], people: PeopleExtraction()), forPhoto: photos[1].id)
-        XCTAssertEqual(try need(observed(photos[1])), [], "sidecar inchangé : rien à relire")
-        XCTAssertEqual(try need(observed(photos[1], mtime: 6)), [photos[1].id], "sidecar modifié (date)")
-        XCTAssertEqual(try need(observed(photos[1], size: 9)), [photos[1].id], "sidecar modifié (taille)")
-        XCTAssertEqual(try need(), [photos[1].id], "sidecar supprimé")
-        XCTAssertEqual(try need(observed(photos[1], role: .superseded)), [photos[1].id], "sidecar écarté à la place d'être retenu")
+        for photo in photos { try put(photo, sidecar: nil) }
+        try put(photos[0], sidecar: .ok)
+        try put(photos[1], sidecar: .unreadable)
+        try put(photos[2], sidecar: .ambiguous)
+        try put(photos[3], sidecar: .superseded)
+        XCTAssertEqual(try need(), [photos[0].id, photos[1].id, photos[2].id, photos[3].id])
+        for photo in photos.prefix(4) { try put(photo, sidecar: nil) }
+        XCTAssertEqual(try need(), [], "relues sans `.xmp`")
     }
 
     func testUnreadFilesAreRetriedOnlyWhenAskedAndUnreadableAndUnsupportedAreDistinct() throws {
-        func put(_ photo: Photo, status: ImageMetadataStatus, sidecar: SidecarState? = nil) throws {
+        func put(_ photo: Photo, status: ImageMetadataStatus) throws {
             try self.store.catalog.writeKeywordRead(PhotoKeywordRead(
                 imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: status,
-                sidecars: sidecar.map { [SidecarRecord(relativePath: photo.relativePath + ".xmp", naming: .full, size: 5, mtime: 5, state: $0)] } ?? [],
-                keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
+                sidecars: [], keywords: [], people: PeopleExtraction()), forPhoto: photo.id)
         }
         for photo in photos { try put(photo, status: .read) }
         try put(photos[0], status: .unreadable)
         try put(photos[1], status: .unsupported)
-        try put(photos[2], status: .read, sidecar: .unreadable)
-        XCTAssertEqual(try need(observed(photos[2])), [], "inchangé : à l'ouverture et au relancement, pas relu")
-        XCTAssertEqual(try need(retry: true, observed(photos[2])), [photos[0].id, photos[2].id],
-                       "« Actualiser » retente l'image et le sidecar illisibles ; un format non pris en charge ne se retente pas")
+        XCTAssertEqual(try need(), [], "inchangé : à l'ouverture et au relancement, pas relu")
+        XCTAssertEqual(try need(retry: true), [photos[0].id],
+                       "« Actualiser » retente l'image illisible ; un format non pris en charge ne se retente pas")
     }
 
     // MARK: - Observation

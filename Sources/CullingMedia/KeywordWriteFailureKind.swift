@@ -8,6 +8,7 @@ public enum KeywordWriteFailureKind: String, Equatable, Sendable, CaseIterable {
     case structure
     case verificationFailed
     case externalChange
+    /// Plus produit depuis la slice 074 ; gardé pour lire un échec déjà enregistré.
     case sidecarChanged
     case hierarchyNotWritten
     case simpleNameAbsorbed

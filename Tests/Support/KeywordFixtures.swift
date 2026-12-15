@@ -165,8 +165,8 @@ public enum KeywordFixtures {
         try write(xmpData(fields), to: path, in: library, modified: modified)
     }
 
-    /// Les 29 photos de la matrice F01 à F22 de `plan.md`, avec leurs sidecars et
-    /// ce que la lecture doit en tirer. Les images abîmées, l'IPTC seul et les
+    /// Les 29 photos de la matrice F01 à F22 de `plan.md`, avec des `.xmp` voisins et
+    /// ce que la lecture doit en tirer. Slice 074 : les `.xmp` restent sur le disque et ne sont pas lus. Les images abîmées, l'IPTC seul et les
     /// sidecars tronqués sont assemblés octet par octet.
     @discardableResult
     public static func populate(_ library: TemporaryLibrary) throws -> [KeywordFixture] {
@@ -225,22 +225,23 @@ public enum KeywordFixtures {
                   to: "xmp-et-iptc.jpg", in: library)
         add("F09", "xmp-et-iptc.jpg", .withKeywords, ["Architecture [image]"], notices: [.iptcNotRead])
 
-        // F10 : sidecar seul.
-        try write(jpeg(shade: 0.3), to: "sidecar-seul.jpg", in: library)
-        try writeSidecar(XMPFields(digiKamTagsList: ["Lieux/Architecture"]), to: "sidecar-seul.jpg.xmp", in: library)
-        add("F10", "sidecar-seul.jpg", .withKeywords, ["Lieux › Architecture [sidecar]"])
+        // F10 : l'image porte « Lieux › Architecture » ; son `.xmp` (« Rome ») n'est pas lu (074).
+        try write(jpeg(xmp: XMPFields(digiKamTagsList: ["Lieux/Architecture"]), shade: 0.3), to: "sidecar-seul.jpg", in: library)
+        try writeSidecar(XMPFields(dcSubject: ["Rome"]), to: "sidecar-seul.jpg.xmp", in: library)
+        add("F10", "sidecar-seul.jpg", .withKeywords, ["Lieux › Architecture [image]"])
 
-        // F11 : image et sidecar portent des mots-clés différents : les deux sont affichés.
+        // F11 : image et `.xmp` portent des mots-clés différents : seuls ceux de l'image sont lus.
         try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.32), to: "image-et-sidecar.jpg", in: library)
         try writeSidecar(XMPFields(dcSubject: ["Paris"]), to: "image-et-sidecar.jpg.xmp", in: library)
-        add("F11", "image-et-sidecar.jpg", .withKeywords, ["Architecture [image]", "Paris [sidecar]"])
+        add("F11", "image-et-sidecar.jpg", .withKeywords, ["Architecture [image]"])
 
-        // F11b : un mot-clé commun aux deux sources, et un mot-clé plat de l'image
-        // absorbé par le seul chemin du sidecar qui finit par ce nom.
-        try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture", "Paris"]), shade: 0.34), to: "reunion-commune.jpg", in: library)
-        try writeSidecar(XMPFields(dcSubject: ["Paris"], digiKamTagsList: ["Lieux/Architecture"]),
+        // F11b : un mot-clé plat de l'image absorbé par le seul chemin de l'image qui finit par ce nom ;
+        // le `.xmp` (« Rome ») n'est pas lu.
+        try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture", "Paris"], digiKamTagsList: ["Lieux/Architecture"]), shade: 0.34),
+                  to: "reunion-commune.jpg", in: library)
+        try writeSidecar(XMPFields(dcSubject: ["Paris", "Rome"], digiKamTagsList: ["Lieux/Architecture"]),
                          to: "reunion-commune.jpg.xmp", in: library)
-        add("F11b", "reunion-commune.jpg", .withKeywords, ["Lieux › Architecture [image et sidecar]", "Paris [image et sidecar]"])
+        add("F11b", "reunion-commune.jpg", .withKeywords, ["Lieux › Architecture [image]", "Paris [image]"])
 
         // F11c : deux chemins finissent par « Architecture » : le mot-clé plat n'est pas absorbé.
         try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture"], digiKamTagsList: ["Lieux/Architecture", "Styles/Architecture"]),
@@ -248,48 +249,46 @@ public enum KeywordFixtures {
         add("F11c", "architecture-ambigue.jpg", .withKeywords,
             ["Architecture [image]", "Lieux › Architecture [image]", "Styles › Architecture [image]"])
 
-        // F12 : un sidecar sans mot-clé (autre logiciel) n'enlève rien à l'image.
+        // F12 : un `.xmp` sans mot-clé (autre logiciel) n'enlève rien à l'image.
         try write(jpeg(xmp: XMPFields(hierarchicalSubject: ["Lieux|Architecture"]), shade: 0.38),
                   to: "sidecar-sans-mot-cle.jpg", in: library)
         try writeSidecar(XMPFields(extra: "<xmp:Rating>3</xmp:Rating>"), to: "sidecar-sans-mot-cle.jpg.xmp", in: library)
         add("F12", "sidecar-sans-mot-cle.jpg", .withKeywords, ["Lieux › Architecture [image]"])
 
-        // F13 : `nom.xmp` rattaché à l'unique photo de ce nom ; `ambigu.xmp` à aucune des deux.
+        // F13 : `nom.xmp` et `ambigu.xmp` ne sont pas lus ; aucun avis ne les nomme.
         try write(jpeg(shade: 0.4), to: "nom.jpg", in: library)
         try writeSidecar(XMPFields(dcSubject: ["Paris"]), to: "nom.xmp", in: library)
-        add("F13", "nom.jpg", .withKeywords, ["Paris [sidecar]"])
+        add("F13", "nom.jpg", .noKeyword)
         try write(jpeg(shade: 0.42), to: "ambigu.jpg", in: library)
         try write(plainImage(type: "public.heic", shade: 0.44), to: "ambigu.heic", in: library)
         try writeSidecar(XMPFields(dcSubject: ["Architecture"]), to: "ambigu.xmp", in: library)
-        add("F13", "ambigu.jpg", .noKeyword, notices: [.sidecarAmbiguous("ambigu.xmp")])
-        add("F13", "ambigu.heic", .noKeyword, notices: [.sidecarAmbiguous("ambigu.xmp")])
-        // Un sidecar d'un autre dossier ne se rattache jamais, et sans photo il est ignoré.
+        add("F13", "ambigu.jpg", .noKeyword)
+        add("F13", "ambigu.heic", .noKeyword)
+        // Un `.xmp` sans photo, dans un autre dossier.
         try writeSidecar(XMPFields(dcSubject: ["Architecture"]), to: "autre/nom.xmp", in: library)
 
-        // F14 : deux sidecars pour une photo : le plus récent est retenu.
-        try write(jpeg(shade: 0.46), to: "deux-sidecars.jpg", in: library)
+        // F14 : deux `.xmp` pour une photo : aucun n'est lu ; l'image porte « Lieux › Architecture ».
+        try write(jpeg(xmp: XMPFields(digiKamTagsList: ["Lieux/Architecture"]), shade: 0.46), to: "deux-sidecars.jpg", in: library)
         try writeSidecar(XMPFields(dcSubject: ["Paris"]), to: "deux-sidecars.jpg.xmp", in: library,
                          modified: Date(timeIntervalSinceNow: -3600))
-        try writeSidecar(XMPFields(digiKamTagsList: ["Lieux/Architecture"]), to: "deux-sidecars.xmp", in: library,
+        try writeSidecar(XMPFields(dcSubject: ["Nice"]), to: "deux-sidecars.xmp", in: library,
                          modified: Date(timeIntervalSinceNow: -60))
-        add("F14", "deux-sidecars.jpg", .withKeywords, ["Lieux › Architecture [sidecar]"],
-            notices: [.sidecarSuperseded("deux-sidecars.jpg.xmp")])
+        add("F14", "deux-sidecars.jpg", .withKeywords, ["Lieux › Architecture [image]"])
 
-        // F15 : sidecar tronqué : jamais lu à moitié ; l'image est lue.
+        // F15 : `.xmp` tronqué : ignoré, sans avis ; l'image est lue.
         try write(jpeg(xmp: XMPFields(dcSubject: ["Paris"]), shade: 0.48), to: "sidecar-illisible.jpg", in: library)
         try write(truncatedSidecar(XMPFields(dcSubject: ["Architecture", "Paris", "\(composed)"])),
                   to: "sidecar-illisible.jpg.xmp", in: library)
-        add("F15", "sidecar-illisible.jpg", .withKeywords, ["Paris [image]"],
-            notices: [.sidecarUnreadable("sidecar-illisible.jpg.xmp")])
+        add("F15", "sidecar-illisible.jpg", .withKeywords, ["Paris [image]"])
 
         // F16 : JPEG tronqué dans son en-tête : « non lus », jamais « Aucun mot-clé ».
         try write(truncatedJPEG(), to: "illisible.jpg", in: library)
         add("F16", "illisible.jpg", .unread, notices: [.imageUnreadable])
 
-        // F17 : image tronquée, sidecar valide.
+        // F17 : image tronquée, `.xmp` valide : la photo reste non lue.
         try write(truncatedJPEG(), to: "illisible-sidecar-ok.jpg", in: library)
         try writeSidecar(XMPFields(dcSubject: ["Paris"]), to: "illisible-sidecar-ok.jpg.xmp", in: library)
-        add("F17", "illisible-sidecar-ok.jpg", .withKeywords, ["Paris [sidecar]"], notices: [.imageUnreadable])
+        add("F17", "illisible-sidecar-ok.jpg", .unread, notices: [.imageUnreadable])
 
         // F18 : chemins invalides ignorés et comptés ; « Paris » reste.
         try write(jpeg(xmp: XMPFields(dcSubject: ["   ", "Paris"], hierarchicalSubject: ["Lieux||Architecture", "|"]), shade: 0.5),
@@ -307,11 +306,11 @@ public enum KeywordFixtures {
         add("F20", "branche-a.jpg", .withKeywords, ["Lieux › Architecture [image]"])
         add("F20", "branche-b.jpg", .withKeywords, ["Styles › Architecture [image]"])
 
-        // F21 : GIF et WebP : mots-clés intégrés non lus ; le sidecar du GIF est lu.
+        // F21 : GIF et WebP : mots-clés intégrés non lus ; le `.xmp` du GIF non plus.
         try library.addImage("animation.gif", format: .gif, shade: 0.58)
         try writeSidecar(XMPFields(dcSubject: ["Paris"]), to: "animation.gif.xmp", in: library)
         try library.addImage("image.webp", format: .webp)
-        add("F21", "animation.gif", .withKeywords, ["Paris [sidecar]"], notices: [.imageFormatUnsupported])
+        add("F21", "animation.gif", .unread, notices: [.imageFormatUnsupported])
         add("F21", "image.webp", .unread, notices: [.imageFormatUnsupported])
 
         // F22 : un élément du XMP abîmé. Caractérisation : on enregistre ce que le
@@ -332,9 +331,9 @@ public enum KeywordFixtures {
     /// Ce que `mutateForRefresh` fait, en une phrase par changement (repris par `quickstart.md`, section 5).
     public static let refreshMutations: [String] = [
         "archi-champs-multiples.jpg : l'image est réécrite sans « Lieux › Architecture » (il lui reste « Paris »)",
-        "sidecar-seul.jpg : le sidecar est supprimé (la photo n'a plus aucun mot-clé)",
-        "sans-mot-cle.jpg : un sidecar est ajouté avec « Lieux › Architecture »",
-        "image-et-sidecar.jpg : le sidecar est remplacé par un fichier tronqué (illisible) ; l'image garde « Architecture »",
+        "sidecar-seul.jpg : l'image est réécrite sans mot-clé et son `.xmp` est supprimé (la photo n'a plus aucun mot-clé)",
+        "sans-mot-cle.jpg : l'image est réécrite avec « Lieux › Architecture » ; un `.xmp` (« Rome ») est ajouté, sans effet",
+        "image-et-sidecar.jpg : le `.xmp` est remplacé par un fichier tronqué (sans effet) ; l'image garde « Architecture »",
         "branche-b.jpg : l'image est réécrite sans « Styles › Architecture » (il lui reste « Rome »)",
         "architecture-ambigue.jpg : l'image est réécrite sans « Styles › Architecture » (il ne lui reste qu'un chemin qui finit par « Architecture » : « Lieux › Architecture » ; son « Architecture » plat est absorbé par lui)",
     ]
@@ -354,8 +353,10 @@ public enum KeywordFixtures {
         }
         let later = Date(timeIntervalSinceNow: 5)
         try write(jpeg(xmp: XMPFields(dcSubject: ["Paris"]), shade: 0.11), to: "archi-champs-multiples.jpg", in: library, modified: later)
+        try write(jpeg(shade: 0.3), to: "sidecar-seul.jpg", in: library, modified: later)
         try manager.removeItem(at: library.url("sidecar-seul.jpg.xmp"))
-        try writeSidecar(XMPFields(digiKamTagsList: ["Lieux/Architecture"]), to: "sans-mot-cle.jpg.xmp", in: library, modified: later)
+        try write(jpeg(xmp: XMPFields(digiKamTagsList: ["Lieux/Architecture"]), shade: 0.14), to: "sans-mot-cle.jpg", in: library, modified: later)
+        try writeSidecar(XMPFields(dcSubject: ["Rome"]), to: "sans-mot-cle.jpg.xmp", in: library, modified: later)
         try write(truncatedSidecar(XMPFields(dcSubject: ["Paris", "Rome", "Nice"])), to: "image-et-sidecar.jpg.xmp", in: library, modified: later)
         try write(jpeg(xmp: XMPFields(dcSubject: ["Rome"]), shade: 0.57), to: "branche-b.jpg", in: library, modified: later)
         try write(jpeg(xmp: XMPFields(dcSubject: ["Architecture"], digiKamTagsList: ["Lieux/Architecture"]), shade: 0.37),
