@@ -488,7 +488,7 @@ rapidement, désactiver avant le second remplacement, puis vérifier un refus.
 
 - Contrôle A fait sur un original de la photothèque, pas sur une copie ; image
   vérifiée intacte, seule la note XMP a changé.
-- Contrôles B et C simulés ; tests automatisés prévus dans 069.
+- Contrôles B et C simulés ; tests automatisés ajoutés en 069 (B : `testDisablingNotesStopsTheWriteHeldBeforeReplace`, C : `testAnExternalChangeWhileTheWriteIsHeldBeforeReplaceIsRefused`).
 - Lecture SQLite sur le fil d'interface introduite par l'extraction, corrigée
   dans la même slice (`8c4ccef`).
 - « En conflit » transitoire : comportement identique avant et après 062, pas
@@ -823,7 +823,8 @@ parsers et vérificateurs de formats, sans étendre les formats admis.
 - routage vers les writers HEIC/PNG/TIFF existants ;
 - façade publique `RatingFileWrite` conservée ;
 - tests automatisés des contrôles B et C de 062 : désactivation des notes avant
-  remplacement, refus sur changement externe.
+  remplacement, refus sur changement externe. **Couvert en 069** : B existait
+  déjà, C ajouté dans `NotesWriteActivationTests`.
 
 **Exclusions.**
 
@@ -853,6 +854,20 @@ une copie jetable du dépôt, conformément à la constitution.
 **Manuel nécessaire.** Un parcours court sur copies temporaires JPEG, HEIC,
 PNG et TIFF : poser, remplacer, retirer, provoquer un refus. Jamais sur un
 original personnel.
+
+**Clôture.** Close le 2026-12-15. `RatingFileWrite.swift` passe de 1 219 à
+164 lignes (façade, détection et préparation par format). Sortent :
+`NoteFileTransaction` (sauvegarde, journal, remplacement, relectures,
+restauration ; reçoit des octets préparés et une fermeture de constat, ne
+connaît aucun format), `JPEGNoteCodec` (sans accès disque), `XMPNoteEditing`,
+`NotePreservationCheck` et les types publics. Inventaire public identique, diff
+normalisé limité au câblage, tous les fichiers sous 500 lignes. Tests ajoutés :
+symétrie des sorties de la transaction sur JPEG/PNG/TIFF, transaction appelée
+directement sur des octets quelconques, contrôle C de 062. Mutation de la garde
+de relecture avant remplacement détectée par 4 tests. Exemption de
+localisation `rating_write_internal_diagnostics` étendue à `XMPNoteEditing`
+(littéraux XML internes, jamais affichés). Passe complète verte, contrôle
+manuel réussi sur copies JPEG, HEIC, PNG et TIFF.
 
 ## 5. Dépendances et ordre recommandé
 

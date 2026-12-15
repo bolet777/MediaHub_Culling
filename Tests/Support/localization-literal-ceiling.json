@@ -104,6 +104,11 @@
     "Sources/CullingMedia/PillowBicubicResize.swift": 0,
     "Sources/CullingMedia/PreviewImage.swift": 0,
     "Sources/CullingMedia/RatingFileWrite.swift": 0,
+    "Sources/CullingMedia/RatingFileWriteTypes.swift": 0,
+    "Sources/CullingMedia/NoteFileTransaction.swift": 0,
+    "Sources/CullingMedia/JPEGNoteCodec.swift": 0,
+    "Sources/CullingMedia/XMPNoteEditing.swift": 0,
+    "Sources/CullingMedia/NotePreservationCheck.swift": 0,
     "Sources/CullingMedia/RatingMetadata.swift": 0,
     "Sources/CullingMedia/SelectionRules.swift": 0,
     "Sources/CullingMedia/SemanticAnalysisPolicy.swift": 0,
@@ -297,9 +302,10 @@
     },
     {
       "id": "rating_write_internal_diagnostics",
-      "justification": "RatingFileWrite : libellés parse XMP/Exif techniques et diagnostic NSError ; l'app traduit les EcritureFailure via L10n ; detail = cause système si exposé.",
+      "justification": "RatingFileWrite : libellés parse XMP/Exif techniques et diagnostic NSError ; l'app traduit les EcritureFailure via L10n ; detail = cause système si exposé. Slice 069 : le parseur XMP de la note est sorti dans XMPNoteEditing.",
       "files": [
-        "Sources/CullingMedia/RatingFileWrite.swift"
+        "Sources/CullingMedia/RatingFileWrite.swift",
+        "Sources/CullingMedia/XMPNoteEditing.swift"
       ]
     },
     {

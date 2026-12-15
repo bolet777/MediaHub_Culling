@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 069 — transaction et codec de note, close
+
+```bash
+swift test --filter 'RatingWriteProbe|HEICFileWriteProtection|HEICGainMapFamily|HEICWriteProbe|HEICRealCopyValidation|FileWriteProtection|FileWriteIntegration|FileWriteConclusion|FileWriteFreshness|CapturePairWrite|CompatibleNoteWrite|FileWriteModel|NotesWriteActivation|KeywordFileWrite|KeywordWriteActivation|PickLabelFile|PickWriteModel|RatingMetadata|RatingDemoFixtures|RatingFixtureExport|FileWriteFixtureExport|NoteFileTransaction|NoteWriteFormatSymmetry'
+```
+
+Écriture de note et protections. `NoteFileTransactionTests` appelle la transaction seule sur des octets quelconques ; `NoteWriteFormatSymmetryTests` joue chaque sortie sur JPEG, PNG et TIFF ; `testAnExternalChangeWhileTheWriteIsHeldBeforeReplaceIsRefused` automatise le contrôle C de 062. Passe complète du 2026-12-15 : **2 419 réussis, 81 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/069-transaction-codec-note/verification.md).
+
 ## Slice 068 — stockage de l'index sémantique, close
 
 ```bash
@@ -405,6 +413,8 @@ MediaHub, ni Timeline, ni Facet. Chaque test supprime ses dossiers.
 | exécutable `Slice046EtiquetageTool` | slice 046 T000 : planche HTML `.build/slice046-etiquetage/` ; voir `specs/046-rien-ne-ressort/outils/README.md` |
 | `CullingMediaTests/SemanticHEICEncodingTests.swift` | slice 042 T050 : HEIC/HEIF synthétiques ImageIO (`public.heic`, sauté si encodeur absent) ; admission, casse, corrompu, ancien `encoder-refuses-heic`, couple DNG+HEIC non regroupé, compteurs `E+Σ=T`, alpha et Display P3 via prétraitement ; pas opt-in |
 | `CullingCoreTests/SemanticIndexServeV2Tests.swift` | slice 043 : espace v2, base v1 rouverte sans perte, vecteur v1 non servi (M-a) |
+| `CullingMediaTests/NoteFileTransactionTests.swift` | slice 069 : transaction d'écriture de note appelée seule (`@testable`), octets quelconques et constat fourni ; succès, restauration, refus, journal, temporaire |
+| `CullingMediaTests/NoteWriteFormatSymmetryTests.swift` | slice 069 : chaque sortie de la transaction (injections, empreinte, sauvegarde, restauration) sur JPEG, PNG et TIFF |
 | `CullingCoreTests/SemanticIndexFileMutationTests.swift` | mutations exclusives du fichier d'index (effacement, quarantaine) et création initiale concurrente ; slice 068 : la seconde ouverture attend les migrations de la première |
 | `CullingMediaTests/ImageRecipeV2OrientationTests.swift` | slice 043 : invariance EXIF 3/6/8, golden orientation 1, JPEG/PNG/HEIC, sans EXIF, orientation invalide, fichier corrompu sans arrêter le lot (M-b) |
 | `CullingMediaTests/ContentSearchLegacyRecipeRankingTests.swift` | slice 043 : compteur « analyse ancienne », E+Σ=T, v1 non classé |
