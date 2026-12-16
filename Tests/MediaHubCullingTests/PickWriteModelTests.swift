@@ -73,6 +73,63 @@ final class PickWriteModelTests: XCTestCase {
         XCTAssertNil(model.decisions[ids[1]])
     }
 
+    /// Slice 076 : plusieurs décisions rapides sur une photo. Chaque geste avance l'époque et remplace le travail en
+    /// attente ; le fichier finit avec la dernière décision, l'autre photo n'est pas touchée.
+    func testRapidDecisionsOnOnePhotoLeaveTheLastOneInTheFile() async throws {
+        _ = NSApplication.shared
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-pick-rapid-\(UUID().uuidString)")
+        let preferencesName = "culling-pick-rapid-\(UUID().uuidString)"
+        let library = try TemporaryLibrary(prefix: "culling-pick-rapid-lib")
+        let backups = try TemporaryLibrary(prefix: "culling-pick-rapid-bak")
+        defer {
+            library.remove()
+            backups.remove()
+            try? FileManager.default.removeItem(at: support)
+            UserDefaults().removePersistentDomain(forName: preferencesName)
+        }
+        let image = try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]))
+        try KeywordFixtures.write(image, to: "a.jpg", in: library)
+        try KeywordFixtures.write(image, to: "b.jpg", in: library)
+        let untouched = try Data(contentsOf: library.url("b.jpg"))
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil },
+            chooseDecisionsActivation: { _ in
+                XCTFail("la préférence des décisions est déjà oui")
+                return false
+            },
+            fileWriteBackups: backups.root
+        )
+        defer { model.shutDown() }
+        await model.start()?.value
+        await model.add(folder: library.root)
+        let deadline = Date().addingTimeInterval(8)
+        while model.photos.count < 2 || model.activeRun != nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let listed = try XCTUnwrap(model.selectedLibrary)
+        try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: listed.id)
+        try model.catalog?.setDecisionsWriteEnabled(true, forLibrary: listed.id)
+        while model.selectedLibrary?.writeBookmark == nil || model.selectedLibrary?.decisionsWriteEnabled != true, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let a = try XCTUnwrap(model.photos.first { $0.relativePath == "a.jpg" }).id
+        model.applySelection(SelectionState(order: [a], anchor: a))
+        model.decide(.keep)
+        model.decide(.reject)
+        model.decide(.maybe)
+        try await waitUntil { self.label(at: library.url("a.jpg")) == .review }
+        XCTAssertEqual(model.decisions[a], .maybe)
+        // La file se vide : aucun travail plus ancien ne repasse après la dernière décision.
+        try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
+        XCTAssertEqual(label(at: library.url("a.jpg")), .review)
+        XCTAssertEqual(try Data(contentsOf: library.url("b.jpg")), untouched)
+    }
+
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(8)
         while !condition(), Date() < deadline {

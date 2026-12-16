@@ -4,6 +4,16 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 076 — découpage de `MediaHubCullingApp.swift`, close
+
+```bash
+swift test --filter PickWriteModelTests
+swift test --filter GroupUndoTests
+swift test --filter LocalizationLiteralCeilingTests
+```
+
+Test de caractérisation écrit avant le découpage : trois décisions rapides sur une photo laissent la dernière dans le fichier, l'autre photo reste intacte (`PickWriteModelTests.testRapidDecisionsOnOnePhotoLeaveTheLastOneInTheFile`), vert avant et après. Sabotage dans une copie : une file qui ne démarre plus est attrapée ; une file qui oublie l'identité qu'elle a écrite ne l'est pas (trou préexistant, l'adoption du catalogue rattrape l'annulation). Les quatre nouveaux fichiers sont au plafond de littéraux (0). Passe complète du 2026-12-15 : **2 413 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/076-decoupage-app/verification.md).
+
 ## Slice 075 — retrait du stockage `.xmp`, close
 
 ```bash
