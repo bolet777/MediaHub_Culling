@@ -1929,6 +1929,26 @@ final class AppModel: ObservableObject {
                 collectionDraft = nil
                 refreshCollectionsNow()
                 refreshMembershipNow()
+            case let .createFromContentSearch(libraryID, query, allIDs, selectionIDs):
+                guard libraryID == selectedLibraryID else {
+                    collectionDraft = nil
+                    return
+                }
+                // Slice 079 : créée et remplie en une transaction ; la vue reste sur la recherche.
+                let ids = draft.contentSearchChoice == .selection ? selectionIDs : allIDs
+                let (created, result) = try catalog.createManualCollection(
+                    libraryID: libraryID, name: draft.name, addingPhotoIDs: ids, sourceQuery: query
+                )
+                collectionDraft = nil
+                refreshCollectionsNow()
+                refreshMembershipNow()
+                groupResult = GroupResult(
+                    text: GroupActionText.addResult(
+                        name: created.name, total: ids.count, added: result.added.count,
+                        already: result.alreadyMember.count, missing: result.missing.count
+                    ),
+                    undoAvailable: false
+                )
             case let .rename(id):
                 try catalog.renameCollection(id: id, to: draft.name)
                 collectionDraft = nil
@@ -1958,7 +1978,7 @@ final class AppModel: ObservableObject {
         } catch {
             collectionDraft = nil
             switch draft.mode {
-            case .create, .createManual:
+            case .create, .createManual, .createFromContentSearch:
                 keywordError = AppShellText.collectionSaveFailed(cause: error.localizedDescription)
             case .rename:
                 keywordError = AppShellText.collectionRenameFailed(cause: error.localizedDescription)
@@ -2780,6 +2800,29 @@ final class AppModel: ObservableObject {
         collectionDraft = CollectionDraft(
             mode: .createManual(libraryID: libraryID, addingPhotoID: photoID), name: "", ruleText: "", message: nil
         )
+    }
+
+    /// Slice 079 : « Enregistrer comme collection… » de la ligne d'état. Les deux cibles et le nom proposé
+    /// sont fixés ici, à l'ouverture (FR-003) ; rien ne s'ouvre si l'enregistrement n'est pas possible (FR-014).
+    func beginSavingContentSearchAsCollection() {
+        guard catalog != nil, collectionDraft == nil, let libraryID = selectedLibraryID,
+              canSaveContentSearchAsCollection,
+              case let .result(query, _, _, _, _) = contentSearch
+        else { return }
+        collectionDraft = CollectionDraft(
+            mode: .createFromContentSearch(
+                libraryID: libraryID, query: query.text,
+                allIDs: contentSearchCollectionAllIDs, selectionIDs: contentSearchCollectionSelectionIDs
+            ),
+            name: ContentSearchCollectionPlan.defaultName(query: query.text), ruleText: "", message: nil
+        )
+    }
+
+    /// Slice 079 : choix de la feuille. « Seulement la sélection » est refusé sans sélection figée.
+    func setContentSearchCollectionChoice(_ choice: ContentSearchCollectionChoice) {
+        guard case let .createFromContentSearch(_, _, _, selectionIDs) = collectionDraft?.mode else { return }
+        if choice == .selection, selectionIDs.isEmpty { return }
+        collectionDraft?.contentSearchChoice = choice
     }
 
     /// Affiche une collection manuelle : la grille montre exactement ses photos présentes, dans l'ordre

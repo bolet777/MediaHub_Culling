@@ -34,6 +34,8 @@ enum ContentSearchStatusAction: Equatable {
     case clearContentSearch
     case openSettings
     case retrySearch
+    /// Slice 079 : « Enregistrer comme collection… ».
+    case saveAsCollection
 }
 
 struct ContentSearchStatusLineInput: Equatable {
@@ -47,6 +49,8 @@ struct ContentSearchStatusLineInput: Equatable {
     var transientShowsSpinner: Bool
     var coverageUnit: String
     var queryTruncated: Bool
+    /// Slice 079 : un résultat publié propose « Enregistrer comme collection… » (actif ou non selon l'état).
+    var offersSaveAsCollection: Bool = false
 }
 
 enum ContentSearchStatusLineComposer {
@@ -204,6 +208,9 @@ enum ContentSearchStatusLineComposer {
         actions.append(contentsOf: analysisActions(analysis: input.analysis, p1a: p1a))
         if input.refreshOffer {
             actions.append(.refresh)
+        }
+        if input.offersSaveAsCollection {
+            actions.append(.saveAsCollection)
         }
         if !actions.contains(.details) {
             actions.append(.details)
@@ -363,6 +370,8 @@ enum ContentSearchStatusLineComposer {
             return ContentSearchText.StatusLine.openSettingsAccessibility
         case .retrySearch:
             return ContentSearchText.StatusLine.retrySearchAccessibility
+        case .saveAsCollection:
+            return ContentSearchText.StatusLine.saveAsCollectionAccessibility
         }
     }
 }
@@ -402,7 +411,8 @@ extension AppModel {
             transientExplanation: transientExplanation,
             transientShowsSpinner: transientSpinner,
             coverageUnit: contentSearchCoverageUnit,
-            queryTruncated: queryTruncated
+            queryTruncated: queryTruncated,
+            offersSaveAsCollection: { if case .result = contentSearch { return true } else { return false } }()
         )
         return ContentSearchStatusLineComposer.make(from: input)
     }

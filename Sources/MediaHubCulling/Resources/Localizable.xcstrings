@@ -22100,6 +22100,118 @@
           }
         }
       }
+    },
+    "ContentSearchText.StatusLine.saveAsCollection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer comme collection…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as Collection…"
+          }
+        }
+      }
+    },
+    "ContentSearchText.StatusLine.saveAsCollectionAccessibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer les résultats comme collection manuelle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the results as a manual collection"
+          }
+        }
+      }
+    },
+    "ContentSearchCollectionText.sheetTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer comme collection"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as Collection"
+          }
+        }
+      }
+    },
+    "ContentSearchCollectionText.choiceLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos à enregistrer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos to save"
+          }
+        }
+      }
+    },
+    "ContentSearchCollectionText.allDisplayed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les résultats affichés (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All displayed results (%lld)"
+          }
+        }
+      }
+    },
+    "ContentSearchCollectionText.selection": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement la sélection (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selection only (%lld)"
+          }
+        }
+      }
+    },
+    "ContentSearchCollectionText.frozenNote": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collection manuelle : elle ne se met pas à jour avec la recherche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual collection: it does not update with the search."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

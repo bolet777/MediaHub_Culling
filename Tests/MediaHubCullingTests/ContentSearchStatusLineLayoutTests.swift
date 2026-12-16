@@ -112,7 +112,8 @@ final class ContentSearchStatusLineLayoutTests: XCTestCase {
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 2, total: 40)))
 
-        let scene = try await StatusActionsHost(model: host.model, width: 360)
+        // Slice 079 : 360 → 520, le bouton « Enregistrer comme collection… » élargit la rangée de départ.
+        let scene = try await StatusActionsHost(model: host.model, width: 520)
         defer { scene.close() }
         XCTAssertNotNil(scene.marker("content-search-details"))
         XCTAssertNil(scene.marker("content-search-details-menu"))

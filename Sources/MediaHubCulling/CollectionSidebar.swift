@@ -200,8 +200,16 @@ struct CollectionNameSheet: View {
             if case .createManual = draft?.mode { return true }
             return false
         }()
+        let fromSearch: (all: Int, selection: Int)? = {
+            if case let .createFromContentSearch(_, _, all, selection) = draft?.mode { return (all.count, selection.count) }
+            return nil
+        }()
         VStack(alignment: .leading, spacing: 12) {
-            Text(isRename ? CollectionText.renameTitle : (isManual ? ManualCollectionText.createTitle : CollectionText.createTitle))
+            Text(
+                fromSearch != nil ? ContentSearchCollectionText.sheetTitle
+                    : isRename ? CollectionText.renameTitle
+                    : (isManual ? ManualCollectionText.createTitle : CollectionText.createTitle)
+            )
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             VStack(alignment: .leading, spacing: 5) {
@@ -219,6 +227,9 @@ struct CollectionNameSheet: View {
                 .focused($nameFocused)
                 .onSubmit { model.submitCollectionDraft() }
                 .accessibilityLabel(L10n.text("CollectionNameSheet.nomCollection"))
+            }
+            if let fromSearch {
+                ContentSearchCollectionChoiceView(model: model, all: fromSearch.all, selection: fromSearch.selection)
             }
             if let rule = draft?.ruleText, !rule.isEmpty {
                 Text(L10n.text("CollectionNameSheet.regle", rule))
@@ -256,6 +267,53 @@ struct CollectionNameSheet: View {
         .background(Theme.panel)
         .preferredColorScheme(.dark)
         .onAppear { DispatchQueue.main.async { nameFocused = true } }
+    }
+}
+
+/// Slice 079 : choix des photos à enregistrer depuis une recherche par contenu. Deux boutons radio ;
+/// « Seulement la sélection » est désactivé sans sélection figée.
+private struct ContentSearchCollectionChoiceView: View {
+    @ObservedObject var model: AppModel
+    let all: Int
+    let selection: Int
+
+    var body: some View {
+        let current = model.collectionDraft?.contentSearchChoice ?? .allDisplayed
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ContentSearchCollectionText.choiceLabel)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+            radio(ContentSearchCollectionText.allDisplayed(all), choice: .allDisplayed, current: current, enabled: true)
+            radio(ContentSearchCollectionText.selection(selection), choice: .selection, current: current, enabled: selection > 0)
+            Text(ContentSearchCollectionText.frozenNote)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ContentSearchCollectionText.choiceLabel)
+    }
+
+    private func radio(
+        _ title: String, choice: ContentSearchCollectionChoice, current: ContentSearchCollectionChoice, enabled: Bool
+    ) -> some View {
+        Button {
+            model.setContentSearchCollectionChoice(choice)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: current == choice ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(current == choice ? Theme.peach : Theme.textSecondary)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .accessibilityAddTraits(current == choice ? .isSelected : [])
     }
 }
 

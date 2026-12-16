@@ -236,6 +236,11 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v22-no-sidecar-storage", foreignKeyChecks: .deferred) { db in
             try Self.removeSidecarStorage(db)
         }
+        // v23 (slice 079) : texte de la recherche par contenu qui a rempli une collection manuelle.
+        // Provenance seulement, `NULL` partout ailleurs. v23 se trie avant v9, qui reste le dernier identifiant.
+        migrator.registerMigration("v23-collection-source-query") { db in
+            try db.execute(sql: "ALTER TABLE cull_collection ADD COLUMN source_query TEXT")
+        }
         return migrator
     }
 

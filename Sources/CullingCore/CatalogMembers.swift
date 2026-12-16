@@ -103,26 +103,63 @@ extension Catalog {
                 db, sql: "SELECT library_id, kind FROM cull_collection WHERE id = ?", arguments: [collectionID]
             ) else { throw CollectionError.notFound }
             guard (row["kind"] as String) == CollectionKind.manual.rawValue else { throw CollectionError.notManual }
-            let libraryID: Int64 = row["library_id"]
-            var added: [Int64] = []
-            var already: [Int64] = []
-            var missing: [Int64] = []
-            for id in unique {
-                guard try Row.fetchOne(
-                    db, sql: "SELECT id FROM src_asset WHERE id = ?", arguments: [id]
-                ) != nil else {
-                    missing.append(id)
-                    continue
-                }
-                switch try Self.insertMember(
-                    id, collectionID: collectionID, libraryID: libraryID, at: date, db: db
-                ) {
-                case .added: added.append(id)
-                case .alreadyMember: already.append(id)
-                }
-            }
-            return GroupMemberAddResult(added: added, alreadyMember: already, missing: missing)
+            return try Self.insertMembers(
+                unique, collectionID: collectionID, libraryID: row["library_id"], at: date, db: db
+            )
         }
+    }
+
+    /// Slice 079 : crée une collection manuelle **et** y ajoute `ids` dans **une seule** transaction, avec le
+    /// texte de la recherche par contenu qui l'a remplie (`sourceQuery`, provenance seulement). Mêmes règles
+    /// que `addPhotos` : doublons écartés, photo absente comptée `missing`, photo d'une autre bibliothèque :
+    /// **rien** n'est écrit, pas même la collection. Nom refusé : rien n'est écrit.
+    @discardableResult
+    public func createManualCollection(
+        libraryID: Int64, name rawName: String, addingPhotoIDs ids: [Int64], sourceQuery: String?,
+        at date: Date = Date()
+    ) throws -> (collection: PhotoCollection, result: GroupMemberAddResult) {
+        let (name, key) = try CollectionName.validate(rawName)
+        var seen = Set<Int64>()
+        let unique = ids.filter { seen.insert($0).inserted }
+        do {
+            return try pool.write { db in
+                if try Self.nameKeyExists(key, inLibrary: libraryID, excluding: nil, db: db) {
+                    throw CollectionError.nameTaken
+                }
+                try db.execute(sql: """
+                    INSERT INTO cull_collection
+                        (library_id, name, name_key, kind, rule_version, rule_json, created_at, source_query)
+                    VALUES (?, ?, ?, 'manual', NULL, NULL, ?, ?)
+                    """, arguments: [libraryID, name, key, date.timeIntervalSince1970, sourceQuery])
+                let id = db.lastInsertedRowID
+                let result = try Self.insertMembers(unique, collectionID: id, libraryID: libraryID, at: date, db: db)
+                return (try Self.fetchCollection(id: id, db: db)!, result)
+            }
+        } catch let error as DatabaseError where error.extendedResultCode == .SQLITE_CONSTRAINT_UNIQUE {
+            throw CollectionError.nameTaken
+        }
+    }
+
+    /// Boucle commune à `addPhotos` et à la création remplie : `ids` sans doublons, dans la transaction appelante.
+    private static func insertMembers(
+        _ ids: [Int64], collectionID: Int64, libraryID: Int64, at date: Date, db: Database
+    ) throws -> GroupMemberAddResult {
+        var added: [Int64] = []
+        var already: [Int64] = []
+        var missing: [Int64] = []
+        for id in ids {
+            guard try Row.fetchOne(
+                db, sql: "SELECT id FROM src_asset WHERE id = ?", arguments: [id]
+            ) != nil else {
+                missing.append(id)
+                continue
+            }
+            switch try insertMember(id, collectionID: collectionID, libraryID: libraryID, at: date, db: db) {
+            case .added: added.append(id)
+            case .alreadyMember: already.append(id)
+            }
+        }
+        return GroupMemberAddResult(added: added, alreadyMember: already, missing: missing)
     }
 
     private static func insertMember(

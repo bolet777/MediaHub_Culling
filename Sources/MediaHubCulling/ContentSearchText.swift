@@ -319,6 +319,10 @@ enum ContentSearchText {
         static var modelBlocked: String { L10n.text("ContentSearchText.StatusLine.modelBlocked") }
         static var retrySearch: String { L10n.text("ContentSearchText.StatusLine.retrySearch") }
         static var retrySearchAccessibility: String { L10n.text("ContentSearchText.StatusLine.retrySearchAccessibility") }
+        static var saveAsCollection: String { L10n.text("ContentSearchText.StatusLine.saveAsCollection") }
+        static var saveAsCollectionAccessibility: String {
+            L10n.text("ContentSearchText.StatusLine.saveAsCollectionAccessibility")
+        }
     }
 
     /// Texte posé sur la grille tant que le classement n'est pas affiché. `nil` une fois le résultat montré.

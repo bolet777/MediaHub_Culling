@@ -227,7 +227,8 @@ extension Catalog {
         }
         return PhotoCollection(
             id: row["id"], libraryID: row["library_id"], name: row["name"], kind: kind,
-            rule: rule, createdAt: Date(timeIntervalSince1970: row["created_at"])
+            rule: rule, createdAt: Date(timeIntervalSince1970: row["created_at"]),
+            sourceQuery: row["source_query"]
         )
     }
 }

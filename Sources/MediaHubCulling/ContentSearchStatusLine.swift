@@ -289,7 +289,7 @@ struct ContentSearchStatusLine: View {
     private func inlineAction(_ action: ContentSearchStatusAction) -> some View {
         switch action {
         case .pause, .resume, .resumeDespiteSystem, .cancelAutoStart, .analyze, .refresh, .details,
-             .clearContentSearch, .openSettings, .retrySearch:
+             .clearContentSearch, .openSettings, .retrySearch, .saveAsCollection:
             if action == .details {
                 detailsTrigger(title: title(for: action), marker: marker(for: action))
             } else {
@@ -342,6 +342,7 @@ struct ContentSearchStatusLine: View {
         case .clearContentSearch: return "content-search-clear"
         case .openSettings: return "content-search-open-settings"
         case .retrySearch: return "content-search-retry"
+        case .saveAsCollection: return "content-search-save-collection"
         }
     }
 
@@ -372,6 +373,8 @@ struct ContentSearchStatusLine: View {
         .font(.system(size: 12.5, weight: .medium))
         .foregroundStyle(Theme.peach)
         .frame(minWidth: 28, minHeight: 28)
+        .disabled(action == .saveAsCollection && !model.canSaveContentSearchAsCollection)
+        .opacity(action == .saveAsCollection && !model.canSaveContentSearchAsCollection ? 0.45 : 1)
         .accessibilityLabel(ContentSearchStatusLineComposer.accessibilityLabel(for: action))
         .background(LayoutMarker(name: marker, label: title))
     }
@@ -408,6 +411,7 @@ struct ContentSearchStatusCompactOverflowMenu: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.peach)
                     .frame(minHeight: 28, alignment: .leading)
+                    .disabled(action == .saveAsCollection && !model.canSaveContentSearchAsCollection)
                     .accessibilityLabel(ContentSearchStatusLineComposer.accessibilityLabel(for: action))
                 }
             }
@@ -431,6 +435,7 @@ enum ContentSearchStatusLineActions {
         case .clearContentSearch: model.removeContentSearchChip()
         case .openSettings: model.requestInspectorSettingsForContentSearchModel()
         case .retrySearch: model.retryActiveContentSearch()
+        case .saveAsCollection: model.beginSavingContentSearchAsCollection()
         }
     }
 
@@ -446,6 +451,7 @@ enum ContentSearchStatusLineActions {
         case .clearContentSearch: return ContentSearchText.StatusLine.clearContentSearch
         case .openSettings: return ContentSearchText.StatusLine.openSettings
         case .retrySearch: return ContentSearchText.StatusLine.retrySearch
+        case .saveAsCollection: return ContentSearchText.StatusLine.saveAsCollection
         }
     }
 }

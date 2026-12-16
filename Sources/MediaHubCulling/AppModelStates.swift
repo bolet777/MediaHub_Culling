@@ -43,6 +43,9 @@ struct CollectionDraft: Equatable {
         /// Slice 005 : collection **manuelle**, vide, ou avec la photo sélectionnée à l'ouverture
         /// (capturée ici, comme une décision capture sa photo) : créée et remplie en une transaction.
         case createManual(libraryID: Int64, addingPhotoID: Int64?)
+        /// Slice 079 : collection manuelle remplie par une recherche par contenu. Les deux cibles sont
+        /// figées à l'ouverture de la feuille ; `query` est gardé comme provenance (`source_query`).
+        case createFromContentSearch(libraryID: Int64, query: String, allIDs: [Int64], selectionIDs: [Int64])
         case rename(id: Int64)
     }
 
@@ -51,6 +54,8 @@ struct CollectionDraft: Equatable {
     /// « Mot-clé : Lieux › Architecture », « Décisions : Conserver · Étoiles : … » (création d'une intelligente) ; vide sinon.
     let ruleText: String
     var message: String?
+    /// Slice 079 : photos à enregistrer, pour `.createFromContentSearch` seulement.
+    var contentSearchChoice: ContentSearchCollectionChoice = .allDisplayed
 }
 
 struct BrowseSnapshot {

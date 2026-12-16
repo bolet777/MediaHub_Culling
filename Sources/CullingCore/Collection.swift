@@ -279,10 +279,13 @@ public struct PhotoCollection: Equatable, Sendable, Identifiable {
     public let kind: CollectionKind
     public let rule: CollectionRule
     public let createdAt: Date
+    /// Slice 079 : texte de la recherche par contenu dont la collection (manuelle) a été remplie.
+    /// Provenance seulement : jamais évalué, jamais montré dans cette slice. `nil` pour toute autre collection.
+    public let sourceQuery: String?
 
     public init(
         id: Int64, libraryID: Int64, name: String, kind: CollectionKind,
-        rule: CollectionRule, createdAt: Date
+        rule: CollectionRule, createdAt: Date, sourceQuery: String? = nil
     ) {
         self.id = id
         self.libraryID = libraryID
@@ -290,6 +293,7 @@ public struct PhotoCollection: Equatable, Sendable, Identifiable {
         self.kind = kind
         self.rule = rule
         self.createdAt = createdAt
+        self.sourceQuery = sourceQuery
     }
 }
 
