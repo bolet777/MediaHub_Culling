@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **077**, [077-ecriture-mots-cles](../specs/077-ecriture-mots-cles/spec.md) (**écriture des mots-clés hors d’`AppModel`**) : **close le 2026-12-15**. L’écriture des mots-clés dans les fichiers sort du modèle (`KeywordWriteCoordinator`) ; `AppModel.swift` passe de 5 086 à 4 991 lignes. Comportement inchangé. Passe complète : **2 414 réussis, 82 sautés, 0 échec**.
+
 Slice **076**, [076-decoupage-app](../specs/076-decoupage-app/spec.md) (**découpage de `MediaHubCullingApp.swift`**) : **close le 2026-12-15**. Le fichier d’entrée passe de 5 533 à 142 lignes ; dialogues, petits types d’état et modèle vont dans leurs fichiers. La file d’écriture des décisions sort du modèle (`PickWriteCoordinator`). Comportement inchangé. Passe complète : **2 413 réussis, 82 sautés, 0 échec**.
 
 Slice **075**, [075-retrait-stockage-xmp](../specs/075-retrait-stockage-xmp/spec.md) (**retrait du stockage `.xmp`**) : **close le 2026-12-15**. La migration v22 retire `src_sidecar` et les colonnes `.xmp` du catalogue ; les photos encore liées à un `.xmp` sont relues depuis l’image. Plus aucun avis ni provenance « sidecar ». Passe complète : **2 412 réussis, 82 sautés, 0 échec**.

@@ -183,6 +183,41 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
     }
 
+    /// Caractérisation (077) : trois ajouts sans attendre, dont un répété. Chaque mot-clé est écrit une fois,
+    /// l'autre photo n'est pas touchée, le bilan reste celui d'une écriture.
+    func testQuickAddsWriteEachKeywordOnceAndLeaveTheOtherPhoto() async throws {
+        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in true })
+        defer { box.close() }
+        let jpeg = box.url("a.jpg")
+        let other = box.url("b.jpg")
+        try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.35).write(to: jpeg)
+        let otherOriginal = try KeywordFixtures.jpeg(shade: 0.65)
+        try otherOriginal.write(to: other)
+        try await box.open()
+        let id = try XCTUnwrap(box.model.photos.first { $0.relativePath == "a.jpg" }).id
+        box.model.applySelection(SelectionState(order: [id], anchor: id))
+        box.model.toggleKeywordPicker()
+        box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
+        box.model.addKnownKeyword(pathKey: "portrait", displayPath: "Portrait", components: ["Portrait"])
+        box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
+        await box.wait {
+            self.relation($0, id: id, key: "reportage") == "verified"
+                && self.relation($0, id: id, key: "portrait") == "verified"
+        }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let packet = String(data: try Data(contentsOf: jpeg), encoding: .isoLatin1) ?? ""
+        XCTAssertTrue(packet.contains("Architecture"))
+        XCTAssertGreaterThan(occurrences("Portrait", in: packet), 0)
+        XCTAssertEqual(occurrences("Reportage", in: packet), occurrences("Portrait", in: packet), "un seul Reportage")
+        XCTAssertEqual(try Data(contentsOf: other), otherOriginal)
+        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.")
+        XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, true)
+    }
+
+    private func occurrences(_ word: String, in text: String) -> Int {
+        text.components(separatedBy: word).count - 1
+    }
+
     private func relation(_ model: AppModel, id: Int64, key: String) -> String? {
         try? model.catalog?.keywordAssociations(forPhoto: id).first { $0.pathKey == key }?.relation
     }

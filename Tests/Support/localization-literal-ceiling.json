@@ -218,6 +218,7 @@
     "Sources/MediaHubCulling/KeywordFilterBar.swift": 0,
     "Sources/MediaHubCulling/KeywordPanel.swift": 0,
     "Sources/MediaHubCulling/KeywordRefresh.swift": 0,
+    "Sources/MediaHubCulling/KeywordWriteCoordinator.swift": 0,
     "Sources/MediaHubCulling/L10n.swift": 0,
     "Sources/MediaHubCulling/LaunchRestore.swift": 0,
     "Sources/MediaHubCulling/LibraryProjection.swift": 0,

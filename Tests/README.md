@@ -4,6 +4,16 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 077 — écriture des mots-clés hors d'`AppModel`, close
+
+```bash
+swift test --filter KeywordWriteActivationTests
+swift test --filter KeywordAssociationModelTests
+swift test --filter LocalizationLiteralCeilingTests
+```
+
+Test de caractérisation écrit avant l'extraction : trois ajouts rapides, dont un répété, écrivent chaque mot-clé une fois et laissent l'autre photo intacte (`KeywordWriteActivationTests.testQuickAddsWriteEachKeywordOnceAndLeaveTheOtherPhoto`), vert avant et après. Sabotage dans une copie : bilan jamais affiché et reprise supprimée sont attrapés ; la garde contre une double écriture simultanée retirée ne l'est pas (trou préexistant). Passe complète du 2026-12-15 : **2 414 réussis, 82 sautés, 0 échec**. Contrôle manuel réussi. Détail dans [verification.md](../specs/077-ecriture-mots-cles/verification.md).
+
 ## Slice 076 — découpage de `MediaHubCullingApp.swift`, close
 
 ```bash
