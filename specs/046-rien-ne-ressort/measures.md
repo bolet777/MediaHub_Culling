@@ -236,8 +236,74 @@ Critère « ressort » = **non weak** ; FNR = positif étiqueté marqué weak ; 
 
 ---
 
+## M6 — Revalidation sur grande bibliothèque (2026-12-16)
+
+Mesure réduite : seulement s₁ (meilleur cosinus) et s₁₀, ce que la règle C-S utilise. L'outil opt-in complet (`testWeakMatchMeasuresOnRealLibraryOptIn`) a été arrêté après 16 min sans résultat en debug (calcul μ/σ et classement par entrée sur 81 102 photos, pour chaque requête).
+
+### Conditions
+
+- Code : `5487c74` ; test temporaire hors dépôt (`ExactScan.topK`, `allowedRows: nil`, k = 10), 25 s en debug.
+- Bibliothèque : `/Volumes/Photos/Photos/Librairie` — 81 102 photos, 80 910 vecteurs servis dans le corpus.
+- **Écart de nommage** : M5 ci-dessous attribue « ~81 102 » à `Librairie_Amateur` ; dans le catalogue, `Librairie_Amateur` compte 12 374 photos (9 971 vecteurs v2) et c'est `Librairie` qui en compte 81 102.
+- Catalogue : copie du catalogue de l'app (conteneur sandbox), application fermée ; le catalogue réel n'a pas été ouvert en écriture.
+- Espace : `msiglip-8952a4e-exif-thumb-bicubic-v2-fp16-768`.
+- Sous-ensembles : tirages aléatoires fixes (graine 46) de 12 000 et 3 455 lignes du même corpus, pour isoler l'effet de la taille.
+- **Aucune étiquette** : « absurde / absente supposée » est une supposition, pas une vérité terrain. Les meilleures photos n'ont pas été regardées.
+
+### Scores
+
+| Requête | Type | s₁ (81 102) | s₁₀ (81 102) | s₁ (12 000) | s₁ (3 455) | Meilleure photo |
+|---------|------|-------------|--------------|-------------|------------|-----------------|
+| chien | liste par défaut (non étiquetée) | 0,1088 | 0,0995 | 0,1071 | 0,0896 | `2017/07/IMG_3140.JPG` |
+| chat | liste par défaut (non étiquetée) | 0,1213 | 0,1071 | 0,1123 | 0,0920 | `2025/03/IMG_8341.png` |
+| plage | liste par défaut (non étiquetée) | 0,1087 | 0,1030 | 0,1060 | 0,0950 | `2017/07/IMG_2540.JPG` |
+| neige | liste par défaut (non étiquetée) | 0,1267 | 0,1202 | 0,1214 | 0,1137 | `2013/02/IMG_2154.JPG` |
+| voiture | liste par défaut (non étiquetée) | 0,1069 | 0,0908 | 0,0956 | 0,0956 | `2024/07/IMG_6351.HEIC` |
+| bébé | liste par défaut (non étiquetée) | 0,1162 | 0,1120 | 0,1161 | 0,1050 | `2004/04/DSC00340.JPG` |
+| gâteau d'anniversaire | liste par défaut (non étiquetée) | 0,1261 | 0,1135 | 0,1149 | 0,1148 | `2007/09/anniv2.jpg` |
+| montagne | liste par défaut (non étiquetée) | 0,1189 | 0,1125 | 0,1058 | 0,0852 | `2013/08/P1160767.JPG` |
+| coucher de soleil | liste par défaut (non étiquetée) | 0,1265 | 0,1203 | 0,1258 | 0,1203 | `2023/07/IMG_2865.HEIC` |
+| repas au restaurant | liste par défaut (non étiquetée) | 0,1311 | 0,1198 | 0,1222 | 0,1155 | `2025/12/IMG_1461.HEIC` |
+| fleurs | liste par défaut (non étiquetée) | 0,1088 | 0,0996 | 0,0996 | 0,0960 | `2024/07/Edited/IMG_6357_EDITED.HEIC` |
+| vélo | liste par défaut (non étiquetée) | 0,1219 | 0,1116 | 0,1117 | 0,1075 | `2017/07/IMG_3128.JPG` |
+| éléphant | liste par défaut (non étiquetée) | 0,1144 | 0,1059 | 0,1087 | 0,1087 | `2009/02/IMG_0888.jpg` |
+| hélicoptère | liste par défaut (non étiquetée) | 0,1121 | 0,0892 | 0,1029 | 0,0856 | `2009/02/IMG_0426.JPG` |
+| pyramide | liste par défaut (non étiquetée) | 0,1159 | 0,1017 | 0,1065 | 0,0961 | `2014/09/IMG_5261 (2).JPG` |
+| astronaute | liste par défaut (non étiquetée) | 0,1236 | 0,1116 | 0,1154 | 0,1067 | `2019/07/IMG_3512.HEIC` |
+| zxqv | absurde / absente supposée | 0,0900 | 0,0812 | 0,0804 | 0,0798 | `2022/01/IMG_9722.HEIC` |
+| girafe rose | absurde / absente supposée | 0,1066 | 0,0803 | 0,1066 | 0,0708 | `2010/09/P1090012.JPG` |
+| asdfghjkl | absurde / absente supposée | 0,0993 | 0,0849 | 0,0840 | 0,0840 | `2023/03/IMG_1862.PNG` |
+| qwerty uiop | absurde / absente supposée | 0,1240 | 0,0933 | 0,1070 | 0,0757 | `2020/11/Edited/IMG_7197_EDITED.PNG` |
+| licorne violette | absurde / absente supposée | 0,0777 **weak** | 0,0691 | 0,0713 | 0,0622 | `2015/09/IMG_7568.JPG` |
+| sous-marin jaune | absurde / absente supposée | 0,0932 | 0,0895 | 0,0911 | 0,0911 | `2011/05/IMG_2248.JPG` |
+| dinosaure | liste par défaut (non étiquetée) | 0,1233 | 0,1069 | 0,1112 | 0,1112 | `2026/02/IMG_1793_EDITED.jpeg` |
+| kangourou | liste par défaut (non étiquetée) | 0,1330 | 0,1011 | 0,1330 | 0,1330 | `2007/11/Edited/IMAGE_218_EDITED.jpg` |
+| pingouin | liste par défaut (non étiquetée) | 0,1130 | 0,1010 | 0,1041 | 0,0939 | `2012/02/IMG_4767.JPG` |
+| tour Eiffel | liste par défaut (non étiquetée) | 0,1327 | 0,1269 | 0,1207 | 0,1175 | `2005/04/Edited/DSC02606_EDITED.JPG` |
+| chameau dans le désert | absurde / absente supposée | 0,0815 **weak** | 0,0556 | 0,0589 | 0,0228 | `2005/09/DSC03202.JPG` |
+| xyz 123 | absurde / absente supposée | 0,0982 | 0,0691 | 0,0721 | 0,0721 | `2018/09/IMG_1341.PNG` |
+
+**weak** = s₁ < 0,085 (τ_s actuel) → bandeau affiché.
+
+### Constats
+
+1. **s₁ croît avec la taille de la bibliothèque**, pour les requêtes vraies comme absurdes : montagne 0,085 → 0,106 → 0,119 ; qwerty uiop 0,076 → 0,107 → 0,124 ; zxqv 0,080 → 0,080 → 0,090. Un τ_s absolu calibré sur ~3 400 photos est trop bas pour 81 000.
+2. **Au τ_s actuel (0,085), sur 81 102 photos, 2 requêtes absurdes sur 8 déclenchent le bandeau** (licorne violette, chameau dans le désert). zxqv (0,090) ne le déclenche pas, ce qui explique l'essai manuel de la slice 079.
+3. **Chevauchement** : des requêtes absurdes atteignent 0,107 (girafe rose) et 0,124 (qwerty uiop) ; des requêtes vraies sont à 0,107–0,109 (voiture, chien, plage, fleurs). Un τ_s de 0,10 n'aurait qu'une marge d'environ 0,01 sur cette bibliothèque, et marquerait weak presque toutes les requêtes vraies d'une bibliothèque de 3 455 photos (s₁ 0,085–0,096 pour chien, plage, fleurs, montagne).
+4. **Texte dans l'image** : pour qwerty uiop, asdfghjkl et xyz 123, la meilleure photo est un PNG (capture d'écran probable). Ces s₁ élevés sont peut-être de vraies correspondances, pas du bruit.
+5. **Négatives de 046 douteuses ici** : éléphant 0,114, astronaute 0,124, dinosaure 0,123, kangourou 0,133, tour Eiffel 0,133. Sans regarder les photos, impossible de dire si ce sont des négatives.
+6. **Écart s₁ − s₁₀** : grand pour plusieurs requêtes absurdes (girafe rose 0,026, qwerty uiop 0,031, xyz 123 0,029, chameau 0,026), petit pour les requêtes vraies de la liste (≈ 0,005–0,015). Mais kangourou (0,032) et hélicoptère (0,023) aussi : une seule vraie photo ressemble à un hasard isolé. Piste non validée.
+
+### Conséquences (non décidées)
+
+- τ_s reste `046-provisoire-2026-12-11` ; **aucun changement dans `Sources/`**.
+- Avant tout recalibrage : étiqueter les meilleures photos des requêtes douteuses (au minimum kangourou, tour Eiffel, éléphant, girafe rose, qwerty uiop).
+- Pistes : seuil dépendant de la taille du corpus (calibré sur 3 455 / 12 374 / 81 102 photos), ou accepter un bandeau rare sur les grandes bibliothèques.
+
+---
+
 ## Limites
 
-- Mesures partielles sur Librairie **non concluantes** pour τ_abs/τ_gap.
+- Mesures partielles sur Librairie **non concluantes** pour τ_abs/τ_gap. M6 (2026-12-16) : s₁ seul, sans étiquettes ; montre que τ_s = 0,085 est trop bas sur 81 102 photos, sans fixer de nouvelle valeur.
 - Tests unitaires par défaut **ne** remplacent pas M2–M4.
 - Mac 8 Gio : hors périmètre sauf si l’utilisateur demande une passe dédiée.
