@@ -84,6 +84,24 @@ final class InspectorModelsTests: XCTestCase {
         XCTAssertEqual(InspectorHeaderModel.availability(.unavailable), "indisponible")
     }
 
+    func testInfoLineShowsTheCaptureDateOrASignalledFileDate() throws {
+        let file = Photo(
+            id: 1, libraryId: 1, relativePath: "a.jpg", fileExtension: "jpg", byteSize: 10_800_000,
+            modifiedAt: Date(timeIntervalSince1970: 1_796_600_000), state: .present
+        )
+        let naive = try XCTUnwrap(CaptureInstantParser.parse("2019:07:14 23:30:00"))
+        let shot = PreviewInfoLine.text(file, capture: .instant(naive))
+        XCTAssertTrue(shot.hasPrefix("JPG · "), shot)
+        XCTAssertTrue(shot.hasSuffix(" · 14 juil. 2019"), "date civile, sans glissement de fuseau : \(shot)")
+        XCTAssertFalse(shot.contains("déc."), "jamais la date du fichier : \(shot)")
+
+        let modified = PreviewInfoLine.text(file, capture: .absent)
+        XCTAssertTrue(modified.hasSuffix(" · modifié le \(PreviewInfoLine.date(file.modifiedAt))"), modified)
+
+        let pending = PreviewInfoLine.text(file, capture: .pending)
+        XCTAssertEqual(pending.components(separatedBy: " · ").count, 2, "aucune date provisoire : \(pending)")
+    }
+
     func testHeaderMenuLabelsAndEmptyMenu() {
         var header = InspectorHeaderModel(
             title: "IMG", badge: nil, filesLabel: nil, subtitle: nil, availabilityMessage: nil,

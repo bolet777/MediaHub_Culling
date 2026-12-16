@@ -15253,6 +15253,22 @@
         }
       }
     },
+    "PreviewInfoLine.modifiedOn": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modifié le %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modified %@"
+          }
+        }
+      }
+    },
     "RelocationSheet.defait": {
       "localizations": {
         "fr": {

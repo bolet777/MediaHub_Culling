@@ -130,7 +130,7 @@ private struct PreviewBody: View {
                 model: model,
                 header: model.inspectorHeaderModel(photo: photo, shown: shown),
                 picker: model.memberPickerState(photo: photo),
-                infoLine: PreviewInfoLine.text(shown),
+                infoLine: PreviewInfoLine.text(shown, capture: controller.photoID == shown.id ? controller.capture : .pending),
                 contentSearchSupplement: ContentSearchInspectorLine.text(
                     isContentSearchActive: model.isContentSearchActive,
                     browseEntries: model.browseEntries,
