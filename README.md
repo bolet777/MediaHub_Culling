@@ -25,16 +25,16 @@ The interface features a dark theme with terracotta accents. Your photos stay in
 
 | Goal | Features |
 | :--- | :--- |
-| Browse a photo library | Multiple folder-based libraries, grid and list views, ascending or descending sorting, and year/month navigation for folders organized as `YYYY/MM`. |
-| Pick the best shots | **Keep**, **Review**, and **Reject** decisions, 1–5 star ratings, multiple selection, and batch actions. |
+| Browse a photo library | Multiple folder-based libraries, grid and list views, ascending or descending sorting, and year/month navigation for folders organized as `YYYY/MM`. The **View** menu can hide file names under thumbnails and keep the inspector visible when nothing is selected. |
+| Pick the best shots | **Keep**, **Review**, and **Reject** decisions, 1–5 star ratings, multiple selection, and batch actions. Giving a photo 1–5 stars marks it **Kept** unless it is already Kept or Rejected. |
 | Inspect the details | Large photo viewer, zoom up to 100%, panning, and side-by-side comparison of two photos. |
 | Organize your selection | Manual collections, drag-and-drop into collections, and filter-based smart collections. |
-| Use existing metadata | Read keywords and people's names from images and `.xmp` sidecars, and manage keywords in the inspector. |
+| Use existing metadata | Read star ratings, keywords, and people's names embedded in the images, and manage keywords in the inspector. `.xmp` sidecar files are ignored. |
 | Refine results | Combine filters for decisions, ratings, keywords, filenames, and formats. |
-| Find a scene | On-device content search, such as “dog on a beach,” with results ranked by similarity. |
+| Find a scene | On-device content search, such as “dog on a beach,” with results ranked by similarity, and **Find Similar Photos** from a thumbnail's context menu. |
 | Browse DNG + JPEG pairs | Group unambiguous pairs, inspect either file, or display them separately. |
 
-**Rejecting a photo does not delete it.** Culling decisions and star ratings are separate pieces of information.
+**Rejecting a photo does not delete it.** Culling decisions and star ratings are separate pieces of information. Removing stars, rereading a file, or opening an already rated photo never changes its decision. To mark existing rated photos as Kept, use **Keep photos that already have a rating…**: it shows the count per library before changing anything, and only affects undecided photos.
 
 ## A simple workflow
 
@@ -46,11 +46,15 @@ The interface features a dark theme with terracotta accents. Your photos stay in
 
 Libraries, collections, and decisions persist across launches. After another tool changes your files, use **Refresh** (`⌘R`) to rescan the library and reread its metadata.
 
+**The last change wins.** When a file's rating was changed by another application (for example digiKam set to store metadata in the file), the reread value replaces the one shown, unless a Culling write is still pending. Culling never writes over an older version of a file.
+
 ## Content search, on your Mac
 
 **Name** mode filters files by filename. **Content** mode lets you describe what you are looking for and press **Return** to search.
 
 The application uses an mSigLIP model converted to Core ML. Images and search descriptions are processed locally, without sending photos to a remote service. The index persists across launches, and background analysis includes progress reporting, pause, and resume mechanisms.
+
+**Find Similar Photos**, from a thumbnail's context menu, uses that photo as the reference and shows up to 30 analyzed photos ranked by visual proximity.
 
 Search respects the current view and active filters. Results are ranked by similarity; a match is a suggestion. When no clear match stands out, the application says so and lets you show the closest photos anyway.
 
@@ -74,7 +78,13 @@ Writing certain metadata back to images requires explicit authorization. Grantin
 | DNG | Changes remain in the catalog; the DNG file is not modified. |
 | Collections | Catalog only. |
 
-If a file is unsupported or writing is refused, the change remains in the catalog with an explicit status. No new `.xmp` sidecars are created. Compatibility with other software depends on the format and metadata field; see the limitations in the [specifications](specs/README.md).
+Clicking a star updates the display immediately. The file write runs in the background, without a message; a message appears only if the write fails. Before each write, the original bytes are saved to a temporary backup that is deleted once the written file has been verified, or used to put the original back if verification fails.
+
+If a file is unsupported or writing is refused, the change remains in the catalog with an explicit status. Compatibility with other software depends on the format and metadata field; see the limitations in the [specifications](specs/README.md).
+
+### No `.xmp` sidecars
+
+MediaHub Culling **neither reads nor writes `.xmp` sidecar files**. Ratings, keywords, and people's names come only from the metadata embedded in the image itself, and every authorized write goes into the image file. Existing sidecars next to your photos are left untouched and ignored; no new sidecar is ever created. If another application keeps its metadata only in sidecars, configure it to write to the file instead (in digiKam: store metadata in the image file).
 
 ## Build and run
 
