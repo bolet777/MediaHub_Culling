@@ -20341,18 +20341,18 @@
         }
       }
     },
-    "AppShellText.keepInspectorVisibleMenu": {
+    "AppShellText.hideInspectorMenu": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ne pas cacher l'inspecteur"
+            "value": "Cacher l'inspecteur sans sélection"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Don't hide the inspector"
+            "value": "Hide the inspector without a selection"
           }
         }
       }

@@ -4,7 +4,7 @@ import SwiftUI
 /// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
 /// lorsqu'une photo est sélectionnée (`contracts/parcours-bibliotheque.md`),
 /// avec les décisions de la slice 002 (`contracts/decisions-photo.md`).
-/// Sans sélection, la colonne de droite reste visible si « Ne pas cacher l'inspecteur » est coché (slice 058).
+/// Sans sélection, la colonne de droite reste visible si « Cacher l'inspecteur sans sélection » est décoché (slice 058).
 /// Aucune autre commande des slices suivantes n'est présentée.
 struct LibraryWindow: View {
     @ObservedObject var model: AppModel

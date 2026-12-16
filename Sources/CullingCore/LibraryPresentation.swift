@@ -38,7 +38,7 @@ public struct LibraryPresentationPreference: Equatable, Sendable {
     public static let displayDefaultsKey = "libraryDisplayMode"
     /// Noms sous les vignettes (grille seulement). Absent : affichés.
     public static let thumbnailFileNamesDefaultsKey = "libraryThumbnailFileNames"
-    /// Ne pas cacher la colonne inspecteur (340 pt). Absent : vrai.
+    /// Garder la colonne inspecteur (340 pt) visible sans sélection. Absent : vrai (menu « Cacher l'inspecteur sans sélection » décoché).
     public static let inspectorDefaultsKey = "libraryShowInspector"
 
     public var sortDirection: LibrarySortDirection

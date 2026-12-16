@@ -33,7 +33,7 @@ struct PhotoPreview: View {
     }
 }
 
-/// Colonne ouverte sans sélection (slice 058, « Ne pas cacher l'inspecteur »).
+/// Colonne ouverte sans sélection (slice 058, « Cacher l'inspecteur sans sélection » décoché).
 private struct InspectorEmptySelectionPlaceholder: View {
     private var message: String { L10n.text("NoteCompactPresentation.aucunePhotoSelectionnee") }
 

@@ -146,7 +146,7 @@ final class GridAnchorHostedTests: XCTestCase {
         let visibleAfter = grid.collectionView.visibleRect
         XCTAssertEqual(
             grid.collectionView.bounds.width, columnsBefore, accuracy: 1,
-            "avec « Ne pas cacher l'inspecteur », la largeur de la grille ne change pas au clic"
+            "avec « Cacher l'inspecteur sans sélection » décoché, la largeur de la grille ne change pas au clic"
         )
         XCTAssertTrue(
             visibleAfter.intersects(frameAfter),
@@ -184,7 +184,7 @@ final class GridAnchorHostedTests: XCTestCase {
         runFirstClickScenario(width: 1_100, mode: .thumbnails, index: 640)
     }
 
-    /// Désactiver « Ne pas cacher l'inspecteur » élargit la grille ; la photo visible reste en vue.
+    /// Cocher « Cacher l'inspecteur sans sélection » élargit la grille ; la photo visible reste en vue.
     func testInspectorDisappearingKeepsPrimaryVisible() {
         runFirstClickScenario(width: 1_100, mode: .thumbnails)
         guard let grid = findGrid(in: hosting) else { return XCTFail("PhotoGridView introuvable") }

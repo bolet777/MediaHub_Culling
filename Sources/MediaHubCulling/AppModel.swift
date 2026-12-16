@@ -359,7 +359,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var displayMode: LibraryDisplayMode
     /// Noms sous les vignettes (grille). Préférence d'application ; absent = affiché.
     @Published private(set) var showThumbnailFileNames: Bool
-    /// Ne pas cacher l'inspecteur : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
+    /// Inverse du menu « Cacher l'inspecteur sans sélection » : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
     @Published private(set) var keepInspectorVisible: Bool
     /// Colonne inspecteur affichée : toujours si la préférence est cochée, sinon seulement avec une sélection.
     var showsInspector: Bool { keepInspectorVisible || selectionCount > 0 }
@@ -2420,7 +2420,7 @@ final class AppModel: ObservableObject {
         preferences.set(visible, forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey)
     }
 
-    /// Préférence « Ne pas cacher l'inspecteur » : coché = colonne toujours visible ; décoché = colonne masquée sans sélection.
+    /// Menu « Cacher l'inspecteur sans sélection » (inverse de cette valeur) : décoché = colonne toujours visible ; coché = colonne masquée sans sélection.
     func setKeepInspectorVisible(_ visible: Bool) {
         guard visible != keepInspectorVisible else { return }
         keepInspectorVisible = visible

@@ -65,11 +65,12 @@ struct MediaHubCullingApp: App {
                 )) {
                     Text(AppShellText.showThumbnailFileNamesMenu)
                 }
+                // Formulation positive : coché = colonne masquée sans sélection. Préférence stockée inchangée.
                 Toggle(isOn: Binding(
-                    get: { model.keepInspectorVisible },
-                    set: { model.setKeepInspectorVisible($0) }
+                    get: { !model.keepInspectorVisible },
+                    set: { model.setKeepInspectorVisible(!$0) }
                 )) {
-                    Text(AppShellText.keepInspectorVisibleMenu)
+                    Text(AppShellText.hideInspectorMenu)
                 }
             }
         }
