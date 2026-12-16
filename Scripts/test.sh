@@ -15,6 +15,7 @@ CALLER_MEASURE="${CULLING_MEASURE_TESTS:-}"
 CALLER_SCRIPT_BUILD="${CULLING_SCRIPT_BUILD_TESTS:-}"
 CALLER_PARALLEL="${CULLING_TEST_PARALLEL:-}"
 CALLER_FILTER_PANEL_SHEET="${CULLING_FILTER_PANEL_SHEET_TEST:-}"
+CALLER_SHARDS="${CULLING_TEST_SHARDS:-}"
 
 cleanup_env() {
   local name
@@ -34,6 +35,9 @@ export CULLING_TEST_PROFILE="$PROFILE"
 [[ -n "$CALLER_SCRIPT_BUILD" ]] && export CULLING_SCRIPT_BUILD_TESTS="$CALLER_SCRIPT_BUILD"
 [[ -n "$CALLER_PARALLEL" ]] && export CULLING_TEST_PARALLEL="$CALLER_PARALLEL"
 [[ -n "$CALLER_FILTER_PANEL_SHEET" ]] && export CULLING_FILTER_PANEL_SHEET_TEST="$CALLER_FILTER_PANEL_SHEET"
+# Profil full : MediaHubCullingTests découpé en N processus xctest (classes équilibrées
+# par durée, groupe série fenêtre/focus gardé dans un seul processus). 1 = un seul processus.
+SHARDS="${CALLER_SHARDS:-5}"
 
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$ROOT/.build/test-profile-048-${PROFILE}-${STAMP}.log"
@@ -67,18 +71,22 @@ echo "build_seconds=$build_secs" | tee -a "$LOG"
 
 run_xctest_bundle() {
   local name="$1"
+  local label="${2:-$1}"
+  local filter="${3:-}"
   local bundle="$BUNDLE_DIR/${name}.xctest"
   if [[ ! -d "$bundle" ]]; then
     echo "missing bundle: $bundle" | tee -a "$LOG"
     return 1
   fi
-  local partial="$ROOT/.build/test-profile-048-${PROFILE}-${name}-${STAMP}.partial.log"
-  echo "--- xctest $name ---" | tee -a "$LOG"
+  local partial="$ROOT/.build/test-profile-048-${PROFILE}-${label}-${STAMP}.partial.log"
+  local args=()
+  [[ -n "$filter" ]] && args=(-XCTest "$filter")
+  echo "--- xctest $label ---" | tee -a "$LOG"
   set +e
-  xcrun xctest "$bundle" 2>&1 | tee "$partial" | tee -a "$LOG"
+  xcrun xctest ${args[@]+"${args[@]}"} "$bundle" 2>&1 | tee "$partial" | tee -a "$LOG"
   local ec=${PIPESTATUS[0]}
   set -e
-  echo "bundle_exit_$name=$ec" | tee -a "$LOG"
+  echo "bundle_exit_$label=$ec" | tee -a "$LOG"
   return "$ec"
 }
 
@@ -96,7 +104,25 @@ aggregate_fail=0
 case "$PROFILE" in
   full)
     pids=()
-    for bundle in MediaHubCullingTests CullingMediaTests CullingCoreTests; do
+    if [[ "$SHARDS" -gt 1 ]]; then
+      shard_index=0
+      while read -r weight filter; do
+        shard_index=$((shard_index + 1))
+        echo "shard MediaHubCullingTests-s$shard_index: ~${weight}s" | tee -a "$LOG"
+        run_xctest_bundle MediaHubCullingTests "MediaHubCullingTests-s$shard_index" "$filter" &
+        pids+=($!)
+      done < <(swift test list --skip-build 2>/dev/null \
+        | sed -n 's|^\(MediaHubCullingTests\.[^/]*\)/.*|\1|p' | sort -u \
+        | python3 "$ROOT/Scripts/test-shards.py" MediaHubCullingTests "$SHARDS" "$SERIAL_UI_NOTE" "$ROOT/.build")
+      if [[ "${#pids[@]}" -eq 0 ]]; then
+        echo "no shard produced for MediaHubCullingTests" | tee -a "$LOG"
+        aggregate_fail=1
+      fi
+    else
+      run_xctest_bundle MediaHubCullingTests &
+      pids+=($!)
+    fi
+    for bundle in CullingMediaTests CullingCoreTests; do
       run_xctest_bundle "$bundle" &
       pids+=($!)
     done

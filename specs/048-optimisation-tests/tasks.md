@@ -55,6 +55,7 @@
 ## Phase 6 : L7 parallèle intra-bundle (P2, optionnel)
 
 - [ ] **T060** [L7] ~~Gate `CULLING_TEST_PARALLEL=1` + doc risques~~ — **reporté** : risque élevé de flakes / fuite d’état ; gain marginal une fois L3 en place ; seulement si le mur **full** redevient bloquant
+- [x] **T061** [L7] Mur **full** redevenu bloquant (~403 s, 2026-12-15) : `MediaHubCullingTests` découpé par classe en 5 processus `xctest` (`Scripts/test-shards.py`, `CULLING_TEST_SHARDS`), groupe série fenêtre/focus dans un seul processus. Isolation par processus, pas `--parallel` en mémoire. Mesuré **~96 s**, 2417 / 82 inchangés, deux passes vertes
 
 ## Phase 7 : Clôture
 

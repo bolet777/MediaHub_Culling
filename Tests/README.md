@@ -247,7 +247,7 @@ Shell **sans** `MEDIAHUB_*` exporté. `swift test` reste l’équivalent fonctio
 |--------|--------|----------|
 | Pendant le travail (itérations courtes) | **`core`** ou **`fast`** | Retour en **~16 s** ou **~70 s** ; couvre catalogue + logique sans montage fenêtre lourd |
 | Avant de pousser une **série de changements applicatifs** (hors `Scripts/`) | **`integration`** | Modèle app et pipelines sans la couche layout (~5 min) |
-| Avant un **commit de fin de slice** ou après modification de **`Scripts/`** | **`full`** | Décompte identique à `swift test`, mesures et tests scripts inclus (~6 min) |
+| Avant un **commit de fin de slice** ou après modification de **`Scripts/`** | **`full`** | Décompte identique à `swift test`, mesures et tests scripts inclus (~1 min 40) |
 | Disposition / chrome / clic fenêtre uniquement | **`ui`** | Sous-ensemble layout (séquentiel sur MediaHub) |
 
 | Profil | Commande | Rôle | Mural (mesuré) | passed | skipped |
@@ -257,7 +257,7 @@ Shell **sans** `MEDIAHUB_*` exporté. `swift test` reste l’équivalent fonctio
 | **fast** | `./Scripts/test.sh fast` | logique + présentation pure (sans `*ModelTests*` lourds ni inspecteur chrome) | **~70 s** | **1346** | **52** |
 | **integration** | `./Scripts/test.sh integration` | ancien « fast » : app sans fenêtre layout | **~283 s** | **1955** | **56** |
 | **ui** | `./Scripts/test.sh ui` | layout / chrome / interaction | **~429 s** (phase 1) | **2183** | **65** |
-| **full** | `./Scripts/test.sh full` | tout, 3 bundles parallèles | **~367 s** médiane ; **~382 s** clôture 2026-12-13 | **2191** | **81** |
+| **full** | `./Scripts/test.sh full` | tout, 3 bundles parallèles + MediaHub en 5 processus | **~96 s** (2026-12-15, avant découpage **~403 s**) | **2417** | **82** |
 
 Le script nettoie toutes les `MEDIAHUB_*` et `CULLING_*`, puis réapplique uniquement les variables que vous avez exportées **avant** l’appel (ex. `CULLING_MEASURE_TESTS=1`).
 
@@ -275,13 +275,15 @@ Hors profil `full` / `swift test`, les tests ci‑dessous sont exclus par `--ski
 
 Groupe **série** fenêtre / focus (pas de parallèle intra-bundle dédié) : `FilterPanelInteractionTests`, `ContentSearchChromeTests`, `HeaderSnapshotTests` — le profil `ui` lance MediaHub avec `--no-parallel`.
 
+Profil **full** : `MediaHubCullingTests` est découpé par classe en `CULLING_TEST_SHARDS` processus `xctest` (défaut 5 ; `1` = un seul processus). `Scripts/test-shards.py` équilibre les classes selon leurs durées dans les derniers journaux `full` (classe inconnue = 1 s) et garde le groupe série ci-dessus dans un même processus. Chaque processus exécute ses classes en série : pas d’état partagé en mémoire entre classes de processus différents.
+
 ```bash
 swift test                                  # tout (profil complet, inchangé)
 ./Scripts/test.sh core                      # CullingCore seul (~30 s)
 ./Scripts/test.sh fast                      # logique / présentation (~90 s)
 ./Scripts/test.sh integration               # modèle app sans layout (~5 min)
 ./Scripts/test.sh ui                        # disposition / fenêtre hors écran
-./Scripts/test.sh full                      # complet, build + 3 bundles en parallèle
+./Scripts/test.sh full                      # complet, build + 3 bundles en parallèle (MediaHub en 5 processus)
 CULLING_MEASURE_TESTS=1 ./Scripts/test.sh fast   # inclure les mesures dans fast
 swift test --filter CullingCoreTests        # catalogue, identité, relancement, états
 swift test --filter CullingMediaTests       # découverte, vignettes, aperçus
