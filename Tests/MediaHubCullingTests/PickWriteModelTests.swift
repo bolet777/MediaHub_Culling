@@ -130,6 +130,64 @@ final class PickWriteModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: library.url("b.jpg")), untouched)
     }
 
+    /// 078 : le fichier écrit n'a pas pu être observé, le catalogue garde l'ancienne taille et l'ancienne date.
+    /// La décision suivante reconnaît le fichier que la file vient elle-même d'écrire et l'écrit, au lieu
+    /// de le prendre pour une modification externe.
+    func testNextDecisionFollowsTheFileThisQueueWroteWhenItCouldNotBeObserved() async throws {
+        _ = NSApplication.shared
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-pick-own-\(UUID().uuidString)")
+        let preferencesName = "culling-pick-own-\(UUID().uuidString)"
+        let library = try TemporaryLibrary(prefix: "culling-pick-own-lib")
+        let backups = try TemporaryLibrary(prefix: "culling-pick-own-bak")
+        defer {
+            library.remove()
+            backups.remove()
+            try? FileManager.default.removeItem(at: support)
+            UserDefaults().removePersistentDomain(forName: preferencesName)
+        }
+        try KeywordFixtures.write(try KeywordFixtures.jpeg(), to: "a.jpg", in: library)
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil },
+            chooseDecisionsActivation: { _ in
+                XCTFail("la préférence des décisions est déjà oui")
+                return false
+            },
+            fileWriteBackups: backups.root
+        )
+        defer { model.shutDown() }
+        await model.start()?.value
+        await model.add(folder: library.root)
+        let deadline = Date().addingTimeInterval(8)
+        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let listed = try XCTUnwrap(model.selectedLibrary)
+        try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: listed.id)
+        try model.catalog?.setDecisionsWriteEnabled(true, forLibrary: listed.id)
+        while model.selectedLibrary?.writeBookmark == nil || model.selectedLibrary?.decisionsWriteEnabled != true, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        model.fileObserver = BlindFileObserver()
+        let a = try XCTUnwrap(model.photos.first).id
+        let before = try XCTUnwrap(model.catalog?.photo(id: a))
+        model.applySelection(SelectionState(order: [a], anchor: a))
+        model.decide(.keep)
+        try await waitUntil { self.label(at: library.url("a.jpg")) == .keep }
+        try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
+        let stale = try XCTUnwrap(model.catalog?.photo(id: a))
+        XCTAssertEqual(stale.byteSize, before.byteSize, "le catalogue n'a pas adopté le fichier écrit")
+        XCTAssertEqual(stale.modifiedAt, before.modifiedAt)
+        model.decide(.reject)
+        try await waitUntil { self.label(at: library.url("a.jpg")) == .reject }
+        try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
+        XCTAssertNil(model.pickNotice, "aucune modification externe annoncée")
+    }
+
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(8)
         while !condition(), Date() < deadline {
@@ -142,4 +200,10 @@ final class PickWriteModelTests: XCTestCase {
         if case let .label(label) = PickLabelFile.readHeader(at: url).kind { return label }
         return .invalid
     }
+}
+
+/// Le système ne rend aucune observation du fichier écrit : le catalogue ne peut pas adopter sa nouvelle identité.
+private struct BlindFileObserver: FileObserving {
+    func rootIdentity(of root: URL) -> RootIdentity { SystemFileObserver().rootIdentity(of: root) }
+    func observe(fileAt url: URL, root: RootIdentity, at date: Date) -> Observation? { nil }
 }

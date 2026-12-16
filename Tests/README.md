@@ -4,6 +4,14 @@ Stratégie de vérification : principe VI de `.specify/memory/constitution.md`.
 Évolution du code et périmètre des changements : principe VIII. Cette page
 liste les commandes par slice. Elle ne répète pas ces règles.
 
+## Slice 078 — couvrir les deux gardes des files d'écriture, close
+
+```bash
+swift test --filter 'PickWriteModelTests|KeywordWriteActivationTests'
+```
+
+Tests seulement. `PickWriteModelTests.testNextDecisionFollowsTheFileThisQueueWroteWhenItCouldNotBeObserved` : avec un observateur de fichiers qui ne rend rien, le catalogue garde l'ancienne identité ; la décision suivante est quand même écrite, sans avis. `KeywordWriteActivationTests.testAPhotoAlreadyBeingWrittenIsNotWrittenAgainByASecondPass` : une seconde passe lancée pendant l'écriture de la photo a saute a ; bilan « 1 écrits ». Sabotage dans une copie : retirer `writtenIdentity` ou la garde `inFlight` fait échouer le test correspondant. Passe complète du 2026-12-15 : **2 417 réussis, 82 sautés, 0 échec**. Contrôle réussi. Détail dans [verification.md](../specs/078-couverture-gardes/verification.md).
+
 ## Slice 077 — écriture des mots-clés hors d'`AppModel`, close
 
 ```bash

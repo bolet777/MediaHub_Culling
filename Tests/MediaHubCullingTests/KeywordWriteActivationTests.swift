@@ -214,6 +214,41 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, true)
     }
 
+    /// 078 : une photo dont le mot-clé est en cours d'écriture n'est ni réécrite ni comptée par une seconde
+    /// passe lancée pendant ce temps ; seule l'autre photo de la seconde passe est écrite et comptée.
+    func testAPhotoAlreadyBeingWrittenIsNotWrittenAgainByASecondPass() async throws {
+        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in
+            XCTFail("l'accord des mots-clés est déjà donné")
+            return false
+        })
+        defer { box.close() }
+        try KeywordFixtures.jpeg(shade: 0.25).write(to: box.url("a.jpg"))
+        try KeywordFixtures.jpeg(shade: 0.55).write(to: box.url("b.jpg"))
+        try await box.open()
+        let libraryID = try XCTUnwrap(box.model.selectedLibrary).id
+        try box.model.catalog?.setKeywordsWriteEnabled(true, forLibrary: libraryID)
+        await box.wait { $0.selectedLibrary?.keywordsWriteEnabled == true }
+        let a = try XCTUnwrap(box.model.photos.first { $0.relativePath == "a.jpg" }).id
+        let b = try XCTUnwrap(box.model.photos.first { $0.relativePath == "b.jpg" }).id
+        box.model.applySelection(SelectionState(order: [a], anchor: a))
+        box.model.toggleKeywordPicker()
+        box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
+        box.model.closeKeywordPicker()
+        box.model.applySelection(SelectionState(order: [a, b], anchor: b))
+        box.model.toggleKeywordPicker()
+        box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
+        await box.wait {
+            self.relation($0, id: a, key: "reportage") == "verified"
+                && self.relation($0, id: b, key: "reportage") == "verified"
+        }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.", "la photo a n'est comptée qu'une fois")
+        for name in ["a.jpg", "b.jpg"] {
+            let packet = String(data: try Data(contentsOf: box.url(name)), encoding: .isoLatin1) ?? ""
+            XCTAssertTrue(packet.contains("Reportage"), name)
+        }
+    }
+
     private func occurrences(_ word: String, in text: String) -> Int {
         text.components(separatedBy: word).count - 1
     }

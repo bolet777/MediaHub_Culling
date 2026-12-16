@@ -1,5 +1,7 @@
 # Documentation de MediaHubCulling
 
+Slice **078**, [078-couverture-gardes](../specs/078-couverture-gardes/spec.md) (**couvrir les deux gardes des files d’écriture**) : **close le 2026-12-15**. Deux tests couvrent les gardes laissées sans test par 076 et 077 ; l’application ne change pas. Passe complète : **2 417 réussis, 82 sautés, 0 échec**.
+
 Slice **077**, [077-ecriture-mots-cles](../specs/077-ecriture-mots-cles/spec.md) (**écriture des mots-clés hors d’`AppModel`**) : **close le 2026-12-15**. L’écriture des mots-clés dans les fichiers sort du modèle (`KeywordWriteCoordinator`) ; `AppModel.swift` passe de 5 086 à 4 991 lignes. Comportement inchangé. Passe complète : **2 414 réussis, 82 sautés, 0 échec**.
 
 Slice **076**, [076-decoupage-app](../specs/076-decoupage-app/spec.md) (**découpage de `MediaHubCullingApp.swift`**) : **close le 2026-12-15**. Le fichier d’entrée passe de 5 533 à 142 lignes ; dialogues, petits types d’état et modèle vont dans leurs fichiers. La file d’écriture des décisions sort du modèle (`PickWriteCoordinator`). Comportement inchangé. Passe complète : **2 413 réussis, 82 sautés, 0 échec**.
