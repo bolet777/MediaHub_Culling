@@ -361,6 +361,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var showThumbnailFileNames: Bool
     /// Ne pas cacher l'inspecteur : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
     @Published private(set) var keepInspectorVisible: Bool
+    /// Colonne inspecteur affichée : toujours si la préférence est cochée, sinon seulement avec une sélection.
+    var showsInspector: Bool { keepInspectorVisible || selectionCount > 0 }
     /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
     @Published private(set) var presentationRevealToken = 0
     /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
@@ -2398,7 +2400,7 @@ final class AppModel: ObservableObject {
         preferences.set(visible, forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey)
     }
 
-    /// Préférence « Ne pas cacher l'inspecteur » : coché = colonne toujours visible ; décoché = colonne absente.
+    /// Préférence « Ne pas cacher l'inspecteur » : coché = colonne toujours visible ; décoché = colonne masquée sans sélection.
     func setKeepInspectorVisible(_ visible: Bool) {
         guard visible != keepInspectorVisible else { return }
         keepInspectorVisible = visible

@@ -43,18 +43,23 @@ final class LibraryPresentationOptionsTests: XCTestCase {
         XCTAssertNil(host.model.selectedPhotoID)
     }
 
-    func testHidingTheInspectorRemovesThePaneEvenWithASelection() async throws {
+    func testUncheckedPreferenceHidesThePaneOnlyWithoutASelection() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
+        XCTAssertTrue(host.model.showsInspector, "coché : affiché sans sélection")
         try host.select(["vrac/h.jpg"])
         let primary = try host.id("vrac/h.jpg")
 
         host.model.setKeepInspectorVisible(false)
         XCTAssertEqual(host.model.selectedPhotoID, primary)
+        XCTAssertTrue(host.model.showsInspector, "décoché : une sélection garde l'inspecteur")
+
+        host.model.applySelection(.empty)
+        XCTAssertFalse(host.model.showsInspector, "décoché : sans sélection, l'inspecteur se cache")
 
         host.model.setKeepInspectorVisible(true)
-        XCTAssertEqual(host.model.selectedPhotoID, primary)
+        XCTAssertTrue(host.model.showsInspector, "coché : affiché sans sélection")
     }
 
     func testListModeTogglingThumbnailNamesDoesNotScrollOrChangeSelection() {

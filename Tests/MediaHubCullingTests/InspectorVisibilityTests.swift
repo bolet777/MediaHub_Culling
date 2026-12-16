@@ -127,8 +127,15 @@ final class InspectorVisibilityTests: XCTestCase {
         host.model.setKeepInspectorVisible(false)
         assertColumnHidden("préférence : ne pas garder l'inspecteur")
         try host.select(["2024/03/a.jpg"])
-        assertColumnHidden("inspecteur masqué malgré la sélection")
+        try await assertColumnShown("préférence décochée : la sélection affiche l'inspecteur", width: 340)
+        try host.select(["2024/03/a.jpg", "vrac/e.jpg"])
+        XCTAssertEqual(host.model.selectionCount, 2)
+        try await assertColumnPresent("préférence décochée : la multi-sélection affiche l'inspecteur")
+        host.model.applySelection(.empty)
+        assertColumnHidden("préférence décochée : sans sélection, l'inspecteur se cache")
         host.model.setKeepInspectorVisible(true)
+        try await assertColumnEmpty("préférence réactivée sans sélection")
+        try host.select(["2024/03/a.jpg"])
         try await assertColumnShown("préférence réactivée", width: 340)
 
         try host.select(["vrac/e.jpg"])
@@ -224,6 +231,7 @@ final class InspectorVisibilityTests: XCTestCase {
     private func assertColumnHidden(_ context: String, file: StaticString = #filePath, line: UInt = #line) {
         view.layoutSubtreeIfNeeded()
         XCTAssertFalse(host.model.keepInspectorVisible, "\(context) : la colonne vide attend `keepInspectorVisible`", file: file, line: line)
+        XCTAssertEqual(host.model.selectionCount, 0, "\(context) : une sélection garde l'inspecteur", file: file, line: line)
         XCTAssertNil(marker("inspector-row-technical", in: view), context, file: file, line: line)
         XCTAssertNil(marker("inspector-empty-selection", in: view), context, file: file, line: line)
         XCTAssertNil(marker("inspector-empty-technical", in: view), context, file: file, line: line)
@@ -232,6 +240,15 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertFalse(texts(in: view).joined(separator: "\n").contains(TechnicalL10n.readAction), context, file: file, line: line)
         XCTAssertFalse(texts(in: view).joined(separator: "\n").contains(TechnicalL10n.automaticToggle), context, file: file, line: line)
         XCTAssertNil(columnFrame(), "\(context) : la colonne de 340 pt est encore là", file: file, line: line)
+    }
+
+    /// Colonne de 340 pt au bord droit, quel que soit son contenu (photo seule ou groupe).
+    private func assertColumnPresent(_ context: String, file: StaticString = #filePath, line: UInt = #line) async throws {
+        view.layoutSubtreeIfNeeded()
+        _ = try await settledGridWidth()
+        let column = try XCTUnwrap(columnFrame(), context, file: file, line: line)
+        XCTAssertEqual(column.width, 340, accuracy: 2, context, file: file, line: line)
+        XCTAssertLessThan(view.bounds.maxX - column.maxX, 2, "\(context) : la colonne n'est pas au bord droit", file: file, line: line)
     }
 
     private func assertColumnShown(

@@ -37,7 +37,7 @@ struct LibraryWindow: View {
                             LibraryContent(model: model, library: library)
                             // La sélection réelle, pas l'image décodée : une photo
                             // indisponible garde l'inspecteur. Rien n'est choisi à sa place.
-                            if model.keepInspectorVisible {
+                            if model.showsInspector {
                                 Rectangle().fill(Theme.separator).frame(width: 1)
                                 PhotoPreview(model: model, library: library, fold: $inspectorFold)
                                     .frame(width: 340)
@@ -49,7 +49,7 @@ struct LibraryWindow: View {
                                     }
                             }
                         }
-                        .animation(nil, value: model.keepInspectorVisible)
+                        .animation(nil, value: model.showsInspector)
                         // Les boutons de la fenêtre sont au-dessus de la barre latérale.
                         // Le centre et l'aperçu montent dans cette bande.
                         Rectangle().fill(Theme.separator).frame(height: 1)
