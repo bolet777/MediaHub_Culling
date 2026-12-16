@@ -285,6 +285,23 @@ Mesure réduite : seulement s₁ (meilleur cosinus) et s₁₀, ce que la règle
 
 **weak** = s₁ < 0,085 (τ_s actuel) → bandeau affiché.
 
+### Étiquettes (Cyril, 2026-12-16, meilleure photo seulement)
+
+| Requête | s₁ (81 102) | Meilleure photo | Verdict |
+|---------|-------------|-----------------|---------|
+| kangourou | 0,1330 | `2007/11/Edited/IMAGE_218_EDITED.jpg` | **positive** (un kangourou) |
+| tour Eiffel | 0,1327 | `2005/04/Edited/DSC02606_EDITED.JPG` | **positive** (la tour Eiffel) |
+| éléphant | 0,1144 | `2009/02/IMG_0888.jpg` | **positive** (un éléphant) |
+| chien | 0,1088 | `2017/07/IMG_3140.JPG` | **positive** |
+| plage | 0,1087 | `2017/07/IMG_2540.JPG` | **positive** |
+| fleurs | 0,1088 | `2024/07/Edited/IMG_6357_EDITED.HEIC` | **positive** |
+| voiture | 0,1069 | `2024/07/IMG_6351.HEIC` | **positive** (plus faible positive étiquetée) |
+| girafe rose | 0,1066 | `2010/09/P1090012.JPG` | **approchante** : grands poteaux roses, pas de girafe |
+| qwerty uiop | 0,1240 | `2020/11/Edited/IMG_7197_EDITED.PNG` | **littérale** : lettres au hasard dans une capture de SMS |
+| zxqv | 0,0900 | `2022/01/IMG_9722.HEIC` | **négative** : un train portant l'inscription « Zou » |
+
+Sur cette bibliothèque : plus faible positive 0,1069 (voiture) ; plus forte négative étiquetée 0,0900 (zxqv) ; négatives supposées non regardées jusqu'à 0,0993 (asdfghjkl). La requête approchante girafe rose (0,1066) est à 0,0003 de la plus faible positive : **aucun seuil sur s₁ ne les sépare**. Éléphant, négative en M2 (bibliothèque de 3 455 photos), est une positive ici.
+
 ### Constats
 
 1. **s₁ croît avec la taille de la bibliothèque**, pour les requêtes vraies comme absurdes : montagne 0,085 → 0,106 → 0,119 ; qwerty uiop 0,076 → 0,107 → 0,124 ; zxqv 0,080 → 0,080 → 0,090. Un τ_s absolu calibré sur ~3 400 photos est trop bas pour 81 000.
