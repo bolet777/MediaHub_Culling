@@ -252,38 +252,38 @@ Mesure réduite : seulement s₁ (meilleur cosinus) et s₁₀, ce que la règle
 
 ### Scores
 
-| Requête | Type | s₁ (81 102) | s₁₀ (81 102) | s₁ (12 000) | s₁ (3 455) | Meilleure photo |
-|---------|------|-------------|--------------|-------------|------------|-----------------|
-| chien | liste par défaut (non étiquetée) | 0,1088 | 0,0995 | 0,1071 | 0,0896 | `2017/07/IMG_3140.JPG` |
-| chat | liste par défaut (non étiquetée) | 0,1213 | 0,1071 | 0,1123 | 0,0920 | `2025/03/IMG_8341.png` |
-| plage | liste par défaut (non étiquetée) | 0,1087 | 0,1030 | 0,1060 | 0,0950 | `2017/07/IMG_2540.JPG` |
-| neige | liste par défaut (non étiquetée) | 0,1267 | 0,1202 | 0,1214 | 0,1137 | `2013/02/IMG_2154.JPG` |
-| voiture | liste par défaut (non étiquetée) | 0,1069 | 0,0908 | 0,0956 | 0,0956 | `2024/07/IMG_6351.HEIC` |
-| bébé | liste par défaut (non étiquetée) | 0,1162 | 0,1120 | 0,1161 | 0,1050 | `2004/04/DSC00340.JPG` |
-| gâteau d'anniversaire | liste par défaut (non étiquetée) | 0,1261 | 0,1135 | 0,1149 | 0,1148 | `2007/09/anniv2.jpg` |
-| montagne | liste par défaut (non étiquetée) | 0,1189 | 0,1125 | 0,1058 | 0,0852 | `2013/08/P1160767.JPG` |
-| coucher de soleil | liste par défaut (non étiquetée) | 0,1265 | 0,1203 | 0,1258 | 0,1203 | `2023/07/IMG_2865.HEIC` |
-| repas au restaurant | liste par défaut (non étiquetée) | 0,1311 | 0,1198 | 0,1222 | 0,1155 | `2025/12/IMG_1461.HEIC` |
-| fleurs | liste par défaut (non étiquetée) | 0,1088 | 0,0996 | 0,0996 | 0,0960 | `2024/07/Edited/IMG_6357_EDITED.HEIC` |
-| vélo | liste par défaut (non étiquetée) | 0,1219 | 0,1116 | 0,1117 | 0,1075 | `2017/07/IMG_3128.JPG` |
-| éléphant | liste par défaut (non étiquetée) | 0,1144 | 0,1059 | 0,1087 | 0,1087 | `2009/02/IMG_0888.jpg` |
-| hélicoptère | liste par défaut (non étiquetée) | 0,1121 | 0,0892 | 0,1029 | 0,0856 | `2009/02/IMG_0426.JPG` |
-| pyramide | liste par défaut (non étiquetée) | 0,1159 | 0,1017 | 0,1065 | 0,0961 | `2014/09/IMG_5261 (2).JPG` |
-| astronaute | liste par défaut (non étiquetée) | 0,1236 | 0,1116 | 0,1154 | 0,1067 | `2019/07/IMG_3512.HEIC` |
-| zxqv | absurde / absente supposée | 0,0900 | 0,0812 | 0,0804 | 0,0798 | `2022/01/IMG_9722.HEIC` |
-| girafe rose | absurde / absente supposée | 0,1066 | 0,0803 | 0,1066 | 0,0708 | `2010/09/P1090012.JPG` |
-| asdfghjkl | absurde / absente supposée | 0,0993 | 0,0849 | 0,0840 | 0,0840 | `2023/03/IMG_1862.PNG` |
-| qwerty uiop | absurde / absente supposée | 0,1240 | 0,0933 | 0,1070 | 0,0757 | `2020/11/Edited/IMG_7197_EDITED.PNG` |
-| licorne violette | absurde / absente supposée | 0,0777 **weak** | 0,0691 | 0,0713 | 0,0622 | `2015/09/IMG_7568.JPG` |
-| sous-marin jaune | absurde / absente supposée | 0,0932 | 0,0895 | 0,0911 | 0,0911 | `2011/05/IMG_2248.JPG` |
-| dinosaure | liste par défaut (non étiquetée) | 0,1233 | 0,1069 | 0,1112 | 0,1112 | `2026/02/IMG_1793_EDITED.jpeg` |
-| kangourou | liste par défaut (non étiquetée) | 0,1330 | 0,1011 | 0,1330 | 0,1330 | `2007/11/Edited/IMAGE_218_EDITED.jpg` |
-| pingouin | liste par défaut (non étiquetée) | 0,1130 | 0,1010 | 0,1041 | 0,0939 | `2012/02/IMG_4767.JPG` |
-| tour Eiffel | liste par défaut (non étiquetée) | 0,1327 | 0,1269 | 0,1207 | 0,1175 | `2005/04/Edited/DSC02606_EDITED.JPG` |
-| chameau dans le désert | absurde / absente supposée | 0,0815 **weak** | 0,0556 | 0,0589 | 0,0228 | `2005/09/DSC03202.JPG` |
-| xyz 123 | absurde / absente supposée | 0,0982 | 0,0691 | 0,0721 | 0,0721 | `2018/09/IMG_1341.PNG` |
+| Requête | Type | s₁ (81 102) | z₁ (81 102) | s₁₀ (81 102) | s₁ (12 000) | s₁ (3 455) | Meilleure photo |
+|---------|------|-------------|-------------|--------------|-------------|------------|-----------------|
+| chien | liste par défaut (non étiquetée) | 0,1088 | 5,47 | 0,0995 | 0,1071 | 0,0896 | `2017/07/IMG_3140.JPG` |
+| chat | liste par défaut (non étiquetée) | 0,1213 | 6,40 | 0,1071 | 0,1123 | 0,0920 | `2025/03/IMG_8341.png` |
+| plage | liste par défaut (non étiquetée) | 0,1087 | 4,17 | 0,1030 | 0,1060 | 0,0950 | `2017/07/IMG_2540.JPG` |
+| neige | liste par défaut (non étiquetée) | 0,1267 | 4,06 | 0,1202 | 0,1214 | 0,1137 | `2013/02/IMG_2154.JPG` |
+| voiture | liste par défaut (non étiquetée) | 0,1069 | 5,59 | 0,0908 | 0,0956 | 0,0956 | `2024/07/IMG_6351.HEIC` |
+| bébé | liste par défaut (non étiquetée) | 0,1162 | 3,34 | 0,1120 | 0,1161 | 0,1050 | `2004/04/DSC00340.JPG` |
+| gâteau d'anniversaire | liste par défaut (non étiquetée) | 0,1261 | 5,03 | 0,1135 | 0,1149 | 0,1148 | `2007/09/anniv2.jpg` |
+| montagne | liste par défaut (non étiquetée) | 0,1189 | 5,19 | 0,1125 | 0,1058 | 0,0852 | `2013/08/P1160767.JPG` |
+| coucher de soleil | liste par défaut (non étiquetée) | 0,1265 | 4,83 | 0,1203 | 0,1258 | 0,1203 | `2023/07/IMG_2865.HEIC` |
+| repas au restaurant | liste par défaut (non étiquetée) | 0,1311 | 4,53 | 0,1198 | 0,1222 | 0,1155 | `2025/12/IMG_1461.HEIC` |
+| fleurs | liste par défaut (non étiquetée) | 0,1088 | 5,10 | 0,0996 | 0,0996 | 0,0960 | `2024/07/Edited/IMG_6357_EDITED.HEIC` |
+| vélo | liste par défaut (non étiquetée) | 0,1219 | 5,46 | 0,1116 | 0,1117 | 0,1075 | `2017/07/IMG_3128.JPG` |
+| éléphant | liste par défaut (non étiquetée) | 0,1144 | 6,52 | 0,1059 | 0,1087 | 0,1087 | `2009/02/IMG_0888.jpg` |
+| hélicoptère | liste par défaut (non étiquetée) | 0,1121 | 5,70 | 0,0892 | 0,1029 | 0,0856 | `2009/02/IMG_0426.JPG` |
+| pyramide | liste par défaut (non étiquetée) | 0,1159 | 4,96 | 0,1017 | 0,1065 | 0,0961 | `2014/09/IMG_5261 (2).JPG` |
+| astronaute | liste par défaut (non étiquetée) | 0,1236 | 5,64 | 0,1116 | 0,1154 | 0,1067 | `2019/07/IMG_3512.HEIC` |
+| zxqv | absurde / absente supposée | 0,0900 | 4,48 | 0,0812 | 0,0804 | 0,0798 | `2022/01/IMG_9722.HEIC` |
+| girafe rose | absurde / absente supposée | 0,1066 | 5,68 | 0,0803 | 0,1066 | 0,0708 | `2010/09/P1090012.JPG` |
+| asdfghjkl | absurde / absente supposée | 0,0993 | 5,17 | 0,0849 | 0,0840 | 0,0840 | `2023/03/IMG_1862.PNG` |
+| qwerty uiop | absurde / absente supposée | 0,1240 | 7,50 | 0,0933 | 0,1070 | 0,0757 | `2020/11/Edited/IMG_7197_EDITED.PNG` |
+| licorne violette | absurde / absente supposée | 0,0777 **weak** | 5,23 | 0,0691 | 0,0713 | 0,0622 | `2015/09/IMG_7568.JPG` |
+| sous-marin jaune | absurde / absente supposée | 0,0932 | 4,45 | 0,0895 | 0,0911 | 0,0911 | `2011/05/IMG_2248.JPG` |
+| dinosaure | liste par défaut (non étiquetée) | 0,1233 | 6,10 | 0,1069 | 0,1112 | 0,1112 | `2026/02/IMG_1793_EDITED.jpeg` |
+| kangourou | liste par défaut (non étiquetée) | 0,1330 | 6,89 | 0,1011 | 0,1330 | 0,1330 | `2007/11/Edited/IMAGE_218_EDITED.jpg` |
+| pingouin | liste par défaut (non étiquetée) | 0,1130 | 5,53 | 0,1010 | 0,1041 | 0,0939 | `2012/02/IMG_4767.JPG` |
+| tour Eiffel | liste par défaut (non étiquetée) | 0,1327 | 6,71 | 0,1269 | 0,1207 | 0,1175 | `2005/04/Edited/DSC02606_EDITED.JPG` |
+| chameau dans le désert | absurde / absente supposée | 0,0815 **weak** | 6,50 | 0,0556 | 0,0589 | 0,0228 | `2005/09/DSC03202.JPG` |
+| xyz 123 | absurde / absente supposée | 0,0982 | 5,60 | 0,0691 | 0,0721 | 0,0721 | `2018/09/IMG_1341.PNG` |
 
-**weak** = s₁ < 0,085 (τ_s actuel) → bandeau affiché.
+**weak** = s₁ < 0,085 (τ_s actuel) → bandeau affiché. **z₁** = (s₁ − μ) / σ, μ et σ (écart-type de population) sur les scores de toutes les photos analysées de la bibliothèque, même définition que M2 (ajouté le 2026-12-16).
 
 ### Étiquettes (Cyril, 2026-12-16, meilleure photo seulement)
 
@@ -316,6 +316,85 @@ Sur cette bibliothèque : plus faible positive 0,1069 (voiture) ; plus forte né
 - τ_s reste `046-provisoire-2026-12-11` ; **aucun changement dans `Sources/`**.
 - Avant tout recalibrage : étiqueter les meilleures photos des requêtes douteuses (au minimum kangourou, tour Eiffel, éléphant, girafe rose, qwerty uiop).
 - Pistes : seuil dépendant de la taille du corpus (calibré sur 3 455 / 12 374 / 81 102 photos), ou accepter un bandeau rare sur les grandes bibliothèques.
+
+---
+
+## M7 — Librairie_Amateur et critère relatif z₁ (2026-12-16)
+
+### Conditions
+
+- Code : `074c882` ; même test temporaire hors dépôt que M6, étendu à z₁ (tri complet du corpus par requête).
+- Bibliothèque : `/Volumes/Photos/Photos/Librairie_Amateur` — 12 374 photos, **9 454 vecteurs** servis (76 %).
+- Catalogue : nouvelle copie du catalogue de l'app, application fermée.
+- Mêmes 28 requêtes que M6. Étiquettes ci-dessous (meilleure photo seulement).
+
+### Scores
+
+| Requête | s₁ | z₁ | s₁₀ | Meilleure photo |
+|---------|----|----|-----|-----------------|
+| chien | 0,1030 | 5,19 | 0,0875 | `2025/09/R0004501.JPG` |
+| chat | 0,0881 | 4,98 | 0,0727 | `2025/05/R0000872.JPG` |
+| plage | 0,1041 | 4,80 | 0,0902 | `2025/07/R0002968.JPG` |
+| neige | 0,1103 | 4,21 | 0,1045 | `2026/01/R0005492.JPG` |
+| voiture | 0,1095 | 4,83 | 0,0880 | `2026/07/R0008549.JPG` |
+| bébé | 0,0993 | 5,73 | 0,0781 | `2025/04/R1-02319-0011.jpg` |
+| gâteau d'anniversaire | 0,1036 | 5,59 | 0,0888 | `2025/07/R0003085.JPG` |
+| montagne | 0,1132 | 5,87 | 0,0956 | `2026/08/R0009312.JPG` |
+| coucher de soleil | 0,1169 | 4,46 | 0,1051 | `2026/07/R0008735.JPG` |
+| repas au restaurant | 0,1212 | 4,78 | 0,1019 | `2025/08/R0004072.JPG` |
+| fleurs | 0,0972 | 4,61 | 0,0847 | `2026/07/R0008686.JPG` |
+| vélo | 0,1230 | 5,08 | 0,1015 | `2025/07/R0003487.JPG` |
+| éléphant | 0,1063 | 6,59 | 0,0632 | `2025/09/R0004376.JPG` |
+| hélicoptère | 0,0721 **weak** | 4,07 | 0,0610 | `2026/11/R0009872.JPG` |
+| pyramide | 0,1018 | 4,82 | 0,0834 | `2026/08/R0009244.JPG` |
+| astronaute | 0,0998 | 5,23 | 0,0678 | `2026/07/R0008791.JPG` |
+| zxqv | 0,0849 **weak** | 3,96 | 0,0741 | `2025/05/R0001893.JPG` |
+| girafe rose | 0,0868 | 5,87 | 0,0534 | `2026/07/R0008826.JPG` |
+| asdfghjkl | 0,0794 **weak** | 3,99 | 0,0673 | `2025/08/R0003900.JPG` |
+| qwerty uiop | 0,0548 **weak** | 4,00 | 0,0417 | `2026/01/R0005541.JPG` |
+| licorne violette | 0,0866 | 6,85 | 0,0289 | `2026/08/R0009541.JPG` |
+| sous-marin jaune | 0,0762 **weak** | 4,19 | 0,0645 | `2026/07/R0008529.JPG` |
+| dinosaure | 0,0757 **weak** | 5,04 | 0,0574 | `2026/07/R0008801.JPG` |
+| kangourou | 0,0861 | 5,43 | 0,0581 | `2026/07/R0008801.JPG` |
+| pingouin | 0,0870 | 4,92 | 0,0680 | `2026/07/R0009115.JPG` |
+| tour Eiffel | 0,1107 | 5,87 | 0,0691 | `2025/04/R1-02320-0039.jpg` |
+| chameau dans le désert | 0,0741 **weak** | 6,10 | 0,0385 | `2026/07/R0008855.JPG` |
+| xyz 123 | 0,0630 **weak** | 3,85 | 0,0501 | `2025/05/R0001892.JPG` |
+
+### Étiquettes (Cyril, 2026-12-16, meilleure photo seulement)
+
+| Requête | s₁ | z₁ | Meilleure photo | Verdict |
+|---------|----|----|-----------------|---------|
+| chat | 0,0881 | 4,98 | `2025/05/R0000872.JPG` | **positive** (un chat) |
+| girafe rose | 0,0868 | 5,87 | `2026/07/R0008826.JPG` | **approchante** : peluche de flamant rose |
+| licorne violette | 0,0866 | 6,85 | `2026/08/R0009541.JPG` | **approchante** : tag mural proche d'une licorne |
+| zxqv | 0,0849 | 3,96 | `2025/05/R0001893.JPG` | **négative** : tag au texte « zenu » très stylisé (lecture de lettres, comme « Zou » en M6) |
+
+Sur cette bibliothèque : positive étiquetée 0,0881, négative étiquetée 0,0849 — **écart 0,0032** ; les deux approchantes sont entre les deux.
+
+### z₁ sur les trois bibliothèques (requêtes étiquetées)
+
+| Bibliothèque | Positives étiquetées (z₁) | Négatives / approchantes étiquetées (z₁) | Séparation |
+|--------------|---------------------------|-------------------------------------------|------------|
+| TestMediaHubCulling, 3 455 (M2) | plage 3,23 ; neige 3,58 ; repas 3,76 ; fleurs 4,67 ; chat 6,20 | hélicoptère 3,91 ; éléphant 4,70 | **non** (plage, neige, repas < hélicoptère) |
+| Librairie, 81 102 (M6) | plage 4,17 ; fleurs 5,10 ; chien 5,47 ; voiture 5,59 ; éléphant 6,52 ; tour Eiffel 6,71 ; kangourou 6,89 | zxqv 4,48 ; girafe rose 5,68 ; qwerty uiop 7,50 | **non** (plage < zxqv ; girafe rose et qwerty au-dessus de plusieurs positives) |
+| Librairie_Amateur, 9 454 vecteurs | chat 4,98 | zxqv 3,96 ; girafe rose 5,87 ; licorne violette 6,85 | **non** (approchantes au-dessus de chat) |
+
+Les requêtes absurdes ont souvent une moyenne μ très basse (chameau −0,057, licorne −0,050 sur Librairie_Amateur), ce qui **gonfle z₁** : chameau dans le désert 6,10 et licorne violette 6,85, plus haut que toutes les requêtes de la liste par défaut sur cette bibliothèque. **Le critère relatif z₁ est écarté**, comme C-Z en M3e, désormais sur deux bibliothèques étiquetées.
+
+### Seuil selon la taille (requêtes étiquetées)
+
+| Bibliothèque | Plus faible positive | Plus forte négative | Écart | Approchantes |
+|--------------|----------------------|---------------------|-------|--------------|
+| TestMediaHubCulling, 3 455 (M2) | 0,0984 (fleurs) | 0,0747 (hélicoptère) | 0,024 | — |
+| Librairie_Amateur, 9 454 vecteurs | 0,0881 (chat) | 0,0849 (zxqv) | **0,003** | 0,0866 ; 0,0868 |
+| Librairie, 81 102 (M6) | 0,1069 (voiture) | 0,0900 (zxqv) | 0,017 | 0,1066 (girafe rose) |
+
+Un seuil dépendant de la taille passerait entre 0,085 et 0,088 sur Librairie_Amateur : marge de ±0,0015, plus petite que l'écart entre deux requêtes ordinaires. Les approchantes tombent dans cet intervalle ou à 0,0003 de la plus faible positive (Librairie). La relation à la taille n'est pas non plus monotone sur ces points (Librairie_Amateur plus basse que la bibliothèque de 3 455 photos), probablement à cause du contenu, pas seulement du nombre de photos.
+
+### Décision (Cyril, 2026-12-16) : option C
+
+Ni le seuil selon la taille ni le critère relatif z₁ ne séparent nettement les vraies requêtes des négatives sur les trois bibliothèques. **τ_s reste 0,085** (`calibrationRevision` inchangé, aucun changement dans `Sources/`). La limite est notée dans [spec.md](spec.md) (« Limite connue du seuil »).
 
 ---
 

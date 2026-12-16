@@ -159,6 +159,20 @@ Avant d’implémenter la constante de production, l’équipe exécute le proto
 - L’étalonnage absolu est pertinent dans l’espace v2 normalisé (même dimension et normalisation que 043).
 - « Afficher 200 de plus » de cette slice n’implique pas de chargement réseau ni de nouvelle dépendance.
 
+## Limite connue du seuil (décision 2026-12-16, option C)
+
+Mesures [M6 et M7](measures.md) sur trois bibliothèques (3 455, 12 374 et 81 102 photos), avec étiquettes de l'auteur sur les meilleures photos.
+
+- **Le bandeau ne signale que les requêtes sans aucune photo proche, et surtout sur les petites bibliothèques.** Le meilleur score monte avec le nombre de photos : sur 81 102 photos, 2 requêtes absurdes sur 8 seulement passent sous 0,085 ; « zxqv » (0,090) ne déclenche pas le bandeau.
+- **Les correspondances approchantes ne sont pas détectables** : « girafe rose » → poteaux roses (0,1066) ou peluche de flamant rose (0,0868), « licorne violette » → tag mural (0,0866). Elles ont le score des vraies correspondances les plus faibles (« voiture » 0,1069, « chat » 0,0881).
+- **Le modèle lit le texte dans les images** : des suites de lettres (« zxqv », « qwerty uiop ») remontent des captures d'écran, des tags ou une inscription sur un train.
+- **Une même requête peut être négative sur une bibliothèque et positive sur une autre** (« éléphant » : négative sur 3 455 photos, vraie photo sur 81 102).
+- Seuil selon la taille et critère relatif z₁ (écart à la moyenne en écarts-types) ont été mesurés et **écartés** : écart de 0,003 seulement entre vraie et négative sur Librairie_Amateur ; z₁ gonflé pour les requêtes absurdes.
+
+**Conséquence** : τ_s reste 0,085 (`046-provisoire-2026-12-11`). Le bandeau reste rare sur les grandes bibliothèques ; « Afficher quand même » et le blocage de l'enregistrement en collection (slice 079) ne changent pas. Une autre approche (par exemple comparer à des requêtes de référence sans sens) relèverait d'une nouvelle slice.
+
+**Erreur de nommage relevée** : « Problème vécu » ci-dessus et M5 de measures.md attribuent ~81 102 photos à `Librairie_Amateur` ; dans le catalogue, c'est `/Volumes/Photos/Photos/Librairie` (81 102) ; `Librairie_Amateur` en compte 12 374. Texte d'origine laissé tel quel.
+
 ## Out of Scope
 
 - Seuil réglable par l’utilisateur dans Réglages.
