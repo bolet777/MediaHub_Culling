@@ -118,7 +118,7 @@ private struct PreviewBody: View {
         // Échap sur une commande de l'inspecteur rend le clavier à la grille (contracts/focus.md, F7).
         .onExitCommand { model.requestGridFocus() }
         .task(id: "\(shown.id)-\(effectiveState.rawValue)-\(library.state.rawValue)-\(model.selectedRoot?.path ?? "")-\(shown.byteSize)-\(shown.modifiedAt.timeIntervalSince1970)") {
-            model.preview.show(photo: shown, library: library, root: model.selectedRoot)
+            model.preview.show(photo: shown, library: library, root: model.selectedRoot, catalog: model.catalog)
         }
     }
 
@@ -130,7 +130,7 @@ private struct PreviewBody: View {
                 model: model,
                 header: model.inspectorHeaderModel(photo: photo, shown: shown),
                 picker: model.memberPickerState(photo: photo),
-                infoLine: PreviewInfoLine.text(shown, capture: controller.photoID == shown.id ? controller.capture : .pending),
+                infoLine: PreviewInfoLine.text(shown, capture: controller.photoID == shown.id ? controller.capture : nil),
                 contentSearchSupplement: ContentSearchInspectorLine.text(
                     isContentSearchActive: model.isContentSearchActive,
                     browseEntries: model.browseEntries,

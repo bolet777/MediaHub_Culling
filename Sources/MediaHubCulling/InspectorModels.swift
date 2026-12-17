@@ -77,41 +77,16 @@ struct MemberPickerState: Equatable {
     }
 }
 
-/// Date de prise de vue de la photo montrée, lue dans le fichier (EXIF), jamais stockée.
-enum CaptureDateState: Equatable {
-    /// Lecture en cours : aucune date n'est écrite plutôt qu'une date provisoire.
-    case pending
-    case instant(CaptureInstant)
-    /// Pas de date EXIF lisible : la date du fichier est montrée, signalée comme telle.
-    case absent
-}
-
-/// Ligne unique sous l'aperçu : « JPEG · 10,8 Mo · 7 déc. 2026 ». La date est celle de la prise de vue ;
-/// sans elle, « modifié le 7 déc. 2026 » (date du fichier).
+/// Ligne unique sous l'aperçu : « JPEG · 10,8 Mo · 17 mars 2024 ». Slice 082 : la date est celle de `src_capture`,
+/// jamais celle du fichier, écrite comme dans la chip du filtre de date. Lue sans date : « sans date de prise de
+/// vue » ; pas encore lue (`nil`) : rien.
 enum PreviewInfoLine {
-    static func text(_ file: Photo, capture: CaptureDateState) -> String {
+    static func text(_ file: Photo, capture: CaptureRead?) -> String {
         let head = "\(file.fileExtension.uppercased()) · \(Format.bytes(file.byteSize))"
         switch capture {
-        case .pending: return head
-        case let .instant(instant): return "\(head) · \(date(instant))"
-        case .absent: return "\(head) · \(L10n.text("PreviewInfoLine.modifiedOn", date(file.modifiedAt)))"
-        }
-    }
-
-    static func date(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).year().locale(AppLocale.formatting))
-    }
-
-    /// Un instant sans fuseau garde sa date civile (lue en UTC) ; un instant avec fuseau suit l'heure locale.
-    static func date(_ instant: CaptureInstant) -> String {
-        let style = Date.FormatStyle.dateTime.day().month(.abbreviated).year().locale(AppLocale.formatting)
-        switch instant.kind {
-        case let .naive(milliseconds):
-            var utc = style
-            utc.timeZone = TimeZone(identifier: "UTC")!
-            return Date(timeIntervalSince1970: Double(milliseconds) / 1_000).formatted(utc)
-        case let .absolute(milliseconds):
-            return Date(timeIntervalSince1970: Double(milliseconds) / 1_000).formatted(style)
+        case nil: return head
+        case let .dated(day, _): return "\(head) · \(FilterDateText.day(day))"
+        case .undated, .unreadable: return "\(head) · \(L10n.text("PreviewInfoLine.noCaptureDate"))"
         }
     }
 }

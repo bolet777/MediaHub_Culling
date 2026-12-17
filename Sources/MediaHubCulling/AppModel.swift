@@ -1473,7 +1473,7 @@ final class AppModel: ObservableObject {
         next[entry.identity] = fileID
         consultedByEntry = next
         if let photo = photos.first(where: { $0.id == fileID }) {
-            preview.show(photo: photo, library: selectedLibrary, root: selectedRoot)
+            preview.show(photo: photo, library: selectedLibrary, root: selectedRoot, catalog: catalog)
         }
         if isViewerOpen { syncViewer() }
         if isComparing, let photo = photos.first(where: { $0.id == fileID }) {

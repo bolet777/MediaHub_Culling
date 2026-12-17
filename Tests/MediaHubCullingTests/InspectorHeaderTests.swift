@@ -15,9 +15,16 @@ final class InspectorHeaderTests: XCTestCase {
         XCTAssertEqual(host.markers("inspector-header-title").count, 1)
         XCTAssertEqual(host.label("inspector-header-title"), "portrait.jpg")
         XCTAssertEqual(host.announced().filter { $0 == "portrait.jpg" }.count, 1, "le nom n'apparaît qu'une fois")
-        let info = try XCTUnwrap(host.label("preview-info-line"))
+        // Slice 082 : la fixture n'a pas d'EXIF ; une fois lue, la ligne le dit, jamais la date du fichier.
+        var info = try XCTUnwrap(host.label("preview-info-line"))
+        let deadline = Date().addingTimeInterval(5)
+        while !info.hasSuffix(" · sans date de prise de vue"), Date() < deadline {
+            try await host.settle()
+            info = try XCTUnwrap(host.label("preview-info-line"))
+        }
         XCTAssertTrue(info.hasPrefix("JPG · "), info)
-        XCTAssertTrue(info.contains("déc. 2026"), info)
+        XCTAssertTrue(info.hasSuffix(" · sans date de prise de vue"), info)
+        XCTAssertFalse(info.contains("déc."), "jamais la date du fichier : \(info)")
         XCTAssertFalse(info.contains("présent"))
         XCTAssertNil(host.marker("primary-photo-title"))
         XCTAssertNil(host.marker("group-panel-title"))

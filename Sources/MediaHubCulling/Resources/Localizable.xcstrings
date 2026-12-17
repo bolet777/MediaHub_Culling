@@ -15253,22 +15253,6 @@
         }
       }
     },
-    "PreviewInfoLine.modifiedOn": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "modifié le %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "modified %@"
-          }
-        }
-      }
-    },
     "RelocationSheet.defait": {
       "localizations": {
         "fr": {
@@ -22489,6 +22473,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date: %@"
+          }
+        }
+      }
+    },
+    "PreviewInfoLine.noCaptureDate": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans date de prise de vue"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no capture date"
           }
         }
       }

@@ -16,13 +16,14 @@ final class PreviewController: ObservableObject {
 
     @Published private(set) var photoID: Int64?
     @Published private(set) var phase: Phase = .empty
-    /// Date de prise de vue de `photoID`, lue hors du fil principal.
-    @Published private(set) var capture: CaptureDateState = .absent
+    /// Slice 082 : lecture de la date de `photoID` rangée dans `src_capture` (`nil` : pas encore lue). Le fichier
+    /// n'est jamais relu pour la date.
+    @Published private(set) var capture: CaptureRead?
 
     private let coordinator: PreviewCoordinator
     private let thumbnails: ThumbnailLoader
     private var task: Task<Void, Never>?
-    private var captureTask: Task<Void, Never>?
+    private var captureSubscription: CatalogSubscription?
     /// Génération de la demande en cours. Un résultat plus ancien est ignoré.
     private(set) var generation = 0
 
@@ -36,15 +37,15 @@ final class PreviewController: ObservableObject {
         library.state == .online ? photo.state : .unavailable
     }
 
-    func show(photo: Photo?, library: Bibliotheque?, root: URL?) {
+    func show(photo: Photo?, library: Bibliotheque?, root: URL?, catalog: Catalog? = nil) {
         task?.cancel()
         task = nil
-        captureTask?.cancel()
-        captureTask = nil
+        captureSubscription?.cancel()
+        captureSubscription = nil
         guard let photo, let library else {
             photoID = nil
             phase = .empty
-            capture = .absent
+            capture = nil
             return
         }
         let id = photo.id
@@ -54,9 +55,9 @@ final class PreviewController: ObservableObject {
         let generation = generation
         if !reloading {
             phase = .loading
-            capture = .pending
+            capture = nil
         }
-        readCapture(of: photo, in: library, root: root, id: id, generation: generation)
+        observeCapture(id: id, generation: generation, catalog: catalog)
 
         switch Self.effectiveState(of: photo, in: library) {
         case .unreadable:
@@ -91,19 +92,16 @@ final class PreviewController: ObservableObject {
         }
     }
 
-    /// Bibliothèque hors ligne : le fichier n'est pas lu, la date du fichier est signalée.
-    private func readCapture(of photo: Photo, in library: Bibliotheque, root: URL?, id: Int64, generation: Int) {
-        guard library.state == .online, let root else {
-            capture = .absent
+    /// Suit la ligne `src_capture` de la photo montrée, hors ligne comprise : la date arrive seule quand la lecture
+    /// la range. Une livraison pour une demande plus ancienne est ignorée.
+    private func observeCapture(id: Int64, generation: Int, catalog: Catalog?) {
+        guard let catalog else {
+            capture = nil
             return
         }
-        let file = root.appendingPathComponent(photo.relativePath)
-        captureTask = Task { [weak self] in
-            let instant = await Task.detached(priority: .userInitiated) {
-                CaptureMetadata.facts(at: file).instant
-            }.value
-            guard let self, !Task.isCancelled, self.photoID == id, self.generation == generation else { return }
-            self.capture = instant.map(CaptureDateState.instant) ?? .absent
+        captureSubscription = catalog.observeCaptureRead(forPhoto: id) { [weak self] read in
+            guard let self, self.photoID == id, self.generation == generation else { return }
+            self.capture = read
         }
     }
 

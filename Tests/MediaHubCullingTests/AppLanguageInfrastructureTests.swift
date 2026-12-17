@@ -36,10 +36,11 @@ final class AppLanguageInfrastructureTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 15, minute: 4))!
-        XCTAssertEqual(PreviewInfoLine.date(date), "Dec 7, 2026")
+        let day = CaptureDay(isoText: "2026-12-07")!
+        XCTAssertEqual(FilterDateText.day(day), "Dec 7, 2026")
         let relocation = RelocationText.date(date)
         XCTAssertTrue(relocation.hasPrefix("Dec 7, 2026"), relocation)
-        XCTAssertNotEqual(relocation, PreviewInfoLine.date(date))
+        XCTAssertNotEqual(relocation, FilterDateText.day(day))
     }
 
     func testEnglishRatingGroupSentencesForOneAndFivePhotos() throws {

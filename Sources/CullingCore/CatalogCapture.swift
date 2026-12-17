@@ -95,6 +95,29 @@ extension Catalog {
         }
     }
 
+    /// Slice 082 : la lecture rangée d'**une** photo, pour la ligne d'info de l'inspecteur, tenue à jour pendant la
+    /// lecture (`nil` : pas encore lue). Lecture hors du thread principal, livrée sur lui.
+    public func observeCaptureRead(
+        forPhoto photoID: Int64,
+        onChange: @escaping @MainActor (CaptureRead?) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db -> CaptureRead? in
+                guard let row = try Row.fetchOne(
+                    db, sql: "SELECT status, capture_day, source FROM src_capture WHERE asset_id = ?",
+                    arguments: [photoID]
+                ) else { return nil }
+                return Self.captureRead(from: row)
+            }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { read in MainActor.assumeIsolated { onChange(read) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
     /// Jour de prise de vue des photos datées de la bibliothèque.
     public func captureDays(inLibrary libraryId: Int64) throws -> [Int64: CaptureDay] {
         try pool.read { db in try Self.fetchCaptureDaySnapshot(libraryId: libraryId, db: db).days }

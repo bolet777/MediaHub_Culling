@@ -77,29 +77,31 @@ final class InspectorModelsTests: XCTestCase {
 
     func testInfoLineAndAvailabilityNeverSayPresent() {
         let date = Date(timeIntervalSince1970: 1_796_600_000)
-        let text = PreviewInfoLine.date(date)
+        let text = FilterDateText.day(CaptureDay(isoText: "2026-12-07")!)
         XCTAssertTrue(text.contains("déc."), text)
         XCTAssertNil(InspectorHeaderModel.availability(.present), "« présent » n'est jamais écrit")
         XCTAssertEqual(InspectorHeaderModel.availability(.unreadable), "illisible")
         XCTAssertEqual(InspectorHeaderModel.availability(.unavailable), "indisponible")
     }
 
-    func testInfoLineShowsTheCaptureDateOrASignalledFileDate() throws {
+    /// Slice 082 : la date vient de `src_capture` ; sans date, « sans date de prise de vue », jamais la date du fichier.
+    func testInfoLineShowsTheStoredCaptureDayOrNoCaptureDate() throws {
         let file = Photo(
             id: 1, libraryId: 1, relativePath: "a.jpg", fileExtension: "jpg", byteSize: 10_800_000,
             modifiedAt: Date(timeIntervalSince1970: 1_796_600_000), state: .present
         )
-        let naive = try XCTUnwrap(CaptureInstantParser.parse("2019:07:14 23:30:00"))
-        let shot = PreviewInfoLine.text(file, capture: .instant(naive))
+        let day = try XCTUnwrap(CaptureDay(isoText: "2019-07-14"))
+        let shot = PreviewInfoLine.text(file, capture: .dated(day, .original))
         XCTAssertTrue(shot.hasPrefix("JPG · "), shot)
-        XCTAssertTrue(shot.hasSuffix(" · 14 juil. 2019"), "date civile, sans glissement de fuseau : \(shot)")
+        XCTAssertTrue(shot.hasSuffix(" · 14 juil. 2019"), "jour civil rangé : \(shot)")
         XCTAssertFalse(shot.contains("déc."), "jamais la date du fichier : \(shot)")
 
-        let modified = PreviewInfoLine.text(file, capture: .absent)
-        XCTAssertTrue(modified.hasSuffix(" · modifié le \(PreviewInfoLine.date(file.modifiedAt))"), modified)
+        let none = PreviewInfoLine.text(file, capture: .undated)
+        XCTAssertTrue(none.hasSuffix(" · sans date de prise de vue"), none)
+        XCTAssertFalse(none.contains("déc."), none)
 
-        let pending = PreviewInfoLine.text(file, capture: .pending)
-        XCTAssertEqual(pending.components(separatedBy: " · ").count, 2, "aucune date provisoire : \(pending)")
+        let unread = PreviewInfoLine.text(file, capture: nil)
+        XCTAssertEqual(unread.components(separatedBy: " · ").count, 2, "aucune date avant la lecture : \(unread)")
     }
 
     func testHeaderMenuLabelsAndEmptyMenu() {
