@@ -21,7 +21,9 @@ public struct DeterministicSemanticImageEncoder: SemanticImageEncoding {
     ) throws -> Data {
         _ = sourceFileURL
         let path = PathNormalization.nfc(photo.relativePath)
-        let seed = "\(label)|\(space.id)|\(photo.id)|\(photo.libraryId)|\(path)|\(fingerprint.byteSize)|\(fingerprint.contentModificationTime)"
+        // Pas de date de modification dans la graine : elle change à chaque création de fixture,
+        // ce qui rendait les scores (et le verdict faible/net) aléatoires d'une exécution à l'autre.
+        let seed = "\(label)|\(space.id)|\(photo.id)|\(photo.libraryId)|\(path)|\(fingerprint.byteSize)"
         let digest = SHA256.hash(data: Data(seed.utf8))
         var floats = [Float]()
         floats.reserveCapacity(space.dimension)
