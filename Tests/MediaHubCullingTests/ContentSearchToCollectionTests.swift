@@ -18,14 +18,18 @@ final class ContentSearchToCollectionTests: XCTestCase {
 
     // MARK: Montage
 
-    /// La recherche déterministe des tests est « faible » (scores factices sous le seuil) : le bandeau masque
-    /// la grille. `showDespite` reproduit le clic « Afficher quand même » (décision Q1).
+    /// La recherche des tests est « faible » : le vrai classement, avec un score fixé sous le seuil
+    /// (`weakScore`), pour que le bandeau masque la grille à chaque lancement. `showDespite` reproduit le clic
+    /// « Afficher quand même » (décision Q1).
     private func search(_ text: String = "vue", showDespite: Bool = true) async throws {
         try await ContentSearchToCollectionTests.search(text, model: host.model, showDespite: showDespite)
     }
 
+    /// La moitié du seuil de production (`ContentWeakMatchPolicy.absoluteBestScoreThreshold`) : verdict « faible » assuré.
+    static let weakScore = Float(ContentWeakMatchPolicy.absoluteBestScoreThreshold / 2)
+
     static func search(_ text: String, model: AppModel, showDespite: Bool) async throws {
-        ContentSearchTestSupport.attachDeterministicContentSearch(to: model)
+        ContentSearchTestSupport.attachDeterministicContentSearch(to: model, fixedScore: weakScore)
         model.setFilterSearchMode(.content)
         model.setContentSearchDraftText(text)
         model.submitFilterSearchField()

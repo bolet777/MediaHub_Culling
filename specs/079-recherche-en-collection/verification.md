@@ -44,3 +44,11 @@ Bibliothèque réelle de plus de 80 000 images.
 - Rendu de la feuille (boutons radio maison), VoiceOver.
 - Le menu contextuel de la grille n'a pas changé (il ne propose que « Photos similaires ») ; aucun test dédié (T-Emplacement).
 - Enregistrement au-delà de 200 résultats affichés (« 200 de plus »).
+
+## Test instable corrigé (2026-12-16)
+
+`ContentSearchToCollectionTests.testWeakBannerBlocksOnlyWhileItHidesTheResults` échouait de temps en temps (vu pendant la passe `integration` de la slice 080).
+
+- **Cause** : ce n'était pas la charge. Les vecteurs d'image de test (`DeterministicSemanticImageEncoder`) dépendent de la date de modification des fichiers de fixture, réécrits à chaque lancement. Les scores changent donc d'un lancement à l'autre, et le meilleur score dépasse parfois le seuil « faible » (0,085) : verdict « net », pas de bandeau. Diagnostic : l'état de la recherche au moment de l'échec montrait une couverture complète (8 photos analysées sur 8) et `matchStrength = clear`. Reproduit 4 fois sur 70, en lançant le test seul avec le processeur saturé.
+- **Correction** (tests seulement, aucun fichier de `Sources/`) : `ContentSearchTestSupport.attachDeterministicContentSearch` accepte un `fixedScore` optionnel. Le vrai classement (ordre, couverture) est gardé, seuls les scores sont remplacés. Les recherches de `ContentSearchToCollectionTests` l'utilisent avec la moitié du seuil de production. Le verdict « faible » que ce fichier supposait déjà devient certain. Aucune pause ajoutée. Les autres appels de l'outil sont inchangés.
+- **Vérification** : 60 lancements de suite avec le processeur saturé, 0 échec. Passe complète : **2 471 réussis, 83 sautés, 0 échec**, `PROFILE full: OK`.

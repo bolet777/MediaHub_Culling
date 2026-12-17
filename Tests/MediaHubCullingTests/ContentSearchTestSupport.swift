@@ -11,7 +11,11 @@ enum ContentSearchTestSupport {
         }
     }
 
-    static func attachDeterministicContentSearch(to model: AppModel) {
+    /// `fixedScore` : le classement réel (ordre, couverture) est gardé, mais chaque score est remplacé par cette
+    /// valeur. Les vecteurs d'image de test dépendent de la date des fichiers de fixture, réécrits à chaque
+    /// lancement : sans score fixé, le verdict « faible » ou « net » change d'un lancement à l'autre (environ 7 %
+    /// de « net » pour 8 photos, constat du 2026-12-16).
+    static func attachDeterministicContentSearch(to model: AppModel, fixedScore: Float? = nil) {
         let controller = ContentSearchController(
             dependencies: .init(
                 tokenizer: PassThroughTokenizer(),
@@ -20,9 +24,19 @@ enum ContentSearchTestSupport {
                 prepareTextEncoder: {},
                 rank: { [weak model] input in
                     guard let model else { throw CancellationError() }
-                    return try await Task { @MainActor in
+                    let output = try await Task { @MainActor in
                         try await model.rankContentSearch(input: input)
                     }.value
+                    guard let fixedScore else { return output }
+                    return ContentSearchRankingOutput(
+                        ranked: output.ranked.map {
+                            RankedEntry(
+                                entryIdentity: $0.entryIdentity, analyzedFileID: $0.analyzedFileID, rank: $0.rank,
+                                provenance: $0.provenance, score: fixedScore
+                            )
+                        },
+                        coverage: output.coverage
+                    )
                 }
             )
         )
