@@ -11,10 +11,22 @@ public struct CaptureDaySnapshot: Sendable, Equatable {
     public var days: [Int64: CaptureDay]
     /// Photos lues sans jour utilisable (sans date ou illisibles).
     public var readWithoutDay: Set<Int64>
+    /// Slice 083 : parmi elles, celles rangées dans un dossier `AAAA/MM` (hors 1970), et leur mois. Calculé depuis
+    /// le chemin relatif, jamais stocké.
+    public var folderMonths: [Int64: FolderMonth]
 
-    public init(days: [Int64: CaptureDay] = [:], readWithoutDay: Set<Int64> = []) {
+    public init(
+        days: [Int64: CaptureDay] = [:], readWithoutDay: Set<Int64> = [], folderMonths: [Int64: FolderMonth] = [:]
+    ) {
         self.days = days
         self.readWithoutDay = readWithoutDay
+        self.folderMonths = folderMonths
+    }
+
+    /// Le jour EXIF, sinon le mois du dossier ; `nil` : sans date, ou pas encore lue.
+    public func date(of photoID: Int64) -> PhotoCaptureDate? {
+        if let day = days[photoID] { return .day(day) }
+        return folderMonths[photoID].map(PhotoCaptureDate.folderMonth)
     }
 }
 
@@ -143,7 +155,9 @@ extension Catalog {
     static func fetchCaptureDaySnapshot(libraryId: Int64, db: Database) throws -> CaptureDaySnapshot {
         var snapshot = CaptureDaySnapshot()
         for row in try Row.fetchAll(db, sql: """
-            SELECT c.asset_id, c.status, c.capture_day FROM src_capture c JOIN src_asset a ON a.id = c.asset_id
+            SELECT c.asset_id, c.status, c.capture_day,
+                   CASE WHEN c.status = 'dated' THEN NULL ELSE a.rel_path END AS rel_path
+            FROM src_capture c JOIN src_asset a ON a.id = c.asset_id
             WHERE a.root_id = ?
             """, arguments: [libraryId]) {
             let id: Int64 = row["asset_id"]
@@ -152,6 +166,9 @@ extension Catalog {
                 snapshot.days[id] = day
             } else {
                 snapshot.readWithoutDay.insert(id)
+                if let path: String = row["rel_path"], let month = FolderMonth.of(relativePath: path) {
+                    snapshot.folderMonths[id] = month
+                }
             }
         }
         return snapshot

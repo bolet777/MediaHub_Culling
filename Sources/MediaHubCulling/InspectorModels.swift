@@ -78,15 +78,20 @@ struct MemberPickerState: Equatable {
 }
 
 /// Ligne unique sous l'aperçu : « JPEG · 10,8 Mo · 17 mars 2024 ». Slice 082 : la date est celle de `src_capture`,
-/// jamais celle du fichier, écrite comme dans la chip du filtre de date. Lue sans date : « sans date de prise de
-/// vue » ; pas encore lue (`nil`) : rien.
+/// jamais celle du fichier, écrite comme dans la chip du filtre de date. Lue sans date : le mois de son dossier
+/// `AAAA/MM` (slice 083, « mars 2015, d'après le dossier »), sinon « sans date de prise de vue » ; pas encore lue
+/// (`nil`) : rien.
 enum PreviewInfoLine {
     static func text(_ file: Photo, capture: CaptureRead?) -> String {
         let head = "\(file.fileExtension.uppercased()) · \(Format.bytes(file.byteSize))"
         switch capture {
         case nil: return head
         case let .dated(day, _): return "\(head) · \(FilterDateText.day(day))"
-        case .undated, .unreadable: return "\(head) · \(L10n.text("PreviewInfoLine.noCaptureDate"))"
+        case .undated, .unreadable:
+            if let month = FolderMonth.of(relativePath: file.relativePath) {
+                return "\(head) · \(L10n.text("PreviewInfoLine.folderMonth", FilterDateText.month(month)))"
+            }
+            return "\(head) · \(L10n.text("PreviewInfoLine.noCaptureDate"))"
         }
     }
 }

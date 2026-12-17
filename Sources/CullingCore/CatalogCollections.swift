@@ -189,7 +189,7 @@ extension Catalog {
             if case let .combined(criteria) = collection.rule {
                 var loaded = try context ?? fetchFilterContext(libraryId: libraryId, db: db)
                 if criteria.captureDays != nil, !daysLoaded {
-                    loaded.captureDays = try fetchCaptureDaySnapshot(libraryId: libraryId, db: db).days
+                    loaded.captureDays = try fetchCaptureDaySnapshot(libraryId: libraryId, db: db)
                     daysLoaded = true
                 }
                 context = loaded

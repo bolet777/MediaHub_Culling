@@ -78,9 +78,9 @@ final class FilterCriteriaTests: XCTestCase {
         let ctx = context([photo(1, "a.jpg")])
         var calls = 0
         let note = { () -> DisplayedNote in calls += 1; return ctx.displayedNote(for: 1) }
-        _ = FilterCriteria(decisions: [.keep]).matches(photo: photo(1, "a.jpg"), decision: .keep, hasKeyword: false, note: note, captureDay: { nil })
+        _ = FilterCriteria(decisions: [.keep]).matches(photo: photo(1, "a.jpg"), decision: .keep, hasKeyword: false, note: note, captureDate: { nil })
         XCTAssertEqual(calls, 0)
-        _ = FilterCriteria(stars: .unrated).matches(photo: photo(1, "a.jpg"), decision: nil, hasKeyword: false, note: note, captureDay: { nil })
+        _ = FilterCriteria(stars: .unrated).matches(photo: photo(1, "a.jpg"), decision: nil, hasKeyword: false, note: note, captureDate: { nil })
         XCTAssertEqual(calls, 1)
     }
 

@@ -43,11 +43,13 @@ enum LibraryProjection {
         let beforeDate = others.isEmpty
             ? scoped
             : scoped.filter { matches(others, $0, keywordIDs: input.filterKeywordIDs, input) }
-        let stats = input.captureDays.map { CaptureDayStats.measure(beforeDate, in: $0) }
+        let stats = input.captureDays.map {
+            CaptureDayStats.measure(beforeDate, in: $0, range: input.filters.captureDays)
+        }
         let filtered: [Photo]
         if let range = input.filters.captureDays {
             filtered = beforeDate.filter { photo in
-                input.captureDays?.days[photo.id].map(range.contains) ?? false
+                input.captureDays?.date(of: photo.id).map(range.admits) ?? false
             }
         } else {
             filtered = beforeDate
@@ -136,7 +138,7 @@ enum LibraryProjection {
     ) -> Bool {
         criteria.matches(
             photo: photo, decision: input.decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-            note: { input.displayedNote(photo.id) }, captureDay: { input.captureDays?.days[photo.id] }
+            note: { input.displayedNote(photo.id) }, captureDate: { input.captureDays?.date(of: photo.id) }
         )
     }
 }

@@ -46,19 +46,19 @@ final class DateFilterRuleTests: XCTestCase {
         var reads = 0
         let dated = criteria.matches(
             photo: photo(1), decision: nil, hasKeyword: false, note: { .unrated(provenance: .none, differs: false, review: nil) },
-            captureDay: { reads += 1; return self.day("2024-08-09") }
+            captureDate: { reads += 1; return .day(self.day("2024-08-09")) }
         )
         XCTAssertTrue(dated)
         XCTAssertFalse(criteria.matches(
             photo: photo(2), decision: nil, hasKeyword: false, note: { .unrated(provenance: .none, differs: false, review: nil) },
-            captureDay: { reads += 1; return nil }
+            captureDate: { reads += 1; return nil }
         ), "sans jour : jamais retenue")
         XCTAssertEqual(reads, 2)
 
         let none = FilterCriteria(decisions: [.keep])
         XCTAssertTrue(none.matches(
             photo: photo(3), decision: .keep, hasKeyword: false, note: { .unrated(provenance: .none, differs: false, review: nil) },
-            captureDay: { reads += 1; return nil }
+            captureDate: { reads += 1; return nil }
         ))
         XCTAssertEqual(reads, 2, "sans critère de date, le jour n'est pas lu")
     }
@@ -74,7 +74,7 @@ final class DateFilterRuleTests: XCTestCase {
         let context = FilterContext(
             photos: (1 ... 5).map { photo(Int64($0)) }, decisions: [1: .keep, 2: .keep, 3: .keep, 4: .reject],
             ratings: [:], ratingClears: [:], fileRatings: [:],
-            captureDays: [1: day("2024-07-27"), 2: day("2024-07-28"), 3: day("2024-08-09"), 4: day("2024-08-01")]
+            captureDays: CaptureDaySnapshot(days: [1: day("2024-07-27"), 2: day("2024-07-28"), 3: day("2024-08-09"), 4: day("2024-08-01")])
         )
         let criteria = FilterCriteria(decisions: [.keep], captureDays: CaptureDayRange(day("2024-07-28"), day("2024-08-09")))
         XCTAssertEqual(context.matching(criteria, keywordIDs: []).map(\.id), [2, 3], "ET ; 5 n'a pas de jour")

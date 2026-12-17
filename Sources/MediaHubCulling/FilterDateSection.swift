@@ -78,13 +78,34 @@ enum FilterDateText {
         return parts.isEmpty ? otherSectionEmpty : parts.joined(separator: " · ")
     }
 
-    /// « 312 photos sans date de prise de vue, exclues (dont 58 852 pas encore lues) ». `nil` sans photo exclue.
-    static func exclusion(undated: Int, unread: Int) -> String? {
-        guard undated > 0 else { return nil }
-        let excluded = L10n.plural("FilterDateText.excluded", count: undated, arguments: L10n.number(undated))
-        guard unread > 0 else { return excluded }
-        let pending = L10n.plural("FilterDateText.unread", count: unread, arguments: L10n.number(unread))
-        return L10n.text("FilterDateText.excludedWithUnread", excluded, pending)
+    /// « 312 photos sans date de prise de vue, exclues (dont 58 852 pas encore lues) », puis, slice 083, sur une
+    /// ligne à part et seulement s'il y en a : « 12 photos datées d'après le dossier, mois incomplet, exclues ».
+    /// `nil` sans photo exclue.
+    static func exclusion(undated: Int, unread: Int, folderPartial: Int = 0) -> String? {
+        var lines: [String] = []
+        if undated > 0 {
+            let excluded = L10n.plural("FilterDateText.excluded", count: undated, arguments: L10n.number(undated))
+            if unread > 0 {
+                let pending = L10n.plural("FilterDateText.unread", count: unread, arguments: L10n.number(unread))
+                lines.append(L10n.text("FilterDateText.excludedWithUnread", excluded, pending))
+            } else {
+                lines.append(excluded)
+            }
+        }
+        if folderPartial > 0 {
+            lines.append(L10n.plural(
+                "FilterDateText.folderPartial", count: folderPartial, arguments: L10n.number(folderPartial)
+            ))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    /// Slice 083 : « mars 2015 » ; « March 2015 ». Mois d'un dossier, jamais un jour.
+    static func month(_ month: FolderMonth) -> String {
+        CaptureDayCalendar.date(month.firstDay).formatted(
+            Date.FormatStyle(locale: AppLocale.formatting, calendar: CaptureDayCalendar.calendar,
+                             timeZone: CaptureDayCalendar.timeZone).month(.wide).year()
+        )
     }
 
     private static var dayStyle: Date.FormatStyle {

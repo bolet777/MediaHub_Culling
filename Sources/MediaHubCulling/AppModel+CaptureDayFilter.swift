@@ -33,6 +33,8 @@ extension AppModel {
     /// barre est posée et que des photos de la vue n'ont pas de jour.
     var captureDayExclusionText: String? {
         guard filters.captureDays != nil, let stats = captureDayStats else { return nil }
-        return FilterDateText.exclusion(undated: stats.undated, unread: stats.unread)
+        return FilterDateText.exclusion(
+            undated: stats.undated, unread: stats.unread, folderPartial: stats.folderPartial
+        )
     }
 }

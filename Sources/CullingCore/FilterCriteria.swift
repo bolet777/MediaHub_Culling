@@ -131,10 +131,10 @@ public struct FilterCriteria: Equatable, Sendable {
     }
 
     /// La photo satisfait **tous** les critères posés. `note` n'est appelée que si les étoiles sont filtrées,
-    /// `captureDay` que si une date l'est.
+    /// `captureDate` que si une date l'est. Slice 083 : un mois de dossier n'entre que s'il est couvert en entier.
     public func matches(
         photo: Photo, decision: PhotoDecision?, hasKeyword: Bool, note: () -> DisplayedNote,
-        captureDay: () -> CaptureDay?
+        captureDate: () -> PhotoCaptureDate?
     ) -> Bool {
         if !decisions.isEmpty, !decisions.contains(DecisionChoice(decision)) { return false }
         if let stars, !stars.matches(note()) { return false }
@@ -144,7 +144,7 @@ public struct FilterCriteria: Equatable, Sendable {
             guard let format = FileFormat(extension: photo.fileExtension), formats.contains(format) else { return false }
         }
         if let captureDays {
-            guard let day = captureDay(), captureDays.contains(day) else { return false }
+            guard let date = captureDate(), captureDays.admits(date) else { return false }
         }
         return true
     }
@@ -180,11 +180,13 @@ public struct FilterContext: Sendable {
     public var ratings: [Int64: PhotoRating]
     public var ratingClears: [Int64: String]
     public var fileRatings: [Int64: FileRatingRead]
-    public var captureDays: [Int64: CaptureDay]
+    /// Jours EXIF et mois de dossier (slice 083).
+    public var captureDays: CaptureDaySnapshot
 
     public init(
         photos: [Photo], decisions: [Int64: PhotoDecision], ratings: [Int64: PhotoRating],
-        ratingClears: [Int64: String], fileRatings: [Int64: FileRatingRead], captureDays: [Int64: CaptureDay] = [:]
+        ratingClears: [Int64: String], fileRatings: [Int64: FileRatingRead],
+        captureDays: CaptureDaySnapshot = CaptureDaySnapshot()
     ) {
         self.photos = photos
         self.decisions = decisions
@@ -207,7 +209,7 @@ public struct FilterContext: Sendable {
         photos.filter { photo in
             criteria.matches(
                 photo: photo, decision: decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-                note: { displayedNote(for: photo.id) }, captureDay: { captureDays[photo.id] }
+                note: { displayedNote(for: photo.id) }, captureDate: { captureDays.date(of: photo.id) }
             )
         }
     }

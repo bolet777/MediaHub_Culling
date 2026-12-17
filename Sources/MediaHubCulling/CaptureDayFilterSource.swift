@@ -6,18 +6,29 @@ import CullingCore
 
 /// Ce que le filtre de date sait de la vue **avant** le critère de date (portée et autres critères appliqués).
 struct CaptureDayStats: Equatable {
-    /// Photos sans jour, exclues dès qu'un critère de date est posé (« pas encore lues » comprises).
+    /// Photos sans jour ni mois de dossier, exclues dès qu'un critère de date est posé (« pas encore lues »
+    /// comprises).
     var undated: Int
     /// Parmi elles, celles que la passe de lecture n'a pas encore vues.
     var unread: Int
+    /// Slice 083 : photos datées d'après leur dossier dont le mois est coupé par l'intervalle posé, donc exclues.
+    var folderPartial: Int = 0
     /// Premier et dernier jour daté de la vue : ouverture de « Du » et de « Au » (décision Q1).
     var first: CaptureDay?
     var last: CaptureDay?
 
-    static func measure(_ photos: [Photo], in snapshot: CaptureDaySnapshot) -> CaptureDayStats {
+    /// `range` : l'intervalle posé, pour compter les mois de dossier qu'il coupe. Premier et dernier jour : EXIF
+    /// seulement.
+    static func measure(
+        _ photos: [Photo], in snapshot: CaptureDaySnapshot, range: CaptureDayRange? = nil
+    ) -> CaptureDayStats {
         var stats = CaptureDayStats(undated: 0, unread: 0, first: nil, last: nil)
         for photo in photos {
             guard let day = snapshot.days[photo.id] else {
+                if let month = snapshot.folderMonths[photo.id] {
+                    if let range, !range.covers(month) { stats.folderPartial += 1 }
+                    continue
+                }
                 stats.undated += 1
                 if !snapshot.readWithoutDay.contains(photo.id) { stats.unread += 1 }
                 continue

@@ -11,7 +11,8 @@ final class DateInfoLineTests: XCTestCase {
     private var host: SelectionTestHost!
     private var model: AppModel { host.model }
 
-    private let dated = "2024/03/a.jpg", undated = "2024/03/b.jpg", unreadable = "2024/03/c.jpg"
+    /// Photos sans date hors d'un dossier `AAAA/MM` : aucun mois de dossier (slice 083), donc « sans date ».
+    private let dated = "2024/03/a.jpg", undated = "vrac/e.jpg", unreadable = "vrac/f.jpg"
     private let unread = "vrac/g.jpg", other = "vrac/h.jpg"
 
     override func setUp() async throws {
