@@ -137,7 +137,7 @@ public struct KeywordIndexer: KeywordIndexing {
         return .completed(read: done, failedPhotos: failed, notReread: notReread)
     }
 
-    /// Lit l'image d'une photo, mots-clés, personnes et note en une ouverture. Taille et date sont relevées **avant**
+    /// Lit l'image d'une photo, mots-clés, personnes, note et date de prise de vue en une ouverture. Taille et date sont relevées **avant**
     /// la lecture : un fichier modifié pendant la lecture sera relu à la passe suivante. Aucun `.xmp` n'est lu.
     private func readPhoto(_ photo: Photo, root: URL) -> PhotoKeywordRead? {
         // L'instant de début sert à refuser, au rangement, une lecture plus ancienne
@@ -157,7 +157,7 @@ public struct KeywordIndexer: KeywordIndexing {
             imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
             keywords: image.status == .read ? image.keywords : [],
             iptcNotRead: image.iptcPossiblyUnread,
-            people: people, fileRating: fileRating, readAt: startedAt
+            people: people, fileRating: fileRating, capture: image.capture, readAt: startedAt
         )
     }
 }

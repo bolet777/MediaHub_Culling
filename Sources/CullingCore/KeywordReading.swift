@@ -30,6 +30,9 @@ public struct PhotoKeywordRead: Sendable, Equatable {
     /// Note lue dans l'image. `nil` : cette lecture ne porte pas de note
     /// (un ancien appelant). Elle n'efface pas une note de fichier déjà rangée.
     public var fileRating: FileRatingRead?
+    /// Jour de prise de vue lu dans l'image (slice 080). `nil` : l'appelant ne lit pas la date ; rien n'est rangé
+    /// pour elle et la photo reste « à lire » pour sa date.
+    public var capture: CaptureRead?
     /// Instant où la lecture de cette photo a **commencé** (avant l'ouverture du
     /// moindre fichier). Sert à refuser l'écriture d'une lecture plus ancienne que
     /// celle que le catalogue contient déjà (`Catalog.writeKeywordRead`).
@@ -38,8 +41,10 @@ public struct PhotoKeywordRead: Sendable, Equatable {
     public init(
         imageSize: Int64, imageMTime: Double, imageStatus: ImageMetadataStatus,
         keywords: [RawKeyword], iptcNotRead: Bool = false,
-        people: PeopleExtraction? = nil, fileRating: FileRatingRead? = nil, readAt: Date = Date()
+        people: PeopleExtraction? = nil, fileRating: FileRatingRead? = nil, capture: CaptureRead? = nil,
+        readAt: Date = Date()
     ) {
+        self.capture = capture
         self.iptcNotRead = iptcNotRead
         self.people = people
         self.fileRating = fileRating

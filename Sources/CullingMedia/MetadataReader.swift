@@ -27,6 +27,8 @@ public struct ImageKeywordResult: Sendable, Equatable {
     public var hasIPTC: Bool
     /// Note embarquée lue en même temps que les mots-clés. `nil` : ce résultat ne l'a pas évaluée.
     public var rating: ExternalRatingToken?
+    /// Jour de prise de vue lu dans l'EXIF de la même ouverture (slice 080). `nil` : ce résultat ne l'a pas évalué.
+    public var capture: CaptureRead?
 
     /// Vrai quand l'image porte un XMP **et** un bloc IPTC : ImageIO ne rend alors
     /// que le XMP, et d'éventuels mots-clés propres à l'IPTC ne sont pas lus
@@ -38,8 +40,9 @@ public struct ImageKeywordResult: Sendable, Equatable {
 
     public init(
         status: ImageMetadataStatus, keywords: [RawKeyword] = [], hasXMP: Bool = false, hasIPTC: Bool = false,
-        rating: ExternalRatingToken? = nil
+        rating: ExternalRatingToken? = nil, capture: CaptureRead? = nil
     ) {
+        self.capture = capture
         self.status = status
         self.keywords = keywords
         self.hasXMP = hasXMP
@@ -75,23 +78,26 @@ public struct MetadataReader: KeywordMetadataReading {
     public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
         let ext = fileExtension.lowercased()
         // GIF et WebP : le XMP intégré n'est pas lu (décision conservée) ; un `.xmp` voisin non plus (074).
+        // Leur date EXIF, elle, est lue (slice 080, Q-A) : une ouverture limitée aux propriétés.
         if ext == "gif" || ext == "webp" {
-            return (ImageKeywordResult(status: .unsupported, rating: .unsupported), PeopleExtraction())
+            let capture = Self.openSource(url).map(Self.capture(in:)) ?? .unreadable
+            return (ImageKeywordResult(status: .unsupported, rating: .unsupported, capture: capture), PeopleExtraction())
         }
-        guard ImageDecoder.isReadable(url),
-              let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else { return (ImageKeywordResult(status: .unreadable, rating: .unreadable), PeopleExtraction()) }
+        guard ImageDecoder.isReadable(url), let source = Self.openSource(url) else {
+            return (ImageKeywordResult(status: .unreadable, rating: .unreadable, capture: .unreadable), PeopleExtraction())
+        }
         let typeIdentifier = CGImageSourceGetType(source) as String?
+        let capture = Self.capture(in: source)
         guard let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else {
             let rating = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) ?? .absent
-            return (ImageKeywordResult(status: .read, rating: rating), PeopleExtraction())
+            return (ImageKeywordResult(status: .read, rating: rating, capture: capture), PeopleExtraction())
         }
         let extracted = Self.extract(from: metadata, mapIPTC: true)
         var rating = RatingMetadata.token(in: metadata)
         if let agreed = Self.agreedHEICRating(at: url, ext: ext, typeIdentifier: typeIdentifier) { rating = agreed }
         let result = ImageKeywordResult(
             status: .read, keywords: extracted.keywords, hasXMP: extracted.hasXMP, hasIPTC: extracted.hasIPTC,
-            rating: rating
+            rating: rating, capture: capture
         )
         // Une seule voie pour les personnes d'une image : le paquet re-sérialisé par ImageIO, lu par
         // l'extracteur de paquets XMP (`research.md`, 3.3). Un paquet que l'extracteur refuse ne conclut pas
@@ -105,6 +111,20 @@ public struct MetadataReader: KeywordMetadataReading {
             people = PeopleExtraction(regionsNotInterpreted: true)
         }
         return (result, people)
+    }
+
+    private static func openSource(_ url: URL) -> CGImageSource? {
+        CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+    }
+
+    /// Jour de prise de vue de l'EXIF rendu par ImageIO (slice 080). Ni `TIFF DateTime`, ni XMP, ni date du fichier.
+    static func capture(in source: CGImageSource) -> CaptureRead {
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let exif = properties?[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        return CaptureDayParser.read(
+            original: exif?[kCGImagePropertyExifDateTimeOriginal] as? String,
+            digitized: exif?[kCGImagePropertyExifDateTimeDigitized] as? String
+        )
     }
 
     // MARK: - Extraction

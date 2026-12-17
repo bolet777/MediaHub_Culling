@@ -150,7 +150,8 @@ final class NoSidecarStorageMigrationTests: XCTestCase {
             [["\(withXMP.id)", "stars:2"], ["\(plain.id)", "absent"]],
             "la note de l'image reste ; celle du fichier annexe disparaît avec sa colonne"
         )
-        XCTAssertEqual(try catalog.photosNeedingKeywordRead(inLibrary: library.id).map(\.id), [withXMP.id])
+        // Slice 080 (v24) : aucune photo n'a encore de date lue, donc la photo ordinaire est aussi à relire, une fois.
+        XCTAssertEqual(Set(try catalog.photosNeedingKeywordRead(inLibrary: library.id).map(\.id)), [withXMP.id, plain.id])
 
         // Les familles `cull_` ne bougent pas ; l'ancien motif « sidecar » devient « fichier changé ».
         XCTAssertEqual(try cullTables.map { try store.rawQuery("SELECT * FROM \($0) ORDER BY 1") }, cullBefore)

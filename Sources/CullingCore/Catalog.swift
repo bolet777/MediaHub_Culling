@@ -241,6 +241,10 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v23-collection-source-query") { db in
             try db.execute(sql: "ALTER TABLE cull_collection ADD COLUMN source_query TEXT")
         }
+        // v24 (slice 080) : jour de prise de vue lu dans l'image. Aucune ligne créée : chaque photo est « à lire ».
+        migrator.registerMigration("v24-src-capture") { db in
+            try Self.createCaptureTable(in: db)
+        }
         return migrator
     }
 

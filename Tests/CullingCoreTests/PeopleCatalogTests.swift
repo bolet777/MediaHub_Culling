@@ -29,6 +29,7 @@ final class PeopleCatalogTests: XCTestCase {
             imageSize: 10, imageMTime: 1_700_000_000, imageStatus: status, keywords: [],
             iptcNotRead: false,
             people: people.map { PeopleExtraction(people: $0, regionsNotInterpreted: regions, mwgNamesUnsupported: mwg) },
+            capture: status == .unreadable ? .unreadable : .undated,
             readAt: date)
     }
 
