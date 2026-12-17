@@ -4,6 +4,20 @@ import GRDB
 // Slice 080 : jour de prise de vue lu dans l'image, `src_capture`. Donnée `src_` recalculable, rangée **dans la
 // transaction** de la lecture des mots-clés (`storeKeywordRead`). Pas de ligne : photo pas encore lue pour sa date.
 
+/// Slice 081 : jours de prise de vue d'une bibliothèque, pour le filtre de date. Une photo absente des deux n'a
+/// pas encore été lue pour sa date.
+public struct CaptureDaySnapshot: Sendable, Equatable {
+    /// Photos datées et leur jour.
+    public var days: [Int64: CaptureDay]
+    /// Photos lues sans jour utilisable (sans date ou illisibles).
+    public var readWithoutDay: Set<Int64>
+
+    public init(days: [Int64: CaptureDay] = [:], readWithoutDay: Set<Int64> = []) {
+        self.days = days
+        self.readWithoutDay = readWithoutDay
+    }
+}
+
 /// Nombre de photos d'une bibliothèque par état de lecture de la date.
 public struct CaptureSummary: Sendable, Equatable {
     public var dated: Int
@@ -83,16 +97,41 @@ extension Catalog {
 
     /// Jour de prise de vue des photos datées de la bibliothèque.
     public func captureDays(inLibrary libraryId: Int64) throws -> [Int64: CaptureDay] {
-        try pool.read { db in
-            var days: [Int64: CaptureDay] = [:]
-            for row in try Row.fetchAll(db, sql: """
-                SELECT c.asset_id, c.capture_day FROM src_capture c JOIN src_asset a ON a.id = c.asset_id
-                WHERE a.root_id = ? AND c.status = 'dated'
-                """, arguments: [libraryId]) {
-                if let day = CaptureDay(isoText: row["capture_day"]) { days[row["asset_id"]] = day }
+        try pool.read { db in try Self.fetchCaptureDaySnapshot(libraryId: libraryId, db: db).days }
+    }
+
+    /// Slice 081 : les jours du filtre de date, tenus à jour pendant la lecture. Lecture hors du thread principal,
+    /// livrée sur lui.
+    public func observeCaptureDays(
+        inLibrary libraryId: Int64,
+        onChange: @escaping @MainActor (CaptureDaySnapshot) -> Void
+    ) -> CatalogSubscription {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchCaptureDaySnapshot(libraryId: libraryId, db: db) }
+            .removeDuplicates()
+        let cancellable = observation.start(
+            in: pool, scheduling: .async(onQueue: .main),
+            onError: { _ in },
+            onChange: { snapshot in MainActor.assumeIsolated { onChange(snapshot) } }
+        )
+        return CatalogSubscription(cancellable)
+    }
+
+    static func fetchCaptureDaySnapshot(libraryId: Int64, db: Database) throws -> CaptureDaySnapshot {
+        var snapshot = CaptureDaySnapshot()
+        for row in try Row.fetchAll(db, sql: """
+            SELECT c.asset_id, c.status, c.capture_day FROM src_capture c JOIN src_asset a ON a.id = c.asset_id
+            WHERE a.root_id = ?
+            """, arguments: [libraryId]) {
+            let id: Int64 = row["asset_id"]
+            if row["status"] as String == "dated", let text: String = row["capture_day"],
+               let day = CaptureDay(isoText: text) {
+                snapshot.days[id] = day
+            } else {
+                snapshot.readWithoutDay.insert(id)
             }
-            return days
         }
+        return snapshot
     }
 
     public func captureSummary(inLibrary libraryId: Int64) throws -> CaptureSummary {

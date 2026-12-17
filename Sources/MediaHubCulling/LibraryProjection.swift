@@ -17,6 +17,8 @@ enum LibraryProjection {
         var displayedNote: (Int64) -> DisplayedNote
         var capturePairs: [StoredCapturePair]
         var sortDirection: LibrarySortDirection
+        /// Slice 081 : jours de prise de vue, présents seulement pendant qu'un critère de date est posé.
+        var captureDays: CaptureDaySnapshot? = nil
     }
 
     struct Base {
@@ -26,22 +28,38 @@ enum LibraryProjection {
         let photos: [Photo]
         /// Fichiers du résultat filtré, comptés avant le regroupement en couples.
         let resultFileCount: Int
+        /// Slice 081 : la vue **avant** le critère de date de la barre (portée et autres critères), quand les jours
+        /// sont connus.
+        let captureStats: CaptureDayStats?
     }
 
     /// Une seule portée, puis les filtres de la barre **dans** la portée, par ET (slice 024).
     /// Un couple n'est une entrée que si ses deux membres sont dans ce résultat.
     static func base(_ input: Input) -> Base {
         let scoped = scopedPhotos(input)
-        let filtered = input.filters.isEmpty
+        // Slice 081 : la date de la barre s'applique en dernier, pour compter les photos sans date sur la vue d'avant.
+        var others = input.filters
+        others.captureDays = nil
+        let beforeDate = others.isEmpty
             ? scoped
-            : scoped.filter { matches(input.filters, $0, keywordIDs: input.filterKeywordIDs, input) }
+            : scoped.filter { matches(others, $0, keywordIDs: input.filterKeywordIDs, input) }
+        let stats = input.captureDays.map { CaptureDayStats.measure(beforeDate, in: $0) }
+        let filtered: [Photo]
+        if let range = input.filters.captureDays {
+            filtered = beforeDate.filter { photo in
+                input.captureDays?.days[photo.id].map(range.contains) ?? false
+            }
+        } else {
+            filtered = beforeDate
+        }
         let ordered = input.sortDirection == .descending ? Array(filtered.reversed()) : filtered
         let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: input.capturePairs)
         let byID = Dictionary(uniqueKeysWithValues: input.photos.map { ($0.id, $0) })
         return Base(
             entries: entries,
             photos: entries.compactMap { byID[$0.identity] },
-            resultFileCount: filtered.count
+            resultFileCount: filtered.count,
+            captureStats: stats
         )
     }
 
@@ -118,7 +136,7 @@ enum LibraryProjection {
     ) -> Bool {
         criteria.matches(
             photo: photo, decision: input.decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-            note: { input.displayedNote(photo.id) }
+            note: { input.displayedNote(photo.id) }, captureDay: { input.captureDays?.days[photo.id] }
         )
     }
 }

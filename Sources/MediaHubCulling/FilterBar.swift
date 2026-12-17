@@ -78,6 +78,7 @@ enum FilterBarText {
         case .keyword: return (filters.keyword ?? []).joined(separator: " › ")
         case .name: return L10n.text("FilterBarText.nom", filters.name)
         case let .format(format): return format.title
+        case .captureDays: return filters.captureDays.map(FilterDateText.title) ?? ""
         case .content, .similarPhoto: return ""
         }
     }
@@ -720,6 +721,10 @@ struct FilterChips: View {
             title = FilterBarText.chipTitle(chip, filters: model.filters)
             accessibility = FilterBarText.chipLabel(chip, filters: model.filters)
         }
+        // Slice 081 : l'aide de la chip de date dit combien de photos sans date sont exclues.
+        let help = chip == .captureDays
+            ? model.captureDayExclusionText.map { L10n.text("FilterDateText.chipHelp", accessibility, $0) } ?? accessibility
+            : accessibility
         return Button { model.removeFilterChip(chip) } label: {
             HStack(spacing: 7) {
                 Text(title)
@@ -741,7 +746,7 @@ struct FilterChips: View {
         .focusable(false)
         .background(LayoutMarker(name: chip == .content ? "content-search-chip" : chip == .similarPhoto ? "similar-photo-chip" : "filter-chip", label: title))
         .accessibilityLabel(accessibility)
-        .help(accessibility)
+        .help(help)
     }
 }
 
@@ -1194,10 +1199,14 @@ struct FilterPanelView: View {
     private func other(_ draft: FilterDraft) -> some View {
         FilterPanelSection(
             title: FilterBarText.otherFilters,
-            summary: draft.formats.isEmpty ? L10n.text("FilterBarText.formatSection") : FilterBarText.formatsSummary(draft.formats),
-            active: !draft.formats.isEmpty, expanded: moreOpen, marker: "filter-section-other",
+            summary: FilterDateText.otherSummary(
+                range: CaptureDayRange(from: draft.captureFrom, to: draft.captureTo), formats: draft.formats
+            ),
+            active: !draft.formats.isEmpty || draft.captureFrom != nil || draft.captureTo != nil,
+            expanded: moreOpen, marker: "filter-section-other",
             toggle: { moreOpen.toggle() }
         ) {
+            FilterDateSection(model: model, draft: draft)
             if formats.isEmpty {
                 Text(FilterBarText.noFormat)
                     .font(.system(size: 12))

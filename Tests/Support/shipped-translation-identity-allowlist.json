@@ -161,6 +161,22 @@
     {
       "value": "structure",
       "reason": "Le mot est le même."
+    },
+    {
+      "value": "Date",
+      "reason": "Slice 081 : titre de la sous-partie « Date » ; même mot en anglais."
+    },
+    {
+      "value": "Date, format",
+      "reason": "Slice 081 : résumé vide de « Autres filtres » ; mêmes mots en anglais."
+    },
+    {
+      "value": "%1$@ (%2$@)",
+      "reason": "Slice 081 : assemblage de deux phrases déjà traduites (exclues, dont non lues)."
+    },
+    {
+      "value": "%1$@ — %2$@",
+      "reason": "Slice 081 : aide de la chip de date, deux textes déjà traduits."
     }
   ]
 }

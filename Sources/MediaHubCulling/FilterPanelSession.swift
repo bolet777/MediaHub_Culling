@@ -4,34 +4,41 @@ import CullingCore
 // `AppModel` les héberge ; la résolution du mot-clé et l'écriture d'une collection restent dans le modèle
 // (`specs/026-compact-filter-header/data-model.md`, `contracts/brouillon.md`).
 
-/// Les quatre champs que le panneau prépare. Le nom de fichier n'en fait pas partie : la recherche reste immédiate
-/// (FR-003) et « Appliquer » ne l'écrase pas.
+/// Les champs que le panneau prépare. Le nom de fichier n'en fait pas partie : la recherche reste immédiate
+/// (FR-003) et « Appliquer » ne l'écrase pas. Slice 081 : les deux bornes de date, telles que saisies.
 struct FilterDraft: Equatable {
     var decisions: Set<DecisionChoice>
     var stars: NoteFilterChoice?
     var keyword: [String]?
     var formats: Set<FileFormat>
+    var captureFrom: CaptureDay?
+    var captureTo: CaptureDay?
 
-    /// Copie des critères appliqués : décisions, étoiles, mot-clé, formats.
+    /// Copie des critères appliqués : décisions, étoiles, mot-clé, formats, date.
     init(_ criteria: FilterCriteria) {
         decisions = criteria.decisions
         stars = criteria.stars
         keyword = criteria.keyword
         formats = criteria.formats
+        captureFrom = criteria.captureDays?.from
+        captureTo = criteria.captureDays?.to
     }
 
-    /// Identique aux critères appliqués : les quatre champs coïncident. Le nom appliqué ne participe pas.
+    /// Identique aux critères appliqués une fois appliqué : une borne seule vaut le même jour que deux bornes égales,
+    /// des bornes inversées valent les mêmes échangées. Le nom appliqué ne participe pas.
     func isSame(as criteria: FilterCriteria) -> Bool {
-        self == FilterDraft(criteria)
+        replacingFields(of: criteria) == criteria
     }
 
-    /// Les critères appliqués dont les quatre champs sont remplacés par ceux-ci. Le nom est conservé.
+    /// Les critères appliqués dont les champs sont remplacés par ceux-ci. Le nom est conservé. Les bornes deviennent
+    /// un intervalle : une seule, ce jour-là ; inversées, échangées (décision Q3).
     func replacingFields(of criteria: FilterCriteria) -> FilterCriteria {
         var next = criteria
         next.decisions = decisions
         next.stars = stars
         next.keyword = keyword
         next.formats = formats
+        next.captureDays = CaptureDayRange(from: captureFrom, to: captureTo)
         return next
     }
 }

@@ -81,14 +81,15 @@ public enum CollectionName {
 
 // MARK: - Règle
 
-/// Règle d'une collection intelligente. Deux versions sont reconnues : la version 1, un
-/// mot-clé (chemin), descendants compris (`contracts/regle-collection.md`), et la version 2
-/// (slice 024), une combinaison de critères (`specs/024-combinable-filters/spec.md`). La
-/// version 1 n'est jamais réécrite ni convertie.
+/// Règle d'une collection intelligente. Trois versions sont reconnues : la version 1, un
+/// mot-clé (chemin), descendants compris (`contracts/regle-collection.md`), la version 2
+/// (slice 024), une combinaison de critères (`specs/024-combinable-filters/spec.md`), et la
+/// version 3 (slice 081), la même combinaison avec un intervalle de jours de prise de vue
+/// (`specs/081-filtre-date/spec.md`). Aucune version n'est réécrite ni convertie.
 public enum CollectionRule: Equatable, Sendable {
     /// Règle reconnue : composantes du chemin du mot-clé, orthographe d'origine.
     case keyword(components: [String])
-    /// Règle de la version 2 : décisions, étoiles, mot-clé, nom, format, combinés par ET.
+    /// Règle de la version 2 (ou 3 avec une date) : décisions, étoiles, mot-clé, nom, format, date, combinés par ET.
     case combined(FilterCriteria)
     /// Autre version, autre champ, plusieurs règles, valeur invalide… Conservée,
     /// jamais évaluée, jamais réécrite.
@@ -96,6 +97,8 @@ public enum CollectionRule: Equatable, Sendable {
 
     public static let currentVersion = 1
     public static let combinedVersion = 2
+    /// Slice 081 : écrite seulement quand un critère de date est posé.
+    public static let combinedWithDateVersion = 3
 
     /// Clé du mot-clé (celle du filtre), `nil` pour une règle non reconnue.
     public var pathKey: String? {
@@ -126,7 +129,7 @@ public enum CollectionRule: Equatable, Sendable {
     /// Reconnaît une règle enregistrée. **Strict** : tout ce qui n'est pas exactement
     /// la forme de la version 1 est non reconnu, y compris une clé en plus.
     public static func parse(version: Int, json: String) -> CollectionRule {
-        if version == combinedVersion { return parseCombined(json) }
+        if version == combinedVersion || version == combinedWithDateVersion { return parseCombined(json, version: version) }
         guard version == currentVersion,
               let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let root = object as? [String: Any],
@@ -179,9 +182,18 @@ public enum CollectionRule: Equatable, Sendable {
                 "value": FileFormat.allCases.filter(criteria.formats.contains).map(\.rawValue),
             ])
         }
-        let root: [String: Any] = ["match": "all", "rules": rules, "version": combinedVersion]
+        // Slice 081 : la date, dernière règle, fait passer en version 3. Sans elle, le texte de la v2 est inchangé.
+        var version = combinedVersion
+        if let days = criteria.captureDays {
+            rules.append([
+                "field": "file.captureDay", "op": "between",
+                "value": ["from": days.from.isoText, "to": days.to.isoText],
+            ])
+            version = combinedWithDateVersion
+        }
+        let root: [String: Any] = ["match": "all", "rules": rules, "version": version]
         let data = try! JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])
-        return (combinedVersion, String(decoding: data, as: UTF8.self))
+        return (version, String(decoding: data, as: UTF8.self))
     }
 
     private static func ratingCode(_ choice: NoteFilterChoice) -> String {
@@ -203,15 +215,17 @@ public enum CollectionRule: Equatable, Sendable {
         }
     }
 
-    /// Reconnaît la forme exacte de la version 2 : de une à cinq règles, chaque champ au plus une fois,
-    /// chaque valeur valide. Tout le reste est non reconnu (conservé, jamais évalué ni réécrit).
-    private static func parseCombined(_ json: String) -> CollectionRule {
+    /// Reconnaît la forme exacte de la version 2 (une à cinq règles) ou de la version 3 (une à six, dont la date,
+    /// obligatoire) : chaque champ au plus une fois, chaque valeur valide. Tout le reste est non reconnu (conservé,
+    /// jamais évalué ni réécrit).
+    private static func parseCombined(_ json: String, version: Int) -> CollectionRule {
+        let withDate = version == combinedWithDateVersion
         guard let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let root = object as? [String: Any],
               Set(root.keys) == ["version", "match", "rules"],
-              isInteger(root["version"], equalTo: combinedVersion),
+              isInteger(root["version"], equalTo: version),
               root["match"] as? String == "all",
-              let rules = root["rules"] as? [Any], (1 ... 5).contains(rules.count)
+              let rules = root["rules"] as? [Any], (1 ... (withDate ? 6 : 5)).contains(rules.count)
         else { return .unrecognized }
         var criteria = FilterCriteria()
         var seen: Set<String> = []
@@ -246,10 +260,19 @@ public enum CollectionRule: Equatable, Sendable {
                 let formats = values.compactMap { ($0 as? String).flatMap(FileFormat.init(rawValue:)) }
                 guard formats.count == values.count, Set(formats).count == formats.count else { return .unrecognized }
                 criteria.formats = Set(formats)
+            case "file.captureDay" where withDate:
+                guard Set(rule.keys) == ["field", "op", "value"], rule["op"] as? String == "between",
+                      let value = rule["value"] as? [String: Any], Set(value.keys) == ["from", "to"],
+                      let from = (value["from"] as? String).flatMap(CaptureDay.init(isoText:)),
+                      let to = (value["to"] as? String).flatMap(CaptureDay.init(isoText:)),
+                      from <= to else { return .unrecognized }
+                criteria.captureDays = CaptureDayRange(from, to)
             default:
                 return .unrecognized
             }
         }
+        // La v3 porte toujours une date, la v2 jamais : chaque version garde sa seule forme écrite.
+        guard (criteria.captureDays != nil) == withDate else { return .unrecognized }
         return criteria.isSavable ? .combined(criteria) : .unrecognized
     }
 

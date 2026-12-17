@@ -75,29 +75,32 @@ public enum FileFormat: String, CaseIterable, Sendable, Hashable {
 /// - **Mot-clé** : un chemin, descendants compris (comme le filtre par mot-clé).
 /// - **Nom** : le texte est contenu dans le nom du fichier (avec son extension), casse ignorée.
 /// - **Format** : un ou plusieurs formats, OU entre eux.
+/// - **Date** (slice 081) : jour de prise de vue dans un intervalle, bornes incluses ; une photo sans jour n'y est jamais.
 public struct FilterCriteria: Equatable, Sendable {
     public var decisions: Set<DecisionChoice>
     public var stars: NoteFilterChoice?
     public var keyword: [String]?
     public var name: String
     public var formats: Set<FileFormat>
+    public var captureDays: CaptureDayRange?
 
     /// Longueur maximale du texte du nom, en caractères Unicode.
     public static let maxNameLength = 200
 
     public init(
         decisions: Set<DecisionChoice> = [], stars: NoteFilterChoice? = nil, keyword: [String]? = nil,
-        name: String = "", formats: Set<FileFormat> = []
+        name: String = "", formats: Set<FileFormat> = [], captureDays: CaptureDayRange? = nil
     ) {
         self.decisions = decisions
         self.stars = stars
         self.keyword = keyword
         self.name = name
         self.formats = formats
+        self.captureDays = captureDays
     }
 
     public var isEmpty: Bool {
-        decisions.isEmpty && stars == nil && keyword == nil && name.isEmpty && formats.isEmpty
+        decisions.isEmpty && stars == nil && keyword == nil && name.isEmpty && formats.isEmpty && captureDays == nil
     }
 
     /// Clé du mot-clé (celle du filtre par mot-clé), `nil` sans mot-clé.
@@ -114,7 +117,7 @@ public struct FilterCriteria: Equatable, Sendable {
 
     /// Seul le mot-clé est posé : la règle est exactement celle de la version 1.
     public var isKeywordOnly: Bool {
-        keyword != nil && decisions.isEmpty && stars == nil && name.isEmpty && formats.isEmpty
+        keyword != nil && decisions.isEmpty && stars == nil && name.isEmpty && formats.isEmpty && captureDays == nil
     }
 
     /// Texte de recherche normalisé : espaces de bord retirés, forme NFC, au plus `maxNameLength`
@@ -127,9 +130,11 @@ public struct FilterCriteria: Equatable, Sendable {
         return String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// La photo satisfait **tous** les critères posés. `note` n'est appelée que si les étoiles sont filtrées.
+    /// La photo satisfait **tous** les critères posés. `note` n'est appelée que si les étoiles sont filtrées,
+    /// `captureDay` que si une date l'est.
     public func matches(
-        photo: Photo, decision: PhotoDecision?, hasKeyword: Bool, note: () -> DisplayedNote
+        photo: Photo, decision: PhotoDecision?, hasKeyword: Bool, note: () -> DisplayedNote,
+        captureDay: () -> CaptureDay?
     ) -> Bool {
         if !decisions.isEmpty, !decisions.contains(DecisionChoice(decision)) { return false }
         if let stars, !stars.matches(note()) { return false }
@@ -137,6 +142,9 @@ public struct FilterCriteria: Equatable, Sendable {
         if !name.isEmpty, !Self.fileName(of: photo).lowercased().contains(name.lowercased()) { return false }
         if !formats.isEmpty {
             guard let format = FileFormat(extension: photo.fileExtension), formats.contains(format) else { return false }
+        }
+        if let captureDays {
+            guard let day = captureDay(), captureDays.contains(day) else { return false }
         }
         return true
     }
@@ -163,24 +171,27 @@ public struct FilterCriteria: Equatable, Sendable {
 }
 
 /// Ce qu'il faut savoir d'une bibliothèque pour évaluer des critères en mémoire : les photos et les
-/// quatre sources de la note affichée et de la décision. Partagé par l'interface et par le catalogue
-/// (nombre d'une collection), pour qu'ils ne divergent jamais.
+/// quatre sources de la note affichée et de la décision, et les jours de prise de vue (slice 081, lus
+/// seulement si une règle porte une date). Partagé par l'interface et par le catalogue (nombre d'une
+/// collection), pour qu'ils ne divergent jamais.
 public struct FilterContext: Sendable {
     public var photos: [Photo]
     public var decisions: [Int64: PhotoDecision]
     public var ratings: [Int64: PhotoRating]
     public var ratingClears: [Int64: String]
     public var fileRatings: [Int64: FileRatingRead]
+    public var captureDays: [Int64: CaptureDay]
 
     public init(
         photos: [Photo], decisions: [Int64: PhotoDecision], ratings: [Int64: PhotoRating],
-        ratingClears: [Int64: String], fileRatings: [Int64: FileRatingRead]
+        ratingClears: [Int64: String], fileRatings: [Int64: FileRatingRead], captureDays: [Int64: CaptureDay] = [:]
     ) {
         self.photos = photos
         self.decisions = decisions
         self.ratings = ratings
         self.ratingClears = ratingClears
         self.fileRatings = fileRatings
+        self.captureDays = captureDays
     }
 
     public func displayedNote(for photoID: Int64) -> DisplayedNote {
@@ -196,7 +207,7 @@ public struct FilterContext: Sendable {
         photos.filter { photo in
             criteria.matches(
                 photo: photo, decision: decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-                note: { displayedNote(for: photo.id) }
+                note: { displayedNote(for: photo.id) }, captureDay: { captureDays[photo.id] }
             )
         }
     }

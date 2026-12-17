@@ -181,11 +181,17 @@ extension Catalog {
 
     static func fetchSummaries(libraryId: Int64, db: Database) throws -> [CollectionSummary] {
         // Les données d'une combinaison (photos, décisions, notes) ne sont lues qu'une fois, et seulement
-        // s'il existe une règle de la version 2 : sans elle, la lecture est celle d'avant.
+        // s'il existe une règle de la version 2 : sans elle, la lecture est celle d'avant. Les jours de prise
+        // de vue (slice 081) ne sont lus que pour une règle qui porte une date.
         var context: FilterContext?
+        var daysLoaded = false
         return try fetchCollections(libraryId: libraryId, db: db).map { collection in
             if case let .combined(criteria) = collection.rule {
-                let loaded = try context ?? fetchFilterContext(libraryId: libraryId, db: db)
+                var loaded = try context ?? fetchFilterContext(libraryId: libraryId, db: db)
+                if criteria.captureDays != nil, !daysLoaded {
+                    loaded.captureDays = try fetchCaptureDaySnapshot(libraryId: libraryId, db: db).days
+                    daysLoaded = true
+                }
                 context = loaded
                 let keywordIDs = try criteria.keywordPathKey.map {
                     Set(try fetchPhotoIDs(libraryId: libraryId, pathKey: $0, db: db))

@@ -185,6 +185,13 @@ final class AppModel: ObservableObject {
     var filtersButtonFocusToken: Int { filterPanelModel.filtersButtonFocusToken }
     /// Règle de la collection intelligente combinée affichée (slice 024), `nil` sinon. C'est la vue, pas un filtre.
     @Published private(set) var ruleCriteria: FilterCriteria?
+    /// Slice 081 : la vue avant le critère de date (photos sans date, premier et dernier jour), `nil` tant que les
+    /// jours ne sont pas observés.
+    @Published private(set) var captureDayStats: CaptureDayStats?
+    /// Jours de prise de vue, observés seulement pendant qu'un critère de date est posé (FR-011).
+    let captureDaySource = CaptureDayFilterSource()
+    /// La sous-partie « Date » du panneau est visible : ses champs s'ouvrent sur les jours de la vue.
+    var captureDaysRequestedByPanel = false
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
     @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
     /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
@@ -1326,8 +1333,10 @@ final class AppModel: ObservableObject {
     /// Slice 063 : le calcul est `LibraryProjection` ; cette fonction est le seul point qui applique sa sortie.
     func recomputeDisplayedPhotos() {
         reloadCapturePairs()
+        syncCaptureDayObservation()
         let base = LibraryProjection.base(projectionInput())
         resultFileCount = base.resultFileCount
+        if captureDayStats != base.captureStats { captureDayStats = base.captureStats }
         let previousEntries = browseEntries
         var publishedEntries = base.entries
         var publishedPhotos = base.photos
@@ -1358,9 +1367,37 @@ final class AppModel: ObservableObject {
             photos: photos, scope: currentScope, periodIndex: periodIndex,
             filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
-            capturePairs: capturePairs, sortDirection: sortDirection
+            capturePairs: capturePairs, sortDirection: sortDirection,
+            captureDays: captureDaySource.snapshot
         )
     }
+
+    // MARK: - Filtre par date (slice 081)
+
+    /// Un critère de date est posé : filtre appliqué, brouillon du panneau, sous-partie « Date » visible, ou règle de
+    /// la collection affichée.
+    private var needsCaptureDays: Bool {
+        if filters.captureDays != nil || ruleCriteria?.captureDays != nil { return true }
+        guard filterPanelModel.isPresent else { return false }
+        if captureDaysRequestedByPanel { return true }
+        return filterPanelModel.draft.map { $0.captureFrom != nil || $0.captureTo != nil } ?? false
+    }
+
+    /// Démarre ou arrête l'observation des jours selon le besoin. Chaque instantané reçu recalcule la grille.
+    func syncCaptureDayObservation() {
+        if !filterPanelModel.isPresent { captureDaysRequestedByPanel = false }
+        captureDaySource.update(
+            active: needsCaptureDays, catalog: catalog, libraryID: selectedLibraryID
+        ) { [weak self] in self?.recomputeDisplayedPhotos() }
+        if !captureDaySource.isObserving, captureDayStats != nil { captureDayStats = nil }
+    }
+
+    /// Pose ou retire la date de la barre, sans passer par le panneau.
+    func setCaptureDayFilter(_ range: CaptureDayRange?) {
+        updateFilters { $0.captureDays = range }
+    }
+
+
 
     private func reloadCapturePairs() {
         guard let catalog, let libraryID = selectedLibraryID else {
@@ -1578,8 +1615,11 @@ final class AppModel: ObservableObject {
 
     /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
     var isFilterResultPartial: Bool {
+        // Slice 081 : une date dépend aussi de la lecture (jours pas encore lus, ou pas encore chargés).
+        let dated = filters.captureDays != nil || ruleCriteria?.captureDays != nil
+        if dated, captureDaySource.snapshot == nil { return true }
         guard keywordFilter != nil || activePerson != nil || filters.keyword != nil
-            || ruleCriteria?.keyword != nil else { return false }
+            || ruleCriteria?.keyword != nil || dated else { return false }
         if case .running = discovery { return true }
         if case .running = keywordIndexing { return true }
         return false
@@ -2049,6 +2089,7 @@ final class AppModel: ObservableObject {
         case keyword
         case name
         case format(FileFormat)
+        case captureDays
         case content
         case similarPhoto
     }
@@ -2060,6 +2101,7 @@ final class AppModel: ObservableObject {
         if filters.keyword != nil { chips.append(.keyword) }
         if !filters.name.isEmpty { chips.append(.name) }
         chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
+        if filters.captureDays != nil { chips.append(.captureDays) }
         if contentSearchController?.isActive == true { chips.append(.content) }
         if isSimilarPhotoSearchActive { chips.append(.similarPhoto) }
         return chips
@@ -2274,6 +2316,7 @@ final class AppModel: ObservableObject {
             filterSearchText = ""
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
+        case .captureDays: updateFilters { $0.captureDays = nil }
         case .content:
             removeContentSearchChip()
             return
@@ -2334,6 +2377,7 @@ final class AppModel: ObservableObject {
     func abandonFilterDraft(returnFocusToFiltersButton: Bool = true) {
         guard filterPanelModel.abandon(returnFocusToFiltersButton: returnFocusToFiltersButton) else { return }
         releaseKeywordList()
+        syncCaptureDayObservation()
     }
 
     /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
@@ -2482,6 +2526,8 @@ final class AppModel: ObservableObject {
             }
             filters = criteria
             recomputeDisplayedPhotos()
+        } else {
+            syncCaptureDayObservation()
         }
         if requestFocus { requestGridFocus() }
         return true
@@ -2491,6 +2537,7 @@ final class AppModel: ObservableObject {
     private func endFilterPanelSession() {
         guard filterPanelModel.finish() else { return }
         releaseKeywordList()
+        syncCaptureDayObservation()
     }
 
     /// La vue agrandie et la comparaison retirent l'en-tête : la session est tenue, pas vidée. Au retour, le panneau

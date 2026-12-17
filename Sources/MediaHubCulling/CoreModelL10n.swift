@@ -40,6 +40,9 @@ enum CoreModelL10n {
             let formats = FileFormat.allCases.filter(criteria.formats.contains).map(fileFormatTitle)
             parts.append(L10n.text("FilterCriteria.summary.formats", formats.joined(separator: ", ")))
         }
+        if let days = criteria.captureDays {
+            parts.append(L10n.text("FilterCriteria.summary.captureDays", FilterDateText.title(days)))
+        }
         return parts.joined(separator: " · ")
     }
 
