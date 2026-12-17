@@ -465,9 +465,14 @@ final class NotesWriteActivationTests: XCTestCase {
             DirectFileWriteProbe.shared.setHook(nil)
             gate.release()
         }
-        box.model.rate(PhotoRating(4))
-        sampling = true
         let expected = "\(NoteCompactStatusID.note.rawValue) \(DecisionRatingCopy.state(4))"
+        box.model.rate(PhotoRating(4))
+        // La note choisie arrive par l'observation du catalogue : avant elle, la ligne montre encore l'ancienne note.
+        // L'échantillonnage commence une fois la nouvelle note affichée ; c'est elle qui ne doit plus bouger.
+        await box.wait { model in
+            model.noteCompactPresentation.status.map { "\($0.id.rawValue) \($0.shortLabel)" } == expected
+        }
+        sampling = true
         let entered = await gate.waitUntilEntered()
         XCTAssertTrue(entered)
         let held = box.model.noteCompactPresentation.status
