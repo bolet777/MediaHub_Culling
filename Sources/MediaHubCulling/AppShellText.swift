@@ -120,7 +120,6 @@ enum AppShellText {
         L10n.text("AppShellText.discoveryFailed", plain(message))
     }
 
-    static var imageDecisionNotRestored: String { L10n.text("AppShellText.imageDecisionNotRestored") }
 
     static func releaseRatingGroupResult(changed: Int) -> String {
         if changed == 0 { return L10n.text("RatingText.groupResult.noneChanged") }

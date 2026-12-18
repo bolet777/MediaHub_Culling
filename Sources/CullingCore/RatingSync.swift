@@ -30,8 +30,6 @@ public struct RatingSyncState: Equatable, Sendable {
 public enum RatingRelation: String, Equatable, Sendable {
     case synced
     case needsWrite
-    /// Plus produit depuis la slice 072 ; lu seulement sur une ligne ancienne.
-    case conflict
     case unreadable
     case unsupported
 }
@@ -71,8 +69,8 @@ public struct RatingSyncDecision: Equatable, Sendable {
 
 /// Règles pures. Slice 072 (constitution 3.0.0) : le dernier changement gagne.
 /// Une note de fichier lisible qui a bougé depuis la dernière lecture devient la note
-/// de Culling, même si une note locale attendait d'être écrite. `conflict` n'est plus produit ;
-/// la valeur reste connue pour les lignes anciennes, rapprochées par la migration 072.
+/// de Culling, même si une note locale attendait d'être écrite. Aucun conflit n'est produit ; les lignes
+/// anciennes à `'conflict'` ont été rapprochées par la migration v21.
 public enum RatingSyncRules {
     public static func reconcile(
         localStars: Int?, localClear: Bool, external: ExternalNote, state: RatingSyncState?,

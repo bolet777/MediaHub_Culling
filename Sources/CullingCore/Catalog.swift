@@ -249,6 +249,11 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v25-src-location") { db in
             try Self.createLocationTable(in: db)
         }
+        // v26 (slice 092) : les conflits de décision sont rapprochés avec la règle « le dernier changement
+        // gagne ». v26 se trie avant v9, qui reste le dernier identifiant.
+        migrator.registerMigration("v26-pick-conflicts-adopt") { db in
+            try Self.settlePickConflicts(db)
+        }
         return migrator
     }
 

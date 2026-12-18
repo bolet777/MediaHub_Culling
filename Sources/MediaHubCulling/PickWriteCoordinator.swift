@@ -10,7 +10,6 @@ final class PickWriteCoordinator {
     private struct Job {
         var assetID: Int64
         var epoch: UInt64
-        var force: Bool
         var rebind: Bool
     }
 
@@ -44,11 +43,11 @@ final class PickWriteCoordinator {
     }
 
     /// Avance l’époque de chaque photo et remplace son travail en attente par celui-ci.
-    func enqueue(_ ids: [Int64], force: Bool, rebind: Bool) {
+    func enqueue(_ ids: [Int64], rebind: Bool) {
         epochs.bump(ids)
         for id in ids {
             jobs.removeAll { $0.assetID == id }
-            jobs.append(Job(assetID: id, epoch: epochs.current(id), force: force, rebind: rebind))
+            jobs.append(Job(assetID: id, epoch: epochs.current(id), rebind: rebind))
         }
         startPump()
     }
@@ -87,7 +86,7 @@ final class PickWriteCoordinator {
             let job = jobs.removeFirst()
             if epochs.current(job.assetID) != job.epoch { continue }
             inFlight = job.assetID
-            await write(assetID: job.assetID, epoch: job.epoch, force: job.force, rebind: job.rebind, backups: backups)
+            await write(assetID: job.assetID, epoch: job.epoch, rebind: job.rebind, backups: backups)
             inFlight = nil
         }
         pump = nil
@@ -113,7 +112,7 @@ final class PickWriteCoordinator {
         return now
     }
 
-    private func write(assetID: Int64, epoch: UInt64, force: Bool, rebind: Bool, backups: URL) async {
+    private func write(assetID: Int64, epoch: UInt64, rebind: Bool, backups: URL) async {
         let catalog = self.catalog
         let epochs = self.epochs
         guard let photo = try? catalog.photo(id: assetID),
@@ -145,16 +144,14 @@ final class PickWriteCoordinator {
         let header = PickLabelFile.readHeader(at: url).kind
         let gate = PickSyncRules.writeGate(
             local: stored, file: header, baseline: baseline,
-            identityMatches: rebind || live.matches(catalogIdentity), ownWrite: own, force: force
+            identityMatches: rebind || live.matches(catalogIdentity), ownWrite: own
         )
         let label = PickFileLabel.written(for: stored)
         switch gate {
-        case .conflict:
-            if case let .label(fileLabel) = header {
-                try? catalog.notePickConflict(assetID: assetID, label: fileLabel)
-            } else {
-                try? catalog.notePickFailure(assetID: assetID, failure: "externalChange")
-            }
+        case let .adoptFile(fileLabel):
+            // Slice 092 : un geste plus récent attend déjà, il refera ce constat.
+            guard epochs.current(assetID) == epoch else { return }
+            try? catalog.adoptPickLabel(assetID: assetID, label: fileLabel)
             onSettled()
             return
         case .externalChange:

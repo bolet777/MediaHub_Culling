@@ -87,35 +87,13 @@ final class RatingSyncCatalogTests: XCTestCase {
         XCTAssertEqual(try catalog.rating(forPhoto: photo.id), PhotoRating(5))
     }
 
-    /// SC-001 : aucune combinaison d'état, de note locale et de note de fichier ne produit un conflit.
-    func testTheRulesNeverProduceAConflict() {
-        let tokens: [ExternalRatingToken] = [.absent, .zero, .stars(1), .stars(3), .stars(5), .rejected, .invalid, .unreadable]
-        let codes: [String?] = [nil, "absent", "zero", "stars:1", "stars:3", "stars:5"]
-        var states: [RatingSyncState?] = [nil]
-        for agreed in [true, false] { for code in codes { for stars in [nil, 1, 3] as [Int?] { for clear in [true, false] {
-            states.append(RatingSyncState(
-                agreed: agreed, agreedCode: agreed ? code : nil, agreedStars: stars, agreedClear: clear,
-                pendingFileCode: agreed ? nil : code, relation: agreed ? .synced : .needsWrite, observedCode: code
-            ))
-        } } } }
-        for token in tokens { for state in states { for local in [nil, 1, 3, 5] as [Int?] { for clear in [true, false] {
-            for previous in codes {
-                let external = ExternalRatingRules.external(from: read(token))
-                let decision = RatingSyncRules.reconcile(
-                    localStars: local, localClear: clear, external: external, state: state, previousFileCode: previous
-                )
-                XCTAssertNotEqual(decision.relation, .conflict, "\(token) \(String(describing: state)) \(String(describing: local)) \(clear)")
-            }
-        } } } }
-    }
-
     /// Migration 072 : un accord « conflit » enregistré avant la slice est rapproché ; la note du fichier gagne.
     func testTheMigrationAdoptsTheFileNoteOfAnOldConflict() throws {
         try catalog.setRating(PhotoRating(4), forPhoto: photo.id)
         try catalog.recordReadRatings([photo.id: read(.stars(1))])
         try store.rawExecute("UPDATE cull_rating_sync SET relation = 'conflict', pending_file_code = 'stars:2' WHERE asset_id = \(photo.id)")
         try store.rawExecute("DELETE FROM grdb_migrations WHERE identifier = 'v21-rating-conflicts-adopt'")
-        XCTAssertEqual(try catalog.ratingSync(forPhoto: photo.id)?.relation, .conflict)
+        XCTAssertEqual(try store.rawQuery("SELECT relation FROM cull_rating_sync WHERE asset_id = \(photo.id)"), [["conflict"]])
         let reopened = try store.reopen()
         XCTAssertEqual(try reopened.rating(forPhoto: photo.id), PhotoRating(1))
         XCTAssertEqual(try reopened.ratingSync(forPhoto: photo.id)?.relation, .synced)

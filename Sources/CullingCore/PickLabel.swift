@@ -95,9 +95,10 @@ public enum PickWriteGate: Equatable, Sendable {
     case write
     /// Le fichier porte déjà l'étiquette demandée. Ne pas le rouvrir en écriture.
     case already
-    /// Les deux côtés ont divergé. Ne rien écrire.
-    case conflict
-    /// Le fichier a changé, sans étiquette divergente à montrer. Ne rien écrire.
+    /// Slice 092 : le fichier porte une autre décision, plus récente que celle connue de Culling.
+    /// Ne rien écrire ; cette décision devient celle de Culling.
+    case adoptFile(PickFileLabel)
+    /// Le fichier a changé, sans décision à adopter. Ne rien écrire.
     case externalChange
     case unreadable
 }
@@ -106,7 +107,6 @@ public enum PickRelation: String, Equatable, Sendable {
     case synced
     /// Décision locale conservée, champ absent : l'enregistrement dans l'image est proposé.
     case offerWrite
-    case conflict
     case invalid
     case unsupported
     case unreadable
@@ -125,13 +125,14 @@ public enum PickReconcile: Equatable, Sendable {
     public var replacesFailure: Bool {
         switch self {
         case let .align(_, setLocal, _, _): return setLocal
-        case .hold(.conflict): return true
         case .hold: return false
         }
     }
 }
 
-/// Règles pures. Un champ absent n'efface pas une décision. Aucun conflit n'est tranché.
+/// Règles pures. Slice 092 (constitution 4.0.0) : le dernier changement gagne, comme pour la note.
+/// Une valeur explicite du fichier qui a bougé devient la décision de Culling, même si une décision
+/// locale attendait d'être écrite. Un champ absent ou invalide n'efface pas une décision.
 public enum PickSyncRules {
     public static func reconcile(
         local: PhotoDecision?, file: PickReadKind, baseline: PickBaseline?
@@ -142,43 +143,15 @@ public enum PickSyncRules {
         case .unreadable:
             return .hold(.unreadable)
         case let .label(label):
-            return reconcile(local: local, label: label, baseline: baseline)
+            guard let baseline else { return first(local: local, label: label) }
+            if baseline.label != label { return fileMoved(local: local, label: label) }
+            if baseline.decision != local { return .hold(.needsWrite) }
+            return .align(decision: local, setLocal: false, baseline: baseline, relation: .synced)
         }
-    }
-
-    private static func reconcile(
-        local: PhotoDecision?, label: PickFileLabel, baseline: PickBaseline?
-    ) -> PickReconcile {
-        guard let baseline else { return first(local: local, label: label) }
-        let fileChanged = baseline.label != label
-        let localChanged = baseline.decision != local
-        if !fileChanged && !localChanged {
-            return .align(
-                decision: local, setLocal: false, baseline: baseline, relation: .synced
-            )
-        }
-        if fileChanged && !localChanged {
-            return fileMoved(local: local, label: label)
-        }
-        if !fileChanged && localChanged {
-            return .hold(.needsWrite)
-        }
-        if label.isExplicitDecision && label.decision == local {
-            return .align(
-                decision: local, setLocal: false,
-                baseline: PickBaseline(label: label, decision: local), relation: .synced
-            )
-        }
-        if label == .absent {
-            return .hold(.offerWrite)
-        }
-        if label == .invalid {
-            return .hold(.invalid)
-        }
-        return .hold(.conflict)
     }
 
     /// Jamais synchronisé. L'absence ne retire pas une décision déjà posée dans Culling.
+    /// Une décision locale différente reste à écrire ; la valeur lue devient la référence.
     private static func first(local: PhotoDecision?, label: PickFileLabel) -> PickReconcile {
         switch label {
         case .absent:
@@ -191,44 +164,39 @@ public enum PickSyncRules {
             return .hold(.invalid)
         case .none, .reject, .review, .keep:
             let fileDecision = label.decision
+            let baseline = PickBaseline(label: label, decision: fileDecision)
             if local == nil || local == fileDecision {
                 return .align(
-                    decision: fileDecision, setLocal: local != fileDecision,
-                    baseline: PickBaseline(label: label, decision: fileDecision), relation: .synced
+                    decision: fileDecision, setLocal: local != fileDecision, baseline: baseline, relation: .synced
                 )
             }
-            return .hold(.conflict)
+            return .align(decision: local, setLocal: false, baseline: baseline, relation: .needsWrite)
         }
     }
 
-    /// Une écriture automatique n'a pas le droit d'écraser une modification externe.
-    /// `force` est le geste explicite (« Enregistrer », « Réessayer », « Garder Culling »).
+    /// Une écriture ne passe jamais sur une version plus récente. Une autre valeur explicite, différente
+    /// de la référence, est adoptée ; un fichier changé sans valeur à adopter arrête l'écriture.
     /// `ownWrite` est le fichier que cette même file vient d'écrire : la décision suivante peut le réécrire.
     public static func writeGate(
         local: PhotoDecision?, file: PickReadKind, baseline: PickBaseline?,
-        identityMatches: Bool, ownWrite: Bool, force: Bool
+        identityMatches: Bool, ownWrite: Bool
     ) -> PickWriteGate {
-        if force { return .write }
         switch file {
         case .unreadable, .unsupported:
             return identityMatches || ownWrite ? .unreadable : .externalChange
         case let .label(label):
             let wanted = PickFileLabel.written(for: local)
+            let newer = label.isExplicitDecision && label != wanted && label != baseline?.label
             guard identityMatches || ownWrite else {
-                if label == .invalid { return .conflict }
-                if label.isExplicitDecision, label != wanted, label != baseline?.label { return .conflict }
-                return .externalChange
+                return newer ? .adoptFile(label) : .externalChange
             }
             if label == wanted { return .already }
-            if ownWrite { return .write }
-            if label == .invalid { return .conflict }
-            if label == .absent || label == baseline?.label { return .write }
-            if baseline == nil, !label.isExplicitDecision { return .write }
-            return .conflict
+            if ownWrite || baseline == nil || !newer { return .write }
+            return .adoptFile(label)
         }
     }
 
-    /// Seul le fichier a bougé depuis le couple synchronisé.
+    /// Le fichier a bougé depuis la référence. Sa valeur explicite gagne.
     private static func fileMoved(local: PhotoDecision?, label: PickFileLabel) -> PickReconcile {
         switch label {
         case .absent:

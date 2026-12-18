@@ -248,28 +248,12 @@ private struct PickNoticeView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                if let primary = notice.primary {
-                    Button(primary) { perform(primary: true) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                }
-                if let secondary = notice.secondary {
-                    Button(secondary) { perform(primary: false) }
-                        .buttonStyle(.borderless)
-                        .controlSize(.small)
-                }
+            if let primary = notice.primary {
+                Button(primary) { model.writeSelectedPick() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             }
         }
         .accessibilityElement(children: .contain)
-    }
-
-    private func perform(primary: Bool) {
-        if primary {
-            if notice.secondary != nil { model.keepLocalPick() }
-            else { model.writeSelectedPick() }
-        } else {
-            model.adoptFilePick()
-        }
     }
 }

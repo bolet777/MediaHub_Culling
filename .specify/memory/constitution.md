@@ -167,13 +167,17 @@ une note posée dans Culling ni un effacement explicite de cette note. L'état
 d'écriture du fichier ne change pas cette note. Une actualisation, un import
 ou une analyse NE DOIT PAS écraser une décision manuelle.
 
-Exception limitée à `digiKam:PickLabel`, version 2.5.0. Une relecture du
-fichier peut changer la décision manuelle seulement si le dernier état
-synchronisé montre que le fichier seul est passé à `0`, `1`, `2` ou `3`, ou
-si la personne choisit explicitement la valeur du fichier. L'absence du champ
-ne l'efface pas. Une valeur hors `0`…`3` n'est pas une décision. Si Culling et
-le fichier ont changé vers des sens différents depuis ce dernier état, les
-deux restent visibles et aucun n'est choisi à la place de la personne.
+Exception limitée à `digiKam:PickLabel`, version 4.0.0. Elle suit la règle de
+la note : le dernier changement gagne, et Culling n'écrit jamais sur une version
+plus récente. Une relecture change la décision de Culling quand l'étiquette du
+fichier est passée à `0`, `1`, `2` ou `3` depuis la dernière valeur connue,
+même si une décision locale attendait d'être écrite. À la première lecture,
+une décision déjà posée dans Culling reste et attend d'être écrite ; la valeur
+lue devient la valeur connue. Une écriture de décision relit le fichier juste
+avant de le remplacer : s'il porte une autre valeur `0` à `3` que la valeur
+connue, rien n'est écrit et cette valeur devient la décision de Culling, sans
+échec ni choix. L'absence du champ ne l'efface pas. Une valeur hors `0`…`3`
+n'est pas une décision et ne remplace pas la décision locale.
 
 Exception limitée à la note, version 3.0.0. Le dernier changement gagne, et
 Culling n'écrit jamais sur une version plus récente. Une relecture change la
@@ -465,4 +469,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 3.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-18
+**Version**: 4.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-18

@@ -13,11 +13,16 @@ final class PickSyncRulesTests: XCTestCase {
         XCTAssertEqual(relation, .offerWrite)
     }
 
+    /// Slice 092 : à la première lecture, la décision posée dans Culling reste et attend d'être écrite.
+    /// La valeur du fichier devient la référence.
     func testExplicitZeroClearsOnlyWhenTheFileAloneMoved() {
         let first = PickSyncRules.reconcile(
             local: .keep, file: .label(.none), baseline: nil
         )
-        XCTAssertEqual(first, .hold(.conflict))
+        XCTAssertEqual(first, .align(
+            decision: .keep, setLocal: false,
+            baseline: PickBaseline(label: .none, decision: nil), relation: .needsWrite
+        ))
         let moved = PickSyncRules.reconcile(
             local: .keep, file: .label(.none),
             baseline: PickBaseline(label: .keep, decision: .keep)
@@ -40,13 +45,40 @@ final class PickSyncRulesTests: XCTestCase {
         XCTAssertFalse(outcome.replacesFailure)
     }
 
-    func testBothSidesChangingIsAConflict() {
+    /// Slice 092 : le dernier changement gagne. Le fichier a bougé vers une valeur explicite : elle est adoptée.
+    func testBothSidesChangingAdoptsTheFile() {
         let outcome = PickSyncRules.reconcile(
             local: .maybe, file: .label(.reject),
             baseline: PickBaseline(label: .keep, decision: .keep)
         )
-        XCTAssertEqual(outcome, .hold(.conflict))
+        XCTAssertEqual(outcome, .align(
+            decision: .reject, setLocal: true,
+            baseline: PickBaseline(label: .reject, decision: .reject), relation: .synced
+        ))
         XCTAssertTrue(outcome.replacesFailure)
+    }
+
+    /// Slice 092 : une première lecture différente garde Culling ; si le fichier bouge ensuite, il gagne.
+    func testAFirstReadKeepsCullingThenAFileThatMovesWins() {
+        let first = PickSyncRules.reconcile(local: .maybe, file: .label(.keep), baseline: nil)
+        guard case let .align(decision, setLocal, baseline, relation) = first else {
+            return XCTFail("\(first)")
+        }
+        XCTAssertEqual(decision, .maybe)
+        XCTAssertFalse(setLocal)
+        XCTAssertEqual(relation, .needsWrite)
+        XCTAssertEqual(baseline, PickBaseline(label: .keep, decision: .keep))
+        XCTAssertEqual(
+            PickSyncRules.reconcile(local: .maybe, file: .label(.keep), baseline: baseline),
+            .hold(.needsWrite)
+        )
+        let moved = PickSyncRules.reconcile(local: .maybe, file: .label(.reject), baseline: baseline)
+        guard case let .align(adopted, adopt, _, movedRelation) = moved else {
+            return XCTFail("\(moved)")
+        }
+        XCTAssertEqual(adopted, .reject)
+        XCTAssertTrue(adopt)
+        XCTAssertEqual(movedRelation, .synced)
     }
 
     func testTheSameNewValueOnBothSidesSyncs() {
@@ -92,49 +124,33 @@ final class PickSyncRulesTests: XCTestCase {
         XCTAssertEqual(baseline.label, .none)
     }
 
-    func testAnAutomaticWriteRefusesAnExternalDecisionAndAnExplicitOneMayProceed() {
+    /// Slice 092 : une écriture ne passe jamais sur une version plus récente. Une autre valeur explicite
+    /// apparue ailleurs est adoptée ; sans valeur à adopter, le changement externe est un échec.
+    func testTheWriteGateAdoptsANewerFileDecisionAndNeverWritesOverIt() {
         let baseline = PickBaseline(label: .keep, decision: .keep)
+        func gate(
+            _ local: PhotoDecision?, _ label: PickFileLabel, _ baseline: PickBaseline?,
+            identity: Bool, own: Bool = false
+        ) -> PickWriteGate {
+            PickSyncRules.writeGate(
+                local: local, file: .label(label), baseline: baseline, identityMatches: identity, ownWrite: own
+            )
+        }
+        XCTAssertEqual(gate(.reject, .review, baseline, identity: false), .adoptFile(.review))
+        XCTAssertEqual(gate(.reject, .review, baseline, identity: true), .adoptFile(.review))
+        XCTAssertEqual(gate(.reject, .keep, baseline, identity: false), .externalChange)
+        XCTAssertEqual(gate(.reject, .invalid, baseline, identity: false), .externalChange)
+        XCTAssertEqual(gate(.reject, .keep, baseline, identity: true), .write)
+        XCTAssertEqual(gate(.reject, .invalid, baseline, identity: true), .write)
+        XCTAssertEqual(gate(.keep, .reject, nil, identity: true), .write)
+        XCTAssertEqual(gate(.keep, .reject, nil, identity: false), .adoptFile(.reject))
+        XCTAssertEqual(gate(nil, .keep, baseline, identity: true, own: true), .write)
+        XCTAssertEqual(gate(.keep, .keep, baseline, identity: true), .already)
         XCTAssertEqual(
             PickSyncRules.writeGate(
-                local: .reject, file: .label(.review), baseline: baseline,
-                identityMatches: false, ownWrite: false, force: false
-            ),
-            .conflict
-        )
-        XCTAssertEqual(
-            PickSyncRules.writeGate(
-                local: .reject, file: .label(.keep), baseline: baseline,
-                identityMatches: false, ownWrite: false, force: false
+                local: .keep, file: .unreadable, baseline: baseline, identityMatches: false, ownWrite: false
             ),
             .externalChange
-        )
-        XCTAssertEqual(
-            PickSyncRules.writeGate(
-                local: .reject, file: .label(.keep), baseline: baseline,
-                identityMatches: true, ownWrite: false, force: false
-            ),
-            .write
-        )
-        XCTAssertEqual(
-            PickSyncRules.writeGate(
-                local: .keep, file: .label(.reject), baseline: nil,
-                identityMatches: true, ownWrite: false, force: false
-            ),
-            .conflict
-        )
-        XCTAssertEqual(
-            PickSyncRules.writeGate(
-                local: nil, file: .label(.keep), baseline: baseline,
-                identityMatches: true, ownWrite: true, force: false
-            ),
-            .write
-        )
-        XCTAssertEqual(
-            PickSyncRules.writeGate(
-                local: .reject, file: .label(.review), baseline: baseline,
-                identityMatches: false, ownWrite: false, force: true
-            ),
-            .write
         )
     }
 }

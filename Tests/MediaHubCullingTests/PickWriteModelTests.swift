@@ -179,6 +179,63 @@ final class PickWriteModelTests: XCTestCase {
         XCTAssertNil(model.pickNotice, "aucune modification externe annoncée")
     }
 
+    /// Slice 092 : le fichier a été changé ailleurs avant l'écriture du geste suivant. Rien n'est écrit,
+    /// la valeur du fichier devient la décision de Culling, sans avis ni écriture en attente.
+    func testAFileChangedElsewhereBeforeTheWriteIsAdoptedWithoutANotice() async throws {
+        _ = NSApplication.shared
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("culling-pick-newer-\(UUID().uuidString)")
+        let preferencesName = "culling-pick-newer-\(UUID().uuidString)"
+        let library = try TemporaryLibrary(prefix: "culling-pick-newer-lib")
+        let backups = try TemporaryLibrary(prefix: "culling-pick-newer-bak")
+        defer {
+            library.remove()
+            backups.remove()
+            try? FileManager.default.removeItem(at: support)
+            UserDefaults().removePersistentDomain(forName: preferencesName)
+        }
+        try KeywordFixtures.write(try KeywordFixtures.jpeg(), to: "a.jpg", in: library)
+        let model = AppModel(
+            catalogDirectory: support.appendingPathComponent("catalog"),
+            cacheDirectory: support.appendingPathComponent("cache"),
+            folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
+            keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true },
+            fileWriteBackups: backups.root
+        )
+        defer { model.shutDown() }
+        await model.start()?.value
+        await model.add(folder: library.root)
+        let deadline = Date().addingTimeInterval(8)
+        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let listed = try XCTUnwrap(model.selectedLibrary)
+        try model.catalog?.updateWriteBookmark(Data(listed.lastPath.utf8), forLibrary: listed.id)
+        try model.catalog?.setDecisionsWriteEnabled(true, forLibrary: listed.id)
+        while model.selectedLibrary?.writeBookmark == nil || model.selectedLibrary?.decisionsWriteEnabled != true, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let a = try XCTUnwrap(model.photos.first).id
+        model.applySelection(SelectionState(order: [a], anchor: a))
+        model.decide(.keep)
+        try await waitUntil { self.label(at: library.url("a.jpg")) == .keep }
+        try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
+
+        // digiKam passe la photo à « à revoir » (2). Taille différente : le fichier n'est plus celui que Culling connaît.
+        let elsewhere = try KeywordFixtures.jpeg(xmp: XMPFields(
+            dcSubject: ["Ailleurs"], extra: "<digiKam:PickLabel>2</digiKam:PickLabel>"
+        ))
+        try KeywordFixtures.write(elsewhere, to: "a.jpg", in: library)
+        model.decide(.reject)
+        try await waitUntil { model.decisions[a] == .maybe }
+        try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
+        XCTAssertEqual(try Data(contentsOf: library.url("a.jpg")), elsewhere, "le fichier changé ailleurs n'est pas réécrit")
+        XCTAssertEqual(try model.catalog?.pickStatus(forPhoto: a)?.relation, .synced)
+        XCTAssertNil(model.pickNotice, "aucun avis : la valeur du fichier est adoptée sans choix")
+    }
+
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(8)
         while !condition(), Date() < deadline {

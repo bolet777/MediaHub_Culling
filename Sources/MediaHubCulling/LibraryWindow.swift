@@ -537,7 +537,7 @@ private struct LibraryContent: View {
         if library.state != .online && !model.photos.isEmpty { return true }
         if case .running = model.keywordIndexing, model.activeRun != .refresh { return true }
         if case .running = model.pickSync { return true }
-        return model.pickAttention.conflicts > 0 || model.pickAttention.writeFailures > 0
+        return model.pickAttention.writeFailures > 0
     }
 
     private var statusLine: some View {
@@ -557,13 +557,6 @@ private struct LibraryContent: View {
             }
             if case let .running(done, total) = model.pickSync {
                 Text(PickSyncText.progress(done: done, total: total)).lineLimit(1)
-            } else if model.pickAttention.conflicts > 0 {
-                HStack(spacing: 6) {
-                    Text(PickSyncText.conflicts(model.pickAttention.conflicts)).lineLimit(1)
-                    Button(L10n.text("LibraryContent.view")) { model.showNextPickConflict() }
-                        .buttonStyle(.borderless)
-                        .font(.system(size: 12.5))
-                }
             } else if model.pickAttention.writeFailures > 0 {
                 Text(PickSyncText.failures(model.pickAttention.writeFailures)).lineLimit(1)
             }

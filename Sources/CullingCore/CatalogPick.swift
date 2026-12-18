@@ -41,11 +41,9 @@ public struct PickPhotoStatus: Equatable, Sendable {
 }
 
 public struct PickAttention: Equatable, Sendable {
-    public var conflicts: Int
     public var writeFailures: Int
 
-    public init(conflicts: Int = 0, writeFailures: Int = 0) {
-        self.conflicts = conflicts
+    public init(writeFailures: Int = 0) {
         self.writeFailures = writeFailures
     }
 }
@@ -168,19 +166,6 @@ extension Catalog {
         try pool.read { db in try Self.pickBaseline(assetID: assetID, db: db) }
     }
 
-    /// Les deux côtés ont divergé pendant l'écriture ou l'annulation. Le fichier n'est pas modifié.
-    public func notePickConflict(assetID: Int64, label: PickFileLabel, at date: Date = Date()) throws {
-        try pool.write { db in
-            guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [assetID]) != nil
-            else { return }
-            let baseline = try Self.pickBaseline(assetID: assetID, db: db)
-            try Self.upsertPick(
-                assetID: assetID, baseline: baseline, keepBaseline: true, fileLabel: label,
-                relation: .conflict, failure: nil, size: nil, mtime: nil, readAt: date, at: date, db: db
-            )
-        }
-    }
-
     public func notePickFailure(assetID: Int64, failure: String, at date: Date = Date()) throws {
         let known = ["formatRefused", "externalChange", "preservation", "unreadable", "interrupted", "access"]
         let reason = known.contains(failure) ? failure : "unreadable"
@@ -221,22 +206,41 @@ extension Catalog {
         }
     }
 
-    /// Le fichier l'emporte, parce que la personne l'a choisi. Rien n'est écrit dans l'image.
-    public func adoptPickFile(assetID: Int64, at date: Date = Date()) throws -> PhotoDecision? {
-        try pool.write { db in
-            guard let row = try Row.fetchOne(
-                db, sql: "SELECT file_label, relation FROM cull_pick_sync WHERE asset_id = ?",
-                arguments: [assetID]
-            ), let code: String = row["file_label"] else { return nil }
-            let label = PickFileLabel(code: code)
-            guard label.isExplicitDecision else { return nil }
-            _ = try Self.applyDecision(label.decision, photoID: assetID, at: date, db: db)
-            let baseline = PickBaseline(label: label, decision: label.decision)
-            try Self.upsertPick(
-                assetID: assetID, baseline: baseline, keepBaseline: false, fileLabel: label,
-                relation: .synced, failure: nil, size: nil, mtime: nil, readAt: nil, at: date, db: db
+    /// Slice 092 : juste avant l'écriture, le fichier porte une décision plus récente. Elle devient celle
+    /// de Culling ; rien n'est écrit dans l'image. `false` si la valeur n'est pas une décision.
+    @discardableResult
+    public func adoptPickLabel(assetID: Int64, label: PickFileLabel, at date: Date = Date()) throws -> Bool {
+        guard label.isExplicitDecision else { return false }
+        return try pool.write { db in try Self.adoptPickLabel(assetID: assetID, label: label, at: date, db: db) }
+    }
+
+    private static func adoptPickLabel(assetID: Int64, label: PickFileLabel, at date: Date, db: Database) throws -> Bool {
+        guard try Int.fetchOne(db, sql: "SELECT 1 FROM src_asset WHERE id = ?", arguments: [assetID]) != nil
+        else { return false }
+        _ = try applyDecision(label.decision, photoID: assetID, at: date, db: db)
+        try upsertPick(
+            assetID: assetID, baseline: PickBaseline(label: label, decision: label.decision), keepBaseline: false,
+            fileLabel: label, relation: .synced, failure: nil, size: nil, mtime: nil, readAt: date, at: date, db: db
+        )
+        return true
+    }
+
+    /// Migration 092 : chaque conflit enregistré est rapproché avec la règle « le dernier changement gagne ».
+    /// Une valeur explicite du fichier est adoptée ; une valeur invalide garde la décision locale. Aucun fichier n'est lu.
+    static func settlePickConflicts(_ db: Database) throws {
+        let rows = try Row.fetchAll(db, sql: "SELECT asset_id, file_label FROM cull_pick_sync WHERE relation = 'conflict'")
+        let now = Date()
+        for row in rows {
+            let id: Int64 = row["asset_id"]
+            let label = (row["file_label"] as String?).map(PickFileLabel.init(code:))
+            if let label, label.isExplicitDecision, try adoptPickLabel(assetID: id, label: label, at: now, db: db) {
+                continue
+            }
+            let relation: PickRelation = label == .invalid ? .invalid : .needsWrite
+            try db.execute(
+                sql: "UPDATE cull_pick_sync SET relation = ?, updated_at = ? WHERE asset_id = ?",
+                arguments: [relation.rawValue, now.timeIntervalSince1970, id]
             )
-            return label.decision
         }
     }
 
@@ -251,40 +255,7 @@ extension Catalog {
     }
 
     public func pickAttention(inLibrary libraryID: Int64) throws -> PickAttention {
-        try pool.read { db in
-            let conflicts = try Int.fetchOne(db, sql: """
-                SELECT COUNT(*) FROM cull_pick_sync p
-                JOIN src_asset a ON a.id = p.asset_id
-                WHERE a.root_id = ? AND p.relation = 'conflict'
-                """, arguments: [libraryID]) ?? 0
-            let failures = try Int.fetchOne(db, sql: """
-                SELECT COUNT(*) FROM cull_pick_sync p
-                JOIN src_asset a ON a.id = p.asset_id
-                WHERE a.root_id = ? AND p.relation = 'writeFailed'
-                """, arguments: [libraryID]) ?? 0
-            return PickAttention(conflicts: conflicts, writeFailures: failures)
-        }
-    }
-
-    /// Prochaine photo en conflit après `after`, ou la première. `nil` s'il n'y en a pas.
-    public func nextPickConflict(inLibrary libraryID: Int64, after: Int64?) throws -> Int64? {
-        try pool.read { db in
-            if let after,
-               let id = try Int64.fetchOne(db, sql: """
-                   SELECT p.asset_id FROM cull_pick_sync p
-                   JOIN src_asset a ON a.id = p.asset_id
-                   WHERE a.root_id = ? AND p.relation = 'conflict' AND p.asset_id > ?
-                   ORDER BY p.asset_id LIMIT 1
-                   """, arguments: [libraryID, after]) {
-                return id
-            }
-            return try Int64.fetchOne(db, sql: """
-                SELECT p.asset_id FROM cull_pick_sync p
-                JOIN src_asset a ON a.id = p.asset_id
-                WHERE a.root_id = ? AND p.relation = 'conflict'
-                ORDER BY p.asset_id LIMIT 1
-                """, arguments: [libraryID])
-        }
+        try pool.read { db in try Self.pickAttention(inLibrary: libraryID, db: db) }
     }
 
     public func observePickAttention(
@@ -292,17 +263,7 @@ extension Catalog {
         onChange: @escaping @MainActor (PickAttention) -> Void
     ) -> CatalogSubscription {
         let observation = ValueObservation.tracking { db in
-            let row = try Row.fetchOne(db, sql: """
-                SELECT
-                    COALESCE(SUM(CASE WHEN p.relation = 'conflict' THEN 1 ELSE 0 END), 0) AS conflicts,
-                    COALESCE(SUM(CASE WHEN p.relation = 'writeFailed' THEN 1 ELSE 0 END), 0) AS failures
-                FROM cull_pick_sync p
-                JOIN src_asset a ON a.id = p.asset_id
-                WHERE a.root_id = ?
-                """, arguments: [libraryID])
-            let conflicts: Int64 = row?["conflicts"] ?? 0
-            let failures: Int64 = row?["failures"] ?? 0
-            return PickAttention(conflicts: Int(conflicts), writeFailures: Int(failures))
+            try Self.pickAttention(inLibrary: libraryID, db: db)
         }.removeDuplicates()
         let cancellable = observation.start(
             in: pool, scheduling: .async(onQueue: .main),
@@ -310,6 +271,15 @@ extension Catalog {
             onChange: { attention in MainActor.assumeIsolated { onChange(attention) } }
         )
         return CatalogSubscription(cancellable)
+    }
+
+    private static func pickAttention(inLibrary libraryID: Int64, db: Database) throws -> PickAttention {
+        let failures = try Int.fetchOne(db, sql: """
+            SELECT COUNT(*) FROM cull_pick_sync p
+            JOIN src_asset a ON a.id = p.asset_id
+            WHERE a.root_id = ? AND p.relation = 'writeFailed'
+            """, arguments: [libraryID]) ?? 0
+        return PickAttention(writeFailures: failures)
     }
 
     private static func touchPickObservation(_ item: PickReadApply, at date: Date, db: Database) throws {

@@ -719,12 +719,6 @@ final class AppModel: ObservableObject {
         return NoteFilterText.caption(displayedNote(for: id))
     }
 
-    var selectedClearHighlighted: Bool {
-        guard let id = selectedPhotoID else { return false }
-        if case .unrated(_, _, nil) = displayedNote(for: id) { return true }
-        return false
-    }
-
     var canReleaseSelectedNote: Bool {
         guard let id = selectedPhotoID else { return false }
         return ratings[id] != nil || ratingClears[id] != nil
@@ -3814,10 +3808,7 @@ final class AppModel: ObservableObject {
     }
 
     private func agreedButNotRecorded(_ id: Int64) -> Bool {
-        switch ratingSync[id]?.relation {
-        case .conflict, .needsWrite: break
-        default: return false
-        }
+        guard ratingSync[id]?.relation == .needsWrite else { return false }
         guard let read = fileRatings[id] else { return false }
         let external = ExternalRatingRules.external(from: read)
         if external.review != nil || external.failed { return false }
@@ -4722,29 +4713,6 @@ final class AppModel: ObservableObject {
         schedulePickWrites([id], rebind: true)
     }
 
-    func keepLocalPick() {
-        guard let id = selectedPhotoID else { return }
-        schedulePickWrites([id], force: true, rebind: true)
-    }
-
-    func showNextPickConflict() {
-        guard let catalog, let libraryID = selectedLibraryID else { return }
-        guard let id = try? catalog.nextPickConflict(inLibrary: libraryID, after: selectedPhotoID) else { return }
-        applySelection(SelectionState(order: [id], anchor: id))
-        requestGridFocus()
-    }
-
-    func adoptFilePick() {
-        guard let catalog, let id = selectedPhotoID else { return }
-        do {
-            _ = try catalog.adoptPickFile(assetID: id)
-            decisionError = nil
-            refreshPickNotice()
-        } catch {
-            decisionError = AppShellText.imageDecisionNotRestored
-        }
-    }
-
     private func runPickSync(libraryID: Int64, root: URL, force: Bool, scope: WorkScope) async {
         guard let catalog else { return }
         await MainActor.run {
@@ -4768,7 +4736,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func schedulePickWrites(_ ids: [Int64], force: Bool = false, rebind: Bool = false) {
+    private func schedulePickWrites(_ ids: [Int64], rebind: Bool = false) {
         guard let catalog else { return }
         var candidates: [Int64] = []
         for id in ids {
@@ -4788,7 +4756,7 @@ final class AppModel: ObservableObject {
             raiseWriteNotice(.decisions, library: current)
             return
         }
-        pickWrites?.enqueue(candidates, force: force, rebind: rebind)
+        pickWrites?.enqueue(candidates, rebind: rebind)
     }
 
     private func refreshPickNotice() {

@@ -10821,22 +10821,6 @@
         }
       }
     },
-    "LibraryContent.view": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voir"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View"
-          }
-        }
-      }
-    },
     "LibraryText.addFolderAccessibility": {
       "localizations": {
         "fr": {
@@ -13837,38 +13821,6 @@
         }
       }
     },
-    "PickNotice.garderCulling": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Garder Culling"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep Culling"
-          }
-        }
-      }
-    },
-    "PickNotice.imageIndiqueCullingAutreDecisionRien": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'image indique « %@ ». Culling a une autre décision. Rien n'a été choisi à votre place."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The image indicates \"%@\". Culling has another decision. Nothing was chosen for you."
-          }
-        }
-      }
-    },
     "PickNotice.imageNPasPuEtreLue": {
       "localizations": {
         "fr": {
@@ -13881,22 +13833,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The image could not be read. The Culling decision is kept."
-          }
-        }
-      }
-    },
-    "PickNotice.prendreCelleImage": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prendre celle de l'image"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Take the one from the image"
           }
         }
       }
@@ -13933,22 +13869,6 @@
         }
       }
     },
-    "PickSyncText.absente": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "absente"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "absent"
-          }
-        }
-      }
-    },
     "PickSyncText.accesRefuse": {
       "localizations": {
         "fr": {
@@ -13961,98 +13881,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "access denied"
-          }
-        }
-      }
-    },
-    "PickSyncText.conflictCount": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@count@"
-          },
-          "substitutions": {
-            "count": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ conflit entre l'image et Culling"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ conflits entre l'image et Culling"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@count@"
-          },
-          "substitutions": {
-            "count": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ conflict between the image and Culling"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ conflicts between the image and Culling"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "PickSyncText.conflictCount.zero": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ conflits entre l'image et Culling"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ conflicts between the image and Culling"
-          }
-        }
-      }
-    },
-    "PickSyncText.conserver": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conserver"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep"
           }
         }
       }
@@ -14181,22 +14009,6 @@
         }
       }
     },
-    "PickSyncText.illisible": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "illisible"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unreadable"
-          }
-        }
-      }
-    },
     "PickSyncText.imageNPasPuEtreModifiee": {
       "localizations": {
         "fr": {
@@ -14241,70 +14053,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verifying decisions in the images… %@ of %@"
-          }
-        }
-      }
-    },
-    "PickSyncText.rejeter": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rejeter"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reject"
-          }
-        }
-      }
-    },
-    "PickSyncText.revoir": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À revoir"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To review"
-          }
-        }
-      }
-    },
-    "PickSyncText.sansDecision": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans décision"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undecided"
-          }
-        }
-      }
-    },
-    "PickSyncText.sansDecision0": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans décision (0)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undecided (0)"
           }
         }
       }
@@ -20449,22 +20197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "this library"
-          }
-        }
-      }
-    },
-    "AppShellText.imageDecisionNotRestored": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La décision de l'image n'a pas été reprise."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The image decision was not restored."
           }
         }
       }
