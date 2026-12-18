@@ -316,3 +316,52 @@ de démonstration ou une copie jetable, jamais sur la photothèque :
    clavier) ; Tab jusqu'à une étoile puis Espace (le focus reste dessus).
 6. Changer de bibliothèque : liste des mots-clés fermée, personnes repliées,
    années repliées.
+
+Reprise après le point d'arrêt : contrôles manuels du bloc A **OK sur les 6
+points** (auteur, 2026-12-18). Plan ajusté (`07-chantier-types.md` §5) : bloc B
+regroupé en 6 slices, slice C15 ajoutée, cible ≈ 450-500 lignes et ≈ 130 membres.
+
+## B1 — `FilterBar.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement pur, lignes identiques et dans le même ordre) :
+`FilterBarText` → `FilterBarText.swift` ; `FlowGrows`, l'extension `View` et
+`FlowLayout` → `FlowLayout.swift` ; `FilterSearchField` →
+`FilterSearchField.swift` ; `FilterChips` → `FilterChips.swift` ;
+`ContentSearchResultHeader`, `ContentSearchLimitsSheet`,
+`ContentSearchDetailsPopover` et leurs boutons privés →
+`ContentSearchResultHeader.swift` ; voile, superposition, sections et
+`FilterPanelView` → `FilterPanelView.swift`. Restent dans `FilterBar.swift` :
+le commentaire de tête (slices 024, 026, 034), les ancrages du panneau et la
+ligne de recherche de l'en-tête (`FilterSearchRow`, `PresentationChoice`,
+`HeaderMenuButton`, `FiltersButton`, `SmartCollectionHeaderButton`,
+`FilterOptionRow`). Chaque type privé est resté dans le fichier de ses seuls
+utilisateurs : **aucune visibilité élargie**. Vérification : 1 143 lignes hors
+imports et lignes vides, identiques avant et après (comparaison triée), plus
+relecture des coupes.
+
+**Tailles.** `FilterBar.swift` 1 237 → 245 ; neufs : `FilterBarText` 151,
+`FlowLayout` 129, `FilterSearchField` 141, `FilterChips` 102,
+`ContentSearchResultHeader` 200, `FilterPanelView` 292.
+**Membres non privés d'`AppModel`** : 518 (inchangé, hors `AppModel`).
+
+**Tests.** Pas de caractérisation neuve : les types déplacés sont rendus par
+les tests hébergés existants (`FilterBarLayoutTests`,
+`FilterPanelInteractionTests`, `DateFilterPanelInteractionTests`,
+`HeaderCompactLayoutTests`, `ContentSearchHeaderLayoutTests`,
+`ContentSearchLayoutTests`), ce que les sabotages confirment. Plafond `0` pour
+les 6 fichiers neufs.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. marqueur du bouton « Appliquer » du panneau → 3 tests (panneau, date, mise en page) ;
+2. marqueur « Tout effacer » des pastilles → 5 tests (`FilterBarLayoutTests`, `HeaderCompactLayoutTests`) ;
+3. marqueur de l'en-tête du résultat → `ContentSearchHeaderLayoutTests`, `ContentSearchLayoutTests`.
+
+**Passe complète** : verte, 2 709 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 40, 12 374 méd 31 ; plus long blocage 86 / 33
+(plafonds 92 / 42) ; recherche 10 000 : 451 (plafond 488), 30 000 : 1 265
+(plafond 1 379). Pas de régression.
+
+**Contrôles manuels.** En-tête : pastilles et « Tout effacer », panneau
+« Filtres » (ouvrir, Appliquer, Fermer), mode Contenu et son en-tête de
+résultat.
