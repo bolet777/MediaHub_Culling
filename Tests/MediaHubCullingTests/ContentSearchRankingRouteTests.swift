@@ -7,7 +7,7 @@ import XCTest
 final class ContentSearchRankingRouteTests: XCTestCase {
     private func route(
         entries: Int = 10, phase: ContentSearchRanking.Phase = .showingResult,
-        alreadyRanked: Bool = false, cached: Bool = true, budget: Int = 12_000
+        alreadyRanked: Bool = false, cached: Bool = true, budget: Int = 250
     ) -> ContentSearchRanking.Route {
         ContentSearchRanking.route(
             entryCount: entries, phase: phase, alreadyRanked: alreadyRanked, corpusIsCached: cached, budget: budget

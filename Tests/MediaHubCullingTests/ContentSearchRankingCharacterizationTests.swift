@@ -87,6 +87,36 @@ final class ContentSearchRankingCharacterizationTests: XCTestCase {
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), order)
     }
 
+    // MARK: - Budget par défaut (slice 095)
+
+    func testDefaultBudgetSendsAFilterLeavingMoreThan250EntriesToTheBackground() async throws {
+        let host = try await RankingHost.make(photoCount: 1, syntheticCount: 449, ranking: .everything)
+        defer { host.close() }
+        try await host.keep(count: 300)
+        try await host.searchAll()
+        host.resetObservations()
+
+        host.model.toggleDecisionFilter(.keep)
+
+        XCTAssertTrue(host.sawSearching, "plus de 250 entrées : tâche de fond")
+        try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
+        XCTAssertEqual(host.asyncRanks.count, 1)
+    }
+
+    func testDefaultBudgetRanksAFilterLeaving250EntriesOrFewerImmediately() async throws {
+        let host = try await RankingHost.make(photoCount: 1, syntheticCount: 449, ranking: .everything)
+        defer { host.close() }
+        try await host.keep(count: 200)
+        try await host.searchAll()
+        host.resetObservations()
+
+        host.model.toggleDecisionFilter(.keep)
+
+        XCTAssertFalse(host.sawSearching, "250 entrées ou moins : immédiat")
+        XCTAssertEqual(host.asyncRanks.count, 0)
+        guard case .result = host.model.contentSearch else { return XCTFail("résultat attendu") }
+    }
+
     // MARK: - Équivalence
 
     func testImmediateAndBackgroundRankingGiveTheSameResultForTheSameEntries() async throws {
@@ -291,6 +321,14 @@ private final class RankingHost {
     }
 
     /// Trois photos sur six reçoivent « garder », puis une recherche aboutit sur toute la vue.
+    /// Les `count` premières photos (par chemin) reçoivent « garder », d'un coup.
+    func keep(count: Int) async throws {
+        let catalog = try XCTUnwrap(model.catalog)
+        let sorted = model.photos.sorted { $0.relativePath < $1.relativePath }
+        try catalog.setDecisions(sorted.prefix(count).map { DecisionChange(photoID: $0.id, decision: .keep) })
+        try await RankingHost.waitUntil(timeout: 30) { self.model.decisions.count == count }
+    }
+
     func searchWithThreeKept() async throws {
         let sorted = model.photos.sorted { $0.relativePath < $1.relativePath }
         for photo in sorted.prefix(3) {

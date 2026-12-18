@@ -12,7 +12,9 @@ import XCTest
 ///
 /// Par tour : une recherche validée (délai jusqu'au résultat, plus long blocage du fil principal, temps occupé),
 /// puis le filtre « garder » posé et retiré (reclassement immédiat sous le budget, en tâche de fond au-dessus).
-/// `MEDIAHUB_MEASURE_SEARCH_N=…` remplace les deux tailles (10 000 sous le budget, 30 000 au-dessus).
+/// `MEDIAHUB_MEASURE_SEARCH_N=…` remplace les deux tailles (10 000 sous le budget, 30 000 au-dessus) ;
+/// `MEDIAHUB_MEASURE_SEARCH_BUDGET=…` règle le budget du classement immédiat (slice 095). Le filtre est aussi
+/// mesuré sans recherche, pour isoler le coût de la grille.
 /// Seul `CULLING_MEASURE_TESTS=1` l'exécute.
 @MainActor
 final class ContentSearchRankingMeasureTests: XCTestCase {
@@ -84,6 +86,9 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
         try await waitFor(seconds: 120) { model.decisions.count == kept }
 
         attachSearch(to: model)
+        if let budget = ProcessInfo.processInfo.environment["MEDIAHUB_MEASURE_SEARCH_BUDGET"].flatMap(Int.init) {
+            model.contentSearchRanking.synchronousEntryBudget = budget
+        }
         let window = Self.hostWindow(model)
         defer { window.orderOut(nil) }
         try await Task.sleep(nanoseconds: 3_000_000_000)
@@ -94,7 +99,8 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
         try await Task.sleep(nanoseconds: 500_000_000)
 
         var searchMs: [Double] = [], searchStall: [Double] = [], searchBusy: [Double] = []
-        var filterCallMs: [Double] = [], filterMs: [Double] = [], filterStall: [Double] = [], filterBusy: [Double] = []
+        // Indice 0 : filtre posé (moins d'entrées) ; indice 1 : filtre retiré.
+        var toggles = [FilterSamples(), FilterSamples()]
         for round in 0..<6 {
             var ticker = MainStallTicker()
             ticker.start()
@@ -109,20 +115,32 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
             searchStall.append(ticker.stop())
             searchBusy.append(ticker.busyMs)
 
-            for _ in 0..<2 {
-                ticker = MainStallTicker()
-                ticker.start()
-                try await Task.sleep(nanoseconds: 20_000_000)
-                start = DispatchTime.now().uptimeNanoseconds
-                model.toggleDecisionFilter(.keep)
-                window.contentView?.layoutSubtreeIfNeeded()
-                window.displayIfNeeded()
-                filterCallMs.append(Self.ms(since: start))
-                try await waitForResult(model)
-                filterMs.append(Self.ms(since: start))
-                try await Task.sleep(nanoseconds: 300_000_000)
-                filterStall.append(ticker.stop())
-                filterBusy.append(ticker.busyMs)
+            for direction in 0..<2 {
+                toggles[direction].append(try await measureToggle(model, window: window, waitResult: true))
+            }
+        }
+        // Classement immédiat seul, selon le nombre d'entrées (choix du budget, slice 095).
+        if let vector = model.contentSearchController?.cachedQueryVector {
+            let entries = try model.buildBrowseSnapshotForContentSearch().entries
+            var line: [String] = []
+            for size in [100, 250, 500, 1_000, 2_000, 4_000] where size <= entries.count {
+                var samples: [Double] = []
+                for _ in 0..<7 {
+                    let start = DispatchTime.now().uptimeNanoseconds
+                    _ = try model.rankContentSearchSynchronously(entries: Array(entries.prefix(size)), vector: vector)
+                    samples.append(Self.ms(since: start))
+                }
+                line.append(String(format: "%d → %.1f", size, Self.median(samples)))
+            }
+            print("[094-measure] n=\(count) classement immédiat, méd ms par nombre d'entrées : " + line.joined(separator: " ; "))
+        }
+        // Sans recherche : coût du filtre seul (grille et fenêtre).
+        model.removeContentSearchChip()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        var plain = [FilterSamples(), FilterSamples()]
+        for _ in 0..<6 {
+            for direction in 0..<2 {
+                plain[direction].append(try await measureToggle(model, window: window, waitResult: false))
             }
         }
         print(String(
@@ -131,12 +149,51 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
             count, seedMs, Self.median(searchMs), Self.p90(searchMs), Self.median(searchStall),
             searchStall.max() ?? 0, Self.median(searchBusy)
         ))
-        print(String(
-            format: "[094-measure] n=%d fenêtre : filtre appel méd %.0f / p90 %.0f ms ; résultat méd %.0f / p90 %.0f ms ; "
-                + "plus long blocage méd %.0f / max %.0f ms ; occupé méd %.0f ms",
-            count, Self.median(filterCallMs), Self.p90(filterCallMs), Self.median(filterMs), Self.p90(filterMs),
-            Self.median(filterStall), filterStall.max() ?? 0, Self.median(filterBusy)
-        ))
+        let budget = model.contentSearchRanking.synchronousEntryBudget
+        for (label, samples) in [("recherche", toggles), ("sans recherche", plain)] {
+            for (direction, name) in ["posé", "retiré"].enumerated() {
+                let sample = samples[direction]
+                print(String(
+                    format: "[094-measure] n=%d budget %d filtre %@ (%@) : modèle méd %.0f ms ; dessin méd %.0f ms ; "
+                        + "résultat méd %.0f ms ; plus long blocage méd %.0f / max %.0f ms ; occupé méd %.0f ms",
+                    count, budget, name, label, Self.median(sample.model), Self.median(sample.draw),
+                    Self.median(sample.result), Self.median(sample.stall), sample.stall.max() ?? 0,
+                    Self.median(sample.busy)
+                ))
+            }
+        }
+    }
+
+    private struct FilterSamples {
+        var model: [Double] = [], draw: [Double] = [], result: [Double] = [], stall: [Double] = [], busy: [Double] = []
+
+        mutating func append(_ one: (model: Double, draw: Double, result: Double, stall: Double, busy: Double)) {
+            model.append(one.model)
+            draw.append(one.draw)
+            result.append(one.result)
+            stall.append(one.stall)
+            busy.append(one.busy)
+        }
+    }
+
+    /// Un changement du filtre « garder » : temps dans le modèle, puis premier dessin, puis résultat de recherche.
+    private func measureToggle(
+        _ model: AppModel, window: NSWindow, waitResult: Bool
+    ) async throws -> (model: Double, draw: Double, result: Double, stall: Double, busy: Double) {
+        var ticker = MainStallTicker()
+        ticker.start()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        let start = DispatchTime.now().uptimeNanoseconds
+        model.toggleDecisionFilter(.keep)
+        let modelMs = Self.ms(since: start)
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let drawMs = Self.ms(since: start) - modelMs
+        if waitResult { try await waitForResult(model) }
+        let resultMs = Self.ms(since: start)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let stall = ticker.stop()
+        return (modelMs, drawMs, resultMs, stall, ticker.busyMs)
     }
 
     private func attachSearch(to model: AppModel) {

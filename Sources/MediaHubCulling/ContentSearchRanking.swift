@@ -55,8 +55,12 @@ final class ContentSearchRanking {
     private(set) var latestCorpusToken: SemanticIndex.CorpusInvalidationToken?
     /// Entrées déjà classées. Une republication identique ne relance pas le classement.
     private var rankedEntryIDs: Set<Int64>?
-    /// Au-dessus de ce nombre d'entrées, le reclassement part hors du fil principal. Les tests peuvent l'abaisser.
-    var synchronousEntryBudget = 12_000
+    /// Au-dessus de ce nombre d'entrées, le reclassement part hors du fil principal. Les tests peuvent le régler.
+    ///
+    /// 250 (slice 095) : le classement immédiat coûte environ 5 ms + 34 ms par 1 000 entrées sur le fil principal,
+    /// soit 12 à 15 ms à 250 entrées ; la tâche de fond ajoute 8 à 13 ms de blocage (mesures du 2026-12-18,
+    /// `ContentSearchRankingMeasureTests`). À 12 000, un changement de filtre bloquait jusqu'à 450 ms.
+    var synchronousEntryBudget = 250
 
     func recordCorpusToken(_ token: SemanticIndex.CorpusInvalidationToken?) {
         latestCorpusToken = token
