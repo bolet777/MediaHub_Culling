@@ -936,3 +936,11 @@ Ces questions ne conditionnent pas les extractions de maintenabilité :
 
 Toute future slice de performance doit définir sa mesure avant modification et
 ne pas attribuer un gain d'exécution à un simple découpage de fichiers.
+
+### Remède de fond noté le 2026-12-18 : `AppModel` en `@Observable`
+
+Mesures des slices 089 et 090, fenêtre affichée, Librairie (81 102 photos). `AppModel` est un `ObservableObject` : chaque `@Published` modifié fait réévaluer toutes les vues qui l'observent. C'est le cas de la grille, de l'inspecteur et du panneau de filtres, même quand seul un détail les concerne.
+
+Un clic sur une étoile provoque ainsi plusieurs dessins complets : l'étoile, la décision, la relecture des notes, puis l'état de l'écriture. Chacun relance des calculs proportionnels à la taille de la bibliothèque. La 090 traite ces calculs un par un : index des notes, cible des gestes, positions dans la grille.
+
+Le remède de fond est de passer `AppModel` à l'observation fine de Swift (`@Observable`, macOS 14). Une vue ne serait alors réévaluée que pour les propriétés qu'elle lit. C'est une refonte : toutes les vues, `@ObservedObject` / `@StateObject`, les `$model.x` et les tests qui observent `objectWillChange` sont concernés. Elle est hors slice : à planifier, avec mesure fenêtre affichée avant et après.

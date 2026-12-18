@@ -30,7 +30,19 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var appliedState = SelectionState.empty
     private var primaryID: Int64?
 
-    private(set) var photos: [Photo] = []
+    private(set) var photos: [Photo] = [] {
+        // Slice 090 : position de chaque photo, recalculée seulement si la liste des identifiants change.
+        didSet { if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) { indexByIDStorage = nil } }
+    }
+    private var indexByIDStorage: [Int64: Int]?
+    private var indexByID: [Int64: Int] {
+        if let built = indexByIDStorage { return built }
+        var built: [Int64: Int] = [:]
+        built.reserveCapacity(photos.count)
+        for (index, photo) in photos.enumerated() where built[photo.id] == nil { built[photo.id] = index }
+        indexByIDStorage = built
+        return built
+    }
     private var libraryID: Int64?
     private var rootURL: URL?
     private var thumbnails: ThumbnailLoader?
@@ -315,19 +327,15 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         defer { isApplying = false }
         appliedState = state
         primaryID = state.primary
-        let ids = Set(state.order)
-        var target = Set<IndexPath>()
-        for (index, photo) in photos.enumerated() where ids.contains(photo.id) {
-            target.insert(IndexPath(item: index, section: 0))
-        }
+        let positions = indexByID
+        let target = Set(state.order.compactMap { positions[$0] }.map { IndexPath(item: $0, section: 0) })
         let primaryChanged = state.primary != appliedSelectionID
         appliedSelectionID = state.primary
         if collectionView.selectionIndexPaths != target {
             collectionView.selectionIndexPaths = target
         }
         refreshSelectionChrome()
-        guard reveal, primaryChanged, let id = state.primary,
-              let index = photos.firstIndex(where: { $0.id == id }) else {
+        guard reveal, primaryChanged, let id = state.primary, let index = positions[id] else {
             lastReflectRevealedPrimary = false
             return
         }
@@ -565,11 +573,12 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         return .none
     }
 
+    /// Slice 090 : seules les cellules visibles ; une cellule qui apparaît reçoit son rôle dans `willDisplay`.
     private func refreshSelectionChrome() {
         let grouped = appliedState.count >= 2
-        for (index, photo) in photos.enumerated() {
-            guard let item = collectionView.item(at: IndexPath(item: index, section: 0)) as? GridPhotoCell else { continue }
-            item.setSelectionRole(selectionRole(for: photo.id), grouped: grouped)
+        for path in collectionView.indexPathsForVisibleItems() where path.item < photos.count {
+            guard let item = collectionView.item(at: path) as? GridPhotoCell else { continue }
+            item.setSelectionRole(selectionRole(for: photos[path.item].id), grouped: grouped)
         }
     }
 

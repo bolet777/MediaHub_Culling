@@ -45,6 +45,28 @@ final class StarClickDisplayModelTests: XCTestCase {
         XCTAssertEqual(host.model.ratings[id], PhotoRating(5))
     }
 
+    /// Slice 090 : clés de la grille et décomptes du filtre suivent le clic et la relecture, sans recalcul complet.
+    func testGridKeysAndNoteCountsFollowTheClickAndTheReread() async throws {
+        try host.select(["2024/03/a.jpg"])
+        let id = try host.id("2024/03/a.jpg")
+        _ = host.model.noteFilterCounts
+        host.model.rate(PhotoRating(4))
+        XCTAssertEqual(host.model.displayedRatingKeys[id], 4)
+        XCTAssertEqual(host.model.noteFilterCounts.atLeast[4], 1)
+        host.model.rate(PhotoRating(2))
+        XCTAssertEqual(host.model.displayedRatingKeys[id], 2)
+        XCTAssertNil(host.model.noteFilterCounts.atLeast[4])
+        let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
+        let other = try host.id("2024/03/b.jpg")
+        try host.model.catalog?.setRating(PhotoRating(5), forPhoto: other)
+        await host.waitUntil { self.host.model.ratings[other]?.value == 5 }
+        let full = NoteFilterCounts.tally(host.model.photos.map { host.model.displayedNote(for: $0.id) })
+        XCTAssertEqual(host.model.noteFilterCounts.atLeast, full.atLeast)
+        XCTAssertEqual(host.model.noteFilterCounts.unrated, full.unrated)
+        XCTAssertEqual(host.model.displayedRatingKeys[other], 5, "relecture appliquée photo par photo")
+        XCTAssertEqual(try host.model.catalog?.ratings(inLibrary: libraryID)[other], PhotoRating(5))
+    }
+
     func testAnotherPhotoRatedRightAfterKeepsBothNotes() async throws {
         try host.select(["2024/03/a.jpg"])
         let first = try host.id("2024/03/a.jpg")

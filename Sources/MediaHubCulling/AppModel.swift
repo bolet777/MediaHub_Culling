@@ -30,12 +30,15 @@ final class AppModel: ObservableObject {
     /// **Toutes** les photos de la bibliothèque affichée, filtre ou pas. C'est le
     /// total de « n photos sur N ». La grille, la sélection, les flèches et
     /// l'avance travaillent sur `displayedPhotos`.
-    @Published private(set) var photos: [Photo] = []
+    @Published private(set) var photos: [Photo] = [] {
+        // Slice 090 : l'index des notes ne dépend que des identifiants ; une photo relue (taille, date) ne l'invalide pas.
+        didSet { if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) { noteIndexValid = false } }
+    }
     /// Les photos de la grille : `photos` sans filtre, sinon celles qui portent le
     /// mot-clé (ou un descendant), dans l'ordre de la grille.
-    @Published private(set) var displayedPhotos: [Photo] = []
+    @Published private(set) var displayedPhotos: [Photo] = [] { didSet { actionTargetCache = nil } }
     /// Entrées publiées, dans l'ordre de la grille. L'identité d'un couple est celle du JPEG.
-    @Published private(set) var browseEntries: [BrowseEntry] = []
+    @Published private(set) var browseEntries: [BrowseEntry] = [] { didSet { actionTargetCache = nil } }
     /// Fichier consulté pour une entrée, pour cette session seulement. Absent : le JPEG.
     @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
     /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
@@ -115,17 +118,24 @@ final class AppModel: ObservableObject {
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
     /// Notes posées dans Culling. L'absence de clé n'est pas un effacement : voir `ratingClears`.
-    @Published private(set) var ratings: [Int64: PhotoRating] = [:]
+    @Published private(set) var ratings: [Int64: PhotoRating] = [:] { didSet { noteIndexValid = false } }
     /// Effacements explicites, par identité de la note externe observée au geste.
-    @Published private(set) var ratingClears: [Int64: String] = [:]
+    @Published private(set) var ratingClears: [Int64: String] = [:] { didSet { noteIndexValid = false } }
     /// Notes lues dans les images. Elles ne sont pas des intentions.
-    @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:]
+    @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:] { didSet { noteIndexValid = false } }
     /// Dernier accord de note. Un conflit y reste visible sans écraser la note locale.
     @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]
     /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
     @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
     /// Slice 089 : note d'un clic montrée avant la relecture de la bibliothèque.
     private var noteDisplayPins = NoteDisplayPins()
+    /// Slice 090 : clés de la grille et décomptes du filtre par note, calculés une fois par changement.
+    /// Toute modification de `photos` ou d'une source de la note l'invalide ; un geste le remet à jour par photo.
+    private var noteIndex = NoteDisplayIndex()
+    private var noteIndexValid = false
+    /// Slice 090 : cible des gestes, lue plusieurs fois par dessin. Dépend de la sélection, des photos
+    /// affichées et des entrées de la grille ; chacune l'invalide.
+    private var actionTargetCache: [Int64]?
     /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
     private var writeDiagnostics: [Int64: String] = [:]
     private var groupWriteLedger: GroupWriteLedger?
@@ -136,7 +146,9 @@ final class AppModel: ObservableObject {
     /// Intention locale encore à recopier, y compris quand une écriture vérifiée précédente reste affichée.
     private var deferredFileWrites: Set<Int64> = []
     /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
-    @Published private(set) var fileWriteInFlight = false
+    /// Slice 090 : pas publié. Seul le menu de la note en dépend ; `applyNoteWriteActivity` ne prévient les vues
+    /// que si ce menu change.
+    private(set) var fileWriteInFlight = false
     private(set) var fileWriteLaunches = 0
     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
     private var settlingNotes = false
@@ -230,7 +242,7 @@ final class AppModel: ObservableObject {
         }
     }
     /// Photos sélectionnées, dans l'ordre d'ajout. La principale est `selectedPhotoID`.
-    @Published private(set) var selection: SelectionState = .empty
+    @Published private(set) var selection: SelectionState = .empty { didSet { actionTargetCache = nil } }
     private var isApplyingSelection = false
     /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
     private var pendingViewChange = false
@@ -875,12 +887,23 @@ final class AppModel: ObservableObject {
         ids.contains { ratings[$0] != nil || ratingClears[$0] != nil }
     }
 
-    var displayedRatingKeys: [Int64: Int] {
-        Dictionary(uniqueKeysWithValues: photos.map { ($0.id, displayedRatingKey($0.id)) })
+    var displayedRatingKeys: [Int64: Int] { currentNoteIndex().keys }
+
+    var noteFilterCounts: (unrated: Int, atLeast: [Int: Int], review: Int) { currentNoteIndex().counts }
+
+    private func currentNoteIndex() -> NoteDisplayIndex {
+        if !noteIndexValid {
+            noteIndex.rebuild(photos.map(\.id), note: displayedNote(for:))
+            noteIndexValid = true
+        }
+        return noteIndex
     }
 
-    var noteFilterCounts: (unrated: Int, atLeast: [Int: Int], review: Int) {
-        NoteFilterCounts.tally(photos.map { displayedNote(for: $0.id) })
+    /// Met l'index à jour pour quelques photos, s'il était à jour avant le changement ; sinon il sera reconstruit.
+    private func refreshNoteIndex(_ ids: some Sequence<Int64>, wasValid: Bool) {
+        guard wasValid else { return }
+        for id in ids { noteIndex.update(id, to: displayedNote(for: id)) }
+        noteIndexValid = true
     }
 
     func displayedNote(for photoID: Int64) -> DisplayedNote {
@@ -891,9 +914,7 @@ final class AppModel: ObservableObject {
     }
 
     func displayedRatingKey(_ photoID: Int64) -> Int {
-        let note = displayedNote(for: photoID)
-        if note.reviewKind != nil { return -1 }
-        return note.starValue ?? 0
+        NoteDisplayIndex.key(for: displayedNote(for: photoID))
     }
 
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
@@ -1443,10 +1464,13 @@ final class AppModel: ObservableObject {
     /// Fichiers visés par le geste, figés par l'appelant qui copie le tableau.
     /// Une entrée groupée apporte ses deux membres. Un fichier hors résultat n'y est pas.
     func actionTargetPhotoIDs() -> [Int64] {
-        BrowsePublication.expand(
+        if let cached = actionTargetCache { return cached }
+        let ids = BrowsePublication.expand(
             SelectionRules.target(selection, displayed: displayedPhotos.map(\.id)),
             entries: browseEntries
         )
+        actionTargetCache = ids
+        return ids
     }
 
     var coupleIdentities: Set<Int64> {
@@ -3253,6 +3277,7 @@ final class AppModel: ObservableObject {
     private func showCommittedNote(_ photoID: Int64) {
         guard let catalog, let one = try? catalog.noteSources(forPhoto: photoID) else { return }
         noteDisplayPins.pin(photoID, from: one, at: Date())
+        let indexWasValid = noteIndexValid
         let notesChanged = ratings[photoID] != one.ratings[photoID]
             || ratingClears[photoID] != one.clears[photoID]
             || fileRatings[photoID] != one.fileRatings[photoID]
@@ -3261,6 +3286,7 @@ final class AppModel: ObservableObject {
         if fileRatings[photoID] != one.fileRatings[photoID] { fileRatings[photoID] = one.fileRatings[photoID] }
         if ratingSync[photoID] != one.sync[photoID] { ratingSync[photoID] = one.sync[photoID] }
         if fileWrites[photoID] != one.fileWrites[photoID] { fileWrites[photoID] = one.fileWrites[photoID] }
+        refreshNoteIndex([photoID], wasValid: indexWasValid)
         if notesChanged { noteSourcesChanged() }
     }
 
@@ -3423,6 +3449,7 @@ final class AppModel: ObservableObject {
     }
 
     private func applyNoteWriteActivity(_ activity: NoteWriteActivity) {
+        let menuBefore = noteCompactPresentation.actions
         switch activity {
         case .started:
             fileWriteLaunches += 1
@@ -3430,6 +3457,7 @@ final class AppModel: ObservableObject {
         case .idle:
             fileWriteInFlight = false
         }
+        if noteCompactPresentation.actions != menuBefore { objectWillChange.send() }
     }
 
     private struct WriteAccessPrep {
@@ -3768,15 +3796,44 @@ final class AppModel: ObservableObject {
         if !noteDisplayPins.isEmpty { noteDisplayPins.protect(&sources, now: Date()) }
         let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
             || fileRatings != sources.fileRatings
+        let indexWasValid = noteIndexValid
+        let changedIDs = notesChanged && indexWasValid ? Self.changedNoteIDs(
+            ratings: (ratings, sources.ratings), clears: (ratingClears, sources.clears),
+            fileRatings: (fileRatings, sources.fileRatings), limit: 1_000
+        ) : nil
         if ratings != sources.ratings { ratings = sources.ratings }
         if ratingClears != sources.clears { ratingClears = sources.clears }
         if fileRatings != sources.fileRatings { fileRatings = sources.fileRatings }
+        if let changedIDs { refreshNoteIndex(changedIDs, wasValid: indexWasValid) }
         if ratingSync != sources.sync { ratingSync = sources.sync }
         let writesChanged = fileWrites != sources.fileWrites
         if writesChanged { fileWrites = sources.fileWrites }
         if notesChanged { noteSourcesChanged() }
         settleAgreedNotes()
         if writesChanged { publishMemberWriteReport() }
+    }
+
+    /// Photos dont une source de la note diffère entre deux instantanés. `nil` au-delà de `limit` :
+    /// l'index sera alors reconstruit en entier.
+    private static func changedNoteIDs(
+        ratings: ([Int64: PhotoRating], [Int64: PhotoRating]), clears: ([Int64: String], [Int64: String]),
+        fileRatings: ([Int64: FileRatingRead], [Int64: FileRatingRead]), limit: Int
+    ) -> Set<Int64>? {
+        var changed = Set<Int64>()
+        func collect<V: Equatable>(_ pair: ([Int64: V], [Int64: V])) -> Bool {
+            guard pair.0 != pair.1 else { return true }
+            for (id, value) in pair.1 where pair.0[id] != value {
+                changed.insert(id)
+                if changed.count > limit { return false }
+            }
+            for id in pair.0.keys where pair.1[id] == nil {
+                changed.insert(id)
+                if changed.count > limit { return false }
+            }
+            return true
+        }
+        guard collect(ratings), collect(clears), collect(fileRatings) else { return nil }
+        return changed
     }
 
     private func noteSourcesChanged() {
