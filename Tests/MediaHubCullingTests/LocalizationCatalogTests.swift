@@ -164,6 +164,8 @@ final class LocalizationCatalogTests: XCTestCase {
         let resolved = L10n.resolveStringsBundle(main: appBundle)
         XCTAssertNotEqual(resolved.bundleURL, Bundle.module.bundleURL)
 
+        // Le bundle factice est supprimé à la fin : le rendre aux tests suivants.
+        defer { L10n.resetForTests() }
         L10n.bundle = resolved
         L10n.locale = Locale(identifier: "fr_FR")
         XCTAssertEqual(L10n.text("DecisionAction.keep.label"), "Conserver")
@@ -185,6 +187,7 @@ final class LocalizationCatalogTests: XCTestCase {
         let resolved = L10n.resolveStringsBundle(main: appBundle)
         XCTAssertEqual(resolved.bundleURL, appBundle.bundleURL)
 
+        defer { L10n.resetForTests() }
         L10n.bundle = resolved
         L10n.locale = Locale(identifier: "fr_FR")
         XCTAssertNotEqual(L10n.text("DecisionAction.keep.label"), "Conserver")
