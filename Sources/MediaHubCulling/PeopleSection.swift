@@ -165,13 +165,13 @@ struct PeopleSection: View {
     @State private var showsIncompleteDetail = false
 
     var body: some View {
-        let rows = model.visiblePeopleRows
+        let rows = model.peopleList.visibleRows(keeping: model.activePerson)
         VStack(alignment: .leading, spacing: 2) {
             SidebarSectionHeader(title: PeopleText.sectionTitle, help: PeopleText.sectionHelp) { EmptyView() }
 
             if rows.isEmpty {
                 if let line = PeopleText.emptyLine(
-                    provisional: model.arePeopleCountsProvisional, limits: model.peopleReadLimits
+                    provisional: model.arePeopleCountsProvisional, limits: model.peopleList.readLimits
                 ) {
                     SidebarEmptyLine(text: line, marker: "sidebar-empty-people")
                 }
@@ -184,22 +184,22 @@ struct PeopleSection: View {
                         select: { model.selectPerson(nameKey: person.nameKey, displayName: person.displayName) }
                     )
                 }
-                if model.peopleRows.count > AppModel.collapsedPeopleRowCount {
+                if model.peopleList.rows(keeping: model.activePerson).count > PeopleListModel.collapsedRowCount {
                     allPeopleButton
                 }
             }
-            if model.peopleReadLimits.photosUnread > 0 {
-                unreadLine(model.peopleReadLimits.photosUnread)
+            if model.peopleList.readLimits.photosUnread > 0 {
+                unreadLine(model.peopleList.readLimits.photosUnread)
             }
-            if model.peopleReadLimits.photosPotentiallyIncomplete > 0 {
-                incompleteLine(model.peopleReadLimits.photosPotentiallyIncomplete)
+            if model.peopleList.readLimits.photosPotentiallyIncomplete > 0 {
+                incompleteLine(model.peopleList.readLimits.photosPotentiallyIncomplete)
             }
         }
         .onChange(of: model.selectedLibraryID) { _, _ in showsIncompleteDetail = false }
     }
 
     private var allPeopleButton: some View {
-        let title = model.isPeopleListExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleRows.count)
+        let title = model.peopleList.isExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleList.rows(keeping: model.activePerson).count)
         return Button { model.togglePeopleList() } label: {
             HStack(spacing: 8) {
                 Text(title)
@@ -207,7 +207,7 @@ struct PeopleSection: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: model.isPeopleListExpanded ? "chevron.down" : "chevron.right")
+                Image(systemName: model.peopleList.isExpanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: SidebarMetrics.chevronWidth, height: SidebarMetrics.chevronWidth)

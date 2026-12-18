@@ -113,7 +113,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         await model.add(folder: library.root)
         await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
         await settled(model)
-        await waitUntil { model.people.count == 2 }
+        await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
 
         // Collection intelligente : le filtre « Architecture », enregistré puis quitté.

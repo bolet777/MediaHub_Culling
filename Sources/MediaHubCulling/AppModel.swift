@@ -102,13 +102,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Retrait d'une bibliothèque en attente de confirmation, `nil` sinon. Rien n'est masqué avant.
     @Published private(set) var pendingLibraryWithdrawal: Bibliotheque?
-    /// Personnes de la bibliothèque affichée (slice 006) : une ligne par nom inscrit dans les fichiers,
-    /// nombre de photos, lues dans le catalogue ; jamais une copie de photos.
-    @Published private(set) var people: [LibraryPerson] = []
-    /// Limites de lecture des personnes (photos non lues, lecture potentiellement incomplète).
-    @Published private(set) var peopleReadLimits = PeopleReadLimits()
-    /// La section « Personnes » montre toutes ses lignes (dépliant sur place).
-    @Published private(set) var isPeopleListExpanded = false
+    /// Chantier A2 : personnes de la bibliothèque affichée, leurs limites de lecture et le dépliant.
+    let peopleList = PeopleListModel()
+    private var peopleListSink: AnyCancellable?
     /// Vue d'une personne : **exclusive** (ni filtre, ni collection). `nil` : aucune.
     @Published private(set) var activePerson: ActivePerson?
     /// Arbre des périodes (slice 007) : classement par **dossiers** de `photos`, reconstruit à chaque
@@ -475,8 +471,6 @@ final class AppModel: ObservableObject {
     private var memberSubscription: CatalogSubscription?
     private var membershipSubscription: CatalogSubscription?
     private var membershipPhotoID: Int64?
-    private var peopleSubscription: CatalogSubscription?
-    private var peopleLimitsSubscription: CatalogSubscription?
     private var personSubscription: CatalogSubscription?
     private var peopleInfoSubscription: CatalogSubscription?
     /// Photos de la bibliothèque qui portent le nom de la personne affichée.
@@ -610,6 +604,7 @@ final class AppModel: ObservableObject {
         // session du panneau.
         filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         keywordListSink = keywordList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        peopleListSink = peopleList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1233,8 +1228,7 @@ final class AppModel: ObservableObject {
             expireGroupUndo()
         }
         limitsSubscription = nil
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
+        peopleList.stopObserving()
         // Slice 010 : la marque ne survit pas à ce qu'elle désigne (bibliothèque affichée ou relancée).
         compareMark = nil
         selectedPhotoID = nil
@@ -1267,18 +1261,16 @@ final class AppModel: ObservableObject {
             self.keywordReadLimits = limits
         }
         // Personnes de CETTE bibliothèque (slice 006) : liste, nombres et limites de lecture.
-        peopleSubscription = catalog.observePeople(inLibrary: libraryID) { [weak self] people in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.people = people
+        peopleList.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] people in
+            guard let self else { return }
             // La vue ouverte garde l'orthographe la plus fréquente ; une personne disparue garde la sienne.
             if let active = self.activePerson, let current = people.first(where: { $0.nameKey == active.nameKey }),
                current.displayName != active.displayName {
                 self.activePerson?.displayName = current.displayName
             }
-        }
-        peopleLimitsSubscription = catalog.observePeopleReadLimits(inLibrary: libraryID) { [weak self] limits in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.peopleReadLimits = limits
         }
         // Collections intelligentes de CETTE bibliothèque : une seule observation pour la liste
         // et les nombres. Une relance de la même bibliothèque la recrée sans vider la liste.
@@ -1835,11 +1827,7 @@ final class AppModel: ObservableObject {
     private func resetKeywordFilterState() {
         clearScopeState()
         resetFilterBar()
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
-        people = []
-        peopleReadLimits = PeopleReadLimits()
-        isPeopleListExpanded = false
+        peopleList.reset()
         keywordReadLimits = KeywordReadLimits()
         keywordList.reset()
         resetCollectionState()
@@ -3059,24 +3047,8 @@ final class AppModel: ObservableObject {
     /// Les nombres de la section peuvent encore changer : photos à trouver ou à lire.
     var arePeopleCountsProvisional: Bool { areCollectionCountsProvisional }
 
-    /// Lignes de la section : les personnes de la bibliothèque, plus la personne **affichée** si plus
-    /// aucune photo ne porte son nom (elle reste à « 0 » jusqu'à la sortie de sa vue).
-    var peopleRows: [LibraryPerson] {
-        guard let active = activePerson, !people.contains(where: { $0.nameKey == active.nameKey }) else { return people }
-        return LibraryPerson.sort(people + [LibraryPerson(nameKey: active.nameKey, displayName: active.displayName, photoCount: 0)])
-    }
-
-    /// Nombre de lignes montrées avant le dépliant.
-    static let collapsedPeopleRowCount = 8
-
-    /// Lignes réellement montrées : huit, ou toutes une fois la liste dépliée.
-    var visiblePeopleRows: [LibraryPerson] {
-        let rows = peopleRows
-        return isPeopleListExpanded ? rows : Array(rows.prefix(Self.collapsedPeopleRowCount))
-    }
-
     func togglePeopleList() {
-        isPeopleListExpanded.toggle()
+        peopleList.toggleExpanded()
         requestGridFocus()
     }
 
@@ -3093,7 +3065,7 @@ final class AppModel: ObservableObject {
             keywordError = AppShellText.personDisplayFailed(cause: error.localizedDescription)
             return
         }
-        let person = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
+        let person = ActivePerson(nameKey: nameKey, displayName: peopleList.people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
         replaceScope(with: .person(person, ids: Set(ids)))
         // La vue reste exacte pendant que la lecture ou une actualisation avance.
         personSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withPerson: nameKey) { [weak self] ids in
@@ -4770,8 +4742,7 @@ final class AppModel: ObservableObject {
         manualCollectionSubscription = nil
         memberSubscription = nil
         membershipSubscription = nil
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
+        peopleList.stopObserving()
         personSubscription = nil
         peopleInfoSubscription = nil
         sessions.values.forEach { $0.stop() }

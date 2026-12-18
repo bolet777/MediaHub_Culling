@@ -112,7 +112,7 @@ final class ScopeTransitionTests: XCTestCase {
         await model.add(folder: library.root)
         await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
         await settled(model)
-        await waitUntil { model.people.count == 2 }
+        await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
 
         // Collection intelligente : le filtre « Architecture », enregistré puis quitté.
@@ -463,7 +463,7 @@ final class ScopeTransitionTests: XCTestCase {
             model.select(libraryID: firstID)
             await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
             await settled(model)
-            await waitUntil { model.collections.count == 1 && model.manualCollections.count == 1 && model.people.count == 2 }
+            await waitUntil { model.collections.count == 1 && model.manualCollections.count == 1 && model.peopleList.people.count == 2 }
             enter(scope, rig)
             XCTAssertEqual(model.displayedPhotos.map(\.relativePath), expected(scope), "\(scope) : affichée")
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)

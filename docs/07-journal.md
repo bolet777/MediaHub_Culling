@@ -161,3 +161,50 @@ pas au second : pas de régression.
 taper dans son champ (la liste se réduit, la grille non), fermer (le clavier
 revient à la grille) ; dans le panneau « Filtres », déplier puis replier
 « Mots-clés ».
+
+## A2 — Liste des personnes → `PeopleListModel` (faite)
+
+**Ce qui a bougé.** `people`, `peopleReadLimits`, `isPeopleListExpanded`, les
+deux observations (personnes, limites), `peopleRows`, `visiblePeopleRows` et
+`collapsedPeopleRowCount` sortent d'`AppModel` vers `PeopleListModel`
+(observé ; `people`, `readLimits`, `isExpanded` en `@Published private(set)`).
+Les lignes se calculent par `rows(keeping:)` / `visibleRows(keeping:)`, qui
+reçoivent la personne affichée : la vue d'une personne (`activePerson`) est une
+portée et reste dans `AppModel`, comme la mise à jour de son orthographe (rappel
+`onPeople` après chaque publication de la liste, même ordre qu'avant).
+`AppModel` garde `togglePeopleList` (dépliant + focus de la grille) et
+`arePeopleCountsProvisional` (dépend de la découverte). Vue adaptée :
+`PeopleSection.swift`. Aucun membre privé rendu visible.
+
+**Tailles.** `AppModel.swift` 4 978 → 4 949 ; `PeopleListModel.swift` 73
+(neuf) ; `PeopleSection.swift` 354 → 354.
+**Membres non privés d'`AppModel`** : 531 → 526.
+
+**Tests.** `PeopleListCharacterizationTests`, verte sur l'ancien code : la
+personne affichée suit l'orthographe la plus fréquente et la liste suit le
+catalogue ; une personne affichée sortie de la liste garde une ligne à 0 à sa
+place triée ; les vues entendent le dépliant. Accès adaptés dans 7 fichiers de
+tests. Plafond `0` pour le fichier neuf.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. rappel d'orthographe supprimé → repéré par
+   `testTheOpenPersonFollowsTheMostFrequentSpelling…` ;
+2. la ligne de la personne affichée n'est plus ajoutée → repéré par
+   `testAnOpenPersonMissingFromTheList…` et
+   `PeopleModelTests.testRefreshFollowsTheFilesAndAPersonWithNoPhotoLeft…` ;
+3. relais `objectWillChange` retiré → **d'abord non repéré** : la bascule rend
+   aussi le clavier à la grille, ce qui publie déjà. Test renforcé (liste des
+   mots-clés ouverte, la bascule ne touche plus au focus, vérifié par le jeton) ;
+   le sabotage est alors repéré par
+   `testViewsObservingTheAppModelHearEveryChangeOfTheList`. Le test renforcé
+   reste vrai sur l'ancien code (`isPeopleListExpanded` y était publié par
+   `AppModel` lui-même).
+
+**Passe complète** : verte, 2 702 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (ensemble identique).
+**Bancs** : étoile 81 102 méd 42, 12 374 méd 34 ; plus long blocage 78 / 36 ;
+recherche 10 000 : 431, 30 000 : 1 222 ; filtre posé 30 000, blocage 77 ;
+filtre retiré 10 000, résultat 480 (plafond 502). Pas de régression.
+
+**Contrôles manuels.** Section « Personnes » : déplier « Toutes les
+personnes », replier ; ouvrir une personne puis revenir à la bibliothèque.

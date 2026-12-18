@@ -109,7 +109,7 @@ final class PeopleModelTests: XCTestCase {
         await model.add(folder: library.root)
         await waitUntil { model.photos.count == PeopleLibraryFixtures.photoCount && model.activeRun == nil }
         await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
-        await waitUntil { model.people.count == PeopleLibraryFixtures.expectedPeople.count }
+        await waitUntil { model.peopleList.people.count == PeopleLibraryFixtures.expectedPeople.count }
         XCTAssertEqual(model.photos.count, PeopleLibraryFixtures.photoCount)
         return model
     }
@@ -119,11 +119,11 @@ final class PeopleModelTests: XCTestCase {
     }
 
     private func personKey(_ name: String, in model: AppModel) throws -> String {
-        try XCTUnwrap(model.people.first { $0.displayName == name }, name).nameKey
+        try XCTUnwrap(model.peopleList.people.first { $0.displayName == name }, name).nameKey
     }
 
     private func open(_ name: String, in model: AppModel) throws {
-        let person = try XCTUnwrap(model.people.first { $0.displayName == name }, name)
+        let person = try XCTUnwrap(model.peopleList.people.first { $0.displayName == name }, name)
         model.selectPerson(nameKey: person.nameKey, displayName: person.displayName)
     }
 
@@ -147,19 +147,19 @@ final class PeopleModelTests: XCTestCase {
 
     func testTheSectionListsTheFivePeopleWithTheFrozenCounts() async {
         let model = await readyModel()
-        XCTAssertEqual(model.people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
-        XCTAssertEqual(model.peopleRows.count, 5)
-        XCTAssertEqual(model.visiblePeopleRows.count, 5, "moins de huit : tout est montré, sans dépliant")
+        XCTAssertEqual(model.peopleList.people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
+        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).count, 5)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 5, "moins de huit : tout est montré, sans dépliant")
         XCTAssertEqual(PeopleText.count(8, provisional: false), "8")
         XCTAssertEqual(PeopleText.count(8, provisional: true), "8…")
-        XCTAssertEqual(PeopleText.rowLabel(model.people[1], provisional: false), "Personne Camille, 7 photos")
-        XCTAssertEqual(PeopleText.rowLabel(model.people[1], provisional: true), "Personne Camille, nombre provisoire")
+        XCTAssertEqual(PeopleText.rowLabel(model.peopleList.people[1], provisional: false), "Personne Camille, 7 photos")
+        XCTAssertEqual(PeopleText.rowLabel(model.peopleList.people[1], provisional: true), "Personne Camille, nombre provisoire")
     }
 
     func testLimitsOfTheLibraryAreCountedAndTheirLinesSaySoWithoutConcludingNoPerson() async {
         let model = await readyModel()
-        await waitUntil { model.peopleReadLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
-        XCTAssertEqual(model.peopleReadLimits, PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4))
+        await waitUntil { model.peopleList.readLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
+        XCTAssertEqual(model.peopleList.readLimits, PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4))
         XCTAssertEqual(PeopleText.unreadLine(3), "3 photos : personnes non lues.")
         XCTAssertEqual(PeopleText.unreadLine(1), "1 photo : personnes non lues.")
         XCTAssertEqual(PeopleText.incompleteLine(4), "Lecture des noms de personnes potentiellement incomplète (4 photos).")
@@ -183,11 +183,11 @@ final class PeopleModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: empty.root)
         await waitUntil { model.photos.count == 1 && model.activeRun == nil }
-        XCTAssertTrue(model.people.isEmpty)
+        XCTAssertTrue(model.peopleList.people.isEmpty)
         XCTAssertFalse(model.arePeopleCountsProvisional)
         XCTAssertEqual(PeopleText.none, "Aucune personne trouvée")
         XCTAssertEqual(PeopleText.emptyLine(provisional: false, limits: .none), PeopleText.none)
-        XCTAssertEqual(model.peopleReadLimits, .none)
+        XCTAssertEqual(model.peopleList.readLimits, .none)
 
         // Pendant la lecture : « Lecture des fichiers… » et nombres provisoires, jamais « aucune personne ».
         let gate = Gate()
@@ -196,7 +196,7 @@ final class PeopleModelTests: XCTestCase {
         await reading.add(folder: library.root)
         await waitUntil { reading.photos.count == PeopleLibraryFixtures.photoCount && reading.keywordIndexing != .idle }
         XCTAssertTrue(reading.arePeopleCountsProvisional)
-        XCTAssertTrue(reading.people.isEmpty)
+        XCTAssertTrue(reading.peopleList.people.isEmpty)
         XCTAssertEqual(PeopleText.reading, "Lecture des fichiers…")
         XCTAssertEqual(PeopleText.emptyLine(provisional: true, limits: .none), PeopleText.reading)
         XCTAssertFalse(PeopleText.reading.localizedCaseInsensitiveContains("aucune personne"))
@@ -226,18 +226,18 @@ final class PeopleModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: many.root)
         await waitUntil { model.photos.count == 42 && model.activeRun == nil }
-        await waitUntil { model.people.count == 41 }
-        XCTAssertEqual(model.people.count, 41)
-        XCTAssertEqual(model.visiblePeopleRows.count, 8)
+        await waitUntil { model.peopleList.people.count == 41 }
+        XCTAssertEqual(model.peopleList.people.count, 41)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8)
         XCTAssertEqual(PeopleText.allPeople(41), "Toutes les personnes (41)")
-        XCTAssertEqual(model.peopleRows.count, 41, "le total annoncé est celui de la liste complète")
+        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).count, 41, "le total annoncé est celui de la liste complète")
 
         let token = model.gridFocusToken
         model.togglePeopleList()
-        XCTAssertEqual(model.visiblePeopleRows.count, 41, "déplié sur place")
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 41, "déplié sur place")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le dépliant rend le clavier à la grille")
         model.togglePeopleList()
-        XCTAssertEqual(model.visiblePeopleRows.count, 8)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8)
         XCTAssertEqual(PeopleText.lessPeople, "Moins de personnes")
     }
 
@@ -247,7 +247,7 @@ final class PeopleModelTests: XCTestCase {
         let model = await readyModel()
         let token = model.gridFocusToken
         try open("Camille", in: model)
-        let camille = try XCTUnwrap(model.people.first { $0.displayName == "Camille" })
+        let camille = try XCTUnwrap(model.peopleList.people.first { $0.displayName == "Camille" })
         XCTAssertEqual(model.displayedPhotoCount, 7)
         XCTAssertEqual(model.displayedPhotoCount, camille.photoCount, "grille == ligne")
         let catalog = try Catalog(directory: support.appendingPathComponent("catalog"))
@@ -277,8 +277,8 @@ final class PeopleModelTests: XCTestCase {
 
     func testAPersonWhoseNameIsSpelledSeveralWaysIsOneLineAndTheLongerNameAnotherOne() async throws {
         let model = await readyModel()
-        XCTAssertEqual(model.people.filter { $0.nameKey.hasPrefix("camille") }.map(\.displayName).sorted(), ["Camille", "Camille Durand"])
-        XCTAssertEqual(model.people.filter { $0.displayName.lowercased().hasPrefix("camille") && !$0.displayName.contains(" ") }.count, 1)
+        XCTAssertEqual(model.peopleList.people.filter { $0.nameKey.hasPrefix("camille") }.map(\.displayName).sorted(), ["Camille", "Camille Durand"])
+        XCTAssertEqual(model.peopleList.people.filter { $0.displayName.lowercased().hasPrefix("camille") && !$0.displayName.contains(" ") }.count, 1)
         try open("Éloïse", in: model)
         XCTAssertEqual(model.displayedPhotoCount, 1, "« Éloïse » : IPTC (le `.xmp` du GIF n'est pas lu) ; « Eloise » sans accent ne s'y mêle pas")
         XCTAssertEqual(Set(shown(model)), Set([path("P05")]))
@@ -396,17 +396,17 @@ final class PeopleModelTests: XCTestCase {
 
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 4 && model.activeRun == nil }
-        await waitUntil { model.people.count == 2 }
+        await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertNil(model.activePerson, "une personne ne vaut que pour sa bibliothèque")
-        XCTAssertEqual(model.people.map(\.displayName).sorted(), ["Personne 00", "Personne 01"])
-        XCTAssertFalse(model.isPeopleListExpanded)
+        XCTAssertEqual(model.peopleList.people.map(\.displayName).sorted(), ["Personne 00", "Personne 01"])
+        XCTAssertFalse(model.peopleList.isExpanded)
         XCTAssertEqual(model.displayedPhotoCount, 4)
 
         model.select(libraryID: first)
-        await waitUntil { model.photos.count == PeopleLibraryFixtures.photoCount && model.people.count == 5 }
+        await waitUntil { model.photos.count == PeopleLibraryFixtures.photoCount && model.peopleList.people.count == 5 }
         XCTAssertNil(model.activePerson, "jamais conservée au retour")
         XCTAssertEqual(model.displayedPhotoCount, 29)
-        XCTAssertTrue(model.people.contains { $0.displayName == "Camille" })
+        XCTAssertTrue(model.peopleList.people.contains { $0.displayName == "Camille" })
     }
 
     // MARK: - Bloc de la photo
@@ -512,8 +512,8 @@ final class PeopleModelTests: XCTestCase {
             PeopleText.barAccessibility(name: "Camille", shown: 7, total: 29, partial: false),
             PeopleText.announcement(name: "Camille", shown: 7, total: 29),
         ]
-        texts += model.people.map { PeopleText.rowLabel($0, provisional: false) }
-        texts += model.people.map { PeopleText.rowLabel($0, provisional: true) }
+        texts += model.peopleList.people.map { PeopleText.rowLabel($0, provisional: false) }
+        texts += model.peopleList.people.map { PeopleText.rowLabel($0, provisional: true) }
         for fixture in fixtures {
             try select(fixture.path, in: model)
             await waitUntil { model.selectedPeopleInfo.state != .pending }
@@ -548,19 +548,19 @@ final class PeopleModelTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: library.url(path("P13")).path)
         model.refresh()
         await waitUntil { model.activeRun == nil && model.displayedPhotos.isEmpty }
-        await waitUntil { !model.people.contains { $0.displayName == "Camille Durand" } }
+        await waitUntil { !model.peopleList.people.contains { $0.displayName == "Camille Durand" } }
 
         XCTAssertEqual(model.activePerson?.displayName, "Camille Durand", "la vue ne se ferme jamais seule")
         XCTAssertTrue(model.displayedPhotos.isEmpty)
         XCTAssertNil(model.selectedPhotoID, "la photo est sortie de la vue sans geste : sélection vidée")
-        let row = try XCTUnwrap(model.peopleRows.first { $0.nameKey == model.activePerson?.nameKey }, "la ligne reste")
+        let row = try XCTUnwrap(model.peopleList.rows(keeping: model.activePerson).first { $0.nameKey == model.activePerson?.nameKey }, "la ligne reste")
         XCTAssertEqual(row.photoCount, 0)
         XCTAssertEqual(PeopleText.noPhoto, "Aucune photo de la bibliothèque ne porte plus ce nom.")
 
         model.leavePerson()
         XCTAssertEqual(model.displayedPhotoCount, 29)
-        XCTAssertFalse(model.peopleRows.contains { $0.displayName == "Camille Durand" }, "elle disparaît de la liste après la sortie")
-        XCTAssertEqual(model.people.map(\.displayName), ["Thomas", "Camille", "Sophie", "Éloïse"])
+        XCTAssertFalse(model.peopleList.rows(keeping: model.activePerson).contains { $0.displayName == "Camille Durand" }, "elle disparaît de la liste après la sortie")
+        XCTAssertEqual(model.peopleList.people.map(\.displayName), ["Thomas", "Camille", "Sophie", "Éloïse"])
     }
 
     func testRefreshAddingANameToAnImageUpdatesTheCountsAndTheOpenViewAndRereadsEveryPhoto() async throws {
@@ -577,7 +577,7 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.activeRun == nil && model.displayedPhotoCount == 6 }
 
         XCTAssertEqual(model.displayedPhotoCount, 6, "la vue ouverte suit")
-        XCTAssertEqual(model.people.first { $0.displayName == "Sophie" }?.photoCount, 6, "la ligne suit")
+        XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Sophie" }?.photoCount, 6, "la ligne suit")
         XCTAssertEqual(model.activePerson?.displayName, "Sophie")
         // Slice 084 (Q4) : « Actualiser » relit toutes les photos (avant : la photo modifiée et l'image illisible).
         XCTAssertEqual(model.refreshReport?.reread, model.photos.count, "toutes les photos relues")
@@ -627,11 +627,11 @@ final class PeopleModelTests: XCTestCase {
         let updated = makeModel(indexer: { KeywordIndexer(catalog: $0, reader: spy) })
         await updated.start()?.value
         await waitUntil { updated.photos.count == PeopleLibraryFixtures.photoCount && updated.activeRun == nil }
-        await waitUntil { updated.people.count == 5 }
+        await waitUntil { updated.peopleList.people.count == 5 }
         let images = spy.all.filter { $0.hasPrefix("image:") }
         XCTAssertEqual(images.count, PeopleLibraryFixtures.photoCount, "chaque photo relue une fois")
         XCTAssertEqual(Set(images).count, images.count, "aucune ouverture en double")
-        XCTAssertEqual(updated.people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
+        XCTAssertEqual(updated.peopleList.people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
         XCTAssertEqual(try dump(), before, "décisions, collections, photos : octet pour octet")
         updated.shutDown()
         models.removeAll()
@@ -641,9 +641,9 @@ final class PeopleModelTests: XCTestCase {
         let relaunched = makeModel(indexer: { KeywordIndexer(catalog: $0, reader: spyAgain) })
         await relaunched.start()?.value
         await waitUntil { relaunched.photos.count == PeopleLibraryFixtures.photoCount && relaunched.activeRun == nil }
-        await waitUntil { relaunched.people.count == 5 }
+        await waitUntil { relaunched.peopleList.people.count == 5 }
         XCTAssertEqual(spyAgain.all, [], "rien n'est relu au relancement")
-        XCTAssertEqual(relaunched.people.count, 5, "la section revient du catalogue")
+        XCTAssertEqual(relaunched.peopleList.people.count, 5, "la section revient du catalogue")
         XCTAssertNil(relaunched.activePerson, "la vue n'est pas restaurée")
         XCTAssertEqual(try dump(), before)
     }

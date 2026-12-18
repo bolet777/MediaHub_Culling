@@ -178,7 +178,7 @@ final class PeopleLayoutTests: XCTestCase {
     }
 
     private func open(_ name: String) throws {
-        let person = try XCTUnwrap(model.people.first { $0.displayName == name }, name)
+        let person = try XCTUnwrap(model.peopleList.people.first { $0.displayName == name }, name)
         model.selectPerson(nameKey: person.nameKey, displayName: person.displayName)
     }
 
@@ -200,14 +200,14 @@ final class PeopleLayoutTests: XCTestCase {
         try addManyPeople()
         await mount()
         let reference = try XCTUnwrap(measure())
-        await waitUntil { self.model.people.count == 41 + 5 - 1 || self.model.people.count >= 45 }
-        XCTAssertGreaterThanOrEqual(model.people.count, 41)
-        XCTAssertEqual(model.visiblePeopleRows.count, 8, "huit lignes avant le dépliant")
+        await waitUntil { self.model.peopleList.people.count == 41 + 5 - 1 || self.model.peopleList.people.count >= 45 }
+        XCTAssertGreaterThanOrEqual(model.peopleList.people.count, 41)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8, "huit lignes avant le dépliant")
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, repliées")
 
         let collapsedHeight = scrollContentHeights().sidebar
         model.togglePeopleList()
-        XCTAssertGreaterThanOrEqual(model.visiblePeopleRows.count, 41)
+        XCTAssertGreaterThanOrEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 41)
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, dépliées")
         XCTAssertGreaterThan(scrollContentHeights().sidebar, collapsedHeight + 33 * 20, "les 33 lignes de plus sont rendues, la barre latérale défile")
         model.togglePeopleList()
@@ -217,7 +217,7 @@ final class PeopleLayoutTests: XCTestCase {
     func testTheSectionAndItsLimitLinesAreRenderedAndKeepTheLayout() async throws {
         await mount()
         let reference = try XCTUnwrap(measure())
-        await waitUntil { self.model.peopleReadLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
+        await waitUntil { self.model.peopleList.readLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
         assertLayoutIsStable(await settle(), against: reference, "limites de lecture affichées")
         XCTAssertGreaterThan(scrollContentHeights().sidebar, 150, "la section et ses lignes de limite sont rendues")
     }

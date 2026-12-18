@@ -54,7 +54,7 @@ final class PeopleGridTests: XCTestCase {
         await model.add(folder: library.root)
         await waitUntil { self.model.photos.count == PeopleLibraryFixtures.photoCount && self.model.activeRun == nil }
         await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
-        await waitUntil { self.model.people.count == PeopleLibraryFixtures.expectedPeople.count }
+        await waitUntil { self.model.peopleList.people.count == PeopleLibraryFixtures.expectedPeople.count }
         render()
         grid.layoutSubtreeIfNeeded()
         await waitUntil { !self.grid.collectionView.indexPathsForVisibleItems().isEmpty }
@@ -106,7 +106,7 @@ final class PeopleGridTests: XCTestCase {
 
     /// Ouvre la vue de « Thomas » (8 photos non contiguës) sans toucher au focus : c'est le modèle qui le rend.
     private func openThomas() async throws {
-        let thomas = try XCTUnwrap(model.people.first { $0.displayName == "Thomas" })
+        let thomas = try XCTUnwrap(model.peopleList.people.first { $0.displayName == "Thomas" })
         model.selectPerson(nameKey: thomas.nameKey, displayName: thomas.displayName)
         await waitUntil { self.grid.photos.count == thomas.photoCount }
         await waitUntil { self.grid.hasFocus }
@@ -120,7 +120,7 @@ final class PeopleGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.count, 8)
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), 8)
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
-        XCTAssertEqual(model.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "ligne == grille")
+        XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "ligne == grille")
         XCTAssertEqual(model.displayedPhotoCount, 8, "barre == grille")
         let expected = Set(["P02", "P03", "P05", "P08", "P14", "P15", "P18", "P27"].map { id in fixtures.first { $0.id == id }!.path })
         XCTAssertEqual(Set(grid.photos.map(\.relativePath)), expected)
@@ -185,7 +185,7 @@ final class PeopleGridTests: XCTestCase {
         XCTAssertEqual(model.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la vue")
-        XCTAssertEqual(model.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "la décision reste attachée à la photo, pas à la personne")
+        XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "la décision reste attachée à la photo, pas à la personne")
     }
 
     func testAutomaticAdvanceFollowsThePersonsGridAndStopsAtItsEnd() async throws {
@@ -228,6 +228,6 @@ final class PeopleGridTests: XCTestCase {
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, sans en choisir une autre")
         XCTAssertNil(grid.selectedID)
         XCTAssertEqual(model.activePerson?.displayName, "Thomas", "la vue reste ouverte")
-        XCTAssertEqual(model.displayedPhotoCount, model.people.first { $0.displayName == "Thomas" }?.photoCount)
+        XCTAssertEqual(model.displayedPhotoCount, model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount)
     }
 }
