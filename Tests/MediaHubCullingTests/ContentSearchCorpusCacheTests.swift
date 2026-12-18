@@ -63,7 +63,7 @@ final class ContentSearchCorpusCacheTests: XCTestCase {
         model.applySemanticModelReadiness(.ready)
         model.applyContentSearchModelAvailability(.ready)
 
-        model.contentSearchCorpusCache.testingCorpusBuildCount = 0
+        model.contentSearchRanking.corpusCache.testingCorpusBuildCount = 0
         model.validateContentSearch(description: "chien")
         let waitDeadline = Date().addingTimeInterval(12)
         while Date() < waitDeadline {
@@ -74,11 +74,11 @@ final class ContentSearchCorpusCacheTests: XCTestCase {
             XCTFail("résultat attendu")
             return
         }
-        let buildsAfterQuery = model.contentSearchCorpusCache.testingCorpusBuildCount
+        let buildsAfterQuery = model.contentSearchRanking.corpusCache.testingCorpusBuildCount
         XCTAssertEqual(buildsAfterQuery, 1)
 
         model.toggleDecisionFilter(.keep)
-        let buildsAfterFilter = model.contentSearchCorpusCache.testingCorpusBuildCount
+        let buildsAfterFilter = model.contentSearchRanking.corpusCache.testingCorpusBuildCount
         XCTAssertEqual(buildsAfterFilter, 1)
     }
 

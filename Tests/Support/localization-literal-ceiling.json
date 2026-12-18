@@ -181,6 +181,7 @@
     "Sources/MediaHubCulling/AppModel+CaptureDayFilter.swift": 0,
     "Sources/MediaHubCulling/CaptureDayFilterSource.swift": 0,
     "Sources/MediaHubCulling/CatalogDiagnostics.swift": 0,
+    "Sources/MediaHubCulling/ContentSearchRanking.swift": 0,
     "Sources/MediaHubCulling/FilterDateSection.swift": 0,
     "Sources/MediaHubCulling/FilterNearbyChip.swift": 0,
     "Sources/MediaHubCulling/AppModel+NearbyFilter.swift": 0,

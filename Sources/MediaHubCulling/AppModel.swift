@@ -324,13 +324,8 @@ final class AppModel: ObservableObject {
     var contentSearchBlockingPanelDismissed = false
     /// Jeton du corpus au moment de la dernière validation ou « Actualiser » (résultat figé si l’analyse avance).
     var contentSearchFrozenCorpusToken: SemanticIndex.CorpusInvalidationToken?
-    let contentSearchCorpusCache = ContentSearchCorpusCache()
-    /// Dernière lecture du jeton d’invalidation (hors fil principal).
-    var contentSearchLatestCorpusToken: SemanticIndex.CorpusInvalidationToken?
-    /// Entrées déjà classées. Une republication identique ne relance pas le classement.
-    var contentSearchRankedEntryIDs: Set<Int64>?
-    /// Au-dessus de ce nombre, le reclassement part hors du fil principal. Les tests peuvent l'abaisser.
-    var contentSearchSynchronousRankEntryBudget = 12_000
+    /// Cache du corpus, jeton, entrées classées et budget du classement immédiat (slice 094).
+    let contentSearchRanking = ContentSearchRanking()
     var contentSearchCorpusTokenPollTask: Task<Void, Never>?
     var contentSearchLastCorpusTokenPoll: CFAbsoluteTime = 0
     private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
@@ -4862,17 +4857,9 @@ final class AppModel: ObservableObject {
         installContentSearchController()
         guard let controller = contentSearchController else { return }
         contentSearchSessionSort = .proximity
-        let readiness: SemanticModelReadiness = {
-            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
-            switch contentSearchModelAvailability {
-            case .ready: return .ready
-            case .absent, .verifying: return .unconfigured
-            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
-            case .importing: return semanticModelReadiness
-            }
-        }()
-        let online = selectedLibrary?.state == .online
-        controller.validate(description: description, readiness: readiness, libraryOnline: online)
+        controller.validate(
+            description: description, readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline
+        )
     }
 
     func setContentSearchShowDespiteWeakMatch() {
@@ -4889,17 +4876,7 @@ final class AppModel: ObservableObject {
             return
         }
         controller.preserveWeakMatchPresentationOnNextPublish = true
-        let readiness: SemanticModelReadiness = {
-            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
-            switch contentSearchModelAvailability {
-            case .ready: return .ready
-            case .absent, .verifying: return .unconfigured
-            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
-            case .importing: return semanticModelReadiness
-            }
-        }()
-        let online = selectedLibrary?.state == .online
-        controller.refreshRanking(readiness: readiness, libraryOnline: online)
+        controller.refreshRanking(readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline)
     }
 
     func removeContentSearchChip() {
@@ -4932,173 +4909,71 @@ final class AppModel: ObservableObject {
 
     func rankContentSearch(input: ContentSearchRankingInput) async throws -> ContentSearchRankingOutput {
         try Task.checkCancellation()
-        let corpusStart = ContentSearchDebugTrace.begin("corpus")
         let snapshotStart = ContentSearchDebugTrace.begin("browseSnapshot")
         let snapshot = try buildBrowseSnapshotForContentSearch()
         ContentSearchDebugTrace.end("browseSnapshot", started: snapshotStart)
-        guard let catalog else { throw CancellationError() }
-        guard let libraryID = selectedLibraryID else { throw CancellationError() }
-        let space = semanticServices.configuration.activeVectorSpace
-        let photoList = photos
-        let pairList = capturePairs
-        guard let context = semanticEmbeddingServeContext() else { throw CancellationError() }
-        let catalogInstanceID = try catalog.catalogInstanceID()
-        let token = try await currentContentSearchCorpusToken()
-        guard let token else { throw CancellationError() }
-        let corpus = try await contentSearchCorpusCache.corpus(
-            catalog: catalog,
-            libraryID: libraryID,
-            space: space,
-            token: token,
-            catalogInstanceID: catalogInstanceID
+        guard let context = try contentSearchRankingContext() else { throw CancellationError() }
+        guard let token = try await currentContentSearchCorpusToken() else { throw CancellationError() }
+        return try await contentSearchRanking.rank(
+            entries: snapshot.entries, vector: input.queryVector, context: context, token: token
         )
-        ContentSearchDebugTrace.end("corpus", started: corpusStart)
-        let scanLimit = contentSearchController?.scanEntryLimit ?? SearchCut.limit
-        let rankStart = ContentSearchDebugTrace.begin("rank")
-        let output = try await Self.rankContentSearchDetached(
-            entries: snapshot.entries,
-            corpus: corpus,
-            catalog: catalog,
-            libraryID: libraryID,
-            space: space,
-            photoList: photoList,
-            pairList: pairList,
-            queryVector: input.queryVector,
-            context: context,
-            scanEntryLimit: scanLimit
-        )
-        ContentSearchDebugTrace.end("rank", started: rankStart)
-        contentSearchRankedEntryIDs = Set(snapshot.entries.map(\.identity))
-        return output
     }
 
-    nonisolated private static func rankContentSearchDetached(
-        entries: [BrowseEntry],
-        corpus: SemanticSearchCorpus,
-        catalog: Catalog,
-        libraryID: Int64,
-        space: SemanticVectorSpace,
-        photoList: [Photo],
-        pairList: [StoredCapturePair],
-        queryVector: [Float],
-        context: SemanticEmbeddingServeContext,
-        scanEntryLimit: Int
-    ) async throws -> ContentSearchRankingOutput {
-        try await Task.detached(priority: .userInitiated) {
-            try Task.checkCancellation()
-            let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
-            defer { try? index.shutDown() }
-            let photosByID = Dictionary(uniqueKeysWithValues: photoList.map { ($0.id, $0) })
-            let (ranked, coverage) = try ContentRanking.rank(
-                entries: entries,
-                corpus: corpus,
-                index: index,
-                photosByID: photosByID,
-                pairs: pairList,
-                queryVector: queryVector,
-                context: context,
-                space: space,
-                scanEntryLimit: scanEntryLimit
-            )
-            return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
-        }.value
+    /// Ce que le classement lit de la bibliothèque affichée ; `nil` sans catalogue, bibliothèque ou contexte servi.
+    func contentSearchRankingContext() throws -> ContentSearchRanking.Context? {
+        guard let catalog, let libraryID = selectedLibraryID,
+              let serveContext = semanticEmbeddingServeContext()
+        else { return nil }
+        return ContentSearchRanking.Context(
+            catalog: catalog,
+            catalogInstanceID: try catalog.catalogInstanceID(),
+            libraryID: libraryID,
+            space: semanticServices.configuration.activeVectorSpace,
+            photos: photos,
+            pairs: capturePairs,
+            serveContext: serveContext,
+            scanEntryLimit: contentSearchController?.scanEntryLimit ?? SearchCut.limit
+        )
     }
+
+    var contentSearchReadiness: SemanticModelReadiness {
+        ContentSearchRanking.readiness(
+            isSimulated: semanticServices.configuration.activeVectorSpace.isSimulated,
+            availability: contentSearchModelAvailability,
+            whileImporting: semanticModelReadiness
+        )
+    }
+
+    var contentSearchLibraryOnline: Bool { selectedLibrary?.state == .online }
 
     private func syncContentSearchRanking(for entries: [BrowseEntry]) {
         guard let controller = contentSearchController,
               let vector = controller.cachedQueryVector,
               controller.isActive else { return }
         if contentSearchCorpusIsStaleForFrozenResult() { return }
-        switch controller.state {
-        case .preparing, .searching:
-            return
-        case .result:
-            let identities = Set(entries.map(\.identity))
-            if let previous = contentSearchRankedEntryIDs {
-                if previous == identities { return }
-                if discoveryIsRunning, previous.isSubset(of: identities) { return }
-            }
-        default:
-            break
-        }
-        guard let catalog, let libraryID = selectedLibraryID else { return }
-        let space = semanticServices.configuration.activeVectorSpace
-        guard let token = contentSearchLatestCorpusToken,
-              let catalogInstanceID = try? catalog.catalogInstanceID()
-        else {
-            scheduleAsyncContentSearchRerank()
-            return
-        }
-        let cacheKey = contentSearchCorpusCache.key(
-            catalogInstanceID: catalogInstanceID,
-            libraryID: libraryID,
-            vectorSpaceID: space.id,
-            token: token
+        guard catalog != nil, selectedLibraryID != nil else { return }
+        let outcome = contentSearchRanking.reconcile(
+            entries: entries,
+            phase: ContentSearchRanking.Phase(controller.state),
+            discoveryIsRunning: discoveryIsRunning,
+            vector: vector,
+            context: { try? self.contentSearchRankingContext() }
         )
-        guard contentSearchCorpusCache.corpusIfMatching(cacheKey) != nil else {
-            scheduleAsyncContentSearchRerank()
-            return
+        switch outcome {
+        case .unchanged: return
+        case let .ranked(output): controller.applySynchronousRanking(output)
+        case .needsBackgroundRanking: scheduleAsyncContentSearchRerank()
         }
-        if entries.count > contentSearchSynchronousRankEntryBudget {
-            scheduleAsyncContentSearchRerank()
-            return
-        }
-        guard let output = try? rankContentSearchSynchronously(entries: entries, vector: vector) else {
-            scheduleAsyncContentSearchRerank()
-            return
-        }
-        contentSearchRankedEntryIDs = Set(entries.map(\.identity))
-        controller.applySynchronousRanking(output)
     }
 
     private func scheduleAsyncContentSearchRerank() {
         guard let controller = contentSearchController, controller.isActive else { return }
-        let readiness: SemanticModelReadiness = {
-            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
-            switch contentSearchModelAvailability {
-            case .ready: return .ready
-            case .absent, .verifying: return .unconfigured
-            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
-            case .importing: return semanticModelReadiness
-            }
-        }()
-        let online = selectedLibrary?.state == .online
-        controller.refreshRanking(readiness: readiness, libraryOnline: online)
+        controller.refreshRanking(readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline)
     }
 
     func rankContentSearchSynchronously(entries: [BrowseEntry], vector: [Float]) throws -> ContentSearchRankingOutput {
-        guard let catalog, let libraryID = selectedLibraryID else { throw CancellationError() }
-        let space = semanticServices.configuration.activeVectorSpace
-        guard let token = contentSearchLatestCorpusToken,
-              let catalogInstanceID = try? catalog.catalogInstanceID(),
-              let corpus = contentSearchCorpusCache.corpusIfMatching(
-                  contentSearchCorpusCache.key(
-                      catalogInstanceID: catalogInstanceID,
-                      libraryID: libraryID,
-                      vectorSpaceID: space.id,
-                      token: token
-                  )
-              ),
-              let context = semanticEmbeddingServeContext()
-        else {
-            throw CancellationError()
-        }
-        let index = try SemanticIndex.openOrCreate(catalog: catalog, activeVectorSpace: space)
-        defer { try? index.shutDown() }
-        let photosByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
-        let scanLimit = contentSearchController?.scanEntryLimit ?? SearchCut.limit
-        let (ranked, coverage) = try ContentRanking.rank(
-            entries: entries,
-            corpus: corpus,
-            index: index,
-            photosByID: photosByID,
-            pairs: capturePairs,
-            queryVector: vector,
-            context: context,
-            space: space,
-            scanEntryLimit: scanLimit
-        )
-        return ContentSearchRankingOutput(ranked: ranked, coverage: coverage)
+        guard let context = try contentSearchRankingContext() else { throw CancellationError() }
+        return try contentSearchRanking.rankSynchronously(entries: entries, vector: vector, context: context)
     }
 
     /// Même calcul que la grille, sans relire les couples (slice 063).

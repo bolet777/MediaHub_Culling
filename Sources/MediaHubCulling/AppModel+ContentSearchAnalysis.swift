@@ -26,20 +26,10 @@ extension AppModel {
     }
 
     func refreshContentSearchFromCorpus() {
-        contentSearchCorpusCache.clear()
+        contentSearchRanking.corpusCache.clear()
         installContentSearchController()
         guard let controller = contentSearchController, controller.isActive else { return }
-        let readiness: SemanticModelReadiness = {
-            if semanticServices.configuration.activeVectorSpace.isSimulated { return .ready }
-            switch contentSearchModelAvailability {
-            case .ready: return .ready
-            case .absent, .verifying: return .unconfigured
-            case let .invalid(notice): return .unavailable(message: ContentSearchL10n.semanticNotice(notice))
-            case .importing: return semanticModelReadiness
-            }
-        }()
-        let online = selectedLibrary?.state == .online
-        controller.refreshFromCorpusUpdate(readiness: readiness, libraryOnline: online)
+        controller.refreshFromCorpusUpdate(readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline)
     }
 
     func contentSearchCaptureFrozenCorpusToken() {
@@ -70,7 +60,7 @@ extension AppModel {
 
     func contentSearchCorpusIsStaleForFrozenResult() -> Bool {
         guard let frozen = contentSearchFrozenCorpusToken,
-              let current = contentSearchLatestCorpusToken
+              let current = contentSearchRanking.latestCorpusToken
         else { return false }
         return current != frozen
     }
@@ -82,7 +72,7 @@ extension AppModel {
         let token = try await ContentSearchCorpusCache.readInvalidationToken(
             catalog: catalog, libraryID: libraryID, space: space
         )
-        contentSearchLatestCorpusToken = token
+        contentSearchRanking.recordCorpusToken(token)
         return token
     }
 
@@ -104,17 +94,15 @@ extension AppModel {
                 catalog: catalogForWorker, libraryID: libraryID, space: space
             )
             guard !Task.isCancelled, let token else { return }
-            self.contentSearchLatestCorpusToken = token
+            self.contentSearchRanking.recordCorpusToken(token)
             self.contentSearchObserveCorpusChange(current: token)
         }
     }
 
     func contentSearchClearCorpusRuntimeState() {
-        contentSearchCorpusCache.clear()
-        contentSearchLatestCorpusToken = nil
+        contentSearchRanking.forgetCorpus()
         contentSearchCorpusTokenPollTask?.cancel()
         contentSearchCorpusTokenPollTask = nil
         contentSearchLastCorpusTokenPoll = 0
-        contentSearchRankedEntryIDs = nil
     }
 }

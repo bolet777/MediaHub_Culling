@@ -165,7 +165,7 @@ extension AppModel {
         guard let token = try await currentContentSearchCorpusToken() else {
             throw CancellationError()
         }
-        let corpus = try await contentSearchCorpusCache.corpus(
+        let corpus = try await contentSearchRanking.corpusCache.corpus(
             catalog: catalog,
             libraryID: libraryID,
             space: space,

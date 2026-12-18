@@ -77,13 +77,13 @@ final class ContentSearchLimitsLayoutTests: XCTestCase {
 
         let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 12, total: 500)))
-        host.model.contentSearchLatestCorpusToken = SemanticIndex.CorpusInvalidationToken(
+        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 3,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
-        )
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchLatestCorpusToken!)
+        ))
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
 
         let scene = LimitsLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
         defer { scene.close() }

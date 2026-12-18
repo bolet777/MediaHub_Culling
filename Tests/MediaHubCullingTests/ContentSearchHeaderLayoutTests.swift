@@ -21,13 +21,13 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
 
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 3, total: 100)))
         let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
-        host.model.contentSearchLatestCorpusToken = SemanticIndex.CorpusInvalidationToken(
+        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 5,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
-        )
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchLatestCorpusToken!)
+        ))
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
 
         let label = host.model.contentSearchHeaderAccessibilityLabel()
         XCTAssertFalse(label.isEmpty, label)
@@ -55,13 +55,13 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
 
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 3, total: 100)))
         let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
-        host.model.contentSearchLatestCorpusToken = SemanticIndex.CorpusInvalidationToken(
+        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 5,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
-        )
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchLatestCorpusToken!)
+        ))
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
         host.model.selectedPhotoID = nil
 
         let scene = ContentSearchHeaderLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
