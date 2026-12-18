@@ -19,6 +19,8 @@ enum LibraryProjection {
         var sortDirection: LibrarySortDirection
         /// Slice 081 : jours de prise de vue, présents seulement pendant qu'un critère de date est posé.
         var captureDays: CaptureDaySnapshot? = nil
+        /// Slice 087 : positions, présentes seulement pendant qu'un critère de lieu est posé.
+        var locations: LocationSnapshot? = nil
     }
 
     struct Base {
@@ -31,6 +33,9 @@ enum LibraryProjection {
         /// Slice 081 : la vue **avant** le critère de date de la barre (portée et autres critères), quand les jours
         /// sont connus.
         let captureStats: CaptureDayStats?
+        /// Slice 087 : la vue **avant** le critère de lieu (portée et autres critères, date comprise), quand les
+        /// positions sont connues.
+        var locationStats: LocationStats? = nil
     }
 
     /// Une seule portée, puis les filtres de la barre **dans** la portée, par ET (slice 024).
@@ -38,21 +43,28 @@ enum LibraryProjection {
     static func base(_ input: Input) -> Base {
         let scoped = scopedPhotos(input)
         // Slice 081 : la date de la barre s'applique en dernier, pour compter les photos sans date sur la vue d'avant.
+        // Slice 087 : le lieu aussi ; chaque nombre porte sur la vue avant **son** critère (l'autre appliqué).
         var others = input.filters
         others.captureDays = nil
-        let beforeDate = others.isEmpty
+        others.nearby = nil
+        let beforeBoth = others.isEmpty
             ? scoped
             : scoped.filter { matches(others, $0, keywordIDs: input.filterKeywordIDs, input) }
-        let stats = input.captureDays.map {
-            CaptureDayStats.measure(beforeDate, in: $0, range: input.filters.captureDays)
+        let range = input.filters.captureDays
+        let area = input.filters.nearby
+        let datePasses: (Photo) -> Bool = { photo in
+            guard let range else { return true }
+            return input.captureDays?.date(of: photo.id).map(range.admits) ?? false
         }
-        let filtered: [Photo]
-        if let range = input.filters.captureDays {
-            filtered = beforeDate.filter { photo in
-                input.captureDays?.date(of: photo.id).map(range.admits) ?? false
-            }
-        } else {
-            filtered = beforeDate
+        let placePasses: (Photo) -> Bool = { photo in
+            guard let area else { return true }
+            return input.locations?.positions[photo.id].map(area.admits) ?? false
+        }
+        let beforeDate = area == nil ? beforeBoth : beforeBoth.filter(placePasses)
+        let stats = input.captureDays.map { CaptureDayStats.measure(beforeDate, in: $0, range: range) }
+        let filtered = range == nil ? beforeDate : beforeDate.filter(datePasses)
+        let locationStats = input.locations.map { snapshot in
+            LocationStats.measure(range == nil ? beforeBoth : beforeBoth.filter(datePasses), in: snapshot)
         }
         let ordered = input.sortDirection == .descending ? Array(filtered.reversed()) : filtered
         let entries = BrowsePublication.entries(orderedPhotos: ordered, pairs: input.capturePairs)
@@ -61,7 +73,8 @@ enum LibraryProjection {
             entries: entries,
             photos: entries.compactMap { byID[$0.identity] },
             resultFileCount: filtered.count,
-            captureStats: stats
+            captureStats: stats,
+            locationStats: locationStats
         )
     }
 
@@ -138,7 +151,8 @@ enum LibraryProjection {
     ) -> Bool {
         criteria.matches(
             photo: photo, decision: input.decisions[photo.id], hasKeyword: keywordIDs.contains(photo.id),
-            note: { input.displayedNote(photo.id) }, captureDate: { input.captureDays?.date(of: photo.id) }
+            note: { input.displayedNote(photo.id) }, captureDate: { input.captureDays?.date(of: photo.id) },
+            position: { input.locations?.positions[photo.id] }
         )
     }
 }

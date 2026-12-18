@@ -43,6 +43,10 @@ enum CoreModelL10n {
         if let days = criteria.captureDays {
             parts.append(L10n.text("FilterCriteria.summary.captureDays", FilterDateText.title(days)))
         }
+        // Slice 087 : le lieu, pour l'annonce vocale ; jamais dans une règle de collection.
+        if let area = criteria.nearby {
+            parts.append(NearbyFilterText.chipTitle(area))
+        }
         return parts.joined(separator: " · ")
     }
 

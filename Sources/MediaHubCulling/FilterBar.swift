@@ -79,6 +79,7 @@ enum FilterBarText {
         case .name: return L10n.text("FilterBarText.nom", filters.name)
         case let .format(format): return format.title
         case .captureDays: return filters.captureDays.map(FilterDateText.title) ?? ""
+        case .nearby: return filters.nearby.map(NearbyFilterText.chipTitle) ?? ""
         case .content, .similarPhoto: return ""
         }
     }
@@ -664,7 +665,7 @@ struct FilterChips: View {
         HStack(alignment: .center, spacing: 8) {
             FlowLayout(spacing: 8, rowSpacing: 6) {
                 ForEach(model.filterChips, id: \.self) { chip in
-                    chipView(chip)
+                    if chip == .nearby { NearbyFilterChip(model: model) } else { chipView(chip) }
                 }
             }
             .frame(maxWidth: model.isProximitySearchActive ? nil : .infinity, alignment: .leading)

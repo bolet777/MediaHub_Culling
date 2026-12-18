@@ -76,6 +76,8 @@ public enum FileFormat: String, CaseIterable, Sendable, Hashable {
 /// - **Nom** : le texte est contenu dans le nom du fichier (avec son extension), casse ignorée.
 /// - **Format** : un ou plusieurs formats, OU entre eux.
 /// - **Date** (slice 081) : jour de prise de vue dans un intervalle, bornes incluses ; une photo sans jour n'y est jamais.
+/// - **Lieu** (slice 087) : position à un rayon au plus d'un centre ; une photo sans position n'y est jamais. Critère de
+///   la barre seulement : aucune règle de collection ne l'écrit (`isSavable` faux).
 public struct FilterCriteria: Equatable, Sendable {
     public var decisions: Set<DecisionChoice>
     public var stars: NoteFilterChoice?
@@ -83,13 +85,15 @@ public struct FilterCriteria: Equatable, Sendable {
     public var name: String
     public var formats: Set<FileFormat>
     public var captureDays: CaptureDayRange?
+    public var nearby: NearbyArea?
 
     /// Longueur maximale du texte du nom, en caractères Unicode.
     public static let maxNameLength = 200
 
     public init(
         decisions: Set<DecisionChoice> = [], stars: NoteFilterChoice? = nil, keyword: [String]? = nil,
-        name: String = "", formats: Set<FileFormat> = [], captureDays: CaptureDayRange? = nil
+        name: String = "", formats: Set<FileFormat> = [], captureDays: CaptureDayRange? = nil,
+        nearby: NearbyArea? = nil
     ) {
         self.decisions = decisions
         self.stars = stars
@@ -97,10 +101,12 @@ public struct FilterCriteria: Equatable, Sendable {
         self.name = name
         self.formats = formats
         self.captureDays = captureDays
+        self.nearby = nearby
     }
 
     public var isEmpty: Bool {
         decisions.isEmpty && stars == nil && keyword == nil && name.isEmpty && formats.isEmpty && captureDays == nil
+            && nearby == nil
     }
 
     /// Clé du mot-clé (celle du filtre par mot-clé), `nil` sans mot-clé.
@@ -108,9 +114,9 @@ public struct FilterCriteria: Equatable, Sendable {
         keyword.map { KeywordNormalization.key(of: $0) }
     }
 
-    /// Critères enregistrables : au moins un, un mot-clé utilisable, un nom normalisé.
+    /// Critères enregistrables : au moins un, un mot-clé utilisable, un nom normalisé, pas de lieu (slice 087).
     public var isSavable: Bool {
-        guard !isEmpty else { return false }
+        guard !isEmpty, nearby == nil else { return false }
         if let keyword, !CollectionRule.isUsable(keyword) { return false }
         return name == Self.normalizedName(name)
     }
@@ -118,6 +124,7 @@ public struct FilterCriteria: Equatable, Sendable {
     /// Seul le mot-clé est posé : la règle est exactement celle de la version 1.
     public var isKeywordOnly: Bool {
         keyword != nil && decisions.isEmpty && stars == nil && name.isEmpty && formats.isEmpty && captureDays == nil
+            && nearby == nil
     }
 
     /// Texte de recherche normalisé : espaces de bord retirés, forme NFC, au plus `maxNameLength`
@@ -131,10 +138,11 @@ public struct FilterCriteria: Equatable, Sendable {
     }
 
     /// La photo satisfait **tous** les critères posés. `note` n'est appelée que si les étoiles sont filtrées,
-    /// `captureDate` que si une date l'est. Slice 083 : un mois de dossier n'entre que s'il est couvert en entier.
+    /// `captureDate` que si une date l'est, `position` que si un lieu l'est (slice 087). Slice 083 : un mois de dossier
+    /// n'entre que s'il est couvert en entier.
     public func matches(
         photo: Photo, decision: PhotoDecision?, hasKeyword: Bool, note: () -> DisplayedNote,
-        captureDate: () -> PhotoCaptureDate?
+        captureDate: () -> PhotoCaptureDate?, position: () -> GPSPosition? = { nil }
     ) -> Bool {
         if !decisions.isEmpty, !decisions.contains(DecisionChoice(decision)) { return false }
         if let stars, !stars.matches(note()) { return false }
@@ -145,6 +153,9 @@ public struct FilterCriteria: Equatable, Sendable {
         }
         if let captureDays {
             guard let date = captureDate(), captureDays.admits(date) else { return false }
+        }
+        if let nearby {
+            guard let position = position(), nearby.admits(position) else { return false }
         }
         return true
     }

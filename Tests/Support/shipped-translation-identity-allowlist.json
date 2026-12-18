@@ -193,6 +193,10 @@
     {
       "value": "E",
       "reason": "Est : même abréviation en français et en anglais (slice 085)."
+    },
+    {
+      "value": "%@ km",
+      "reason": "Slice 087 : rayon en kilomètres, unité identique en français et en anglais (pas de miles, décision de la spec)."
     }
   ]
 }

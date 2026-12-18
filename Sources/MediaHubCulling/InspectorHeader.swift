@@ -124,6 +124,8 @@ struct InspectorHeader<Preview: View>: View {
     /// Slice 085 : ligne de coordonnées, `nil` sans position.
     var locationLine: PreviewLocationLine? = nil
     var openLocation: () -> Void = {}
+    /// Slice 087 : « Photos du même lieu », rayon choisi dans le menu à côté de la ligne.
+    var showSameLocation: (NearbyRadius) -> Void = { _ in }
     let contentSearchSupplement: String?
     let isGroup: Bool
     @Binding var fileDetailsOpen: Bool
@@ -302,7 +304,12 @@ struct InspectorHeader<Preview: View>: View {
 
     /// Ligne de coordonnées, cliquable : ouvre Plans. Absente sans position, sans place réservée.
     @ViewBuilder private var locationRow: some View {
-        if let line = locationLine { PreviewLocationButton(line: line, open: openLocation) }
+        if let line = locationLine {
+            HStack(spacing: 6) {
+                PreviewLocationButton(line: line, open: openLocation)
+                PreviewSameLocationMenu(choose: showSameLocation)
+            }
+        }
     }
 
     private var enlargeButton: some View {

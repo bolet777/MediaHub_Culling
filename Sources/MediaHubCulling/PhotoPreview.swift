@@ -133,6 +133,7 @@ private struct PreviewBody: View {
                 infoLine: PreviewInfoLine.text(shown, capture: controller.photoID == shown.id ? controller.capture : nil),
                 locationLine: PreviewLocationLine(controller.photoID == shown.id ? controller.location : nil),
                 openLocation: { controller.openInMaps() },
+                showSameLocation: { model.showPhotosOfSameLocation(radius: $0) },
                 contentSearchSupplement: ContentSearchInspectorLine.text(
                     isContentSearchActive: model.isContentSearchActive,
                     browseEntries: model.browseEntries,

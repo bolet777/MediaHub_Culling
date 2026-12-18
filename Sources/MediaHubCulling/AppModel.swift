@@ -192,6 +192,11 @@ final class AppModel: ObservableObject {
     let captureDaySource = CaptureDayFilterSource()
     /// La sous-partie « Date » du panneau est visible : ses champs s'ouvrent sur les jours de la vue.
     var captureDaysRequestedByPanel = false
+    /// Slice 087 : la vue avant le critère de lieu (photos sans position), `nil` tant que les positions ne sont pas
+    /// observées.
+    @Published private(set) var locationStats: LocationStats?
+    /// Positions, observées seulement pendant qu'un critère de lieu est posé (FR-011).
+    let locationSource = LocationFilterSource()
     /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
     @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
     /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
@@ -1334,9 +1339,11 @@ final class AppModel: ObservableObject {
     func recomputeDisplayedPhotos() {
         reloadCapturePairs()
         syncCaptureDayObservation()
+        syncLocationObservation()
         let base = LibraryProjection.base(projectionInput())
         resultFileCount = base.resultFileCount
         if captureDayStats != base.captureStats { captureDayStats = base.captureStats }
+        if locationStats != base.locationStats { locationStats = base.locationStats }
         let previousEntries = browseEntries
         var publishedEntries = base.entries
         var publishedPhotos = base.photos
@@ -1368,7 +1375,7 @@ final class AppModel: ObservableObject {
             filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
             capturePairs: capturePairs, sortDirection: sortDirection,
-            captureDays: captureDaySource.snapshot
+            captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
         )
     }
 
@@ -1392,9 +1399,23 @@ final class AppModel: ObservableObject {
         if !captureDaySource.isObserving, captureDayStats != nil { captureDayStats = nil }
     }
 
+    /// Slice 087 : démarre ou arrête l'observation des positions selon le critère de lieu. Chaque instantané reçu
+    /// recalcule la grille.
+    func syncLocationObservation() {
+        locationSource.update(
+            active: filters.nearby != nil, catalog: catalog, libraryID: selectedLibraryID
+        ) { [weak self] in self?.recomputeDisplayedPhotos() }
+        if !locationSource.isObserving, locationStats != nil { locationStats = nil }
+    }
+
     /// Pose ou retire la date de la barre, sans passer par le panneau.
     func setCaptureDayFilter(_ range: CaptureDayRange?) {
         updateFilters { $0.captureDays = range }
+    }
+
+    /// Slice 087 : pose, remplace ou retire le lieu de la barre. Les autres critères ne changent pas.
+    func setNearbyFilter(_ area: NearbyArea?) {
+        updateFilters { $0.nearby = area }
     }
 
 
@@ -1618,6 +1639,8 @@ final class AppModel: ObservableObject {
         // Slice 081 : une date dépend aussi de la lecture (jours pas encore lus, ou pas encore chargés).
         let dated = filters.captureDays != nil || ruleCriteria?.captureDays != nil
         if dated, captureDaySource.snapshot == nil { return true }
+        // Slice 087 : le lieu aussi (positions pas encore chargées).
+        if filters.nearby != nil, locationSource.snapshot == nil { return true }
         guard keywordFilter != nil || activePerson != nil || filters.keyword != nil
             || ruleCriteria?.keyword != nil || dated else { return false }
         if case .running = discovery { return true }
@@ -1874,6 +1897,11 @@ final class AppModel: ObservableObject {
     /// reproduire ce que la grille montre : le bouton n'est pas offert (report, `specs/024-combinable-filters`).
     /// On ne crée jamais une collection sans règle.
     var combinationToSave: FilterCriteria? {
+        combinationCandidate.flatMap { $0.isSavable ? $0 : nil }
+    }
+
+    /// Les critères à enregistrer quand la vue le permet, enregistrables ou non.
+    private var combinationCandidate: FilterCriteria? {
         guard catalog != nil, selectedLibraryID != nil, activeCollectionID == nil, memberPhotoIDs == nil,
               activePerson == nil, activePeriod == nil, activeNoteFilter == nil, ruleCriteria == nil else { return nil }
         var criteria = filters
@@ -1881,15 +1909,22 @@ final class AppModel: ObservableObject {
             if let own = criteria.keyword, KeywordNormalization.key(of: own) != scoped.pathKey { return nil }
             criteria.keyword = scoped.components
         }
-        return criteria.isSavable ? criteria : nil
+        return criteria
     }
 
-    var offersSmartCollectionSave: Bool { combinationToSave != nil }
+    /// Slice 087 (Q5) : avec un lieu, le bouton reste présent mais inactif ; aucune règle ne sait écrire le lieu.
+    var offersSmartCollectionSave: Bool {
+        if combinationToSave != nil { return true }
+        guard var others = combinationCandidate, others.nearby != nil else { return false }
+        others.nearby = nil
+        return others.isEmpty || others.isSavable
+    }
 
-    var canSaveCollection: Bool { offersSmartCollectionSave && !isProximitySearchActive }
+    var canSaveCollection: Bool { combinationToSave != nil && !isProximitySearchActive }
 
     var smartCollectionSaveHelp: String {
         if isContentSearchActive { return ContentSearchText.smartCollectionBlocked }
+        if filters.nearby != nil { return NearbyFilterText.smartCollectionBlocked }
         return CollectionText.createHelp
     }
 
@@ -2090,6 +2125,7 @@ final class AppModel: ObservableObject {
         case name
         case format(FileFormat)
         case captureDays
+        case nearby
         case content
         case similarPhoto
     }
@@ -2102,6 +2138,7 @@ final class AppModel: ObservableObject {
         if !filters.name.isEmpty { chips.append(.name) }
         chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
         if filters.captureDays != nil { chips.append(.captureDays) }
+        if filters.nearby != nil { chips.append(.nearby) }
         if contentSearchController?.isActive == true { chips.append(.content) }
         if isSimilarPhotoSearchActive { chips.append(.similarPhoto) }
         return chips
@@ -2317,6 +2354,7 @@ final class AppModel: ObservableObject {
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
         case .captureDays: updateFilters { $0.captureDays = nil }
+        case .nearby: updateFilters { $0.nearby = nil }
         case .content:
             removeContentSearchChip()
             return
