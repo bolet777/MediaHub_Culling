@@ -1,6 +1,6 @@
-# Vérification — 090 Clic sur une étoile fluide (en cours)
+# Vérification — 090 Clic sur une étoile fluide
 
-Date : 2026-12-18. Base : `aa5a06b` (089). Étapes 1 et 2 commitées ; étape 3 en cours.
+Date : 2026-12-18. Base : `aa5a06b` (089). Close le 2026-12-18 : commits `dd31b52`, `32aa5db`, `eb1ff21`, puis commit de clôture.
 
 ## Mesures, fenêtre affichée
 
@@ -96,3 +96,11 @@ Gain modeste mais reproduit : plus long blocage 85-86 → 79-80 ms (deux mesures
 
 - **Clic** : 70 → **28-30 ms**, objectif atteint.
 - **Plus long blocage** : 148 → **79-80 ms**, objectif **non atteint**.
+
+## Clôture (2026-12-18)
+
+Test à l'usage par l'auteur : le clic est fluide sur Librairie.
+
+- **Clic sur une étoile : 29 ms**, fenêtre affichée, 81 102 photos. Objectif (< 50 ms) **atteint**.
+- **Plus long blocage du fil principal : 80 ms**. Objectif de 50 ms **non atteint**. Il vient des relectures qui suivent le clic : notes (`applyNoteSources`, `settleAgreedNotes`), puis photos après l'écriture (`recomputeDisplayedPhotos`, plan de la grille). Remède de fond : passer `AppModel` à `@Observable`, noté dans l'audit (`docs/06-audit-complexite-et-slices.md`).
+- Le point 2 (`settleAgreedNotes` partiel, sans gain mesuré) reste disponible dans [point2-settle-partiel.patch](point2-settle-partiel.patch), non appliqué. Piste notée : le reprendre en calculant une seule fois par relecture les photos changées, au lieu de comparer plusieurs fois les mêmes dictionnaires.

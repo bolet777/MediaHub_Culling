@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: En cours
+**Status**: Close le 2026-12-18. Clic 29 ms (objectif atteint) ; plus long blocage 80 ms (objectif de 50 ms non atteint, remède de fond `@Observable` noté dans l'audit)
 
 **Input**: décision de l'auteur du 2026-12-18, après le contrôle de la 089 (« l'étoile suit, mais avec un délai ») :
 - Objectif : moins de 50 ms de blocage par dessin au clic, sur Librairie (81 102 photos), fenêtre affichée.
