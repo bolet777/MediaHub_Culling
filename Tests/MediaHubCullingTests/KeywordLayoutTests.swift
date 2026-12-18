@@ -132,7 +132,7 @@ final class KeywordLayoutTests: XCTestCase {
         if !idle {
             model.openKeywordList()
             await waitUntil {
-                self.model.libraryKeywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
+                self.model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
                     && self.model.keywordIndexing == .idle && self.model.discovery == .idle
             }
             model.closeKeywordList()
@@ -248,15 +248,15 @@ final class KeywordLayoutTests: XCTestCase {
         XCTAssertGreaterThan(open.grid.height, 150, "la grille garde une hauteur utilisable")
         await assertGridScrolls("liste ouverte")
 
-        model.setKeywordSearchText("arch")
+        model.keywordList.setSearchText("arch")
         assertLayoutIsStable(await settle(), against: reference, "recherche « arch »")
-        model.setKeywordSearchText("zzz-aucun")
+        model.keywordList.setSearchText("zzz-aucun")
         assertLayoutIsStable(await settle(), against: reference, "recherche sans résultat")
-        model.setKeywordSearchText("")
+        model.keywordList.setSearchText("")
         assertLayoutIsStable(await settle(), against: reference, "recherche effacée")
 
         model.abandonFilterDraft()
-        XCTAssertFalse(model.isKeywordListOpen, "abandonner le panneau referme la liste")
+        XCTAssertFalse(model.keywordList.isOpen, "abandonner le panneau referme la liste")
         let closed = await settle()
         assertLayoutIsStable(closed, against: reference, "liste refermée")
         XCTAssertEqual(closed, reference, "fermée, la disposition est exactement celle d'avant")
@@ -271,7 +271,7 @@ final class KeywordLayoutTests: XCTestCase {
         await settle()
         model.applyKeywordFilter(pathKey: architecture.pathKey, components: architecture.components)
         let filtered = await settle()
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertFalse(model.keywordList.isOpen)
         // La bibliothèque porte la limite IPTC : la barre ajoute sa mention (texte multiligne).
         XCTAssertTrue(model.keywordReadLimits.isPotentiallyIncomplete)
         assertLayoutIsStable(filtered, against: reference, "filtre actif avec mention d'incomplétude")

@@ -59,7 +59,7 @@ final class KeywordGridTests: XCTestCase {
         await waitUntil { self.model.photos.count == KeywordFixtures.photoCount }
         model.openKeywordList()
         await waitUntil {
-            model.libraryKeywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
+            model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
                 && model.keywordIndexing == .idle && model.discovery == .idle
         }
         model.closeKeywordList()
@@ -263,7 +263,7 @@ final class KeywordGridTests: XCTestCase {
         render()
         await waitUntil { self.grid.hasFocus }
         XCTAssertTrue(grid.hasFocus, "choisir un mot-clé ferme la liste et rend le clavier à la grille")
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertFalse(model.keywordList.isOpen)
     }
 
     // MARK: - Bibliothèque

@@ -164,7 +164,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
         model.openKeywordList()
         await waitUntil {
-            model.libraryKeywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
+            model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
                 && model.keywordIndexing == .idle && model.discovery == .idle && model.activeRun == nil
         }
         model.closeKeywordList()
@@ -257,11 +257,11 @@ final class KeywordRefreshModelTests: XCTestCase {
         )
         // La liste se recalcule avec les fichiers.
         model.openKeywordList()
-        XCTAssertEqual(model.libraryKeywords.first { $0.pathKey == lieuxArchitecture.pathKey }?.photoCount, 7)
+        XCTAssertEqual(model.keywordList.keywords.first { $0.pathKey == lieuxArchitecture.pathKey }?.photoCount, 7)
         // « Architecture » passe de 6 à 5 : `architecture-ambigue.jpg` n'a plus qu'un chemin qui finit par ce nom,
         // son mot-clé plat « Architecture » est donc absorbé par « Lieux › Architecture » (règle de fusion, inchangée).
-        XCTAssertEqual(model.libraryKeywords.first { $0.pathKey == architecture.pathKey }?.photoCount, 5)
-        XCTAssertNil(model.libraryKeywords.first { $0.pathKey == stylesArchitecture.pathKey }, "plus aucune photo ne porte « Styles › Architecture »")
+        XCTAssertEqual(model.keywordList.keywords.first { $0.pathKey == architecture.pathKey }?.photoCount, 5)
+        XCTAssertNil(model.keywordList.keywords.first { $0.pathKey == stylesArchitecture.pathKey }, "plus aucune photo ne porte « Styles › Architecture »")
         model.closeKeywordList()
 
         XCTAssertEqual(try decisionRows(), decisions, "décisions identiques à l'octet près, `updated_at` compris")

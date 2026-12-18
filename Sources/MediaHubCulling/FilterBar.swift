@@ -1167,8 +1167,8 @@ struct FilterPanelView: View {
     private func keywords(_ draft: FilterDraft) -> some View {
         FilterPanelSection(
             title: FilterBarText.keywordsSection, summary: FilterBarText.keywordSummary(draft.keyword),
-            active: draft.keyword != nil, expanded: model.isKeywordListOpen, marker: "filter-section-keywords",
-            toggle: { if model.isKeywordListOpen { model.releaseKeywordList() } else { model.loadKeywordList() } }
+            active: draft.keyword != nil, expanded: model.keywordList.isOpen, marker: "filter-section-keywords",
+            toggle: { if model.keywordList.isOpen { model.keywordList.release() } else { model.loadKeywordList() } }
         ) {
             if draft.keyword != nil {
                 FilterOptionRow(title: FilterBarText.removeKeyword, selected: false) { model.setDraftKeyword(nil) }

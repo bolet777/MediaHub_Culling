@@ -255,8 +255,8 @@ struct KeywordFilterBar: View {
 struct KeywordListView: View {
     @ObservedObject var model: AppModel
 
-    private var rows: [LibraryKeyword] { model.visibleLibraryKeywords }
-    private var searching: Bool { KeywordListSearch.isSearching(model.keywordSearchText) }
+    private var rows: [LibraryKeyword] { model.keywordList.visibleKeywords }
+    private var searching: Bool { KeywordListSearch.isSearching(model.keywordList.searchText) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -267,7 +267,7 @@ struct KeywordListView: View {
                     .accessibilityHidden(true)
                 TextField(
                     L10n.text("KeywordListView.rechercherMotCle"),
-                    text: Binding(get: { model.keywordSearchText }, set: { model.setKeywordSearchText($0) })
+                    text: Binding(get: { model.keywordList.searchText }, set: { model.keywordList.setSearchText($0) })
                 )
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
@@ -288,7 +288,7 @@ struct KeywordListView: View {
 
             if rows.isEmpty {
                 Text(KeywordFilterText.emptyList(
-                    searching: searching ? model.keywordSearchText.trimmingCharacters(in: .whitespaces) : nil,
+                    searching: searching ? model.keywordList.searchText.trimmingCharacters(in: .whitespaces) : nil,
                     reading: model.keywordIndexing != .idle || model.discovery != .idle
                 ))
                 .font(.system(size: 12))

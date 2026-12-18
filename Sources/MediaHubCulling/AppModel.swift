@@ -70,10 +70,9 @@ final class AppModel: ObservableObject {
     /// Limites de lecture connues dans la bibliothèque affichée : la barre d'un
     /// filtre actif signale des résultats potentiellement incomplets.
     @Published private(set) var keywordReadLimits = KeywordReadLimits()
-    /// La liste des mots-clés est ouverte au-dessus de la grille.
-    @Published private(set) var isKeywordListOpen = false
-    /// Mots-clés de la bibliothèque, lus seulement tant que la liste est ouverte.
-    @Published private(set) var libraryKeywords: [LibraryKeyword] = []
+    /// Chantier A1 : liste des mots-clés, son champ de recherche et son observation.
+    let keywordList = KeywordListModel()
+    private var keywordListSink: AnyCancellable?
     /// Collections intelligentes de la bibliothèque affichée, avec leur nombre (slice 004).
     /// Lues dans le catalogue ; jamais une copie de photos.
     @Published private(set) var collections: [CollectionSummary] = []
@@ -103,8 +102,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Retrait d'une bibliothèque en attente de confirmation, `nil` sinon. Rien n'est masqué avant.
     @Published private(set) var pendingLibraryWithdrawal: Bibliotheque?
-    /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
-    @Published private(set) var keywordSearchText = ""
     /// Personnes de la bibliothèque affichée (slice 006) : une ligne par nom inscrit dans les fichiers,
     /// nombre de photos, lues dans le catalogue ; jamais une copie de photos.
     @Published private(set) var people: [LibraryPerson] = []
@@ -473,7 +470,6 @@ final class AppModel: ObservableObject {
     private var keywordSubscription: CatalogSubscription?
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
-    private var keywordListSubscription: CatalogSubscription?
     private var collectionSubscription: CatalogSubscription?
     private var manualCollectionSubscription: CatalogSubscription?
     private var memberSubscription: CatalogSubscription?
@@ -613,6 +609,7 @@ final class AppModel: ObservableObject {
         // Les vues qui observent encore `AppModel` (superposition, voile de la barre latérale, dialogue) suivent la
         // session du panneau.
         filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordListSink = keywordList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -647,7 +644,7 @@ final class AppModel: ObservableObject {
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     /// Slice 026 : et tant que le panneau « Filtres » est ouvert ou que le dialogue d'enregistrement est affiché.
     func requestGridFocus() {
-        guard !isKeywordListOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
+        guard !keywordList.isOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
               pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil,
               !filterPanelModel.isOpen, !filterPanelModel.isShowingPrompt else { return }
         gridFocusToken &+= 1
@@ -1844,61 +1841,33 @@ final class AppModel: ObservableObject {
         peopleReadLimits = PeopleReadLimits()
         isPeopleListExpanded = false
         keywordReadLimits = KeywordReadLimits()
-        keywordListSubscription = nil
-        isKeywordListOpen = false
-        libraryKeywords = []
-        keywordSearchText = ""
+        keywordList.reset()
         resetCollectionState()
     }
 
     func toggleKeywordList() {
-        isKeywordListOpen ? closeKeywordList() : openKeywordList()
+        keywordList.isOpen ? closeKeywordList() : openKeywordList()
     }
 
     /// Ouvre la liste des mots-clés de la bibliothèque (lue maintenant, puis tenue
     /// à jour tant qu'elle est ouverte). Le clavier reste à la grille ; la saisie
     /// commence au clic dans le champ de recherche.
     func openKeywordList() {
-        guard !isKeywordListOpen else { return }
+        guard !keywordList.isOpen else { return }
         loadKeywordList()
         gridFocusToken &+= 1
     }
 
     /// Lit la liste et la tient à jour, sans toucher au focus. Slice 026 : la section « Mots-clés » du panneau.
     func loadKeywordList() {
-        guard let catalog, let libraryID = selectedLibraryID, !isKeywordListOpen else { return }
-        keywordSearchText = ""
-        libraryKeywords = (try? catalog.keywords(inLibrary: libraryID)) ?? []
-        isKeywordListOpen = true
-        keywordListSubscription = catalog.observeKeywords(inLibrary: libraryID) { [weak self] keywords in
-            guard let self, self.selectedLibraryID == libraryID, self.isKeywordListOpen else { return }
-            self.libraryKeywords = keywords
-        }
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        keywordList.open(catalog: catalog, libraryID: libraryID) { [weak self] id in self?.selectedLibraryID == id }
     }
 
     /// Ferme la liste et rend le clavier à la grille. Le texte de recherche est effacé.
     func closeKeywordList() {
-        guard isKeywordListOpen else { return }
-        releaseKeywordList()
+        guard keywordList.release() else { return }
         requestGridFocus()
-    }
-
-    /// Ferme la liste sans toucher au focus : la section du panneau se replie, ou le panneau prend fin.
-    func releaseKeywordList() {
-        guard isKeywordListOpen else { return }
-        isKeywordListOpen = false
-        keywordListSubscription = nil
-        libraryKeywords = []
-        keywordSearchText = ""
-    }
-
-    func setKeywordSearchText(_ text: String) {
-        keywordSearchText = text
-    }
-
-    /// Lignes de la liste : tous les mots-clés, ou ceux dont un composant contient le texte.
-    var visibleLibraryKeywords: [LibraryKeyword] {
-        KeywordListSearch.filter(libraryKeywords, by: keywordSearchText)
     }
 
     // MARK: - Collections intelligentes (slice 004)
@@ -2460,7 +2429,7 @@ final class AppModel: ObservableObject {
     /// `returnFocusToFiltersButton` reste faux quand un autre volet de l'en-tête s'ouvre à la place.
     func abandonFilterDraft(returnFocusToFiltersButton: Bool = true) {
         guard filterPanelModel.abandon(returnFocusToFiltersButton: returnFocusToFiltersButton) else { return }
-        releaseKeywordList()
+        keywordList.release()
         syncCaptureDayObservation()
     }
 
@@ -2600,7 +2569,7 @@ final class AppModel: ObservableObject {
         }
         var criteria = filters
         let changed = filterPanelModel.apply(to: &criteria)
-        releaseKeywordList()
+        keywordList.release()
         if changed {
             if criteria.keyword == nil {
                 filterKeywordSubscription = nil
@@ -2620,7 +2589,7 @@ final class AppModel: ObservableObject {
     /// Fin de session après un geste immédiat ou une remise à zéro. Ne touche pas au focus.
     private func endFilterPanelSession() {
         guard filterPanelModel.finish() else { return }
-        releaseKeywordList()
+        keywordList.release()
         syncCaptureDayObservation()
     }
 
@@ -4796,7 +4765,7 @@ final class AppModel: ObservableObject {
         keywordSubscription = nil
         filterSubscription = nil
         limitsSubscription = nil
-        keywordListSubscription = nil
+        keywordList.stopObserving()
         collectionSubscription = nil
         manualCollectionSubscription = nil
         memberSubscription = nil

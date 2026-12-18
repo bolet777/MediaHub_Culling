@@ -662,7 +662,7 @@ final class ViewerLayoutTests: XCTestCase {
         model.loadKeywordList()
         model.toggleDraftDecision(.keep)
         XCTAssertTrue(model.isFilterPanelOpen)
-        XCTAssertTrue(model.isKeywordListOpen)
+        XCTAssertTrue(model.keywordList.isOpen)
         try await waitUntil("panneau et liste des mots-clés") {
             host.layoutSubtreeIfNeeded()
             return self.identified("filter-panel", in: host) != nil
@@ -679,7 +679,7 @@ final class ViewerLayoutTests: XCTestCase {
         }
         XCTAssertTrue(model.filterPanel.isPresent, "la session est tenue, pas vidée")
         XCTAssertFalse(model.isFilterPanelOpen)
-        XCTAssertTrue(model.isKeywordListOpen, "la liste reste ouverte dans le modèle")
+        XCTAssertTrue(model.keywordList.isOpen, "la liste reste ouverte dans le modèle")
         XCTAssertEqual(model.filterPanel.draft, draftBefore)
         XCTAssertTrue(model.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
         XCTAssertNil(identified("library-header", in: host))
@@ -692,7 +692,7 @@ final class ViewerLayoutTests: XCTestCase {
         }
         XCTAssertTrue(model.isFilterPanelOpen)
         XCTAssertEqual(model.filterPanel.draft, draftBefore)
-        XCTAssertTrue(model.isKeywordListOpen)
+        XCTAssertTrue(model.keywordList.isOpen)
         XCTAssertEqual(model.selectedPhotoID, next.id)
         model.abandonFilterDraft()
     }

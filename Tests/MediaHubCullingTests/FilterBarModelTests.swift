@@ -313,7 +313,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filters.name, "b")
         XCTAssertEqual(model.filters.decisions, [.keep])
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertFalse(model.keywordList.isOpen)
 
         // Mettre le focus dans la recherche termine aussi la session.
         model.openFilterPanel()
@@ -489,7 +489,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filterPanel.phase, .absent, "la session est terminée")
         XCTAssertNil(model.collectionDraft)
         XCTAssertTrue(model.filters.isEmpty)
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertFalse(model.keywordList.isOpen)
         model.select(libraryID: first)
         XCTAssertEqual(model.filterPanel.phase, .absent, "l'ancien brouillon ne revient pas")
     }

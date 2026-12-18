@@ -39,7 +39,7 @@ final class StarLayoutTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
 
-        XCTAssertFalse(host.model.isKeywordListOpen)
+        XCTAssertFalse(host.model.keywordList.isOpen)
         XCTAssertEqual(host.model.activeNoteFilter, .unrated)
         // Règle changée (slice 024) : la vue « Note » n'est pas un critère de la barre : aucune pastille, aucun badge.
         XCTAssertNil(marker("filters-badge", in: view))

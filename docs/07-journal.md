@@ -1,0 +1,163 @@
+# Journal du chantier « types propres »
+
+Plan : [`07-chantier-types.md`](07-chantier-types.md). Une entrée par slice,
+écrite **avant** de passer à la suivante. Pour reprendre après une interruption :
+être sur `refactor/appmodel-types`, `git status` propre (sinon annuler la slice
+non commitée et la recommencer), relancer `./Scripts/test.sh full`, puis
+reprendre à la première slice du plan sans entrée « faite » ci-dessous.
+
+Outils de mesure (hors dépôt, recréables) :
+
+- membres non privés d'`AppModel` : déclarations de premier niveau du corps de
+  la classe et des `extension AppModel` ; `private`/`fileprivate` exclus,
+  `private(set)` compté comme ouvert ;
+- avertissements : compilation propre `swift build --build-tests
+  --scratch-path <dossier jetable>`, lignes `fichier:ligne:col: warning:`
+  uniques ;
+- bancs : `swift build -c release --build-tests -Xswiftc -enable-testing`, puis
+  `CULLING_MEASURE_TESTS=1 MEDIAHUB_MEASURE_STAR_WINDOW=1 swift test -c release
+  -Xswiftc -enable-testing --skip-build --filter StarClickMeasureTests` et
+  `CULLING_MEASURE_TESTS=1 swift test -c release -Xswiftc -enable-testing
+  --skip-build --filter ContentSearchRankingMeasureTests`.
+
+## Étape 0 — état de départ (2026-12-18)
+
+Contrôles : branche `refactor/appmodel-types`, arbre propre ; `chantier-depart`,
+`main` et `HEAD` pointent tous sur `a7b0d3c` (dernier commit de `main`).
+Étiquette et branche créées lors d'une session précédente interrompue, non
+recréées.
+
+**Passe complète** (`./Scripts/test.sh full`) : verte, 2 695 réussis, 90 sautés,
+0 échec, 97 s.
+
+**Tailles** : 298 fichiers Swift dans `Sources/`, 59 950 lignes. Fichiers de 400
+lignes et plus :
+
+| Fichier | Lignes |
+|---|---:|
+| MediaHubCulling/AppModel.swift | 5 009 |
+| MediaHubCulling/FilterBar.swift | 1 237 |
+| MediaHubCulling/LibraryWindow.swift | 904 |
+| MediaHubCulling/DecisionCommandBar.swift | 899 |
+| CullingCore/CatalogRelocation.swift | 800 |
+| CullingCore/CatalogRelocationProposals.swift | 788 |
+| MediaHubCulling/PhotoGridView.swift | 763 |
+| CullingCore/Catalog.swift | 698 |
+| CullingMedia/HEICNoteWriter.swift | 695 |
+| CullingMedia/ThumbnailDiskIndex.swift | 637 |
+| MediaHubCulling/RelocationProposalViews.swift | 607 |
+| CullingCore/CatalogRatings.swift | 597 |
+| MediaHubCulling/ContentSearchText.swift | 575 |
+| MediaHubCulling/AppModel+ContentSearchModel.swift | 550 |
+| MediaHubCulling/ViewerController.swift | 521 |
+| MediaHubCulling/RelocationSheet.swift | 521 |
+| MediaHubCulling/ViewerCanvas.swift | 517 |
+| CullingCore/CatalogKeywords.swift | 489 |
+| MediaHubCulling/SemanticSearchSession.swift | 488 |
+| MediaHubCulling/PhotoGridCells.swift | 485 |
+| MediaHubCulling/ContentSearchStatusLine.swift | 473 |
+| CullingMedia/TechnicalAnalysisConversion.swift | 470 |
+| CullingMedia/SemanticIndexer+Workers.swift | 455 |
+| CullingMedia/FileWriteCoordination.swift | 455 |
+| MediaHubCulling/PhotoPreview.swift | 448 |
+| CullingCore/CapturePair.swift | 448 |
+| MediaHubCulling/RelocationModel.swift | 422 |
+| CullingMedia/XMPNoteEditing.swift | 420 |
+| MediaHubCulling/PhotoGridCellViews.swift | 418 |
+| MediaHubCulling/ContentSearchStatusLineModel.swift | 418 |
+| CullingMedia/HEICNoteContainer.swift | 415 |
+| MediaHubCulling/InspectorHeader.swift | 414 |
+| CullingMedia/TechnicalIndicators.swift | 406 |
+| CullingCore/CatalogPick.swift | 402 |
+| CullingCore/Collection.swift | 401 |
+
+**Membres d'`AppModel`** : 536 non privés (450 ouverts, 86 `private(set)`), 217
+privés. Par fichier (ouverts / `private(set)` / privés) : `AppModel.swift`
+325 / 86 / 186 ; `AppModel+SemanticSession` 28 / 0 / 0 ;
+`AppModel+ContentSearchModel` 26 / 0 / 16 ; `AppModel+ContentSearchAnalysis`
+11 / 0 / 0 ; `AppModel+FilterHeader` 10 / 0 / 1 ; `AppModel+SimilarPhotoSearch`
+10 / 0 / 3 ; `TechnicalReadingSession` 9 / 0 / 9 ; `AppModel+SemanticIndexing`
+8 / 0 / 0 ; `AppModel+CaptureDayFilter` 6 / 0 / 0 ; `InspectorHeader` 5 / 0 / 1 ;
+`AppModel+ContentSearchAnalysisPresentation` 4 / 0 / 1 ; `AppModel+NearbyFilter`
+4 / 0 / 0 ; `AppModel+ContentSearchCollection` 3 / 0 / 0 ;
+`ContentSearchStatusLineModel` 1 / 0 / 0.
+
+**Avertissements du compilateur** : 73 uniques (1 dans `Sources/` :
+`PickWriteCoordinator.swift`, résultat de `try?` inutilisé ; 72 dans `Tests/`).
+Référence pour toutes les slices : **73 au plus**.
+
+**Bancs fenêtre affichée** (release) :
+
+- `StarClickMeasureTests` — 81 102 photos : bloqué méd 48 ms, étoile affichée
+  méd 48 ms, écrite méd 376 ms, plus long blocage méd 78 ms, occupé méd
+  422 ms ; 12 374 photos : bloqué 36, étoile 36, écrite 156, plus long blocage
+  38, occupé 261 ms.
+- `StarClickMeasureTests`, second passage (dispersion) — 81 102 : étoile 44,
+  écrite 404, plus long blocage 84, occupé 427 ; 12 374 : étoile 30, écrite
+  147, plus long blocage 31, occupé 245.
+- `ContentSearchRankingMeasureTests` (deux passages, budget 250) :
+
+  | Médiane (ms) | 1er | 2e |
+  |---|---:|---:|
+  | 10 000 — recherche validée | 425 | 444 |
+  | 10 000 — plus long blocage (recherche) | 51 | 44 |
+  | 10 000 — filtre posé, résultat (recherche) | 224 | 267 |
+  | 10 000 — filtre retiré, résultat (recherche) | 447 | 456 |
+  | 30 000 — recherche validée | 1 174 | 1 254 |
+  | 30 000 — plus long blocage (recherche) | 39 | 52 |
+  | 30 000 — filtre posé, résultat (recherche) | 487 | 527 |
+  | 30 000 — filtre retiré, résultat (recherche) | 1 232 | 1 274 |
+
+**Règle de comparaison des bancs** : d'un passage à l'autre, sans changement de
+code, les médianes bougent jusqu'à 20-30 % sur les petites valeurs (12 374 :
+étoile 36 puis 30 ; 30 000 : blocage 39 puis 52). Une médiane n'est donc
+déclarée en régression que si elle dépasse de plus de 10 % **la plus haute des
+deux médianes de départ**, et seulement si un second passage le confirme.
+
+## A1 — Liste des mots-clés → `KeywordListModel` (faite)
+
+**Ce qui a bougé.** `isKeywordListOpen`, `libraryKeywords`, `keywordSearchText`,
+l'observation de la liste, `visibleLibraryKeywords`, `releaseKeywordList` et
+`setKeywordSearchText` sortent d'`AppModel` vers `KeywordListModel`
+(`@MainActor final class`, observé : `isOpen`, `keywords`, `searchText` en
+`@Published private(set)`). `AppModel` possède `let keywordList`, relaie son
+`objectWillChange` (comme `filterPanelModel`) et garde `toggleKeywordList`,
+`openKeywordList`, `loadKeywordList` et `closeKeywordList`, qui combinent la
+liste avec le focus de la grille et la bibliothèque affichée. Vues adaptées :
+`KeywordFilterBar.swift` (`KeywordListView`), `FilterBar.swift` (sous-partie
+« Mots-clés » du panneau). Aucun membre privé rendu visible.
+
+**Tailles.** `AppModel.swift` 5 009 → 4 978 ; `KeywordListModel.swift` 64 (neuf) ;
+`KeywordFilterBar.swift` 351 → 351 ; `FilterBar.swift` 1 237 → 1 237.
+**Membres non privés d'`AppModel`** : 536 → 531.
+
+**Tests.** Caractérisation ajoutée avant l'extraction, verte sur l'ancien code :
+`KeywordListCharacterizationTests` (la liste ouverte suit le catalogue, fermée
+elle ne lit plus rien ; ouverture par le panneau sans prendre le clavier ;
+bascule ; les vues qui observent `AppModel` entendent chaque changement de la
+liste). Accès aux membres déplacés adaptés dans 11 fichiers de tests.
+Plafond de littéraux : entrée `0` pour le fichier neuf (pas une exemption).
+
+**Sabotages** (tous annulés, fichiers revenus identiques, vérifié par `cmp`) :
+1. la liste ouverte n'applique plus les mises à jour du catalogue → repéré par
+   `testTheOpenListFollowsTheCatalogAndTheClosedListDoesNot` et
+   `KeywordFilterTests.testTheListOfTheNewLibraryIsNeverTheOldOne` ;
+2. relais `objectWillChange` retiré → repéré par
+   `testViewsObservingTheAppModelHearEveryChangeOfTheList` ;
+3. `release()` ne vide plus la recherche → repéré par 3 tests
+   (`testClosingTheListClearsTheSearch…`, `testChoosingAKeywordClosesTheList…`,
+   `testOpeningFromThePanelDoesNotTakeTheKeyboard…`).
+
+**Passe complète** : verte, 2 699 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (ensemble identique au départ).
+
+**Bancs** (1er passage / 2e) : étoile 81 102 méd 50 / 44 ; 12 374 méd 39 / 34 ;
+plus long blocage 12 374 : 42 / 35 ; recherche 10 000 : 419 / 426 ; 30 000 :
+1 165 / 1 201 ; filtre posé 30 000, plus long blocage : 92 / 80. Les deux
+dépassements du 1er passage (42 > 38 × 1,1 ; 92 > 81 × 1,1) ne se confirment
+pas au second : pas de régression.
+
+**Contrôles manuels.** Ouvrir la liste des mots-clés au-dessus de la grille,
+taper dans son champ (la liste se réduit, la grille non), fermer (le clavier
+revient à la grille) ; dans le panneau « Filtres », déplier puis replier
+« Mots-clés ».

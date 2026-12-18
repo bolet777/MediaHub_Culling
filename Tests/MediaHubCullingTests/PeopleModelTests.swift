@@ -385,7 +385,7 @@ final class PeopleModelTests: XCTestCase {
 
         model.openKeywordList()
         try open("Thomas", in: model)
-        XCTAssertFalse(model.isKeywordListOpen, "la liste des mots-clés se ferme")
+        XCTAssertFalse(model.keywordList.isOpen, "la liste des mots-clés se ferme")
     }
 
     func testChangingLibraryDropsThePersonAndShowsThePeopleOfTheOtherLibraryOnly() async throws {

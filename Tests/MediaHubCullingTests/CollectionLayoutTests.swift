@@ -66,7 +66,7 @@ final class CollectionLayoutTests: XCTestCase {
         await waitUntil { self.model.photos.count == KeywordFixtures.photoCount }
         model.openKeywordList()
         await waitUntil {
-            self.model.libraryKeywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
+            self.model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
                 && self.model.keywordIndexing == .idle && self.model.discovery == .idle
         }
         model.closeKeywordList()
