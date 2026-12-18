@@ -4650,16 +4650,6 @@ final class AppModel: ObservableObject {
         pickVisible.set(ids)
     }
 
-    /// Relit les décisions intégrées même si la taille et la date n'ont pas changé.
-    func recheckPickLabels() {
-        guard let libraryID = selectedLibraryID, let root = selectedRoot else { return }
-        let scope = self.scope ?? WorkScope()
-        if self.scope == nil { self.scope = scope }
-        scope.launch(priority: .utility) {
-            await self.runPickSync(libraryID: libraryID, root: root, force: true, scope: scope)
-        }
-    }
-
     func writeSelectedPick() {
         guard let id = selectedPhotoID else { return }
         schedulePickWrites([id], askForGrant: true, rebind: true)

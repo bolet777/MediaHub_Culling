@@ -4993,22 +4993,6 @@
         }
       }
     },
-    "FileWriteCopy.decisionsLater": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La décision reste dans Culling. L'écriture dans les photos n'est pas activée."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The decision stays in Culling. Writing to the photos is not enabled."
-          }
-        }
-      }
-    },
     "FileWriteCopy.decisionsPrompt": {
       "localizations": {
         "fr": {
@@ -5457,38 +5441,6 @@
         }
       }
     },
-    "FileWriteCopy.grantButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisir le dossier pour autoriser…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose the folder to allow…"
-          }
-        }
-      }
-    },
-    "FileWriteCopy.grantHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre le sélecteur de dossier. macOS n'accorde l'écriture qu'après ce choix. La note reste dans Culling tant que le dossier n'est pas désigné."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the folder picker. macOS grants writing only after this choice. The rating stays in Culling until the folder is designated."
-          }
-        }
-      }
-    },
     "FileWriteCopy.grantMismatch": {
       "localizations": {
         "fr": {
@@ -5761,38 +5713,6 @@
         }
       }
     },
-    "FileWriteCopy.restoreButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Annuler l'écriture"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo the write"
-          }
-        }
-      }
-    },
-    "FileWriteCopy.restoreHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remet les octets d'avant cette écriture si le fichier est encore celui qui a été écrit. Une modification externe est conservée, ainsi que la sauvegarde."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restores the bytes from before this write if the file is still the one that was written. An external change is kept, as is the backup."
-          }
-        }
-      }
-    },
     "FileWriteCopy.retryButton": {
       "localizations": {
         "fr": {
@@ -5825,38 +5745,6 @@
         }
       }
     },
-    "FileWriteCopy.writeButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écrire dans le fichier"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Write to the file"
-          }
-        }
-      }
-    },
-    "FileWriteCopy.writeHelp": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recopie la note de Culling dans un JPEG, un HEIC, un PNG ou un TIFF pris en charge. Aucun fichier n'est créé à côté de la photo."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copies the Culling rating into a supported JPEG, HEIC, PNG, or TIFF. No file is created next to the photo."
-          }
-        }
-      }
-    },
     "FileWriteCopy.writtenAbsentInFile": {
       "localizations": {
         "fr": {
@@ -5869,38 +5757,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No rating written to the file."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.writtenInFilePluralSuffix": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " écrites dans le fichier."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " written to the file."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.writtenInFileSingularSuffix": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " écrite dans le fichier."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " written to the file."
           }
         }
       }

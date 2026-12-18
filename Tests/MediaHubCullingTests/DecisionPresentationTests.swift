@@ -63,7 +63,6 @@ final class DecisionChoiceStyleTests: XCTestCase {
         XCTAssertTrue(DecisionRatingCopy.help.contains("PNG"))
         XCTAssertTrue(DecisionRatingCopy.help.contains("TIFF"))
         XCTAssertTrue(DecisionRatingCopy.help.contains("reste dans Culling"))
-        XCTAssertEqual(FileWriteCopy.grantButton, "Choisir le dossier pour autoriser…")
         let panel = FileWriteCopy.grantPanel(libraryName: "Librairie_Amateur")
         XCTAssertFalse(panel.contains("Enregistrer les étoiles dans vos photos ?"))
         XCTAssertTrue(panel.contains("Librairie_Amateur"))

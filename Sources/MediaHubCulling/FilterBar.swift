@@ -802,26 +802,6 @@ struct ContentSearchLimitsSheet: View {
     }
 }
 
-private struct ContentSearchAnalysisStatusRow: View {
-    @ObservedObject var model: AppModel
-    let presentation: ContentSearchAnalysisPresentation
-
-    var body: some View {
-        let analysis = presentation.primaryStatusText
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(analysis)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-                .accessibilityLabel(presentation.accessibilityLabel)
-            ContentSearchAnalysisControlButtons(model: model, presentation: presentation)
-            if presentation.showsAnalyzeButton {
-                ContentSearchAnalyzeButton(model: model)
-            }
-        }
-        .background(LayoutMarker(name: "content-search-analysis", label: analysis))
-    }
-}
-
 private struct ContentSearchAnalysisControlButtons: View {
     @ObservedObject var model: AppModel
     var presentation: ContentSearchAnalysisPresentation?

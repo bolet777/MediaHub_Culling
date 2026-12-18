@@ -86,10 +86,7 @@ enum FileWriteCopy {
     static var local: String { L10n.text("FileWriteCopy.local") }
     static var pending: String { L10n.text("FileWriteCopy.pending") }
     static var verified: String { L10n.text("FileWriteCopy.verified") }
-    static var writeButton: String { L10n.text("FileWriteCopy.writeButton") }
     static var retryButton: String { L10n.text("FileWriteCopy.retryButton") }
-    static var restoreButton: String { L10n.text("FileWriteCopy.restoreButton") }
-    static var grantButton: String { L10n.text("FileWriteCopy.grantButton") }
     static var activateButton: String { L10n.text("FileWriteCopy.activateButton") }
     static var activateMenu: String { L10n.text("FileWriteCopy.activateMenu") }
     static var deactivateMenu: String { L10n.text("FileWriteCopy.deactivateMenu") }
@@ -99,17 +96,11 @@ enum FileWriteCopy {
     static var notesTitle: String { L10n.text("FileWriteCopy.notesTitle") }
     static var decisionsTitle: String { L10n.text("FileWriteCopy.decisionsTitle") }
     static var notesLater: String { L10n.text("FileWriteCopy.notesLater") }
-    static var decisionsLater: String { L10n.text("FileWriteCopy.decisionsLater") }
-    static var writeHelp: String { L10n.text("FileWriteCopy.writeHelp") }
     static var notesHelp: String { L10n.text("FileWriteCopy.notesHelp") }
     static var decisionsHelp: String { L10n.text("FileWriteCopy.decisionsHelp") }
-    static var grantHelp: String { L10n.text("FileWriteCopy.grantHelp") }
-    static var restoreHelp: String { L10n.text("FileWriteCopy.restoreHelp") }
     static var refusedFormat: String { L10n.text("FileWriteCopy.refusedFormat") }
     static var needGrant: String { L10n.text("FileWriteCopy.needGrant") }
     static var writtenAbsentInFile: String { L10n.text("FileWriteCopy.writtenAbsentInFile") }
-    static var writtenInFileSingularSuffix: String { L10n.text("FileWriteCopy.writtenInFileSingularSuffix") }
-    static var writtenInFilePluralSuffix: String { L10n.text("FileWriteCopy.writtenInFilePluralSuffix") }
 
     static func notesPrompt(libraryName: String) -> String {
         L10n.text("FileWriteCopy.notesPrompt", libraryName)
