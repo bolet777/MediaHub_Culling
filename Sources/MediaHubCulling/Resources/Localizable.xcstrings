@@ -3249,6 +3249,22 @@
         }
       }
     },
+    "ContentSearchText.Settings.removeCopyFailed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La copie n'a pas pu être retirée : un fichier n'a pas pu être supprimé. Réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The copy could not be removed: a file could not be deleted. Try again."
+          }
+        }
+      }
+    },
     "ContentSearchText.Settings.removeDuplicate": {
       "localizations": {
         "fr": {
@@ -3421,6 +3437,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore the model included with the application"
+          }
+        }
+      }
+    },
+    "ContentSearchText.Settings.restoreFailed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle d'origine n'a pas pu être rétabli : un fichier du modèle importé n'a pas pu être retiré. Réessayez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original model could not be restored: a file of the imported model could not be removed. Try again."
           }
         }
       }

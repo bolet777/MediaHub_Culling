@@ -147,6 +147,7 @@ extension AppModel {
     }
 
     func beginSemanticModelImport() {
+        semanticModelMaintenanceFailure = nil
         guard semanticModelImportScope == nil else { return }
         contentSearchImportFailure = nil
         guard let folder = chooseSemanticModelFolder() else { return }
@@ -173,6 +174,8 @@ extension AppModel {
 
     func confirmSemanticModelRestore() {
         pendingSemanticModelRestore = false
+        // Slice 093 : un import en cours pourrait reposer le remplacement juste après.
+        guard semanticModelImportScope == nil else { return }
         performSemanticModelRestore()
     }
 
@@ -186,6 +189,7 @@ extension AppModel {
 
     func confirmRedundantImportRemoval() {
         pendingRedundantImportRemoval = false
+        guard semanticModelImportScope == nil else { return }
         performRedundantImportRemoval()
     }
 
@@ -193,13 +197,11 @@ extension AppModel {
         pendingRedundantImportRemoval = false
     }
 
+    /// Slice 093 : l'annulation est demandée, mais la place reste prise jusqu'à la fin de la tâche.
+    /// Un nouvel import ne peut pas écrire dans le dossier du modèle en même temps que celui-ci.
     func cancelSemanticModelImport() {
         semanticModelImportCancelFlag?.cancel()
         semanticModelImportScope?.cancelAll()
-        semanticModelImportScope = nil
-        if case .importing = contentSearchModelAvailability {
-            refreshContentSearchModelAvailability()
-        }
     }
 
     func dismissContentSearchImportFailure() {
@@ -226,21 +228,27 @@ extension AppModel {
 
     /// Retire le remplacement et repasse sur le modèle embarqué. L'index des photos n'est pas touché.
     private func performSemanticModelRestore() {
+        semanticModelMaintenanceFailure = nil
         releaseContentSearchModelResources()
         do {
             try semanticModelStore?.clearUserReplacementMarker()
             try semanticModelStore?.removeActivePackage()
-        } catch {}
+        } catch {
+            semanticModelMaintenanceFailure = ContentSearchText.Settings.restoreFailed
+        }
         refreshContentSearchModelAvailability()
     }
 
     /// Retire seulement la copie importée ignorée par le runtime. L'index des photos n'est pas touché.
     private func performRedundantImportRemoval() {
         guard contentSearchModelSource == .embedded else { return }
+        semanticModelMaintenanceFailure = nil
         do {
             try semanticModelStore?.clearUserReplacementMarker()
             try semanticModelStore?.removeActivePackage()
-        } catch {}
+        } catch {
+            semanticModelMaintenanceFailure = ContentSearchText.Settings.removeCopyFailed
+        }
         contentSearchMigrationNotice = nil
         refreshContentSearchPanelPresentation()
     }
@@ -254,57 +262,42 @@ extension AppModel {
         applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(.verifying)))
         semanticModelImportProgress = nil
 
-        let storeRef = store
+        let runner = semanticModelImportRunner
         scope.launch(priority: .userInitiated) { [weak self] in
-            let paired = SemanticVectorSpace.msiglipImageFP16V2
-            let result: Result<SemanticModelStoredPackage, SemanticModelImportRefusal>
-            do {
-                let textBundle = try SemanticTextBundle.load(from: source, pairedImageSpace: paired)
-                let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
-                let coreEncoder = try CoreMLSemanticTextEncoder(bundle: textBundle)
-                result = await storeRef.importPackage(
-                    from: source,
-                    textEncoder: coreEncoder,
-                    tokenize: { text in
-                        try tokenizer.encode(text).ids
-                    },
-                    isCancelled: { cancelFlag.isCancelled() },
-                    onStep: { [weak self] step in
-                        Task { @MainActor in
-                            self?.applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(step)))
-                        }
-                    }
-                )
-            } catch let error as SemanticTextBundleError {
-                if case .legacyImageRecipe = error {
-                    result = .failure(.legacyImageRecipe)
-                } else {
-                    result = .failure(.modelLoadFailed)
+            let result = await runner.run(source, store, { cancelFlag.isCancelled() }, { [weak self] step in
+                Task { @MainActor in
+                    guard let model = self, model.semanticModelImportScope === scope else { return }
+                    model.applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(step)))
                 }
-            } catch {
-                result = .failure(.modelLoadFailed)
-            }
+            })
             await MainActor.run { [weak self] in
-                guard let model = self else { return }
+                // Slice 093 : seul l'import courant libère sa place et publie son résultat.
+                guard let model = self, model.semanticModelImportScope === scope else { return }
                 model.semanticModelImportScope = nil
                 model.semanticModelImportCancelFlag = nil
-                switch result {
-                case .success(let package):
-                    do {
-                        try model.finishSemanticModelReplacement(package)
-                    } catch {
-                        model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.manifestInvalid(""))
-                        model.reconcileContentSearchModelAfterFailedImport()
-                    }
-                case .failure(let refusal):
-                    if refusal == .cancelled {
-                        model.reconcileContentSearchModelAfterFailedImport()
-                    } else {
-                        model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
-                        model.reconcileContentSearchModelAfterFailedImport()
-                    }
-                }
+                model.finishSemanticModelImport(result, cancelled: cancelFlag.isCancelled())
             }
+        }
+    }
+
+    /// Un succès est appliqué même après une annulation : le paquet est déjà en place sur le disque.
+    /// Après une annulation, un refus n'affiche pas de message.
+    private func finishSemanticModelImport(
+        _ result: Result<SemanticModelStoredPackage, SemanticModelImportRefusal>, cancelled: Bool
+    ) {
+        switch result {
+        case .success(let package):
+            do {
+                try finishSemanticModelReplacement(package)
+            } catch {
+                contentSearchImportFailure = ContentSearchText.importRefusalMessage(.manifestInvalid(""))
+                reconcileContentSearchModelAfterFailedImport()
+            }
+        case .failure(let refusal):
+            if refusal != .cancelled, !cancelled {
+                contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
+            }
+            reconcileContentSearchModelAfterFailedImport()
         }
     }
 

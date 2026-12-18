@@ -391,6 +391,8 @@ enum ContentSearchText {
         static var replaceAccessibility: String { L10n.text("ContentSearchText.Settings.replaceAccessibility") }
         static var restoreButton: String { L10n.text("ContentSearchText.Settings.restoreButton") }
         static var restoreAccessibility: String { L10n.text("ContentSearchText.Settings.restoreAccessibility") }
+        static var restoreFailed: String { L10n.text("ContentSearchText.Settings.restoreFailed") }
+        static var removeCopyFailed: String { L10n.text("ContentSearchText.Settings.removeCopyFailed") }
         static var removeDuplicate: String { L10n.text("ContentSearchText.Settings.removeDuplicate") }
         static var removeDuplicateAccessibility: String {
             L10n.text("ContentSearchText.Settings.removeDuplicateAccessibility")
@@ -499,7 +501,7 @@ enum ContentSearchText {
             Sort.proximity,
             Settings.advancedTitle, Settings.embedded, Settings.replacement,
             Settings.replaceButton, Settings.replaceAccessibility,
-            Settings.restoreButton, Settings.restoreAccessibility,
+            Settings.restoreButton, Settings.restoreAccessibility, Settings.restoreFailed, Settings.removeCopyFailed,
             Settings.removeDuplicate, Settings.removeDuplicateAccessibility,
             Settings.removePrevious, Settings.removePreviousAccessibility,
             Settings.replaceConfirmationTitle, Settings.replaceConfirmation,

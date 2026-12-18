@@ -28,6 +28,14 @@ struct ContentSearchSettingsRow: View {
                         )
                     )
             }
+            if let failure = model.semanticModelMaintenanceFailure {
+                Text(failure)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(failure)
+                    .background(LayoutMarker(name: "content-search-model-maintenance-failure", label: failure))
+            }
             replaceButton
             if model.contentSearchModelSource == .userReplacement {
                 restoreButton
@@ -125,6 +133,7 @@ struct ContentSearchSettingsRow: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(QuietButtonStyle())
+        .disabled(isImporting)
         .accessibilityLabel(ContentSearchText.Settings.restoreAccessibility)
         .background(
             LayoutMarker(
@@ -141,6 +150,7 @@ struct ContentSearchSettingsRow: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(QuietButtonStyle())
+        .disabled(isImporting)
         .accessibilityLabel(ContentSearchText.Settings.removeDuplicateAccessibility)
         .background(
             LayoutMarker(
@@ -157,6 +167,7 @@ struct ContentSearchSettingsRow: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(QuietButtonStyle())
+        .disabled(isImporting)
         .accessibilityLabel(ContentSearchText.Settings.removePreviousAccessibility)
         .background(
             LayoutMarker(

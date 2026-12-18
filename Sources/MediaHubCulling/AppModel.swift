@@ -298,6 +298,8 @@ final class AppModel: ObservableObject {
     @Published var contentSearchMigrationNotice: EmbeddedSemanticMigration.Notice?
     @Published var semanticModelImportProgress: Double?
     @Published var contentSearchImportFailure: String?
+    /// Slice 093 : restauration ou retrait de copie du modèle qui n'a pas abouti. Effacé à l'action suivante.
+    @Published var semanticModelMaintenanceFailure: String?
     /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
     @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
     @Published var contentSearchAnalysisStartBlockedMessage: String?
@@ -315,6 +317,8 @@ final class AppModel: ObservableObject {
     var semanticModelStore: SemanticModelStore?
     var semanticModelImportScope: WorkScope?
     var semanticModelImportCancelFlag: SemanticModelImportCancelFlag?
+    /// Travail d'import injectable (slice 093).
+    var semanticModelImportRunner = SemanticModelImportRunner.production
     var contentSearchTextEncoder: (any SemanticTextEncoding)?
     var contentSearchQueryTokenizer: (any ContentQueryTokenizing)?
     var contentSearchBlockingPanelDismissed = false
@@ -4694,6 +4698,7 @@ final class AppModel: ObservableObject {
                     let identityChanges = try catalog.upsertPhotos(discovered, inLibrary: libraryID)
                     assert(identityChanges.isEmpty)
                 } catch {
+                    CatalogDiagnostics.log.error("displayed photo check: upsertPhotos failed: \(String(describing: error), privacy: .public)")
                 }
             }
             try? catalog.recordReadRatings(ratings, at: started)
