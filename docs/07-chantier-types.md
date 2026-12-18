@@ -300,3 +300,27 @@ abandon, registre de groupe, bilan d'un couple. Type : `NoteWriteScheduling`
 sélection (et la cible des gestes), découverte et actualisation, application de
 la projection, câblage des sous-modèles et fermeture. Ce qui resterait au-dessus
 de 500 lignes est justifié au journal, fichier par fichier.
+
+## 5. Ajustement après le bloc A (2026-12-18)
+
+Le bloc A a retiré 115 lignes d'`AppModel` (petits sujets). Estimation des
+blocs restants (lignes retirées d'`AppModel.swift`, câblage déduit) : bloc B
+0 (mais 11 à 12 fichiers ramenés sous 500) ; bloc C ≈ 3 000 ; bloc W ≈ 1 500.
+Sans ajustement, `AppModel` finirait vers 800-900 lignes : la découverte, les
+relances et l'`init` resteraient trop gros. Ajustements, sans changer l'ordre
+des blocs à risque :
+
+- **B regroupé** en 6 slices par famille à risque égal : B1 `FilterBar` ;
+  B2 `LibraryWindow` ; B3 `DecisionCommandBar` ; B4 vues de rapprochement +
+  `ContentSearchText` ; B5 `ViewerCanvas` + `ViewerController` + `PhotoGridView`
+  (AppKit) ; B6 `ThumbnailDiskIndex` + `CatalogRelocation*` + `Catalog`
+  (cœur). Chaque slice reste sous ~600 lignes changées hors déplacements purs.
+- **C15 ajoutée** (après C14, avant W) : mécanique de découverte et de relance
+  (`refreshAccessAndDiscover`, progressions, fin de lecture des mots-clés)
+  vers `LibraryRunCoordinator` ; `AppModel` garde les points d'entrée
+  (ouvrir, actualiser, arrêter). Risque : moyen.
+- Les constructions des coordinateurs d'écriture quittent l'`init` avec leur
+  slice W.
+
+Cible révisée en fin de chantier : `AppModel.swift` ≈ 450-500 lignes,
+≈ 130 membres non privés (± 30).
