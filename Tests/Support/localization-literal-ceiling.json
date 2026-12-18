@@ -33,6 +33,7 @@
     "Sources/CullingCore/FilterCriteria.swift": 0,
     "Sources/CullingCore/FolderAccess.swift": 0,
     "Sources/CullingCore/FolderMonth.swift": 0,
+    "Sources/CullingCore/DiscoveryBaseline.swift": 0,
     "Sources/CullingCore/FolderPeriod.swift": 0,
     "Sources/CullingCore/Keyword.swift": 0,
     "Sources/CullingCore/KeywordAssociation.swift": 0,

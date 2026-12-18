@@ -21,6 +21,27 @@ public protocol KeywordIndexing: Sendable {
         retryUnreadable: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome
+
+    /// Slice 084 : `rereadAll` relit toutes les photos de la bibliothèque, même inchangées (« Actualiser »).
+    func run(
+        library: Bibliotheque,
+        root: URL,
+        retryUnreadable: Bool,
+        rereadAll: Bool,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome
+}
+
+public extension KeywordIndexing {
+    func run(
+        library: Bibliotheque,
+        root: URL,
+        retryUnreadable: Bool,
+        rereadAll: Bool,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome {
+        await run(library: library, root: root, retryUnreadable: retryUnreadable || rereadAll, progress: progress)
+    }
 }
 
 /// Lit les mots-clés des photos d'une bibliothèque `online` et les range **par lots** : une transaction par lot,
@@ -57,10 +78,20 @@ public struct KeywordIndexer: KeywordIndexing {
         retryUnreadable: Bool = false,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
+        await run(library: library, root: root, retryUnreadable: retryUnreadable, rereadAll: false, progress: progress)
+    }
+
+    public func run(
+        library: Bibliotheque,
+        root: URL,
+        retryUnreadable: Bool,
+        rereadAll: Bool,
+        progress: @Sendable (Int, Int) -> Void
+    ) async -> KeywordIndexOutcome {
         await BackgroundWorkAdmission.shared.keywordBegan()
         let outcome = await FileActivitySerializer.shared.run {
             await self.runSerialized(
-                library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
+                library: library, root: root, retryUnreadable: retryUnreadable, rereadAll: rereadAll, progress: progress
             )
         }
         await BackgroundWorkAdmission.shared.keywordEnded()
@@ -71,11 +102,14 @@ public struct KeywordIndexer: KeywordIndexing {
         library: Bibliotheque,
         root: URL,
         retryUnreadable: Bool,
+        rereadAll: Bool,
         progress: @Sendable (Int, Int) -> Void
     ) async -> KeywordIndexOutcome {
         let pending: [Photo]
         do {
-            pending = try catalog.photosNeedingKeywordRead(inLibrary: library.id, retryUnreadable: retryUnreadable)
+            pending = try catalog.photosNeedingKeywordRead(
+                inLibrary: library.id, retryUnreadable: retryUnreadable, rereadAll: rereadAll
+            )
         } catch {
             return .catalogFailed(read: 0, message: String(describing: error))
         }

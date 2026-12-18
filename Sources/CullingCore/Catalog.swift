@@ -364,6 +364,8 @@ public final class Catalog: @unchecked Sendable {
                 sql: "UPDATE src_asset SET state = 'present' WHERE root_id = ? AND state = 'unavailable'",
                 arguments: [id]
             )
+            // Slice 084 : « present » est provisoire ; la découverte suivante rouvre chaque fichier.
+            if db.changesCount > 0 { try Self.markStatesToRevalidate(id, db: db) }
         case .missing, .inaccessible:
             try db.execute(
                 sql: "UPDATE src_asset SET state = 'unavailable' WHERE root_id = ?",
@@ -406,6 +408,8 @@ public final class Catalog: @unchecked Sendable {
                     state = excluded.state
                 """)
             var changes: [IdentityChange] = []
+            // Slice 084 : des photos changent, les couples de la bibliothèque sont à recalculer.
+            if !photos.isEmpty { try Self.markCapturePairsPending(libraryId, db: db) }
             for photo in photos {
                 let path = PathNormalization.nfc(photo.relativePath)
                 let observation = observations[path]

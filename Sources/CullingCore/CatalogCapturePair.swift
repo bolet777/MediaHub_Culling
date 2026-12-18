@@ -58,14 +58,21 @@ extension Catalog {
     /// Recalcule les liens d'une bibliothèque. Ne copie aucune valeur de photo.
     /// `separated` déjà à 1 n'est pas remis à 0. Un candidat inéligible garde la
     /// ligne, avec les deux liens à nul, pour ne pas oublier une séparation.
-    public func syncCapturePairs(inLibrary libraryID: Int64, facts: [Int64: CaptureFacts] = [:]) throws {
+    ///
+    /// Slice 084 : `stable` liste les photos inchangées depuis le dernier calcul complet. Un groupe dont tous les
+    /// membres sont stables garde son verdict enregistré (`CapturePairing.keepsStoredVerdict`) : rien n'est réécrit.
+    public func syncCapturePairs(
+        inLibrary libraryID: Int64, facts: [Int64: CaptureFacts] = [:], stable: Set<Int64> = []
+    ) throws {
         try pool.write { db in
             let photos = try Self.fetchPhotos(libraryId: libraryID, db: db)
             let existing = try Self.fetchCapturePairs(libraryID: libraryID, db: db)
+            let stored = Dictionary(existing.map { ("\($0.folderKey)\u{1f}\($0.stemKey)", $0) }) { first, _ in first }
             var kept = Set<String>()
             for group in CapturePairing.groups(photos: photos) where group.libraryID == libraryID {
                 let token = "\(group.folderKey)\u{1f}\(group.stemKey)"
                 kept.insert(token)
+                if CapturePairing.keepsStoredVerdict(group, stable: stable, stored: stored[token]) { continue }
                 let eligible = group.structurallyEligible && !CaptureFactsRules.contradicts(
                     facts[group.jpegIDs[0]] ?? .absent,
                     facts[group.dngIDs[0]] ?? .absent
@@ -81,9 +88,7 @@ extension Catalog {
                         """, arguments: [
                             libraryID, group.folderKey, group.stemKey, group.jpegIDs[0], group.dngIDs[0],
                         ])
-                } else if existing.contains(where: {
-                    $0.folderKey == group.folderKey && $0.stemKey == group.stemKey
-                }) {
+                } else if stored[token] != nil {
                     try Self.clearPairLinks(
                         libraryID: libraryID, folderKey: group.folderKey, stemKey: group.stemKey, db: db
                     )
@@ -151,5 +156,21 @@ extension Catalog {
                 separated: (row["separated"] as Int64) != 0
             )
         }
+    }
+}
+
+extension CapturePairing {
+    /// Slice 084 : un groupe dont tous les membres sont inchangés depuis le dernier calcul complet garde le verdict
+    /// enregistré, sans relire les fichiers : couple formé sur les mêmes photos, liens à nul, ou aucune ligne
+    /// (jamais formé). Toute autre combinaison (membre nouveau, modifié ou disparu) est recalculée.
+    public static func keepsStoredVerdict(
+        _ group: CaptureStemGroup, stable: Set<Int64>, stored: StoredCapturePair?
+    ) -> Bool {
+        let members = group.jpegIDs + group.dngIDs
+        guard !members.isEmpty, members.allSatisfy(stable.contains) else { return false }
+        guard let stored else { return true }
+        if stored.jpegAssetID == nil, stored.dngAssetID == nil { return true }
+        return group.structurallyEligible
+            && stored.jpegAssetID == group.jpegIDs[0] && stored.dngAssetID == group.dngIDs[0]
     }
 }

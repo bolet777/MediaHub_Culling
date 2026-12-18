@@ -261,19 +261,13 @@ extension Catalog {
             try writeObservation(first, assetID: assetID, db: db)
             return nil
         }
-        if old.isUsable, new.isUsable {
-            // Un autre volume (identité différente) : les numéros ne se comparent pas. Rien n'est dit sur
-            // l'identité ; l'observation est remplacée et `observed_at` repart (R12).
-            if old.volumeUUID == new.volumeUUID {
-                if old.fileNo != new.fileNo {
-                    return IdentityChange(assetID: assetID, path: path, observation: new)
-                }
-                if old.size == new.size, old.mtimeNs == new.mtimeNs { return nil }
-            }
-        } else if old.fileNo == new.fileNo, old.volumeUUID == new.volumeUUID, old.fsKind == new.fsKind,
-                  old.linkCount == new.linkCount, old.size == new.size, old.mtimeNs == new.mtimeNs {
-            return nil
+        // Un autre volume (identité différente) : les numéros ne se comparent pas. Rien n'est dit sur
+        // l'identité ; l'observation est remplacée et `observed_at` repart (R12).
+        if old.isUsable, new.isUsable, old.volumeUUID == new.volumeUUID, old.fileNo != new.fileNo {
+            return IdentityChange(assetID: assetID, path: path, observation: new)
         }
+        // Slice 084 : la même règle dit à la découverte qu'une photo inchangée n'a rien à écrire.
+        if new.leavesUnchanged(old) { return nil }
         var changed = new
         changed.basis = .observed
         try writeObservation(changed, assetID: assetID, db: db)

@@ -87,12 +87,16 @@ final class KeywordRefreshModelTests: XCTestCase {
     private final class Runs: @unchecked Sendable {
         private let lock = NSLock()
         private var retries: [Bool] = []
-        func next(retry: Bool) -> Int {
+        private var fullRereads: [Bool] = []
+        func next(retry: Bool, rereadAll: Bool = false) -> Int {
             lock.lock(); defer { lock.unlock() }
             retries.append(retry)
+            fullRereads.append(rereadAll)
             return retries.count
         }
         var retried: [Bool] { lock.lock(); defer { lock.unlock() }; return retries }
+        /// Slice 084 : `rereadAll` demandé par chaque lecture.
+        var rereadAll: [Bool] { lock.lock(); defer { lock.unlock() }; return fullRereads }
         var count: Int { retried.count }
     }
 
@@ -104,11 +108,19 @@ final class KeywordRefreshModelTests: XCTestCase {
             library: Bibliotheque, root: URL, retryUnreadable: Bool,
             progress: @Sendable (Int, Int) -> Void
         ) async -> KeywordIndexOutcome {
-            let call = runs.next(retry: retryUnreadable)
+            await run(library: library, root: root, retryUnreadable: retryUnreadable, rereadAll: false, progress: progress)
+        }
+
+        func run(
+            library: Bibliotheque, root: URL, retryUnreadable: Bool, rereadAll: Bool,
+            progress: @Sendable (Int, Int) -> Void
+        ) async -> KeywordIndexOutcome {
+            let call = runs.next(retry: retryUnreadable, rereadAll: rereadAll)
             switch behavior(call) {
             case .real:
                 return await KeywordIndexer(catalog: catalog).run(
-                    library: library, root: root, retryUnreadable: retryUnreadable, progress: progress
+                    library: library, root: root, retryUnreadable: retryUnreadable, rereadAll: rereadAll,
+                    progress: progress
                 )
             case let .outcome(outcome):
                 return outcome
@@ -261,6 +273,16 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertTrue(model.canRefresh)
     }
 
+    /// Slice 084 : l'ouverture ne relit que ce qui a changé ; « Actualiser » relit toutes les photos.
+    func testOpeningReadsOnlyChangesAndRefreshRereadsEveryPhoto() async throws {
+        let (model, runs) = await readyModel(behavior: { _ in .real })
+        XCTAssertEqual(runs.rereadAll, [false])
+        model.refresh()
+        await waitUntil { runs.count == 2 && model.activeRun == nil }
+        XCTAssertEqual(runs.rereadAll, [false, true])
+        XCTAssertEqual(model.refreshReport?.reread, KeywordFixtures.photoCount)
+    }
+
     func testTheReportSaysWhatWasReadAndWhatCouldNotBe() async throws {
         let (model, runs) = await readyModel { _ in .real }
         XCTAssertNil(model.refreshReport, "l'ouverture n'a pas de bilan d'actualisation")
@@ -269,19 +291,25 @@ final class KeywordRefreshModelTests: XCTestCase {
         await refreshAndWait(model)
 
         XCTAssertEqual(runs.retried, [false, true], "l'ouverture ne retente pas les fichiers illisibles, l'actualisation si")
-        // Cinq images modifiées, plus les deux images déjà illisibles retentées (F16, F17). Le `.xmp` tronqué
-        // d'image-et-sidecar.jpg ne fait rien relire (074).
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 7, unreadablePhotos: 2, notReread: 0))
+        // Slice 084 : « Actualiser » relit toutes les photos, modifiées ou non (avant : les 5 modifiées et les 2
+        // illisibles). Les deux images illisibles (F16, F17) le restent.
+        XCTAssertEqual(
+            model.refreshReport,
+            KeywordRefreshReport(reread: KeywordFixtures.photoCount, unreadablePhotos: 2, notReread: 0)
+        )
         let text = KeywordRefreshText.report(try XCTUnwrap(model.refreshReport))
-        XCTAssertTrue(text.hasPrefix("Actualisation terminée : 7 photos relues."), text)
+        XCTAssertTrue(text.hasPrefix("Actualisation terminée : \(KeywordFixtures.photoCount) photos relues."), text)
         XCTAssertTrue(text.contains("2 photos ont une image illisible"), text)
 
         model.dismissRefreshReport()
         XCTAssertNil(model.refreshReport)
 
-        // Rien n'a changé depuis : seules les photos aux fichiers illisibles sont retentées.
+        // Rien n'a changé depuis : tout est encore relu.
         await refreshAndWait(model)
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 2, unreadablePhotos: 2, notReread: 0))
+        XCTAssertEqual(
+            model.refreshReport,
+            KeywordRefreshReport(reread: KeywordFixtures.photoCount, unreadablePhotos: 2, notReread: 0)
+        )
     }
 
     func testTheSelectionLeavingTheResultsIsClearedWithItsPreviewAndNothingElseIsSelected() async throws {

@@ -563,7 +563,7 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertEqual(model.people.map(\.displayName), ["Thomas", "Camille", "Sophie", "Éloïse"])
     }
 
-    func testRefreshAddingANameToAnImageUpdatesTheCountsAndTheOpenViewAndRereadsOnlyTheChangedOnesAndTheUnreadableOnes() async throws {
+    func testRefreshAddingANameToAnImageUpdatesTheCountsAndTheOpenViewAndRereadsEveryPhoto() async throws {
         let model = await readyModel()
         try open("Sophie", in: model)
         XCTAssertEqual(model.displayedPhotoCount, 5)
@@ -579,9 +579,8 @@ final class PeopleModelTests: XCTestCase {
         XCTAssertEqual(model.displayedPhotoCount, 6, "la vue ouverte suit")
         XCTAssertEqual(model.people.first { $0.displayName == "Sophie" }?.photoCount, 6, "la ligne suit")
         XCTAssertEqual(model.activePerson?.displayName, "Sophie")
-        // « Actualiser » relit la photo dont l'image a changé, et retente la photo dont l'image était illisible
-        // (P19) : c'est le comportement de la 003, pas une relecture de tout.
-        XCTAssertEqual(model.refreshReport?.reread, 2, "1 photo modifiée + 1 image illisible retentée, aucune autre")
+        // Slice 084 (Q4) : « Actualiser » relit toutes les photos (avant : la photo modifiée et l'image illisible).
+        XCTAssertEqual(model.refreshReport?.reread, model.photos.count, "toutes les photos relues")
     }
 
     func testDecisionsAreWrittenFromAPersonViewLikeAnywhereAndReadingNeverTouchesThem() async throws {

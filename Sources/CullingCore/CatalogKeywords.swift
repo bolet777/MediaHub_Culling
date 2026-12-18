@@ -451,10 +451,14 @@ extension Catalog {
     /// `retryUnreadable` ajoute les photos dont l'image n'a pas pu être lue.
     public func photosNeedingKeywordRead(
         inLibrary libraryId: Int64,
-        retryUnreadable: Bool = false
+        retryUnreadable: Bool = false,
+        rereadAll: Bool = false
     ) throws -> [Photo] {
         try pool.read { db in
             let photos = try Self.fetchPhotos(libraryId: libraryId, db: db)
+            // Slice 084 : « Actualiser » relit toutes les photos, même inchangées (un outil peut réécrire les
+            // métadonnées en gardant la taille et la date).
+            if rereadAll { return photos }
             var meta: [Int64: Row] = [:]
             for row in try Row.fetchAll(db, sql: """
                 SELECT m.* FROM src_meta m JOIN src_asset a ON a.id = m.asset_id WHERE a.root_id = ?

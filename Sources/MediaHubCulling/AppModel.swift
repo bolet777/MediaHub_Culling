@@ -4097,8 +4097,11 @@ final class AppModel: ObservableObject {
                     await model.discoveryEnded(libraryID: libraryID, scope: scope)
                     return
                 }
+                // Slice 084 (Q1) : seul ⌘R rouvre un fichier inchangé ; l'ouverture et « Réessayer », aucun.
+                let recheck: DiscoveryRecheck = kind == .refresh ? .everyFile : .changedFiles
                 let result = await LibraryDiscovery(
-                    catalog: catalog, observer: observer, bypassesSuspectFolderGuard: bypassSuspectGuard
+                    catalog: catalog, observer: observer, bypassesSuspectFolderGuard: bypassSuspectGuard,
+                    recheck: recheck
                 ).runReporting(
                     library: library, root: session.url
                 ) { found in
@@ -4118,7 +4121,7 @@ final class AppModel: ObservableObject {
                 await model.keywordIndexingStarted(libraryID: libraryID, scope: scope)
                 let throttle = ProgressThrottle()
                 let outcome = await indexer.run(
-                    library: library, root: session.url, retryUnreadable: retryUnreadable
+                    library: library, root: session.url, retryUnreadable: retryUnreadable, rereadAll: kind == .refresh
                 ) { done, total in
                     guard throttle.shouldReport(done: done, total: total) else { return }
                     Task { @MainActor in model.keywordProgress(done: done, total: total, libraryID: libraryID, scope: scope) }
