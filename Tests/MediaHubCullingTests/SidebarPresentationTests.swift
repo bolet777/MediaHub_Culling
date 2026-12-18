@@ -185,12 +185,12 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         XCTAssertNotEqual(libraryAgain.value("sidebar-period-row", label: "2024"), "selected")
 
         // Choisir l'année la déplie. On la replie d'abord pour mesurer l'ouverture.
-        if model.isYearExpanded(2024) {
-            model.toggleYear(2024)
+        if model.periodTree.isYearExpanded(2024) {
+            model.periodTree.toggleYear(2024)
             _ = await settleMarkers()
         }
         let beforeMonths = sidebarScrollHeight()
-        model.toggleYear(2024)
+        model.periodTree.toggleYear(2024)
         let months = await settleMarkers()
         XCTAssertNotNil(months.all("sidebar-period-row").first { $0.label == "Janvier" })
         XCTAssertNotNil(months.all("sidebar-period-row").first { $0.label == "Juin" })
@@ -199,10 +199,10 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let scrolled = try XCTUnwrap(sidebarScrollView())
         XCTAssertGreaterThan(sidebarScrollHeight(), scrolled.contentView.bounds.height, "les collections et l'arbre dépassent la zone visible")
 
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         let hidden = await settleMarkers()
         XCTAssertTrue(hidden.all("sidebar-year-chevron").isEmpty)
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         let shown = await settleMarkers()
         try assertChevronTargets(shown)
         let end = try XCTUnwrap(measure())

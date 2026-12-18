@@ -163,9 +163,9 @@ private struct SidebarView: View {
                                 && model.activeNoteFilter == nil,
                             tree: showsTree
                                 ? SidebarRow.Tree(
-                                    collapsed: model.isPeriodTreeCollapsed,
+                                    collapsed: model.periodTree.isCollapsed,
                                     provisional: model.arePeriodCountsProvisional,
-                                    toggle: { model.togglePeriodTree() }
+                                    toggle: { model.periodTree.toggleCollapsed() }
                                 )
                                 : nil
                         ) {
@@ -185,7 +185,7 @@ private struct SidebarView: View {
                                 perform: { model.authorizeFromLibraryMenu(libraryID: library.id) }
                             )
                             : nil)
-                        if showsTree, !model.isPeriodTreeCollapsed {
+                        if showsTree, !model.periodTree.isCollapsed {
                             PeriodTreeView(model: model, fromCatalog: library.state != .online)
                         }
                     }

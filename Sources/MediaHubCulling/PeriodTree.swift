@@ -160,27 +160,27 @@ struct PeriodTreeView: View {
     var body: some View {
         let provisional = model.arePeriodCountsProvisional
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(model.periodIndex.years, id: \.year) { node in
+            ForEach(model.periodTree.index.years, id: \.year) { node in
                 YearRowView(
                     node: node,
-                    expanded: model.isYearExpanded(node.year),
+                    expanded: model.periodTree.isYearExpanded(node.year),
                     selection: model.activePeriod,
                     provisional: provisional,
                     fromCatalog: fromCatalog,
-                    toggle: { model.toggleYear(node.year) },
+                    toggle: { model.periodTree.toggleYear(node.year) },
                     select: { model.selectPeriod($0) }
                 )
             }
-            if model.periodIndex.outsideCount > 0 {
+            if model.periodTree.index.outsideCount > 0 {
                 PeriodRowButton(
                     title: PeriodText.outsideTitle,
-                    count: model.periodIndex.outsideCount,
+                    count: model.periodTree.index.outsideCount,
                     indent: PeriodMetrics.chevronInset,
                     selected: model.activePeriod == .outside,
                     provisional: provisional,
                     help: helpText(.outside),
                     label: PeriodText.outsideLabel(
-                        count: model.periodIndex.outsideCount, selected: model.activePeriod == .outside, provisional: provisional
+                        count: model.periodTree.index.outsideCount, selected: model.activePeriod == .outside, provisional: provisional
                     ),
                     action: { model.selectPeriod(.outside) }
                 )

@@ -208,3 +208,46 @@ filtre retiré 10 000, résultat 480 (plafond 502). Pas de régression.
 
 **Contrôles manuels.** Section « Personnes » : déplier « Toutes les
 personnes », replier ; ouvrir une personne puis revenir à la bibliothèque.
+
+## A3 — Arbre des périodes → `PeriodTreeModel` (faite)
+
+**Ce qui a bougé.** `periodIndex`, `expandedYears`, `isPeriodTreeCollapsed`,
+`rebuildPeriodIndex`, `isYearExpanded`, `toggleYear` et `togglePeriodTree`
+sortent d'`AppModel` vers `PeriodTreeModel` (observé ; `index`,
+`expandedYears`, `isCollapsed` en `@Published private(set)`). Le dépliage
+provoqué par le choix d'une période devient `reveal(_:)`, appelé au même
+endroit de `selectPeriod` (après le changement de portée). Les remises à zéro
+gardent leur place dans `select(libraryID:)` et `clearDisplayedLibrary`
+(`resetFolding()`, `clearIndex()` juste après `photos = []`). Restent dans
+`AppModel` : `activePeriod` et `selectPeriod`/`leavePeriod` (portée),
+`hasPeriodTree` (combine la bibliothèque affichée et l'arbre : façade gardée,
+lue par `LibraryWindow` et 8 tests), `arePeriodCountsProvisional` (découverte).
+Vues adaptées : `PeriodTree.swift`, `LibraryWindow.swift`. Aucun membre privé
+rendu visible.
+
+**Tailles.** `AppModel.swift` 4 949 → 4 918 ; `PeriodTreeModel.swift` 62
+(neuf) ; `PeriodTree.swift` 347 → 347 ; `LibraryWindow.swift` 904 → 904.
+**Membres non privés d'`AppModel`** : 526 → 521.
+
+**Tests.** `PeriodTreeCharacterizationTests`, verte sur l'ancien code : une
+relance de la même bibliothèque vide l'arbre puis le reconstruit en gardant le
+dépliage ; choisir une période déplie son année et montre l'arbre (« hors
+structure » ne déplie rien) ; retirer la seule bibliothèque vide l'arbre ; les
+vues entendent dépliage et repli (sans mouvement du clavier, donc sans
+publication parasite). Accès adaptés dans 5 fichiers de tests. Plafond `0`.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. années disparues gardées dépliées → `PeriodRefreshModelTests.testAMonthWhoseFilesAllDisappear…` ;
+2. « hors structure » ne montre plus l'arbre → `testChoosingAPeriodExpandsItsYearAndShowsTheTree` ;
+3. relais retiré → `testViewsObservingTheAppModelHearEveryChangeOfTheTree` ;
+4. index non vidé à la relance → `testRestartingTheSameLibraryKeepsTheFoldState…`.
+
+**Passe complète** : verte, 2 706 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 40, 12 374 méd 30 ; plus long blocage 85 / 32
+(plafond 92 / 42) ; recherche 10 000 : 426, 30 000 : 1 250 ; filtre posé
+30 000, résultat 549 (plafond 580). Pas de régression.
+
+**Contrôles manuels.** Arbre des périodes : déplier une année, replier tout
+l'arbre par le chevron de la bibliothèque, choisir un mois (l'année se
+déplie), revenir à toute la bibliothèque.

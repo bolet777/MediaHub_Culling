@@ -126,7 +126,7 @@ final class PeriodGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.map(\.relativePath), march2024, "exactement mars 2024, sous-dossiers profonds compris, dans l'ordre de la bibliothèque")
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), 8)
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
-        XCTAssertEqual(model.periodIndex.count(of: march), 8, "ligne == grille")
+        XCTAssertEqual(model.periodTree.index.count(of: march), 8, "ligne == grille")
         XCTAssertEqual(model.displayedPhotoCount, 8, "barre == grille")
 
         model.leavePeriod()
@@ -159,8 +159,8 @@ final class PeriodGridTests: XCTestCase {
     func testFoldingTheTreeDoesNotTakeTheKeyboardAwayFromTheGrid() async throws {
         await open(march, count: 8)
         pressRight()
-        model.toggleYear(2024)
-        model.togglePeriodTree()
+        model.periodTree.toggleYear(2024)
+        model.periodTree.toggleCollapsed()
         await settle()
         XCTAssertTrue(grid.hasFocus, "un dépliage ne déplace pas le focus")
         pressRight()
@@ -210,7 +210,7 @@ final class PeriodGridTests: XCTestCase {
         XCTAssertEqual(model.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la période")
-        XCTAssertEqual(model.periodIndex.count(of: march), 8, "la décision reste attachée à la photo, pas à la période")
+        XCTAssertEqual(model.periodTree.index.count(of: march), 8, "la décision reste attachée à la photo, pas à la période")
     }
 
     func testADecisionTakenInAPeriodIsTheDecisionOfThePhotoEverywhere() async throws {

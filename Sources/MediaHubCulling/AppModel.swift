@@ -107,15 +107,11 @@ final class AppModel: ObservableObject {
     private var peopleListSink: AnyCancellable?
     /// Vue d'une personne : **exclusive** (ni filtre, ni collection). `nil` : aucune.
     @Published private(set) var activePerson: ActivePerson?
-    /// Arbre des périodes (slice 007) : classement par **dossiers** de `photos`, reconstruit à chaque
-    /// émission de `photos` (en mémoire : aucune requête, aucun fichier lu).
-    @Published private(set) var periodIndex: PeriodIndex = .empty
+    /// Chantier A3 : arbre des périodes (index, années dépliées, repli), reconstruit à chaque émission de `photos`.
+    let periodTree = PeriodTreeModel()
+    private var periodTreeSink: AnyCancellable?
     /// Vue d'une période : **exclusive** (ni filtre, ni collection, ni personne). `nil` : aucune.
     @Published private(set) var activePeriod: PeriodSelection?
-    /// Années dépliées dans l'arbre ; en mémoire, remises à zéro au changement de bibliothèque, jamais enregistrées.
-    @Published private(set) var expandedYears: Set<Int> = []
-    /// Tout l'arbre est replié sous la ligne de la bibliothèque (chevron de la ligne).
-    @Published private(set) var isPeriodTreeCollapsed = false
     /// Décisions des photos de la bibliothèque affichée, telles que le
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
@@ -605,6 +601,7 @@ final class AppModel: ObservableObject {
         filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         keywordListSink = keywordList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         peopleListSink = peopleList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        periodTreeSink = periodTree.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1198,8 +1195,7 @@ final class AppModel: ObservableObject {
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
             resetKeywordFilterState()
-            expandedYears = []
-            isPeriodTreeCollapsed = false
+            periodTree.resetFolding()
             keywordFreshness = .current
         }
         semanticSession.displayedLibraryWillChange()
@@ -1233,7 +1229,7 @@ final class AppModel: ObservableObject {
         compareMark = nil
         selectedPhotoID = nil
         photos = []
-        periodIndex = .empty
+        periodTree.clearIndex()
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
@@ -1251,7 +1247,7 @@ final class AppModel: ObservableObject {
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.photos = photos
-            self.rebuildPeriodIndex()
+            self.periodTree.rebuild(from: self.photos)
             self.photosLoaded = true
             // Recalcule la grille et vide la sélection si sa photo n'y est plus.
             self.recomputeDisplayedPhotos()
@@ -1405,7 +1401,7 @@ final class AppModel: ObservableObject {
     /// Les couples sont ceux déjà en mémoire : l'appelant décide de les relire.
     private func projectionInput() -> LibraryProjection.Input {
         LibraryProjection.Input(
-            photos: photos, scope: currentScope, periodIndex: periodIndex,
+            photos: photos, scope: currentScope, periodIndex: periodTree.index,
             filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
             capturePairs: capturePairs, sortDirection: sortDirection,
@@ -2766,12 +2762,11 @@ final class AppModel: ObservableObject {
         groupResult = nil
         expireGroupUndo()
         limitsSubscription = nil
-        expandedYears = []
-        isPeriodTreeCollapsed = false
+        periodTree.resetFolding()
         compareMark = nil
         selectedPhotoID = nil
         photos = []
-        periodIndex = .empty
+        periodTree.clearIndex()
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
@@ -3088,20 +3083,10 @@ final class AppModel: ObservableObject {
     // MARK: - Périodes (slice 007)
 
     /// L'arbre existe : une année au moins est reconnue dans les dossiers de la bibliothèque affichée.
-    var hasPeriodTree: Bool { selectedLibraryID != nil && periodIndex.hasRecognizedYear }
+    var hasPeriodTree: Bool { selectedLibraryID != nil && periodTree.index.hasRecognizedYear }
 
     /// Les nombres de l'arbre peuvent encore changer : photos à trouver ou à lire.
     var arePeriodCountsProvisional: Bool { areCollectionCountsProvisional }
-
-    func isYearExpanded(_ year: Int) -> Bool { expandedYears.contains(year) }
-
-    /// Reconstruit l'arbre depuis `photos`. Une année qui n'a plus de photo sort des années dépliées.
-    private func rebuildPeriodIndex() {
-        let index = PeriodIndex.build(from: photos)
-        periodIndex = index
-        let present = Set(index.years.map(\.year))
-        if !expandedYears.isSubset(of: present) { expandedYears.formIntersection(present) }
-    }
 
     /// Affiche une période : la grille montre exactement les photos de son nombre. **Vue exclusive** : le
     /// filtre, la collection (intelligente ou manuelle) ou la personne affichés sont remplacés. Aucune requête,
@@ -3109,13 +3094,7 @@ final class AppModel: ObservableObject {
     func selectPeriod(_ selection: PeriodSelection) {
         guard selectedLibraryID != nil, activePeriod != selection else { return }
         replaceScope(with: .period(selection))
-        switch selection {
-        case let .year(year), let .yearWithoutMonth(year), let .month(year, _):
-            expandedYears.insert(year)
-            isPeriodTreeCollapsed = false
-        case .outside:
-            isPeriodTreeCollapsed = false
-        }
+        periodTree.reveal(selection)
         closeKeywordList()
     }
 
@@ -3124,16 +3103,6 @@ final class AppModel: ObservableObject {
     func leavePeriod() {
         guard activePeriod != nil else { return }
         leaveActiveScope()
-    }
-
-    /// Chevron d'une année : plie ou déplie ses mois. Ne choisit pas de période, ne déplace pas le clavier.
-    func toggleYear(_ year: Int) {
-        if expandedYears.contains(year) { expandedYears.remove(year) } else { expandedYears.insert(year) }
-    }
-
-    /// Chevron de la ligne de la bibliothèque : plie ou déplie tout l'arbre. Ne change pas la vue.
-    func togglePeriodTree() {
-        isPeriodTreeCollapsed.toggle()
     }
 
     // MARK: - Décisions

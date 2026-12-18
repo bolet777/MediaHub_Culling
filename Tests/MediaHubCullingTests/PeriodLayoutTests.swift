@@ -170,28 +170,28 @@ final class PeriodLayoutTests: XCTestCase {
         try addFortyYears()
         await mount()
         let reference = try XCTUnwrap(measure())
-        XCTAssertEqual(model.periodIndex.years.count, 40)
+        XCTAssertEqual(model.periodTree.index.years.count, 40)
         assertLayoutIsStable(await settle(), against: reference, "quarante années repliées")
         let folded = sidebarScrollHeight()
         XCTAssertGreaterThan(folded, 40 * 20, "les quarante lignes d'année sont rendues")
 
-        for year in Self.years { model.toggleYear(year) }
-        XCTAssertEqual(model.expandedYears.count, 40)
+        for year in Self.years { model.periodTree.toggleYear(year) }
+        XCTAssertEqual(model.periodTree.expandedYears.count, 40)
         assertLayoutIsStable(await settle(), against: reference, "quarante années dépliées")
         XCTAssertGreaterThan(sidebarScrollHeight(), folded + 40 * 3 * 20, "les 120 lignes de mois et de « Sans mois » sont rendues : la barre latérale défile")
 
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         let hidden = await settle()
         assertLayoutIsStable(hidden, against: reference, "arbre replié par le chevron de la bibliothèque")
         XCTAssertLessThan(sidebarScrollHeight(), folded, "l'arbre replié ne laisse que les autres sections")
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         assertLayoutIsStable(await settle(), against: reference, "arbre de nouveau déplié")
     }
 
     func testChoosingAPeriodDoesNotMoveTheSidebarScrollPosition() async throws {
         try addFortyYears()
         await mount()
-        for year in Self.years { model.toggleYear(year) }
+        for year in Self.years { model.periodTree.toggleYear(year) }
         let reference = await settle()
         let scroll = try XCTUnwrap(sidebarScrollView())
         XCTAssertGreaterThan(sidebarScrollHeight(), scroll.contentView.bounds.height + 300, "assez de lignes pour défiler")
@@ -205,7 +205,7 @@ final class PeriodLayoutTests: XCTestCase {
         let chosen = await settle()
         XCTAssertEqual(scroll.contentView.bounds.origin.y, before, accuracy: 1, "choisir une période ne fait pas sauter la barre latérale")
         assertLayoutIsStable(chosen, against: reference, "une période choisie dans l'arbre", checksGrid: false)
-        model.toggleYear(1995)
+        model.periodTree.toggleYear(1995)
         await settle()
         XCTAssertEqual(scroll.contentView.bounds.origin.y, before, accuracy: 1, "plier une année au-dessus ne fait pas sauter non plus")
         model.leavePeriod()
@@ -219,7 +219,7 @@ final class PeriodLayoutTests: XCTestCase {
         expectedPhotos = 5
         await mount()
         let reference = try XCTUnwrap(measure())
-        model.toggleYear(2024)
+        model.periodTree.toggleYear(2024)
         assertLayoutIsStable(await settle(), against: reference, "année dépliée : septembre, sans mois et hors structure")
         // La colonne se réduit au plus étroit permis (200 pt) : la ligne la plus indentée doit encore tenir.
         let narrowest: CGFloat = 200
@@ -246,7 +246,7 @@ final class PeriodLayoutTests: XCTestCase {
         let reference = try XCTUnwrap(measure())
         model.shutDown()
         window.orderOut(nil)
-        let treeBefore = model.periodIndex.years.map(\.year)
+        let treeBefore = model.periodTree.index.years.map(\.year)
 
         model = AppModel(
             catalogDirectory: support.appendingPathComponent("catalog"),
@@ -259,7 +259,7 @@ final class PeriodLayoutTests: XCTestCase {
         mountWindow()
         let missing = await settle()
         XCTAssertEqual(model.selectedLibrary?.state, .missing)
-        XCTAssertEqual(model.periodIndex.years.map(\.year), treeBefore)
+        XCTAssertEqual(model.periodTree.index.years.map(\.year), treeBefore)
         XCTAssertTrue(model.hasPeriodTree)
         XCTAssertEqual(missing.fitting, reference.fitting, "bibliothèque absente avec son arbre : taille minimale inchangée")
         XCTAssertEqual(missing.sidebar, reference.sidebar, "barre latérale inchangée")

@@ -188,6 +188,7 @@
     "Sources/MediaHubCulling/KeywordListModel.swift": 0,
     "Sources/MediaHubCulling/LocationFilterSource.swift": 0,
     "Sources/MediaHubCulling/PeopleListModel.swift": 0,
+    "Sources/MediaHubCulling/PeriodTreeModel.swift": 0,
     "Sources/MediaHubCulling/PreviewSameLocationMenu.swift": 0,
     "Sources/MediaHubCulling/AppModel+SemanticIndexing.swift": 0,
     "Sources/MediaHubCulling/AppModel+SemanticSession.swift": 0,
