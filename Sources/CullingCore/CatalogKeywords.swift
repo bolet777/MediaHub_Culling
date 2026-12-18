@@ -168,6 +168,7 @@ extension Catalog {
         }
         try Self.validatePeople(read)
         try Self.validateCapture(read)
+        try Self.validateLocation(read)
         let consolidation = KeywordConsolidator.consolidate(read.keywords)
         let assigned = consolidation.assigned
         let source = assigned.isEmpty ? "none" : "image"
@@ -214,8 +215,9 @@ extension Catalog {
         }
         // Les personnes sont rangées dans la même transaction (slice 006, FR-017).
         try Self.writePeople(read, photoID: photoID, db: db)
-        // La date est rangée dans la même transaction (slice 080, FR-003).
+        // La date et la position sont rangées dans la même transaction (slices 080 et 085, FR-003).
         try Self.writeCapture(read, photoID: photoID, db: db)
+        try Self.writeLocation(read, photoID: photoID, db: db)
         if let rating = read.fileRating {
             try Self.storeFileRating(rating, photoID: photoID, readAt: read.readAt, db: db)
         }
@@ -226,7 +228,8 @@ extension Catalog {
     /// Les photos, les décisions et le reste du catalogue ne sont pas touchés.
     public func clearKeywordIndex(inLibrary libraryId: Int64) throws {
         try pool.write { db in
-            for table in ["src_meta", "src_keyword", "src_tag", "src_person", "src_person_read", "src_file_rating", "src_capture"] {
+            for table in ["src_meta", "src_keyword", "src_tag", "src_person", "src_person_read", "src_file_rating", "src_capture",
+                          "src_location"] {
                 try db.execute(sql: """
                     DELETE FROM \(table) WHERE asset_id IN (SELECT id FROM src_asset WHERE root_id = ?)
                     """, arguments: [libraryId])
@@ -467,8 +470,8 @@ extension Catalog {
             }
             // Slice 006 : une photo dont les personnes n'ont jamais été lues est à relire, une fois.
             let withoutPeople = try Self.fetchPhotoIDsWithoutPeopleRead(libraryId: libraryId, db: db)
-            // Slice 080 : une photo dont la date n'a jamais été lue est à relire, une fois.
-            let withoutCapture = try Self.fetchPhotoIDsWithoutCapture(libraryId: libraryId, db: db)
+            // Slices 080 et 085 : une photo dont la date ou la position n'a jamais été lue est à relire, une fois.
+            let withoutCapture = try Self.fetchPhotoIDsWithoutCaptureOrLocation(libraryId: libraryId, db: db)
             return photos.filter { photo in
                 guard let row = meta[photo.id] else { return true }
                 if withoutPeople.contains(photo.id) || withoutCapture.contains(photo.id) { return true }

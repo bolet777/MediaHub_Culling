@@ -229,14 +229,15 @@ public enum PerfFixtures {
 
         public func readImage(at url: URL, fileExtension: String) -> ImageKeywordResult {
             ImageKeywordResult(
-                status: .read, keywords: keywords(forIndex: PerfFixtures.index(ofFileNamed: url.lastPathComponent)), capture: .undated
+                status: .read, keywords: keywords(forIndex: PerfFixtures.index(ofFileNamed: url.lastPathComponent)),
+                capture: .undated, location: .unlocated
             )
         }
 
 
         public func readImageWithPeople(at url: URL, fileExtension: String) -> (keywords: ImageKeywordResult, people: PeopleExtraction?) {
             let index = PerfFixtures.index(ofFileNamed: url.lastPathComponent)
-            let image = ImageKeywordResult(status: .read, keywords: keywords(forIndex: index), capture: .undated)
+            let image = ImageKeywordResult(status: .read, keywords: keywords(forIndex: index), capture: .undated, location: .unlocated)
             guard set == .varied, index % 7 == 0 else { return (image, PeopleExtraction()) }
             let name = "Personne \(index % 12)"
             return (image, PeopleExtraction(people: [RawPerson(schema: .iptc, ord: 0, value: name, isRegion: false)]))

@@ -1,5 +1,6 @@
 import CullingCore
 @testable import CullingMedia
+import CullingTestSupport
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
@@ -103,6 +104,148 @@ final class CaptureMetadataTests: XCTestCase {
             }
             XCTAssertEqual(CaptureMetadata.facts(at: url).instant, keepsDate ? expected : nil, ext)
         }
+    }
+
+    // MARK: - Slice 085, CT-1 : ce qu'ImageIO écrit et rend du dictionnaire GPS, avant d'écrire le lecteur de position
+
+    private static let tour: [CFString: Any] = [
+        kCGImagePropertyGPSLatitude: 48.858374, kCGImagePropertyGPSLatitudeRef: "N",
+        kCGImagePropertyGPSLongitude: 2.294481, kCGImagePropertyGPSLongitudeRef: "E",
+    ]
+
+    /// Le dictionnaire GPS que `CGImageSourceCopyPropertiesAtIndex` rend : la source que lira la 085.
+    private func gps(at url: URL) -> [CFString: Any]? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else { return nil }
+        return properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]
+    }
+
+    private func writeGPS(_ url: URL, type: UTType = .jpeg, _ gps: [CFString: Any]) throws {
+        try writeImage(url, type: type, properties: [kCGImagePropertyGPSDictionary: gps])
+    }
+
+    /// Constat du 2026-12-17 : chaque format garde le dictionnaire GPS qu'ImageIO écrit. Valeurs rendues comme
+    /// `NSNumber` (lisibles en `Double`), références comme `String`. L'EXIF code degrés, minutes, secondes en
+    /// rationnels : `48.858374` revient `48.858375` (JPEG, PNG, TIFF, HEIC) ou `48.8583733…` (GIF), écart sous
+    /// 1e-5 degré (environ 1 m). WebP n'a pas d'encodeur ImageIO et n'est pas couvert ici.
+    func testCT1_GPSSurvivesImageIOWritingPerFormat() throws {
+        let cases: [(UTType, String)] = [(.jpeg, "jpg"), (.png, "png"), (.tiff, "tif"), (.heic, "heic"), (.gif, "gif")]
+        for (type, ext) in cases {
+            let url = try place("gps.\(ext)")
+            do { try writeGPS(url, type: type, Self.tour) } catch {
+                if type == .heic { continue } // encodeur HEIC absent sur cette machine
+                throw error
+            }
+            let read = try XCTUnwrap(gps(at: url), ext)
+            let latitude = try XCTUnwrap(read[kCGImagePropertyGPSLatitude] as? NSNumber, ext).doubleValue
+            let longitude = try XCTUnwrap(read[kCGImagePropertyGPSLongitude] as? NSNumber, ext).doubleValue
+            XCTAssertEqual(latitude, 48.858374, accuracy: 1e-5, ext)
+            XCTAssertEqual(longitude, 2.294481, accuracy: 1e-5, ext)
+            XCTAssertEqual(read[kCGImagePropertyGPSLatitudeRef] as? String, "N", ext)
+            XCTAssertEqual(read[kCGImagePropertyGPSLongitudeRef] as? String, "E", ext)
+        }
+    }
+
+    func testCT1_NoGPSGivesNoDictionary() throws {
+        let url = try place("no-gps.jpg")
+        try writeJPEG(url, exif: [kCGImagePropertyExifDateTimeOriginal: "2020:01:02 03:04:05"])
+        XCTAssertNil(gps(at: url))
+    }
+
+    /// Le fichier porte des valeurs sans signe ; l'hémisphère est dans la référence. ImageIO ne garde pas une
+    /// valeur négative qu'on lui donne (elle revient `0`) : une fixture du sud ou de l'ouest s'écrit en valeur
+    /// absolue avec `S` ou `W`.
+    func testCT1_ValuesAreUnsignedAndTheHemisphereIsInTheRef() throws {
+        let south = try place("south-west.jpg")
+        try writeGPS(south, [
+            kCGImagePropertyGPSLatitude: 33.8688, kCGImagePropertyGPSLatitudeRef: "S",
+            kCGImagePropertyGPSLongitude: 74.006, kCGImagePropertyGPSLongitudeRef: "W",
+        ])
+        let read = try XCTUnwrap(gps(at: south))
+        XCTAssertEqual(try XCTUnwrap(read[kCGImagePropertyGPSLatitude] as? Double), 33.8688, accuracy: 1e-5)
+        XCTAssertEqual(try XCTUnwrap(read[kCGImagePropertyGPSLongitude] as? Double), 74.006, accuracy: 1e-5)
+        XCTAssertEqual(read[kCGImagePropertyGPSLatitudeRef] as? String, "S")
+        XCTAssertEqual(read[kCGImagePropertyGPSLongitudeRef] as? String, "W")
+
+        let negative = try place("negative.jpg")
+        try writeGPS(negative, [
+            kCGImagePropertyGPSLatitude: -33.8688, kCGImagePropertyGPSLatitudeRef: "S",
+            kCGImagePropertyGPSLongitude: -74.006, kCGImagePropertyGPSLongitudeRef: "W",
+        ])
+        let clamped = try XCTUnwrap(gps(at: negative))
+        XCTAssertEqual(clamped[kCGImagePropertyGPSLatitude] as? Double, 0, "ImageIO n'écrit pas une valeur signée")
+        XCTAssertEqual(clamped[kCGImagePropertyGPSLongitude] as? Double, 0)
+    }
+
+    /// Ce que l'écrivain ImageIO corrige de lui-même : une fixture ImageIO ne peut donc pas porter une référence
+    /// absente ou inconnue, ni une longitude au-delà de 180. Ces cas ne se testent que sur le parseur (T-Parse).
+    /// Une latitude hors bornes, elle, est gardée telle quelle.
+    func testCT1_TheImageIOWriterFillsAndNormalizesRefsAndClampsTheLongitude() throws {
+        let noRefs = try place("no-refs.jpg")
+        try writeGPS(noRefs, [kCGImagePropertyGPSLatitude: 48.85, kCGImagePropertyGPSLongitude: 2.29])
+        let filled = try XCTUnwrap(gps(at: noRefs))
+        XCTAssertEqual(filled[kCGImagePropertyGPSLatitudeRef] as? String, "N", "référence ajoutée à l'écriture")
+        XCTAssertEqual(filled[kCGImagePropertyGPSLongitudeRef] as? String, "E")
+
+        let odd = try place("odd.jpg")
+        try writeGPS(odd, [
+            kCGImagePropertyGPSLatitude: 123.0, kCGImagePropertyGPSLatitudeRef: "n",
+            kCGImagePropertyGPSLongitude: 200.0, kCGImagePropertyGPSLongitudeRef: "X",
+        ])
+        let normalized = try XCTUnwrap(gps(at: odd))
+        XCTAssertEqual(normalized[kCGImagePropertyGPSLatitude] as? Double, 123, "latitude hors bornes gardée")
+        XCTAssertEqual(normalized[kCGImagePropertyGPSLatitudeRef] as? String, "N", "minuscule mise en majuscule")
+        XCTAssertEqual(normalized[kCGImagePropertyGPSLongitude] as? Double, 180, "longitude ramenée à 180")
+        XCTAssertEqual(normalized[kCGImagePropertyGPSLongitudeRef] as? String, "E", "référence inconnue remplacée")
+    }
+
+    /// `0,0` (GPS sans signal) et `GPSStatus = V` se lisent comme écrits : rien ne les écarte avant la règle de la 085.
+    func testCT1_ZeroZeroAndAVoidStatusAreReadAsWritten() throws {
+        let url = try place("zero.jpg")
+        try writeGPS(url, [
+            kCGImagePropertyGPSLatitude: 0.0, kCGImagePropertyGPSLatitudeRef: "N",
+            kCGImagePropertyGPSLongitude: 0.0, kCGImagePropertyGPSLongitudeRef: "E",
+            kCGImagePropertyGPSStatus: "V",
+        ])
+        let read = try XCTUnwrap(gps(at: url))
+        XCTAssertEqual(read[kCGImagePropertyGPSLatitude] as? Double, 0)
+        XCTAssertEqual(read[kCGImagePropertyGPSLongitude] as? Double, 0)
+        XCTAssertEqual(read[kCGImagePropertyGPSStatus] as? String, "V")
+    }
+
+    /// Constat du 2026-12-17 : sans GPS dans l'EXIF, ImageIO **fabrique** le dictionnaire GPS à partir d'un XMP
+    /// intégré (`exif:GPSLatitude`). La propriété lue par la 085 contient donc aussi le XMP intégré du fichier
+    /// (jamais un `.xmp` voisin).
+    func testCT1_AnEmbeddedXMPPositionAloneYieldsAGPSDictionary() throws {
+        let url = try place("xmp-only.jpg")
+        try writeImage(url, type: .jpeg, properties: [:])
+        try insertXMP(into: url, latitude: "48,51.5025N", longitude: "2,17.6688E")
+        let read = try XCTUnwrap(gps(at: url), "dictionnaire fabriqué depuis le XMP")
+        XCTAssertEqual(try XCTUnwrap(read[kCGImagePropertyGPSLatitude] as? Double), 48.858375, accuracy: 1e-5)
+        XCTAssertEqual(read[kCGImagePropertyGPSLatitudeRef] as? String, "N")
+        XCTAssertEqual(try XCTUnwrap(read[kCGImagePropertyGPSLongitude] as? Double), 2.29448, accuracy: 1e-5)
+        XCTAssertEqual(read[kCGImagePropertyGPSLongitudeRef] as? String, "E")
+    }
+
+    /// Quand l'EXIF et le XMP intégré diffèrent, l'EXIF gagne, quel que soit l'ordre des segments.
+    func testCT1_EXIFGPSWinsOverADifferentEmbeddedXMP() throws {
+        let url = try place("both.jpg")
+        try writeGPS(url, [
+            kCGImagePropertyGPSLatitude: 10.0, kCGImagePropertyGPSLatitudeRef: "S",
+            kCGImagePropertyGPSLongitude: 20.0, kCGImagePropertyGPSLongitudeRef: "W",
+        ])
+        try insertXMP(into: url, latitude: "48,51.5025N", longitude: "2,17.6688E")
+        let read = try XCTUnwrap(gps(at: url))
+        XCTAssertEqual(read[kCGImagePropertyGPSLatitude] as? Double, 10)
+        XCTAssertEqual(read[kCGImagePropertyGPSLatitudeRef] as? String, "S")
+        XCTAssertEqual(read[kCGImagePropertyGPSLongitude] as? Double, 20)
+        XCTAssertEqual(read[kCGImagePropertyGPSLongitudeRef] as? String, "W")
+    }
+
+    private func insertXMP(into url: URL, latitude: String, longitude: String) throws {
+        let data = GPSFixtures.insertingXMPPosition(into: try Data(contentsOf: url), latitude: latitude, longitude: longitude)
+        try data.write(to: url)
     }
 
     // MARK: - Fixtures

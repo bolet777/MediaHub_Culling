@@ -1,6 +1,8 @@
 import CullingCore
 @testable import CullingMedia
-import CullingTestSupport
+@testable import CullingTestSupport
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 
 /// Slice 080, CT-4 : relire un fichier **inchangé** par la passe de lecture ne change rien d'autre que les
@@ -24,12 +26,32 @@ final class RereadWithoutSideEffectsTests: XCTestCase {
             )),
             to: "2024/03/note-et-mots-cles.jpg", in: folder
         )
+        // Slice 085, CT-4 : une photo datée et géolocalisée, pour que la comparaison porte sur une vraie ligne
+        // `src_capture` (et, après la 085, `src_location`), pas seulement sur des photos sans date.
+        _ = try KeywordFixtures.write(try Self.datedAndLocatedJPEG(), to: "2024/03/date-et-gps.jpg", in: folder)
         library = try LibraryAccess(catalog: catalog).add(folder: folder.root)
     }
 
     override func tearDown() {
         folder.remove()
         store.remove()
+    }
+
+    private static func datedAndLocatedJPEG() throws -> Data {
+        let image = try TemporaryLibrary.makeImage(width: 64, height: 48, shade: 0.4)
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw NSError(domain: "RereadWithoutSideEffectsTests", code: 1)
+        }
+        CGImageDestinationAddImage(destination, image, [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2024:03:17 23:41:05"],
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 48.858374, kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 2.294481, kCGImagePropertyGPSLongitudeRef: "E",
+            ],
+        ] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw NSError(domain: "RereadWithoutSideEffectsTests", code: 2) }
+        return data as Data
     }
 
     private func discover() async {
@@ -82,6 +104,8 @@ final class RereadWithoutSideEffectsTests: XCTestCase {
         try catalog.setRating(PhotoRating(3), forPhoto: rated.id)
         try catalog.reconcileCurrentRating(forPhoto: rated.id)
         XCTAssertEqual(try catalog.ratingSync(forPhoto: rated.id)?.relation, .needsWrite)
+        let located = try photo("2024/03/date-et-gps.jpg")
+        XCTAssertEqual(try catalog.captureRead(forPhoto: located.id), .dated(try XCTUnwrap(CaptureDay(year: 2024, month: 3, day: 17)), .original))
 
         let files = try folder.snapshot()
         let before = try snapshot()

@@ -177,6 +177,22 @@
     {
       "value": "%1$@ — %2$@",
       "reason": "Slice 081 : aide de la chip de date, deux textes déjà traduits."
+    },
+    {
+      "value": "%1$@° %2$@, %3$@° %4$@",
+      "reason": "Coordonnées : nombres déjà formatés et points cardinaux traduits à part (slice 085)."
+    },
+    {
+      "value": "N",
+      "reason": "Nord : même abréviation en français et en anglais (slice 085)."
+    },
+    {
+      "value": "S",
+      "reason": "Sud : même abréviation en français et en anglais (slice 085)."
+    },
+    {
+      "value": "E",
+      "reason": "Est : même abréviation en français et en anglais (slice 085)."
     }
   ]
 }

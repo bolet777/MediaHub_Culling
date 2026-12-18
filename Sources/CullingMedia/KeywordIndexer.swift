@@ -191,7 +191,8 @@ public struct KeywordIndexer: KeywordIndexing {
             imageSize: imageStat.size, imageMTime: imageStat.mtime, imageStatus: image.status,
             keywords: image.status == .read ? image.keywords : [],
             iptcNotRead: image.iptcPossiblyUnread,
-            people: people, fileRating: fileRating, capture: image.capture, readAt: startedAt
+            people: people, fileRating: fileRating, capture: image.capture,
+            location: image.location, readAt: startedAt
         )
     }
 }

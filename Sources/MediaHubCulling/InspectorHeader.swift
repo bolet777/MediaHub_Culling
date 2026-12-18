@@ -121,6 +121,9 @@ struct InspectorHeader<Preview: View>: View {
     let header: InspectorHeaderModel
     let picker: MemberPickerState?
     let infoLine: String
+    /// Slice 085 : ligne de coordonnées, `nil` sans position.
+    var locationLine: PreviewLocationLine? = nil
+    var openLocation: () -> Void = {}
     let contentSearchSupplement: String?
     let isGroup: Bool
     @Binding var fileDetailsOpen: Bool
@@ -151,8 +154,10 @@ struct InspectorHeader<Preview: View>: View {
             }
             previewBox
             controlsRow
+            if picker == nil { locationRow }
             if picker != nil {
                 infoText
+                locationRow
                 if let supplement = contentSearchSupplement {
                     Text(supplement)
                         .font(.system(size: 11.5))
@@ -295,6 +300,11 @@ struct InspectorHeader<Preview: View>: View {
             .accessibilityIdentifier("preview-info-line")
     }
 
+    /// Ligne de coordonnées, cliquable : ouvre Plans. Absente sans position, sans place réservée.
+    @ViewBuilder private var locationRow: some View {
+        if let line = locationLine { PreviewLocationButton(line: line, open: openLocation) }
+    }
+
     private var enlargeButton: some View {
         let help = isGroup
             ? L10n.text("InspectorHeader.agrandirReduitSelectionPhotoPrincipale")
@@ -354,5 +364,44 @@ struct InspectorHeader<Preview: View>: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .background(LayoutMarker(name: id, label: label, value: selected ? DecisionChoiceCopy.selected : DecisionChoiceCopy.notSelected, enabled: enabled))
         .accessibilityIdentifier(id)
+    }
+}
+
+/// Slice 085 : la ligne de coordonnées (icône `mappin`, Q-C). Curseur « main » au survol, rendu si la ligne
+/// disparaît sous la souris (changement de photo).
+private struct PreviewLocationButton: View {
+    let line: PreviewLocationLine
+    let open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 4) {
+                Image(systemName: "mappin")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(line.text)
+                    .font(.system(size: 11.5))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .foregroundStyle(Theme.textTertiary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .inspectorFocusRing(radius: 4)
+        .onHover { inside in
+            guard inside != hovering else { return }
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .onDisappear {
+            if hovering { NSCursor.pop() }
+            hovering = false
+        }
+        .help(L10n.text("PreviewLocation.openInMaps"))
+        .accessibilityLabel(line.accessibilityLabel)
+        .background(LayoutMarker(name: "preview-location-line", label: line.text))
+        .accessibilityIdentifier("preview-location-line")
     }
 }

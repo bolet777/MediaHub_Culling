@@ -41,7 +41,7 @@ final class KeywordCatalogTests: XCTestCase {
     func testMigrationAddsExactlyTheFourSourceTablesAndKeepsDecisionsUntouched() throws {
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
                        "les tables `src_` de la slice 003 (sans `src_sidecar` depuis la 075), `cull_collection` (004), `cull_member` (005) et, depuis la 006, `src_person` et `src_person_read` (migration v6) ; depuis la 008, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7)")
 
         try store.catalog.setDecision(.keep, forPhoto: photos[0].id, at: Date(timeIntervalSince1970: 1_700_000_100))
@@ -58,7 +58,7 @@ final class KeywordCatalogTests: XCTestCase {
         _ = try store.reopen()
         XCTAssertEqual(try dump(["cull_decision", "src_asset", "src_root"]), before, "la migration ne touche aucune table existante")
         XCTAssertEqual(try SQLiteInspector.tableNames(at: store.catalog.databaseURL).filter { $0.hasPrefix("src_") }.sorted(),
-                       ["src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"])
+                       ["src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"])
 
         // Ouverture répétée : sans effet.
         _ = try store.reopen()
@@ -425,7 +425,7 @@ final class KeywordCatalogTests: XCTestCase {
         for photo in photos {
             try store.catalog.writeKeywordRead(PhotoKeywordRead(
                 imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970,
-                imageStatus: .read, keywords: [], people: PeopleExtraction(), capture: .undated), forPhoto: photo.id)
+                imageStatus: .read, keywords: [], people: PeopleExtraction(), capture: .undated, location: .unlocated), forPhoto: photo.id)
         }
         XCTAssertEqual(try need(), [], "tout est lu, rien n'a changé")
 
@@ -448,7 +448,8 @@ final class KeywordCatalogTests: XCTestCase {
         func put(_ photo: Photo, status: ImageMetadataStatus) throws {
             try self.store.catalog.writeKeywordRead(PhotoKeywordRead(
                 imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: status,
-                keywords: [], people: PeopleExtraction(), capture: status == .unreadable ? .unreadable : .undated),
+                keywords: [], people: PeopleExtraction(), capture: status == .unreadable ? .unreadable : .undated,
+                location: status == .unreadable ? .unreadable : .unlocated),
                 forPhoto: photo.id)
         }
         for photo in photos { try put(photo, status: .read) }

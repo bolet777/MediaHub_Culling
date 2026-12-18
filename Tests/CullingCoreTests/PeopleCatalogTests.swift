@@ -30,6 +30,7 @@ final class PeopleCatalogTests: XCTestCase {
             iptcNotRead: false,
             people: people.map { PeopleExtraction(people: $0, regionsNotInterpreted: regions, mwgNamesUnsupported: mwg) },
             capture: status == .unreadable ? .unreadable : .undated,
+            location: status == .unreadable ? .unreadable : .unlocated,
             readAt: date)
     }
 

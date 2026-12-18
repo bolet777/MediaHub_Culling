@@ -245,6 +245,10 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v24-src-capture") { db in
             try Self.createCaptureTable(in: db)
         }
+        // v25 (slice 085) : position GPS lue dans l'image. Aucune ligne créée : chaque photo est « à lire ».
+        migrator.registerMigration("v25-src-location") { db in
+            try Self.createLocationTable(in: db)
+        }
         return migrator
     }
 

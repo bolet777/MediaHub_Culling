@@ -96,6 +96,50 @@ enum PreviewInfoLine {
     }
 }
 
+/// Slice 085 : ligne de coordonnées sous la ligne d'info, lue dans `src_location`, jamais dans le fichier. Rien
+/// pour une photo sans position, illisible ou pas encore lue. Un clic ouvre Plans (`mapsURL`).
+struct PreviewLocationLine: Equatable {
+    let text: String
+    let accessibilityLabel: String
+    let mapsURL: URL
+
+    init?(_ read: LocationRead?) {
+        guard let position = read?.position, let url = Self.mapsURL(position) else { return nil }
+        text = Self.text(position)
+        accessibilityLabel = L10n.text("PreviewLocation.accessibilityLabel", text)
+        mapsURL = url
+    }
+
+    /// « 48,85837° N, 2,29448° E » : valeur absolue, cinq décimales, séparateur de la langue de l'app.
+    static func text(_ position: GPSPosition) -> String {
+        let north = position.latitude >= 0, east = position.longitude >= 0
+        return L10n.text(
+            "PreviewLocation.coordinates",
+            degrees(position.latitude), north ? L10n.text("PreviewLocation.north") : L10n.text("PreviewLocation.south"),
+            degrees(position.longitude), east ? L10n.text("PreviewLocation.east") : L10n.text("PreviewLocation.west")
+        )
+    }
+
+    /// `maps://?ll=48.85837,2.29448&q=48.85837,2.29448` : nombres POSIX (point décimal, signe `-`), quelle que soit
+    /// la langue ; le repère porte les coordonnées, jamais le nom du fichier (Q-A).
+    static func mapsURL(_ position: GPSPosition) -> URL? {
+        let pair = [posix(position.latitude), posix(position.longitude)].joined(separator: ",")
+        var components = URLComponents()
+        components.scheme = "maps"
+        components.host = ""
+        components.queryItems = [URLQueryItem(name: "ll", value: pair), URLQueryItem(name: "q", value: pair)]
+        return components.url
+    }
+
+    private static func degrees(_ value: Double) -> String {
+        abs(value).formatted(.number.precision(.fractionLength(5)).grouping(.never).locale(AppLocale.formatting))
+    }
+
+    private static func posix(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(5)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+    }
+}
+
 /// En-tête : titre, repère de couple, détail des fichiers et actions secondaires.
 struct InspectorHeaderModel: Equatable {
     struct FileDetail: Equatable {

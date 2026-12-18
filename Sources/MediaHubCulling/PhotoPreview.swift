@@ -131,6 +131,8 @@ private struct PreviewBody: View {
                 header: model.inspectorHeaderModel(photo: photo, shown: shown),
                 picker: model.memberPickerState(photo: photo),
                 infoLine: PreviewInfoLine.text(shown, capture: controller.photoID == shown.id ? controller.capture : nil),
+                locationLine: PreviewLocationLine(controller.photoID == shown.id ? controller.location : nil),
+                openLocation: { controller.openInMaps() },
                 contentSearchSupplement: ContentSearchInspectorLine.text(
                     isContentSearchActive: model.isContentSearchActive,
                     browseEntries: model.browseEntries,

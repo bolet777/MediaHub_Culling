@@ -22,7 +22,9 @@ final class CaptureCatalogTests: XCTestCase {
     private func read(_ photo: Photo, _ capture: CaptureRead?, status: ImageMetadataStatus = .read) -> PhotoKeywordRead {
         PhotoKeywordRead(
             imageSize: photo.byteSize, imageMTime: photo.modifiedAt.timeIntervalSince1970, imageStatus: status,
-            keywords: [], people: PeopleExtraction(), capture: capture
+            keywords: [], people: PeopleExtraction(), capture: capture,
+            // Slice 085 : une lecture qui porte une date porte aussi une position ; sans cela, la photo reste à relire.
+            location: capture == nil ? nil : (status == .unreadable ? .unreadable : .unlocated)
         )
     }
 
