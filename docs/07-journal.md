@@ -299,9 +299,10 @@ membres non privés 536 → 518, 73 avertissements, bancs stables. En attente du
 « continue » de l'auteur après les contrôles manuels (liste ci-dessous) avant
 le bloc B.
 
-Contrôles manuels (≤ 5 min, app de développement `./Scripts/run-app.sh`, sur
-une bibliothèque de démonstration ou une copie jetable, jamais sur la
-photothèque) :
+Contrôles manuels (≤ 5 min). Construire l'application isolée
+(`./Scripts/run-app.sh --isolated`, identifiant `…MediaHubCulling.test`, donc
+catalogue séparé) et l'ouvrir depuis `.build/app-test/`, sur une bibliothèque
+de démonstration ou une copie jetable, jamais sur la photothèque :
 
 1. Mots-clés : ouvrir la liste au-dessus de la grille, taper un début de mot
    (la liste se réduit, pas la grille), choisir un mot-clé (la grille se
