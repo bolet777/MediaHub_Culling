@@ -39,7 +39,7 @@ final class InspectorFooterTests: XCTestCase {
     func testAdvanceSwitchReadsAndWritesTheExistingPreference() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let defaults = UserDefaults(suiteName: host.bench.preferencesName)!
         XCTAssertFalse(host.model.advanceAfterDecision)
@@ -50,7 +50,7 @@ final class InspectorFooterTests: XCTestCase {
         // Un vrai interrupteur système suit la souris dans une boucle de suivi qu'un événement synthétique ne
         // peut pas finir : on passe par l'enrobage que l'interrupteur appelle (même chemin que son `Binding`).
         let token = host.model.gridFocusToken
-        host.model.performInspectorSetting { host.model.setAdvanceAfterDecision(true) }
+        host.model.inspectorFocus.performSetting { host.model.setAdvanceAfterDecision(true) }
         try await host.settle()
         XCTAssertTrue(host.model.advanceAfterDecision)
         XCTAssertGreaterThan(host.model.gridFocusToken, token, "un clic rend le clavier à la grille")
@@ -72,7 +72,7 @@ final class InspectorFooterTests: XCTestCase {
     func testOpeningSettingsWritesNothingAndChangesNoPreference() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let before = try host.snapshotOfFolder()
         let rows = try host.catalogRowCounts()

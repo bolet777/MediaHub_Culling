@@ -58,7 +58,7 @@ final class InspectorFocusTests: XCTestCase {
         try await host.select(["portrait.jpg"])
         let id = try host.bench.id("portrait.jpg")
 
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         var token = host.model.gridFocusToken
         try await host.click("decision-choice-keep")
         try await InspectorComparisonBench.wait("décision") { host.model.decisions[id] == .keep }
@@ -69,7 +69,7 @@ final class InspectorFocusTests: XCTestCase {
         try await InspectorComparisonBench.wait("étoiles") { host.model.ratings[id]?.value == 3 }
         XCTAssertGreaterThan(host.model.gridFocusToken, token, "F3 pour une étoile")
 
-        host.model.activationIsPointer = { false }
+        host.model.inspectorFocus.activationIsPointer = { false }
         token = host.model.gridFocusToken
         try await host.click("decision-choice-maybe")
         try await InspectorComparisonBench.wait("décision au clavier") { host.model.decisions[id] == .maybe }
@@ -89,7 +89,7 @@ final class InspectorFocusTests: XCTestCase {
         let single = try XCTUnwrap(host.model.browseEntries.dropLast().first { $0.kind == .single }, "une photo qui n'est pas la dernière")
         host.model.applySelection(SelectionState(order: [single.identity], anchor: single.identity))
         try await host.settle()
-        host.model.activationIsPointer = { false }
+        host.model.inspectorFocus.activationIsPointer = { false }
         let token = host.model.gridFocusToken
         try await host.click("decision-choice-keep")
         try await InspectorComparisonBench.wait("avance") { host.model.selectedPhotoID != single.identity }
@@ -100,15 +100,15 @@ final class InspectorFocusTests: XCTestCase {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
         try await host.select(["portrait.jpg"])
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         var token = host.model.gridFocusToken
-        host.model.performInspectorSetting { host.model.setAdvanceAfterDecision(true) }
+        host.model.inspectorFocus.performSetting { host.model.setAdvanceAfterDecision(true) }
         XCTAssertGreaterThan(host.model.gridFocusToken, token, "F10 : clic")
-        host.model.activationIsPointer = { false }
+        host.model.inspectorFocus.activationIsPointer = { false }
         token = host.model.gridFocusToken
-        host.model.performInspectorSetting { host.model.setAdvanceAfterDecision(false) }
+        host.model.inspectorFocus.performSetting { host.model.setAdvanceAfterDecision(false) }
         XCTAssertEqual(host.model.gridFocusToken, token, "F10 : clavier, le focus reste sur l'interrupteur")
-        host.model.performInspectorSetting { host.model.setAutomaticTechnicalReading(false) }
+        host.model.inspectorFocus.performSetting { host.model.setAutomaticTechnicalReading(false) }
         XCTAssertEqual(host.model.gridFocusToken, token, "F10 : réglage de lecture au clavier")
     }
 

@@ -129,10 +129,10 @@ struct GroupActionPanel: View {
                     writeReport: model.noteWriteReportForSelection
                 ),
                 actions: DecisionPanelActions(
-                    perform: { action in model.performFromInspector { model.decide(action) } },
-                    rate: { stars in model.performFromInspector { model.rate(stars) } },
+                    perform: { action in model.inspectorFocus.perform { model.decide(action) } },
+                    rate: { stars in model.inspectorFocus.perform { model.rate(stars) } },
                     noteMenu: { action in
-                        model.performFromInspector {
+                        model.inspectorFocus.perform {
                             if action == .clearNote { model.rate(nil) }
                         }
                     }

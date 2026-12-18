@@ -399,7 +399,7 @@ struct TechnicalAutomaticToggle: View {
     var body: some View {
         Toggle(isOn: Binding(
             get: { model.automaticTechnicalReading },
-            set: { value in model.performInspectorSetting { model.setAutomaticTechnicalReading(value) } }
+            set: { value in model.inspectorFocus.performSetting { model.setAutomaticTechnicalReading(value) } }
         )) {
             Text(TechnicalL10n.automaticToggle)
                 .font(.system(size: 12))

@@ -644,37 +644,13 @@ final class AppModel: ObservableObject {
 
     // MARK: - Focus de l'inspecteur (specs/040, contracts/focus.md)
 
-    /// Vrai pendant un geste de l'inspecteur fait au clavier ou par VoiceOver : la commande garde alors le focus.
-    private(set) var keepsInspectorFocus = false
-    /// Un clic de souris rend le clavier à la grille ; Espace, Retour ou VoiceOver laissent le focus sur la commande.
-    /// Remplaçable par les tests, qui ne peuvent pas poser `NSApp.currentEvent`.
-    var activationIsPointer: @MainActor () -> Bool = {
-        switch NSApp.currentEvent?.type {
-        case .leftMouseDown?, .leftMouseUp?, .rightMouseDown?, .rightMouseUp?, .otherMouseDown?, .otherMouseUp?:
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// Enrobe l'action d'une commande de l'inspecteur (décision, gomme, étoile, menu, réglage).
-    func performFromInspector(_ body: () -> Void) {
-        let before = keepsInspectorFocus
-        keepsInspectorFocus = !activationIsPointer()
-        defer { keepsInspectorFocus = before }
-        body()
-    }
-
-    /// Réglage de l'inspecteur : un clic de souris rend ensuite le clavier à la grille, une activation au clavier non.
-    /// Les réglages rendent le clavier à la grille eux-mêmes, sauf pendant une activation au clavier.
-    func performInspectorSetting(_ body: () -> Void) {
-        performFromInspector(body)
-    }
+    /// Chantier A4 : un geste de l'inspecteur fait au clavier ou par VoiceOver garde le focus sur la commande.
+    let inspectorFocus = InspectorFocusPolicy()
 
     /// Après un geste : la grille reprend le clavier, sauf si une activation au clavier ou par VoiceOver a laissé
     /// la commande en place. Si la photo a changé (avance automatique), la commande est recréée et la grille reprend.
     fileprivate func returnFocusAfterAction(selectionBefore: Int64?) {
-        if keepsInspectorFocus, selectedPhotoID == selectionBefore { return }
+        if inspectorFocus.keepsFocus, selectedPhotoID == selectionBefore { return }
         requestGridFocus()
     }
 
@@ -4046,11 +4022,11 @@ final class AppModel: ObservableObject {
 
     /// Change l'option « Avance automatique » (geste de la personne) et la mémorise. Le clavier revient à la grille :
     /// un clic sur l'interrupteur ne doit pas priver les raccourcis de leur focus. Une activation au clavier depuis
-    /// l'inspecteur (`performInspectorSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
+    /// l'inspecteur (`inspectorFocus.performSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
     func setAdvanceAfterDecision(_ value: Bool) {
         advanceAfterDecision = value
         preferences.set(value, forKey: Self.advancePreferenceKey)
-        if !keepsInspectorFocus { requestGridFocus() }
+        if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
     /// Coupe ou reprend le calcul à la sélection. Les lectures déjà enregistrées restent.
@@ -4068,7 +4044,7 @@ final class AppModel: ObservableObject {
                 technicalJob?.phase = .cancelled
             }
         }
-        if !keepsInspectorFocus { requestGridFocus() }
+        if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).

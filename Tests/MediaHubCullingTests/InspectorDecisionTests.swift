@@ -13,7 +13,7 @@ final class InspectorDecisionTests: XCTestCase {
     func testSinglePhotoShowsOneTitleAnEraserAndNoStateLine() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let id = try decisionID(host, "portrait.jpg")
 
@@ -52,7 +52,7 @@ final class InspectorDecisionTests: XCTestCase {
     func testDifferingDecisionsSelectNothingAndUniformOnesSelectOne() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         host.model.decide(.keep)
         let ids = try ["portrait.jpg", "paysage.jpg"].map { try decisionID(host, $0) }
@@ -79,7 +79,7 @@ final class InspectorDecisionTests: XCTestCase {
     func testCoupleWithOnlyTheJpegDecidedKeepsItsButtonActive() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["IMG_2001.jpg"])
         let targets = host.model.actionTargetPhotoIDs()
         XCTAssertEqual(targets.count, 2)
@@ -109,7 +109,7 @@ final class InspectorDecisionTests: XCTestCase {
     func testCoupleFollowsTheGroupRulesForBothFiles() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["IMG_2001.jpg"])
         let targets = host.model.actionTargetPhotoIDs()
         XCTAssertEqual(targets.count, 2, "un couple groupé a deux fichiers cibles")
@@ -127,7 +127,7 @@ final class InspectorDecisionTests: XCTestCase {
         for width in [InspectorComparisonBench.panelWidth, InspectorComparisonBench.narrowWidth] {
             let host = try await InspectorTestHost.make(width: width)
             defer { host.close() }
-            host.model.activationIsPointer = { true }
+            host.model.inspectorFocus.activationIsPointer = { true }
             try await host.select(["portrait.jpg"])
             let id = try decisionID(host, "portrait.jpg")
             let names = ["decision-choice-keep", "decision-choice-maybe", "decision-choice-reject"]

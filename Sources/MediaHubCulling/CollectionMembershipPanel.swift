@@ -98,7 +98,7 @@ struct CollectionMembershipPanel: View {
             } else {
                 ForEach(model.manualCollectionChoices) { summary in
                     Button(summary.collection.name) {
-                        model.performFromInspector { model.addSelection(toCollection: summary.id) }
+                        model.inspectorFocus.perform { model.addSelection(toCollection: summary.id) }
                     }
                 }
             }

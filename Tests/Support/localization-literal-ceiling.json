@@ -185,6 +185,7 @@
     "Sources/MediaHubCulling/FilterDateSection.swift": 0,
     "Sources/MediaHubCulling/FilterNearbyChip.swift": 0,
     "Sources/MediaHubCulling/AppModel+NearbyFilter.swift": 0,
+    "Sources/MediaHubCulling/InspectorFocusPolicy.swift": 0,
     "Sources/MediaHubCulling/KeywordListModel.swift": 0,
     "Sources/MediaHubCulling/LocationFilterSource.swift": 0,
     "Sources/MediaHubCulling/PeopleListModel.swift": 0,

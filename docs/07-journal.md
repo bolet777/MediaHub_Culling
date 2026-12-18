@@ -251,3 +251,67 @@ publication parasite). Accès adaptés dans 5 fichiers de tests. Plafond `0`.
 **Contrôles manuels.** Arbre des périodes : déplier une année, replier tout
 l'arbre par le chevron de la bibliothèque, choisir un mois (l'année se
 déplie), revenir à toute la bibliothèque.
+
+## A4 — Focus de l'inspecteur → `InspectorFocusPolicy` (faite)
+
+**Ce qui a bougé.** `keepsInspectorFocus`, `activationIsPointer`,
+`performFromInspector` et `performInspectorSetting` sortent d'`AppModel` vers
+`InspectorFocusPolicy` (non observé : aucune vue n'affiche cet état ;
+`keepsFocus` en `private(set)`, `perform`, `performSetting`, `activationIsPointer`
+remplaçable par les tests comme avant). `AppModel` possède `let inspectorFocus`
+et garde `returnFocusAfterAction` (privé) et les deux réglages, qui lisent
+`inspectorFocus.keepsFocus` avant de rendre le clavier à la grille. Vues
+adaptées : `DecisionPanel`, `GroupActionPanel`, `CollectionMembershipPanel`,
+`PhotoPreview`, `InspectorHeader` (dont son extension d'`AppModel`). Aucun
+membre privé rendu visible.
+
+**Tailles.** `AppModel.swift` 4 918 → 4 894 ; `InspectorFocusPolicy.swift` 36
+(neuf) ; `InspectorHeader.swift` 414 → 414.
+**Membres non privés d'`AppModel`** : 521 → 518.
+
+**Tests.** `InspectorFocusCharacterizationTests`, verte sur l'ancien code :
+l'état ne vaut que pendant le geste et revient après un geste imbriqué ; un
+réglage est un geste de l'inspecteur ; hors geste, un réglage rend le clavier
+à la grille. Accès adaptés dans 6 fichiers de tests. Plafond `0`.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. l'état n'est plus rétabli après le geste → 2 tests de caractérisation ;
+2. une activation au clavier est traitée comme un clic → 3 tests de
+   caractérisation, `InspectorFocusTests.testPointerClickReturnsTheKeyboard…`
+   et `testSettingsFollowTheSameRule` ;
+3. l'avance automatique ne rend plus le clavier → 
+   `InspectorFocusTests.testAutomaticAdvanceChangesThePhoto…`.
+
+**Passe complète** : verte, 2 709 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 40, 12 374 méd 32 ; plus long blocage 76 / 34 ;
+recherche 10 000 : 419, 30 000 : 1 217 ; filtres dans les plafonds. Pas de
+régression.
+
+**Contrôles manuels.** Inspecteur : cliquer une décision ou une étoile (le
+clavier revient à la grille, les flèches marchent aussitôt) ; Tab jusqu'à une
+décision puis Espace (le focus reste sur la commande).
+
+## Point d'arrêt à mi-parcours (après A4)
+
+Bloc A terminé : 4 sous-modèles, `AppModel.swift` 5 009 → 4 894 lignes,
+membres non privés 536 → 518, 73 avertissements, bancs stables. En attente du
+« continue » de l'auteur après les contrôles manuels (liste ci-dessous) avant
+le bloc B.
+
+Contrôles manuels (≤ 5 min, app de développement `./Scripts/run-app.sh`, sur
+une bibliothèque de démonstration ou une copie jetable, jamais sur la
+photothèque) :
+
+1. Mots-clés : ouvrir la liste au-dessus de la grille, taper un début de mot
+   (la liste se réduit, pas la grille), choisir un mot-clé (la grille se
+   filtre, la liste se ferme, les flèches marchent).
+2. Panneau « Filtres » : déplier puis replier la sous-partie « Mots-clés ».
+3. Personnes : « Toutes les personnes » puis « Moins de personnes » ; ouvrir
+   une personne, revenir à la bibliothèque.
+4. Périodes : déplier une année, replier l'arbre par le chevron de la
+   bibliothèque, choisir un mois (l'année se déplie et l'arbre réapparaît).
+5. Inspecteur : clic sur « Garder » puis flèche droite (la grille a le
+   clavier) ; Tab jusqu'à une étoile puis Espace (le focus reste dessus).
+6. Changer de bibliothèque : liste des mots-clés fermée, personnes repliées,
+   années repliées.

@@ -10,7 +10,7 @@ final class InspectorNoWriteTests: XCTestCase {
     func testConsultingUnfoldingAndOpeningWriteNothing() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["IMG_2001.jpg"])
         let folder = try host.snapshotOfFolder()
         let rows = try host.catalogRowCounts()

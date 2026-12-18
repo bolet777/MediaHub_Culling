@@ -104,7 +104,7 @@ extension AppModel {
     }
 
     func performHeaderAction(_ action: InspectorHeaderModel.MenuAction) {
-        performFromInspector {
+        inspectorFocus.perform {
             switch action {
             case .showSeparately: showSeparately()
             case .regroup: regroup()
@@ -317,7 +317,7 @@ struct InspectorHeader<Preview: View>: View {
             ? L10n.text("InspectorHeader.agrandirReduitSelectionPhotoPrincipale")
             : L10n.text("InspectorHeader.agrandirEspace")
         return Button {
-            model.performFromInspector { model.openViewer() }
+            model.inspectorFocus.perform { model.openViewer() }
         } label: {
             Image(systemName: "arrow.up.left.and.arrow.down.right")
                 .font(.system(size: 13, weight: .semibold))
@@ -354,7 +354,7 @@ struct InspectorHeader<Preview: View>: View {
         _ title: String, label: String, id: String, selected: Bool, enabled: Bool, action: @escaping () -> Void
     ) -> some View {
         Button {
-            model.performFromInspector(action)
+            model.inspectorFocus.perform(action)
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .medium))

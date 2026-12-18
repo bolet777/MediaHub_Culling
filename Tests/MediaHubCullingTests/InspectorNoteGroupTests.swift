@@ -16,7 +16,7 @@ final class InspectorNoteGroupTests: XCTestCase {
     func testClickingThreeThenOneThenOneAgainEndsWithoutANote() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let id = try host.bench.id("portrait.jpg")
         try await host.click("decision-rating-star-3")
