@@ -43,7 +43,7 @@ extension AppModel {
     }
 
     private func member(_ id: Int64?) -> Photo? {
-        id.flatMap { id in photos.first { $0.id == id } }
+        photo(withID: id)
     }
 
     func inspectorHeaderModel(photo: Photo, shown: Photo) -> InspectorHeaderModel {

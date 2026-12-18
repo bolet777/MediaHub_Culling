@@ -12,7 +12,8 @@ Date : 2026-12-18. Base : `aa5a06b` (089). Étapes 1 et 2 commitées ; étape 3 
 | 089 (`aa5a06b`) | 194 ms | 271 ms | 46 ms | 58 ms |
 | Étape 1 : index des notes | 102 ms | 231 ms | 32 ms | 48 ms |
 | + index non invalidé par une photo relue, cible des gestes en mémoire | 82 ms | 162 ms | 30 ms | 38 ms |
-| + grille sans parcours complet, `fileWriteInFlight` non publié (étape 2) | **70 ms** | **148 ms** | 32 ms | 35 ms |
+| + grille sans parcours complet, `fileWriteInFlight` non publié (étape 2) | 70 ms | 148 ms | 32 ms | 35 ms |
+| Étape 3.1 : inspecteur, photos et entrées trouvées par identifiant | **29 ms** | **86 ms** | 21 ms | 24 ms |
 
 Objectif (< 50 ms par dessin à 81 102 photos) : **non atteint**.
 
@@ -56,3 +57,14 @@ Sabotages dans une copie jetable, tous détectés :
 Passe complète : **2 635 réussis, 89 sautés, 0 échec**.
 
 Note d'audit : `@Observable` ajouté comme remède de fond à `docs/06-audit-complexite-et-slices.md`.
+
+## Étape 3.1 — inspecteur par identifiant
+
+`photo(withID:)` et les nouveaux `browseEntry(identity:)` / `browseEntry(containing:)` lisent des tables identifiant → position. Elles sont recalculées seulement si la liste des identifiants change (photos) ou si les entrées changent. Elles remplacent les recherches linéaires du chemin de dessin :
+- `selectedPhoto`, `PreviewBody.photo`, `InspectorHeader.member` ;
+- `consultedFile`, `entryIdentity`, `pairContext`, `pairForSelection` ;
+- `noteWriteReportForSelection`, `coupleFileNames`.
+
+Nuance : `entryIdentity` cherchait la première entrée qui a cet identifiant pour identité *ou* pour membre ; il cherche maintenant d'abord par identité, puis par membre. Le résultat ne diffère que si une photo est à la fois l'identité d'une entrée et membre d'une autre, ce que le découpage en entrées (une photo par entrée) ne produit pas.
+
+Clic **29 ms** : objectif atteint pour le clic. Plus long blocage **86 ms** : pas encore. Passe complète : **2 635 réussis, 89 sautés, 0 échec**.

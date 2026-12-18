@@ -68,7 +68,7 @@ private struct PreviewBody: View {
     /// après l'ouverture de la colonne n'est pas une copie figée.
     private var photo: Photo {
         if let live = model.selectedPhoto, live.id == anchoredPhoto.id { return live }
-        return model.photos.first { $0.id == anchoredPhoto.id } ?? anchoredPhoto
+        return model.photo(withID: anchoredPhoto.id) ?? anchoredPhoto
     }
 
     private var library: Bibliotheque {

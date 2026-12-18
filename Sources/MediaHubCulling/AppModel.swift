@@ -32,13 +32,23 @@ final class AppModel: ObservableObject {
     /// l'avance travaillent sur `displayedPhotos`.
     @Published private(set) var photos: [Photo] = [] {
         // Slice 090 : l'index des notes ne dépend que des identifiants ; une photo relue (taille, date) ne l'invalide pas.
-        didSet { if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) { noteIndexValid = false } }
+        didSet {
+            if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) {
+                noteIndexValid = false
+                photoPositionsStorage = nil
+            }
+        }
     }
     /// Les photos de la grille : `photos` sans filtre, sinon celles qui portent le
     /// mot-clé (ou un descendant), dans l'ordre de la grille.
     @Published private(set) var displayedPhotos: [Photo] = [] { didSet { actionTargetCache = nil } }
     /// Entrées publiées, dans l'ordre de la grille. L'identité d'un couple est celle du JPEG.
-    @Published private(set) var browseEntries: [BrowseEntry] = [] { didSet { actionTargetCache = nil } }
+    @Published private(set) var browseEntries: [BrowseEntry] = [] {
+        didSet {
+            actionTargetCache = nil
+            entryPositionsStorage = nil
+        }
+    }
     /// Fichier consulté pour une entrée, pour cette session seulement. Absent : le JPEG.
     @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
     /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
@@ -136,6 +146,10 @@ final class AppModel: ObservableObject {
     /// Slice 090 : cible des gestes, lue plusieurs fois par dessin. Dépend de la sélection, des photos
     /// affichées et des entrées de la grille ; chacune l'invalide.
     private var actionTargetCache: [Int64]?
+    /// Slice 090 : position d'une photo par identifiant. Une photo relue garde sa position.
+    private var photoPositionsStorage: [Int64: Int]?
+    /// Slice 090 : position d'une entrée de la grille par identité, puis par membre (première entrée qui le contient).
+    private var entryPositionsStorage: (byIdentity: [Int64: Int], byMember: [Int64: Int])?
     /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
     private var writeDiagnostics: [Int64: String] = [:]
     private var groupWriteLedger: GroupWriteLedger?
@@ -690,8 +704,7 @@ final class AppModel: ObservableObject {
     }
 
     var selectedPhoto: Photo? {
-        guard let selectedPhotoID else { return nil }
-        return photos.first { $0.id == selectedPhotoID }
+        photo(withID: selectedPhotoID)
     }
 
     /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
@@ -1488,19 +1501,17 @@ final class AppModel: ObservableObject {
     }
 
     func consultedFile(forEntry identity: Int64) -> Photo? {
-        guard let entry = browseEntries.first(where: { $0.identity == identity }) else {
-            return photos.first { $0.id == identity }
-        }
+        guard let entry = browseEntry(identity: identity) else { return photo(withID: identity) }
         let fileID = BrowseConsultation.fileID(entry: entry, choice: consultedByEntry)
-        return photos.first { $0.id == fileID }
+        return photo(withID: fileID)
     }
 
     private func entryIdentity(forFile id: Int64) -> Int64 {
-        browseEntries.first { $0.identity == id || $0.memberIDs.contains(id) }?.identity ?? id
+        browseEntry(containing: id)?.identity ?? id
     }
 
     func pairContext(for identity: Int64) -> (pair: StoredCapturePair, entry: BrowseEntry?)? {
-        let entry = browseEntries.first { $0.identity == identity }
+        let entry = browseEntry(identity: identity)
         let pair = capturePairs.first { pair in
             if let jpeg = pair.jpegAssetID, jpeg == identity || entry?.memberIDs.contains(jpeg) == true { return true }
             if let dng = pair.dngAssetID, dng == identity || entry?.memberIDs.contains(dng) == true { return true }
@@ -1551,7 +1562,7 @@ final class AppModel: ObservableObject {
         guard let id = selectedPhotoID else { return nil }
         return capturePairs.first { pair in
             pair.jpegAssetID == id || pair.dngAssetID == id
-                || browseEntries.first { $0.identity == id }?.memberIDs.contains { member in
+                || browseEntry(identity: id)?.memberIDs.contains { member in
                     member == pair.jpegAssetID || member == pair.dngAssetID
                 } == true
         }
@@ -1589,7 +1600,7 @@ final class AppModel: ObservableObject {
     var noteWriteReportForSelection: String? {
         guard memberWriteReportCategory == .note, let report = memberWriteReport,
               let jpeg = coupleWriteJPEG,
-              let entry = browseEntries.first(where: { $0.identity == selectedPhotoID }),
+              let entry = browseEntry(identity: selectedPhotoID),
               entry.kind == .couple, entry.memberIDs.contains(jpeg) else { return nil }
         return report
     }
@@ -1621,8 +1632,8 @@ final class AppModel: ObservableObject {
         for pair in capturePairs where pair.bothLinked {
             guard let jpeg = pair.jpegAssetID, let dng = pair.dngAssetID,
                   set.contains(jpeg), set.contains(dng) else { continue }
-            if let name = photos.first(where: { $0.id == jpeg })?.fileName { names.append(name) }
-            if let name = photos.first(where: { $0.id == dng })?.fileName { names.append(name) }
+            if let name = photo(withID: jpeg)?.fileName { names.append(name) }
+            if let name = photo(withID: dng)?.fileName { names.append(name) }
         }
         return names
     }
@@ -4110,7 +4121,36 @@ final class AppModel: ObservableObject {
 
     func photo(withID id: Int64?) -> Photo? {
         guard let id else { return nil }
-        return photos.first { $0.id == id }
+        if photoPositionsStorage == nil {
+            var positions: [Int64: Int] = [:]
+            positions.reserveCapacity(photos.count)
+            for (index, photo) in photos.enumerated() where positions[photo.id] == nil { positions[photo.id] = index }
+            photoPositionsStorage = positions
+        }
+        return photoPositionsStorage?[id].map { photos[$0] }
+    }
+
+    func browseEntry(identity: Int64?) -> BrowseEntry? {
+        guard let identity else { return nil }
+        return entryPositions().byIdentity[identity].map { browseEntries[$0] }
+    }
+
+    /// Entrée dont l'identité est `id`, sinon la première qui le contient comme membre.
+    private func browseEntry(containing id: Int64) -> BrowseEntry? {
+        let positions = entryPositions()
+        return (positions.byIdentity[id] ?? positions.byMember[id]).map { browseEntries[$0] }
+    }
+
+    private func entryPositions() -> (byIdentity: [Int64: Int], byMember: [Int64: Int]) {
+        if let built = entryPositionsStorage { return built }
+        var byIdentity: [Int64: Int] = [:], byMember: [Int64: Int] = [:]
+        byIdentity.reserveCapacity(browseEntries.count)
+        for (index, entry) in browseEntries.enumerated() {
+            if byIdentity[entry.identity] == nil { byIdentity[entry.identity] = index }
+            for member in entry.memberIDs where byMember[member] == nil { byMember[member] = index }
+        }
+        entryPositionsStorage = (byIdentity, byMember)
+        return (byIdentity, byMember)
     }
 
     /// La photo marquée, si elle est toujours dans la grille affichée.
