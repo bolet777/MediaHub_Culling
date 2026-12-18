@@ -23,7 +23,8 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertTrue(scene.contains(DecisionCommandID.panel), "une photo montre le panneau simple")
         XCTAssertFalse(scene.contains("group-panel"))
         let click = scene.click(DecisionCommandID.star(4))
-        await scene.waitUntil(host) { host.model.ratings[id]?.value == 4 }
+        // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
+        await scene.waitUntil(host) { host.model.ratings[id]?.value == 4 && host.model.decisions[id] == .keep }
         XCTAssertEqual(host.model.ratings[id]?.value, 4, click)
         XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(host.model.selectedPhotoID, id, "la note n'avance pas")
@@ -33,7 +34,7 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertEqual(host.model.ratings[id]?.value, 1, down)
 
         let clear = scene.click(DecisionCommandID.star(1))
-        await scene.waitUntil(host) { host.model.ratings[id] == nil }
+        await scene.waitUntil(host) { host.model.ratings[id] == nil && host.model.decisions[id] == .keep }
         XCTAssertNil(host.model.ratings[id], clear)
         XCTAssertEqual(host.model.decisions[id], .keep, "retirer la note ne retire pas la décision")
     }

@@ -23,6 +23,8 @@ final class NoteFilterModelTests: XCTestCase {
         host.model.rate(PhotoRating(4))
         await host.waitUntil { self.host.model.ratings[ratedID]?.value == 4 }
         try writeRating(.rejected, for: reviewID)
+        // Slice 089 : l'étoile ne sert plus de point d'attente ; la lecture du fichier arrive par l'observation.
+        await host.waitUntil { self.host.model.fileRatings[reviewID] != nil }
 
         host.model.applyNoteFilter(.atLeast(4))
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [ratedID])

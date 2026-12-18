@@ -216,7 +216,8 @@ final class DecisionPresentationTests: XCTestCase {
         let untouched = try host.decisions()
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, "le groupe n'est pas le bouton")
         XCTAssertTrue(press(DecisionCommandID.star(3), in: view), outline(view))
-        await host.waitUntil { self.host.model.ratings[id]?.value == 3 }
+        // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
+        await host.waitUntil { self.host.model.ratings[id]?.value == 3 && self.host.model.decisions[id] == .keep }
         settle(view)
         XCTAssertEqual(untouched, [])
         XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")

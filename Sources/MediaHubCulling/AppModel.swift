@@ -124,6 +124,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]
     /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
     @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
+    /// Slice 089 : note d'un clic montrée avant la relecture de la bibliothèque.
+    private var noteDisplayPins = NoteDisplayPins()
     /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
     private var writeDiagnostics: [Int64: String] = [:]
     private var groupWriteLedger: GroupWriteLedger?
@@ -1270,6 +1272,7 @@ final class AppModel: ObservableObject {
         }
         // Slice 070 : les cinq sources de la note arrivent ensemble. Une écriture enregistrée
         // en une transaction (état et nouvelle lecture du fichier) n'est jamais vue à moitié.
+        noteDisplayPins.removeAll()
         noteSourcesSubscription = catalog.observeNoteSources(inLibrary: libraryID) { [weak self] sources in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.applyNoteSources(sources)
@@ -3238,10 +3241,27 @@ final class AppModel: ObservableObject {
                 } else {
                     abandonUnstartedWrites([photoID])
                 }
+                showCommittedNote(photoID)
             }
         } catch {
             decisionError = AppShellText.noteSaveFailed
         }
+    }
+
+    /// Slice 089 : relit par clé ce que le clic vient d'enregistrer et le montre tout de suite.
+    /// La relecture de toute la bibliothèque suit, en parallèle ; elle ne ramène pas l'ancienne note.
+    private func showCommittedNote(_ photoID: Int64) {
+        guard let catalog, let one = try? catalog.noteSources(forPhoto: photoID) else { return }
+        noteDisplayPins.pin(photoID, from: one, at: Date())
+        let notesChanged = ratings[photoID] != one.ratings[photoID]
+            || ratingClears[photoID] != one.clears[photoID]
+            || fileRatings[photoID] != one.fileRatings[photoID]
+        if ratings[photoID] != one.ratings[photoID] { ratings[photoID] = one.ratings[photoID] }
+        if ratingClears[photoID] != one.clears[photoID] { ratingClears[photoID] = one.clears[photoID] }
+        if fileRatings[photoID] != one.fileRatings[photoID] { fileRatings[photoID] = one.fileRatings[photoID] }
+        if ratingSync[photoID] != one.sync[photoID] { ratingSync[photoID] = one.sync[photoID] }
+        if fileWrites[photoID] != one.fileWrites[photoID] { fileWrites[photoID] = one.fileWrites[photoID] }
+        if notesChanged { noteSourcesChanged() }
     }
 
     func performNoteMenuAction(_ action: NoteMenuActionID) {
@@ -3743,7 +3763,9 @@ final class AppModel: ObservableObject {
     }
 
     /// Applique un instantané des cinq sources de la note, puis recalcule une seule fois.
-    private func applyNoteSources(_ sources: NoteSourcesSnapshot) {
+    private func applyNoteSources(_ published: NoteSourcesSnapshot) {
+        var sources = published
+        if !noteDisplayPins.isEmpty { noteDisplayPins.protect(&sources, now: Date()) }
         let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
             || fileRatings != sources.fileRatings
         if ratings != sources.ratings { ratings = sources.ratings }

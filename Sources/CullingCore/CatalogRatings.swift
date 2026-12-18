@@ -581,15 +581,17 @@ extension Catalog {
             WHERE a.root_id = ?
             """, arguments: [libraryID]) {
             let id: Int64 = row["id"]
-            let image = ExternalRatingToken(code: row["image"]) ?? .invalid
-            let readStamp: Double? = row["read_at"]
-            let readAt = readStamp.map { Date(timeIntervalSince1970: $0) }
-            result[id] = FileRatingRead(
-                imageToken: image,
-                imageFailed: (row["image_failed"] as Int) == 1,
-                readAt: readAt
-            )
+            result[id] = fileRatingRead(from: row)
         }
         return result
+    }
+
+    static func fileRatingRead(from row: Row) -> FileRatingRead {
+        let readStamp: Double? = row["read_at"]
+        return FileRatingRead(
+            imageToken: ExternalRatingToken(code: row["image"]) ?? .invalid,
+            imageFailed: (row["image_failed"] as Int) == 1,
+            readAt: readStamp.map { Date(timeIntervalSince1970: $0) }
+        )
     }
 }

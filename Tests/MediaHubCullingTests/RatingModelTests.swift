@@ -37,6 +37,8 @@ final class RatingModelTests: XCTestCase {
         host.model.rate(nil)
         await host.waitUntil { self.host.model.ratings[id] == nil }
         XCTAssertEqual(host.model.selectedPhotoID, id)
+        // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
+        await host.waitUntil { self.host.model.decisions[id] == .keep }
         XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
         host.model.rate(PhotoRating(4))
