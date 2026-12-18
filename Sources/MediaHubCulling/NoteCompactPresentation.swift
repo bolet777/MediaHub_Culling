@@ -50,6 +50,7 @@ struct NoteCompactInput: Equatable, Sendable {
     var record: FileWriteRecord?
     var detailCaption: String
     var extensionEcrivable: Bool
+    /// Avis d'autorisation de la slice 091, pas l'état du signet seul.
     var needsGrant: Bool
     var notesWriteEnabled: Bool
     var failure: FileWriteFailure?
@@ -105,8 +106,9 @@ enum NoteCompactPresentation {
         if !input.extensionEcrivable {
             return L10n.text("NoteCompactPresentation.formatUnavailable.refused", FileWriteCopy.refusedFormat)
         }
+        // Slice 091 : jamais accordé ou signet perdu, l'avis ; désactivé par le menu, le texte des notes désactivées.
+        if input.needsGrant { return WriteAuthorizationText.noteNotice }
         if !input.notesWriteEnabled { return FileWriteCopy.notesLater }
-        if input.needsGrant { return FileWriteCopy.needGrant }
         return nil
     }
 

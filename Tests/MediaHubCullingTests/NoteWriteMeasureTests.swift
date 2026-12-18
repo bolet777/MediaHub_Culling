@@ -49,7 +49,8 @@ final class NoteWriteMeasureTests: XCTestCase {
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: MeasureGrantsAccess(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, chooseNotesActivation: { _ in true },
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
         defer { model.shutDown() }

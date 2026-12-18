@@ -290,9 +290,7 @@ private final class SemanticAppTestHost {
             semanticServices: semanticServices,
             chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseNotesActivation: { _ in true },
-            chooseDecisionsActivation: { _ in true },
-            chooseKeywordsActivation: { _ in true }
+            confirmWriteAuthorization: { _ in true }
         )
         model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),

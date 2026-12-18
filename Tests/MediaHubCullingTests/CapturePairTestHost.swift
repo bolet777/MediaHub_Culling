@@ -72,9 +72,7 @@ final class CapturePairTestHost {
                 guard let self, self.grantWrite else { return nil }
                 return self.library.root
             },
-            chooseNotesActivation: { _ in true },
-            chooseDecisionsActivation: { _ in true },
-            chooseKeywordsActivation: { _ in true },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
     }

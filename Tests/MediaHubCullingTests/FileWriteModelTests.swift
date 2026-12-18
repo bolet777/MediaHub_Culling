@@ -69,7 +69,8 @@ final class FileWriteModelTests: XCTestCase {
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true }
         )
         defer { model.shutDown() }
         await model.start()?.value
@@ -172,19 +173,22 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(host.model.fileWriteLaunches, 1)
         let seen = host.model.fileWriteLaunches
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(host.model.fileWriteLaunches, seen, "un échec d'accès ne relance pas l'écriture")
-        await host.waitUntil { host.model.fileWrites[id]?.kind == .failed }
-        XCTAssertEqual(host.model.fileWrites[id]?.failureReason, .access)
+        XCTAssertEqual(host.model.fileWriteLaunches, seen, "un signet perdu ne relance pas l'écriture")
+        // Slice 091 : un signet qui ne s'ouvre pas n'est plus un échec. La note reste en attente dans Culling,
+        // l'avis propose de réparer, et aucune autre écriture ne part sur ce signet.
+        await host.waitUntil { host.model.fileWrites[id]?.kind == .pending }
+        XCTAssertNil(host.model.fileWrites[id]?.failureReason)
+        XCTAssertEqual(host.model.writeNotice?.kind, .notes)
         XCTAssertEqual(host.model.ratings[id]?.value, 3)
         try host.select(["2024/03/b.jpg"])
         let other = try host.id("2024/03/b.jpg")
         host.model.rate(PhotoRating(1))
         await host.waitUntil { host.model.ratings[other]?.value == 1 && host.model.fileWriteInFlight == false }
-        XCTAssertEqual(host.model.fileWrites[id]?.kind, .failed)
-        XCTAssertEqual(host.model.fileWrites[id]?.failureReason, .access)
+        XCTAssertEqual(host.model.fileWriteLaunches, seen, "signet perdu : la note suivante n'est pas lancée")
+        XCTAssertEqual(host.model.fileWrites[id]?.kind, .pending)
         XCTAssertEqual(host.model.ratings[id]?.value, 3)
         try host.select(["2024/03/a.jpg"])
-        XCTAssertTrue(host.model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.access)))
+        XCTAssertTrue(host.model.selectedFileWriteCaption.contains(WriteAuthorizationText.noteNotice))
     }
 
     func testTheQueueKeepsTheLastPendingIntentionForEachPhoto() {
@@ -384,11 +388,11 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(2))
         await wait(model) { $0.ratings[id]?.value == 2 }
-        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(asked, 0, "slice 091 : le geste n'ouvre plus le sélecteur")
         XCTAssertNil(model.selectedLibrary?.writeBookmark)
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
-        XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.needGrant))
+        XCTAssertTrue(model.selectedFileWriteCaption.contains(WriteAuthorizationText.noteNotice))
         XCTAssertEqual(model.fileWriteLaunches, 0)
 
         try await box.authorize()
@@ -543,6 +547,9 @@ final class FileWriteModelTests: XCTestCase {
         let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
+        await wait(model) { $0.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        XCTAssertEqual(chosen.count, 0, "slice 091 : le geste n'ouvre pas le sélecteur")
+        model.authorizeFromNotice()
         await wait(model) {
             RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
         }
@@ -572,6 +579,8 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
         await wait(model) { $0.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        XCTAssertEqual(chosen.count, 0, "slice 091 : le geste n'ouvre pas le sélecteur")
+        model.authorizeFromNotice()
         XCTAssertEqual(chosen.count, 1)
         XCTAssertNil(model.selectedLibrary?.writeBookmark)
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
@@ -859,7 +868,7 @@ final class FileWriteModelTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseNotesActivation: { _ in true },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
         let gate = SuspendGate()
@@ -951,7 +960,7 @@ private final class DirectWriteBox {
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: chooseWriteFolder,
-            chooseNotesActivation: { _ in true },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
     }

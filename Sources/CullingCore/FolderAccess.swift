@@ -236,14 +236,20 @@ public struct LibraryAccess: Sendable {
     }
 
     /// Ajoute (ou met à jour) la bibliothèque d'un dossier explicitement choisi.
-    public func add(folder url: URL) throws -> Bibliotheque {
+    /// `enablingWrites` : case du sélecteur d'ajout (slice 091).
+    public func add(folder url: URL, enablingWrites: Bool = false) throws -> Bibliotheque {
         let grant = try folders.makeGrant(for: url)
         let write = try? folders.makeInitialWriteGrant(for: url)
-        return try catalog.addOrUpdateLibrary(
+        let library = try catalog.addOrUpdateLibrary(
             path: grant.canonicalPath, name: grant.name,
             bookmark: grant.bookmark, volumeUUID: grant.volumeUUID,
             writeBookmark: write?.bookmark
         )
+        // Slice 091 : la case cochée à l'ajout active les trois écritures, seulement si le signet
+        // d'écriture vient d'être pris. Décochée, les choix déjà mémorisés ne changent pas.
+        guard enablingWrites, write != nil else { return library }
+        try catalog.enableWrites(.all, forLibrary: library.id)
+        return try catalog.library(id: library.id) ?? library
     }
 
     /// Rouvre l'accès conservé, met l'état à jour dans le catalogue, et renvoie

@@ -47,6 +47,8 @@ final class CapturePairWriteReportTests: XCTestCase {
         let dngURL = host.library.url("IMG_1001.dng")
         let before = try Data(contentsOf: dngURL)
         host.grantWrite = true
+        // Slice 091 : l'accord passe par le menu de la bibliothèque, plus par le premier clic.
+        host.model.authorizeFromLibraryMenu(libraryID: try XCTUnwrap(host.model.selectedLibraryID))
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
@@ -68,6 +70,8 @@ final class CapturePairWriteReportTests: XCTestCase {
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: jpegURL.path)
         defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: jpegURL.path) }
         host.grantWrite = true
+        // Slice 091 : l'accord passe par le menu de la bibliothèque, plus par le premier clic.
+        host.model.authorizeFromLibraryMenu(libraryID: try XCTUnwrap(host.model.selectedLibraryID))
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))

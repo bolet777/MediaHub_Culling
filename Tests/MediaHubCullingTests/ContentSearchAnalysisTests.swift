@@ -34,7 +34,8 @@ final class ContentSearchAnalysisTests: XCTestCase {
             keywordIndexer: { _ in IdleKeywordIndexer() },
             semanticServices: services,
             chooseFolder: { nil },
-            chooseWriteFolder: { nil }
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true }
         )
         model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
             thermal: FakeThermalStateProvider(thermalState: .nominal),

@@ -60,7 +60,7 @@ final class AppModelFocusTests: XCTestCase {
         let model = AppModel(
             catalogDirectory: support.appendingPathComponent("catalog"),
             cacheDirectory: support.appendingPathComponent("cache"),
-            folders: OpenFolderAccess(), chooseFolder: chooser
+            folders: OpenFolderAccess(), chooseFolder: { chooser().map { FolderChoice(url: $0, enablesWrites: false) } }
         )
         await model.start()?.value
         return model

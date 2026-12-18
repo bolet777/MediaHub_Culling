@@ -25,7 +25,8 @@ final class ContentSearchRefreshTests: XCTestCase {
                 keywordIndexer: { _ in IdleKeywordIndexer() },
                 semanticServices: .testMock(encoder: { _ in DeterministicSemanticImageEncoder() }),
                 chooseFolder: { nil },
-                chooseWriteFolder: { nil }
+                chooseWriteFolder: { nil },
+                confirmWriteAuthorization: { _ in true }
             )
             await model.start()?.value
             for index in 0..<photoCount {

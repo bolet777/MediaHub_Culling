@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class KeywordAssociationModelTests: XCTestCase {
     func testMixedTargetSummaryKeepsAssociationsAndFindsRefusedPhoto() async throws {
-        let box = try MixedKeywordBox(access: BothMixedKeywordGrants(), keywords: { _ in true })
+        let box = try MixedKeywordBox(access: BothMixedKeywordGrants())
         defer { box.close() }
         let okURL = box.url("ok.jpg")
         let refuseURL = box.url("refuse.gif")
@@ -22,6 +22,9 @@ final class KeywordAssociationModelTests: XCTestCase {
         try aloneOriginal.write(to: aloneURL)
         try await box.open()
         let libraryID = try XCTUnwrap(box.model.selectedLibrary).id
+        // Slice 091 : l'accord des mots-clés est posé avant le geste ; le geste n'ouvre plus de modale.
+        try box.model.catalog?.setKeywordsWriteEnabled(true, forLibrary: libraryID)
+        await box.wait { $0.selectedLibrary?.keywordsWriteEnabled == true }
         let okID = try photoID(box.model, path: "ok.jpg")
         let refuseID = try photoID(box.model, path: "refuse.gif")
         let aloneID = try photoID(box.model, path: "seul.jpg")
@@ -66,7 +69,8 @@ final class KeywordAssociationModelTests: XCTestCase {
             catalogDirectory: catalog, cacheDirectory: cache,
             folders: BothMixedKeywordGrants(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, chooseKeywordsActivation: { _ in true },
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: box.backups.root
         )
         defer { again.shutDown() }
@@ -121,10 +125,7 @@ private final class MixedKeywordBox {
     let support: URL
     let preferencesName: String
 
-    init(
-        access: FolderAccessing,
-        keywords: @escaping @MainActor (String) -> Bool
-    ) throws {
+    init(access: FolderAccessing) throws {
         support = FileManager.default.temporaryDirectory
             .appendingPathComponent("culling-keyword-model-\(UUID().uuidString)")
         preferencesName = "culling-keyword-model-\(UUID().uuidString)"
@@ -135,7 +136,8 @@ private final class MixedKeywordBox {
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: access, preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, chooseKeywordsActivation: keywords,
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
     }

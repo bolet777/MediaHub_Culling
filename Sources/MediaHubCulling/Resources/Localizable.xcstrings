@@ -4833,38 +4833,6 @@
         }
       }
     },
-    "FileWriteCopy.activateButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer l'écriture"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable writing"
-          }
-        }
-      }
-    },
-    "FileWriteCopy.activateDecisionsButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer l'écriture des décisions"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable decision writing"
-          }
-        }
-      }
-    },
     "FileWriteCopy.activateDecisionsMenu": {
       "localizations": {
         "fr": {
@@ -4989,38 +4957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saves the decision in the digiKam:PickLabel of a compatible JPEG. The pixels and the other metadata do not change. No file is created next to the photo."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.decisionsPrompt": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vos décisions seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les décisions en attente seront également écrites."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your decisions will be saved in the compatible files of the library \"%@\", without modifying the pixels or the other metadata. Pending decisions will also be written."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.decisionsTitle": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les décisions dans les photos ?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save decisions to the photos?"
           }
         }
       }
@@ -5457,22 +5393,6 @@
         }
       }
     },
-    "FileWriteCopy.grantPanel": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Culling enregistrera aussi vos notes dans les fichiers de la bibliothèque « %@ », sans modifier l'image. macOS n'accorde l'écriture qu'une fois ce dossier désigné. Annuler laisse la note dans Culling, sans modifier les fichiers."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Culling will also save your ratings in the files of the library \"%@\", without modifying the image. macOS grants writing only once this folder is designated. Cancel leaves the rating in Culling, without modifying the files."
-          }
-        }
-      }
-    },
     "FileWriteCopy.groupBalance.failedMany": {
       "localizations": {
         "fr": {
@@ -5601,22 +5521,6 @@
         }
       }
     },
-    "FileWriteCopy.needGrant": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La note reste dans Culling et n'a pas été recopiée dans le fichier. Choisissez le dossier de la bibliothèque pour autoriser l'écriture."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The rating stays in Culling and was not copied to the file. Choose the library folder to allow writing."
-          }
-        }
-      }
-    },
     "FileWriteCopy.notesHelp": {
       "localizations": {
         "fr": {
@@ -5645,38 +5549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The rating stays in Culling. Writing to the photos is not enabled."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.notesPrompt": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vos notes seront enregistrées dans les fichiers compatibles de la bibliothèque « %@ », sans modifier les pixels ni les autres métadonnées. Les notes en attente seront également écrites."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your ratings will be saved in the compatible files of the library \"%@\", without modifying the pixels or the other metadata. Pending ratings will also be written."
-          }
-        }
-      }
-    },
-    "FileWriteCopy.notesTitle": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les notes dans les photos ?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save ratings to the photos?"
           }
         }
       }
@@ -11066,13 +10938,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez un dossier de photos pour les parcourir. Culling les lit. Les étoiles et les décisions ne sont écrites dans les fichiers qu'après une activation séparée pour chacune."
+            "value": "Choisissez un dossier de photos pour les parcourir. Culling les lit. Les étoiles, les décisions et les mots-clés ne sont écrits dans les fichiers qu'avec votre accord, donné à l'ajout ou plus tard."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a folder of photos to browse them. Culling reads them. Stars and decisions are written to the files only after a separate activation for each."
+            "value": "Choose a folder of photos to browse them. Culling reads them. Stars, decisions and keywords are written to the files only with your consent, given when adding the folder or later."
           }
         }
       }
@@ -20133,22 +20005,6 @@
         }
       }
     },
-    "AppShellText.activateWriteButton": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer l'écriture"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable writing"
-          }
-        }
-      }
-    },
     "AppShellText.addFolderMenu": {
       "localizations": {
         "fr": {
@@ -20330,13 +20186,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez le dossier de photos à ajouter. Culling le lit. L'écriture des notes dans les fichiers compatibles pourra être activée ensuite, sans modifier les pixels ni les autres métadonnées."
+            "value": "Choisissez le dossier de photos à ajouter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the folder of photos to add. Culling reads it. Writing ratings to compatible files can be enabled afterward, without changing the pixels or the other metadata."
+            "value": "Choose the photo folder to add."
           }
         }
       }
@@ -20353,22 +20209,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add"
-          }
-        }
-      }
-    },
-    "AppShellText.chooseWriteFolderTitle": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les étoiles dans vos photos ?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save stars to your photos?"
           }
         }
       }
@@ -20693,38 +20533,6 @@
         }
       }
     },
-    "AppShellText.keywordSavedWriteNotAllowed": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'ajout est enregistré dans Culling. L'écriture dans les photos n'est pas autorisée."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The addition is saved in Culling. Writing to the photos is not allowed."
-          }
-        }
-      }
-    },
-    "AppShellText.keywordSavedWriteNotEnabled": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'ajout reste dans Culling. L'écriture dans les photos n'est pas activée."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The addition stays in Culling. Writing to the photos is not enabled."
-          }
-        }
-      }
-    },
     "AppShellText.keywordTargetMissing": {
       "localizations": {
         "fr": {
@@ -20753,38 +20561,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld written, %lld pending, %lld failed."
-          }
-        }
-      }
-    },
-    "AppShellText.keywordsWritePrompt": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les mots-clés ajoutés dans Culling seront aussi écrits dans les fichiers compatibles de « %@ », y compris ceux déjà en attente. Aucun fichier n'est créé à côté des photos."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keywords added in Culling will also be written to the compatible files of \"%@\", including those already pending. No file is created next to the photos."
-          }
-        }
-      }
-    },
-    "AppShellText.keywordsWriteTitle": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les mots-clés dans les photos ?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save keywords to the photos?"
           }
         }
       }
@@ -22797,6 +22573,198 @@
           "stringUnit": {
             "state": "translated",
             "value": "The location filter can't be saved in a smart collection."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.addCheckbox": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer mes notes, décisions et mots-clés dans les photos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save my ratings, decisions and keywords in the photos"
+          }
+        }
+      }
+    },
+    "WriteAuthorization.addExplanation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les métadonnées changent, jamais l'image. Aucun fichier n'est créé à côté des photos. Vous pourrez changer ce choix dans les réglages de la bibliothèque."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the metadata changes, never the image. No file is created next to the photos. You can change this later in the library settings."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.alertTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser Culling à écrire dans « %@ » ?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Culling to write to “%@”?"
+          }
+        }
+      }
+    },
+    "WriteAuthorization.alertText": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour écrire vos notes dans les photos, macOS demande de confirmer le dossier. La fenêtre suivante affichera « %@ » : sélectionnez-le, puis cliquez sur « Autoriser l'écriture »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To save your ratings in the photos, macOS asks you to confirm the folder. The next window will show “%@”: select it, then click “Allow writing”."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.continueButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "WriteAuthorization.panelTitle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmer le dossier « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the folder “%@”"
+          }
+        }
+      }
+    },
+    "WriteAuthorization.panelMessage": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez « %@ », puis cliquez sur « Autoriser l'écriture »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select “%@”, then click “Allow writing”."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.noteNotice": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note gardée dans Culling. L'écriture dans le fichier n'est pas encore autorisée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rating kept in Culling. Writing to the file isn't allowed yet."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.decisionNotice": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décision gardée dans Culling. L'écriture dans le fichier n'est pas encore autorisée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision kept in Culling. Writing to the file isn't allowed yet."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.keywordNotice": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot-clé gardé dans Culling. L'écriture dans le fichier n'est pas encore autorisée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyword kept in Culling. Writing to the file isn't allowed yet."
+          }
+        }
+      }
+    },
+    "WriteAuthorization.noticeButton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow…"
+          }
+        }
+      }
+    },
+    "WriteAuthorization.libraryMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser l'écriture dans les fichiers…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Writing to Files…"
           }
         }
       }

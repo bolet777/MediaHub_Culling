@@ -51,9 +51,7 @@ final class InspectorComparisonBench {
             chooseFolder: { nil },
             // Aucune boîte de dialogue, aucune écriture dans un fichier, aucune sauvegarde hors du dossier temporaire.
             chooseWriteFolder: { nil },
-            chooseNotesActivation: { _ in false },
-            chooseDecisionsActivation: { _ in false },
-            chooseKeywordsActivation: { _ in false },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: support.appendingPathComponent("backups")
         )
         await model.start()?.value

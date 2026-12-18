@@ -28,6 +28,9 @@ struct DecisionPanel: View {
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }
+            if let notice = model.writeNotice, notice.libraryID == model.selectedLibraryID {
+                WriteNoticeView(notice: notice) { model.performFromInspector { model.authorizeFromNotice() } }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: DecisionCommandID.panel))

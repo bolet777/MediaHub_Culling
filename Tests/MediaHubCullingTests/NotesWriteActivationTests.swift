@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class NotesWriteActivationTests: XCTestCase {
     func testANewLibraryKeepsBothBookmarksAndDoesNotTouchThePhoto() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.2)
@@ -24,12 +24,10 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(box.prompts, 0)
     }
 
-    func testLaterThenRestartThenActivateThenDisable() async throws {
-        let prompts = PromptCount()
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in
-            prompts.count += 1
-            return false
-        })
+    /// Slice 091 : le clic ne demande plus rien. La note reste dans Culling sans réponse mémorisée,
+    /// jusqu'au menu ; rien ne se rouvre au redémarrage.
+    func testNoWindowThenRestartThenActivateThenDisable() async throws {
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.35)
@@ -39,12 +37,13 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
         await box.wait { $0.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
-        XCTAssertEqual(prompts.count, 1)
-        XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, false)
+        XCTAssertEqual(box.prompts, 0)
+        XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
+        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(2))
         await box.wait { $0.ratings[id]?.value == 2 }
-        XCTAssertEqual(prompts.count, 1, "Pas maintenant ne redemande pas à la note suivante")
+        XCTAssertEqual(box.prompts, 0, "la note suivante n'ouvre rien non plus")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         let catalog = box.support.appendingPathComponent("catalog")
@@ -52,26 +51,25 @@ final class NotesWriteActivationTests: XCTestCase {
         let preferences = box.preferencesName
         let writeBookmark = try XCTUnwrap(box.model.selectedLibrary?.writeBookmark)
         box.model.shutDown()
+        let windows = PromptCount()
         let again = AppModel(
             catalogDirectory: catalog, cacheDirectory: cache,
             folders: BothGrantsAccess(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, chooseNotesActivation: { _ in
-                prompts.count += 1
-                return true
-            },
+            chooseWriteFolder: { windows.count += 1; return nil },
+            confirmWriteAuthorization: { _ in windows.count += 1; return true },
             fileWriteBackups: box.backups.root
         )
         defer { again.shutDown() }
         await again.start()?.value
         await box.waitPhotos(again)
-        XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, false)
+        XCTAssertNil(again.selectedLibrary?.notesWriteEnabled)
         XCTAssertEqual(again.selectedLibrary?.writeBookmark, writeBookmark)
         let againID = try XCTUnwrap(again.photos.first).id
         again.applySelection(SelectionState(order: [againID], anchor: againID))
         again.rate(PhotoRating(5))
         await box.wait(again) { $0.ratings[againID]?.value == 5 && $0.fileWriteInFlight == false }
-        XCTAssertEqual(prompts.count, 1, "le refus mémorisé ne rouvre pas la modale au redémarrage")
+        XCTAssertEqual(windows.count, 0, "rien ne s'ouvre au redémarrage")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         again.performNotesWriteMenu()
@@ -79,7 +77,7 @@ final class NotesWriteActivationTests: XCTestCase {
             RatingFileWrite.relectureApplication(jpeg) == .stars(5) && $0.fileWriteInFlight == false
         }
         XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, true)
-        XCTAssertEqual(prompts.count, 1)
+        XCTAssertEqual(windows.count, 0, "signet utilisable : le menu active sans fenêtre")
         again.performNotesWriteMenu()
         XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, false)
         let written = try Data(contentsOf: jpeg)
@@ -89,9 +87,10 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(again.ratings[againID]?.value, 1)
     }
 
-    func testAnOldLibraryAsksForTheFolderOnce() async throws {
+    /// Slice 091 : une ancienne bibliothèque ne demande le dossier qu'à « Autoriser… », jamais au clic.
+    func testAnOldLibraryAsksForTheFolderOnlyFromTheNotice() async throws {
         let folders = FolderAsks()
-        let box = try NotesBox(access: OpenFolderAccess(), prompt: { _ in true }, chooseWrite: { folders.choose() })
+        let box = try NotesBox(access: OpenFolderAccess(), chooseWrite: { folders.choose() })
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.5)
@@ -102,25 +101,31 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(3))
         await box.wait { $0.ratings[id]?.value == 3 && $0.fileWriteInFlight == false }
+        XCTAssertEqual(folders.count, 0)
+        XCTAssertEqual(box.prompts, 0)
+        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        box.model.authorizeFromNotice()
+        XCTAssertEqual(box.prompts, 1, "le message préalable, puis le sélecteur")
         XCTAssertEqual(folders.count, 1)
-        XCTAssertEqual(box.prompts, 0, "sans signet d'écriture, la modale d'activation ne s'affiche pas")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(1))
         await box.wait { $0.ratings[id]?.value == 1 }
-        XCTAssertEqual(folders.count, 1)
+        XCTAssertEqual(folders.count, 1, "annuler ne rouvre rien au clic suivant")
         XCTAssertNil(box.model.selectedLibrary?.writeBookmark)
     }
 
-    func testWelcomeSaysReadingComesBeforeSeparateActivation() {
+    func testWelcomeSaysReadingComesBeforeConsent() {
         XCTAssertFalse(LibraryText.welcomeDetail.contains("sans jamais"))
         XCTAssertTrue(LibraryText.welcomeDetail.contains("Culling les lit"))
         XCTAssertTrue(LibraryText.welcomeDetail.contains("étoiles"))
         XCTAssertTrue(LibraryText.welcomeDetail.contains("décisions"))
-        XCTAssertTrue(LibraryText.welcomeDetail.contains("activation séparée"))
+        XCTAssertTrue(LibraryText.welcomeDetail.contains("mots-clés"))
+        XCTAssertTrue(LibraryText.welcomeDetail.contains("votre accord"))
+        XCTAssertFalse(LibraryText.welcomeDetail.contains("activation séparée"))
     }
 
     func testADecisionWriteDoesNotLookLikeAnExternalChangeForStars() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true }, decisions: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.42)
@@ -151,10 +156,7 @@ final class NotesWriteActivationTests: XCTestCase {
 
     func testACorruptWriteBookmarkAsksForTheFolderOnce() async throws {
         let folders = FolderAsks()
-        let box = try NotesBox(
-            access: BothGrantsAccess(), prompt: { _ in false },
-            chooseWrite: { folders.choose() }
-        )
+        let box = try NotesBox(access: BothGrantsAccess(), chooseWrite: { folders.choose() })
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.18)
@@ -171,8 +173,7 @@ final class NotesWriteActivationTests: XCTestCase {
             folders: BothGrantsAccess(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { folders.choose() },
-            chooseNotesActivation: { _ in true },
-            chooseDecisionsActivation: { _ in true },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: box.backups.root
         )
         defer { again.shutDown() }
@@ -210,14 +211,9 @@ final class NotesWriteActivationTests: XCTestCase {
         }
     }
 
+    /// Slice 091 : aucune fenêtre au clic ; chaque type attend son menu. Les choix restent sans réponse.
     func testStarsAndDecisionsLeaveANewLibraryUnchangedUntilEachActivation() async throws {
-        let notes = PromptCount()
-        let decisions = PromptCount()
-        let box = try NotesBox(
-            access: BothGrantsAccess(),
-            prompt: { _ in notes.count += 1; return false },
-            decisions: { _ in decisions.count += 1; return false }
-        )
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.25)
@@ -227,19 +223,18 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
         await box.wait { $0.ratings[id]?.value == 4 && $0.decisions[id] == .keep && $0.fileWriteInFlight == false }
-        XCTAssertEqual(decisions.count, 0, "la conservation liée aux étoiles reste une décision locale")
+        XCTAssertEqual(box.prompts, 0, "la conservation liée aux étoiles reste une décision locale")
         box.model.decide(.maybe)
         await box.wait { $0.decisions[id] == .maybe && $0.fileWriteInFlight == false }
-        XCTAssertEqual(notes.count, 1)
-        XCTAssertEqual(decisions.count, 1)
-        XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, false)
-        XCTAssertEqual(box.model.selectedLibrary?.decisionsWriteEnabled, false)
+        XCTAssertEqual(box.prompts, 0)
+        XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
+        XCTAssertNil(box.model.selectedLibrary?.decisionsWriteEnabled)
+        XCTAssertEqual(box.model.writeNotice?.kind, .decisions, "l'avis suit le dernier geste")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(2))
         box.model.decide(.maybe)
         await box.wait { $0.ratings[id]?.value == 2 && $0.decisions[id] == .maybe }
-        XCTAssertEqual(notes.count, 1)
-        XCTAssertEqual(decisions.count, 1)
+        XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         let catalog = box.support.appendingPathComponent("catalog")
@@ -251,15 +246,14 @@ final class NotesWriteActivationTests: XCTestCase {
             folders: BothGrantsAccess(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseNotesActivation: { _ in notes.count += 1; return false },
-            chooseDecisionsActivation: { _ in decisions.count += 1; return false },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: box.backups.root
         )
         defer { again.shutDown() }
         await again.start()?.value
         await box.waitPhotos(again)
-        XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, false)
-        XCTAssertEqual(again.selectedLibrary?.decisionsWriteEnabled, false)
+        XCTAssertNil(again.selectedLibrary?.notesWriteEnabled)
+        XCTAssertNil(again.selectedLibrary?.decisionsWriteEnabled)
         XCTAssertNotNil(again.selectedLibrary?.writeBookmark)
         let againID = try XCTUnwrap(again.photos.first).id
         again.applySelection(SelectionState(order: [againID], anchor: againID))
@@ -268,8 +262,7 @@ final class NotesWriteActivationTests: XCTestCase {
         await box.wait(again) {
             $0.ratings[againID]?.value == 5 && $0.decisions[againID] == .reject && $0.fileWriteInFlight == false
         }
-        XCTAssertEqual(notes.count, 1)
-        XCTAssertEqual(decisions.count, 1)
+        XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         XCTAssertEqual(again.notesWriteMenuTitle, FileWriteCopy.activateMenu)
         XCTAssertEqual(again.decisionsWriteMenuTitle, FileWriteCopy.activateDecisionsMenu)
@@ -280,7 +273,7 @@ final class NotesWriteActivationTests: XCTestCase {
         }
         let noted = try Data(contentsOf: jpeg)
         XCTAssertNil(noted.range(of: Data("digiKam:PickLabel".utf8)))
-        XCTAssertEqual(again.selectedLibrary?.decisionsWriteEnabled, false)
+        XCTAssertNil(again.selectedLibrary?.decisionsWriteEnabled)
         XCTAssertEqual(again.notesWriteMenuTitle, FileWriteCopy.deactivateMenu)
         XCTAssertEqual(again.decisionsWriteMenuTitle, FileWriteCopy.activateDecisionsMenu)
 
@@ -292,14 +285,7 @@ final class NotesWriteActivationTests: XCTestCase {
     }
 
     func testDisablingNotesStopsTheWriteHeldBeforeReplace() async throws {
-        let decisionPrompts = PromptCount()
-        let box = try NotesBox(
-            access: BothGrantsAccess(), prompt: { _ in true },
-            decisions: { _ in
-                decisionPrompts.count += 1
-                return decisionPrompts.count > 1
-            }
-        )
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.45)
@@ -342,7 +328,7 @@ final class NotesWriteActivationTests: XCTestCase {
     /// l'écriture attend est plus récente. Le fichier externe est gardé, sa note devient celle de Culling,
     /// sans échec ni message.
     func testANewerNoteWrittenElsewhereWhileTheWriteIsHeldWins() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         try KeywordFixtures.jpeg(shade: 0.45).write(to: jpeg)
@@ -380,7 +366,7 @@ final class NotesWriteActivationTests: XCTestCase {
     /// Slice 072 (US2.1) : un autre changement que la note, fait ailleurs pendant l'attente, est gardé ;
     /// la note est écrite à partir des octets actuels.
     func testAnOtherChangeElsewhereWhileTheWriteIsHeldIsKept() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
@@ -417,7 +403,7 @@ final class NotesWriteActivationTests: XCTestCase {
     /// Slice 072 (US2.3) : un fichier changé ailleurs avant le clic, sans relecture par Culling,
     /// est écrit : le clic est le dernier changement.
     func testAClickAfterAnUnseenChangeElsewhereIsWritten() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
@@ -440,7 +426,7 @@ final class NotesWriteActivationTests: XCTestCase {
     /// Slice 071 (SC-001) : après le clic, la ligne dit la nouvelle note et ne change plus,
     /// pendant l'écriture retenue comme après sa vérification.
     func testTheStatusLineDoesNotMoveDuringTheWrite() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>2</xmp:Rating>"), shade: 0.45).write(to: jpeg)
@@ -487,7 +473,7 @@ final class NotesWriteActivationTests: XCTestCase {
     }
 
     func testDisablingDecisionsStopsTheQueuedWrite() async throws {
-        let box = try NotesBox(access: BothGrantsAccess(), prompt: { _ in false }, decisions: { _ in true })
+        let box = try NotesBox(access: BothGrantsAccess())
         defer { box.close() }
         let jpeg = box.url("note.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.55)
@@ -618,12 +604,8 @@ private final class NotesBox {
     var prompts: Int { promptCount.count }
     private let promptCount = PromptCount()
 
-    init(
-        access: FolderAccessing,
-        prompt: @escaping @MainActor (String) -> Bool,
-        decisions: @escaping @MainActor (String) -> Bool = { _ in false },
-        chooseWrite: @escaping @MainActor () -> URL? = { nil }
-    ) throws {
+    /// `prompts` compte le message préalable de la slice 091, seule fenêtre en dehors du sélecteur.
+    init(access: FolderAccessing, chooseWrite: @escaping @MainActor () -> URL? = { nil }) throws {
         support = FileManager.default.temporaryDirectory
             .appendingPathComponent("culling-notes-act-\(UUID().uuidString)")
         preferencesName = "culling-notes-act-\(UUID().uuidString)"
@@ -636,11 +618,10 @@ private final class NotesBox {
             folders: access, preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: chooseWrite,
-            chooseNotesActivation: { name in
+            confirmWriteAuthorization: { _ in
                 counter.count += 1
-                return prompt(name)
+                return true
             },
-            chooseDecisionsActivation: decisions,
             fileWriteBackups: backups.root
         )
     }

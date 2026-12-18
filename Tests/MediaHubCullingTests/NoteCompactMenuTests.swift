@@ -28,7 +28,8 @@ final class NoteCompactMenuTests: XCTestCase {
       cacheDirectory: support.appendingPathComponent("cache"),
       folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
       chooseFolder: { nil },
-      chooseWriteFolder: { nil }
+      chooseWriteFolder: { nil },
+        confirmWriteAuthorization: { _ in true }
     )
     defer { model.shutDown() }
     await model.start()?.value
@@ -51,7 +52,7 @@ final class NoteCompactMenuTests: XCTestCase {
     }
     XCTAssertEqual(model.ratings[id], PhotoRating(3))
 
-    XCTAssertEqual(model.needsWriteGrant || model.showsNotesActivation, true)
+    XCTAssertTrue(model.needsWriteGrant, "slice 091 : sans accord, l'avis de note")
     // Slice 071 : activation et dossier passent par le menu Fichier, pas par le menu de note.
     let ids: [NoteMenuActionID] = model.noteCompactPresentation.actions.map { $0.id }
     XCTAssertEqual(ids, [NoteMenuActionID.clearNote])

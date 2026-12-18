@@ -42,7 +42,8 @@ final class StarGridTests: XCTestCase {
             cacheDirectory: support.appendingPathComponent("cache"),
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true }
         )
         await model.start()?.value
         window = NSWindow(

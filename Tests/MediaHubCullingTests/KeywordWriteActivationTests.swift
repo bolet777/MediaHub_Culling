@@ -7,12 +7,9 @@ import XCTest
 /// Accords d'écriture des mots-clés, sur un catalogue et des JPEG temporaires. Aucune fenêtre réelle.
 @MainActor
 final class KeywordWriteActivationTests: XCTestCase {
-    func testDeclineKeepsTheAssociationAndDoesNotAskAgain() async throws {
-        let prompts = PromptCount()
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in
-            prompts.count += 1
-            return false
-        })
+    /// Slice 091 : plus de fenêtre au geste. L'association reste dans Culling, avec l'avis, et rien ne se rouvre.
+    func testANeverGrantedKeywordStaysLocalWithANoticeAndNoWindow() async throws {
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let original = try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.2)
@@ -25,21 +22,23 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
-        XCTAssertEqual(prompts.count, 1)
-        XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, false)
+        XCTAssertEqual(box.windows, 0)
+        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.addKnownKeyword(pathKey: "portrait", displayPath: "Portrait", components: ["Portrait"])
         await box.wait { self.relation($0, id: id, key: "portrait") == "local" }
-        XCTAssertEqual(prompts.count, 1, "Pas maintenant ne redemande pas")
+        XCTAssertEqual(box.windows, 0, "aucun geste n'ouvre de fenêtre")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         let library = try XCTUnwrap(box.model.catalog?.library(id: try XCTUnwrap(box.model.selectedLibrary).id))
         XCTAssertEqual(library.notesWriteEnabled, true)
         XCTAssertEqual(library.decisionsWriteEnabled, true)
-        XCTAssertEqual(library.keywordsWriteEnabled, false)
+        XCTAssertNil(library.keywordsWriteEnabled)
     }
 
+    /// Slice 091 : l'accord passe par « Autoriser… » de l'avis, qui n'active que les mots-clés.
     func testActivationWritesThePendingAddAndLeavesTheOtherAgreements() async throws {
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in true })
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let original = try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.3)
@@ -53,10 +52,14 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
+        await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
+        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        box.model.authorizeFromNotice()
         await box.wait {
             self.relation($0, id: id, key: "attente") == "verified"
                 && self.relation($0, id: id, key: "reportage") == "verified"
         }
+        XCTAssertEqual(box.windows, 0, "signet utilisable : ni message ni sélecteur")
         let written = try Data(contentsOf: jpeg)
         XCTAssertNotEqual(written, original)
         let packet = String(data: written, encoding: .isoLatin1) ?? ""
@@ -71,12 +74,7 @@ final class KeywordWriteActivationTests: XCTestCase {
     }
 
     func testEnabledStarsAndDecisionsDoNotWriteAKeywordBeforeItsOwnAgreement() async throws {
-        let box = try KeywordBox(
-            access: BothKeywordGrants(),
-            notes: { _ in true },
-            decisions: { _ in true },
-            keywords: { _ in false }
-        )
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.4)
@@ -92,18 +90,20 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
-        XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, false)
+        XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
+        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
         XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, true)
         XCTAssertEqual(try Data(contentsOf: jpeg), rated)
         XCTAssertFalse((String(data: rated, encoding: .isoLatin1) ?? "").contains("Reportage"))
     }
 
     func testDisablingBlocksAReplacementThatHasNotStarted() async throws {
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in true })
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.45).write(to: jpeg)
         try await box.open()
+        try await box.grantKeywords()
         let libraryID = try XCTUnwrap(box.model.selectedLibrary).id
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
@@ -120,12 +120,13 @@ final class KeywordWriteActivationTests: XCTestCase {
     }
 
     func testRestartKeepsTheChoiceAndTheFailedAssociation() async throws {
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in true })
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let original = try KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), shade: 0.5)
         try original.write(to: jpeg)
         try await box.open()
+        try await box.grantKeywords()
         let libraryID = try XCTUnwrap(box.model.selectedLibrary).id
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
@@ -145,7 +146,8 @@ final class KeywordWriteActivationTests: XCTestCase {
             catalogDirectory: catalog, cacheDirectory: cache,
             folders: BothKeywordGrants(), preferences: UserDefaults(suiteName: preferences)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
-            chooseWriteFolder: { nil }, chooseKeywordsActivation: { _ in true },
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: box.backups.root
         )
         defer { again.shutDown() }
@@ -159,9 +161,10 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
     }
 
+    /// Slice 091 : le geste n'ouvre rien ; le sélecteur vient de « Autoriser… », et Annuler n'est pas un accord.
     func testCancellingTheFolderIsNotAnAgreement() async throws {
         let folders = FolderAsks()
-        let box = try KeywordBox(access: OpenFolderAccess(), keywords: { _ in true }, chooseWrite: { folders.choose() })
+        let box = try KeywordBox(access: OpenFolderAccess(), chooseWrite: { folders.choose() })
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let original = try KeywordFixtures.jpeg(shade: 0.6)
@@ -173,6 +176,8 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
+        XCTAssertEqual(folders.count, 0, "le geste n'ouvre pas le sélecteur")
+        box.model.authorizeFromNotice()
         XCTAssertEqual(folders.count, 1)
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -186,7 +191,7 @@ final class KeywordWriteActivationTests: XCTestCase {
     /// Caractérisation (077) : trois ajouts sans attendre, dont un répété. Chaque mot-clé est écrit une fois,
     /// l'autre photo n'est pas touchée, le bilan reste celui d'une écriture.
     func testQuickAddsWriteEachKeywordOnceAndLeaveTheOtherPhoto() async throws {
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in true })
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         let jpeg = box.url("a.jpg")
         let other = box.url("b.jpg")
@@ -194,6 +199,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         let otherOriginal = try KeywordFixtures.jpeg(shade: 0.65)
         try otherOriginal.write(to: other)
         try await box.open()
+        try await box.grantKeywords()
         let id = try XCTUnwrap(box.model.photos.first { $0.relativePath == "a.jpg" }).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.toggleKeywordPicker()
@@ -217,10 +223,7 @@ final class KeywordWriteActivationTests: XCTestCase {
     /// 078 : une photo dont le mot-clé est en cours d'écriture n'est ni réécrite ni comptée par une seconde
     /// passe lancée pendant ce temps ; seule l'autre photo de la seconde passe est écrite et comptée.
     func testAPhotoAlreadyBeingWrittenIsNotWrittenAgainByASecondPass() async throws {
-        let box = try KeywordBox(access: BothKeywordGrants(), keywords: { _ in
-            XCTFail("l'accord des mots-clés est déjà donné")
-            return false
-        })
+        let box = try KeywordBox(access: BothKeywordGrants())
         defer { box.close() }
         try KeywordFixtures.jpeg(shade: 0.25).write(to: box.url("a.jpg"))
         try KeywordFixtures.jpeg(shade: 0.55).write(to: box.url("b.jpg"))
@@ -313,13 +316,11 @@ private final class KeywordBox {
     let support: URL
     let preferencesName: String
 
-    init(
-        access: FolderAccessing,
-        notes: @escaping @MainActor (String) -> Bool = { _ in false },
-        decisions: @escaping @MainActor (String) -> Bool = { _ in false },
-        keywords: @escaping @MainActor (String) -> Bool,
-        chooseWrite: @escaping @MainActor () -> URL? = { nil }
-    ) throws {
+    /// Message préalable et sélecteur comptés ensemble (slice 091).
+    var windows: Int { windowCount.count }
+    private let windowCount = PromptCount()
+
+    init(access: FolderAccessing, chooseWrite: @escaping @MainActor () -> URL? = { nil }) throws {
         support = FileManager.default.temporaryDirectory
             .appendingPathComponent("culling-keyword-act-\(UUID().uuidString)")
         preferencesName = "culling-keyword-act-\(UUID().uuidString)"
@@ -331,14 +332,22 @@ private final class KeywordBox {
             folders: access, preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: chooseWrite,
-            chooseNotesActivation: notes,
-            chooseDecisionsActivation: decisions,
-            chooseKeywordsActivation: keywords,
+            confirmWriteAuthorization: { [windowCount] _ in
+                windowCount.count += 1
+                return true
+            },
             fileWriteBackups: backups.root
         )
     }
 
     func url(_ name: String) -> URL { library.url(name) }
+
+    /// Accord des mots-clés seul, posé avant les gestes (avant 091 : la modale acceptée).
+    func grantKeywords() async throws {
+        let libraryID = try XCTUnwrap(model.selectedLibrary).id
+        try model.catalog?.setKeywordsWriteEnabled(true, forLibrary: libraryID)
+        await wait { $0.selectedLibrary?.keywordsWriteEnabled == true }
+    }
 
     func open() async throws {
         await model.start()?.value

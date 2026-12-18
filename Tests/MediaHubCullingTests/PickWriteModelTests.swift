@@ -30,10 +30,7 @@ final class PickWriteModelTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseDecisionsActivation: { _ in
-                XCTFail("la préférence des décisions est déjà oui")
-                return false
-            },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
         defer { model.shutDown() }
@@ -98,10 +95,7 @@ final class PickWriteModelTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseDecisionsActivation: { _ in
-                XCTFail("la préférence des décisions est déjà oui")
-                return false
-            },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
         defer { model.shutDown() }
@@ -153,10 +147,7 @@ final class PickWriteModelTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: UserDefaults(suiteName: preferencesName)!,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil },
             chooseWriteFolder: { nil },
-            chooseDecisionsActivation: { _ in
-                XCTFail("la préférence des décisions est déjà oui")
-                return false
-            },
+            confirmWriteAuthorization: { _ in true },
             fileWriteBackups: backups.root
         )
         defer { model.shutDown() }

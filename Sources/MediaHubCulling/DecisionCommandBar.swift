@@ -87,32 +87,15 @@ enum FileWriteCopy {
     static var pending: String { L10n.text("FileWriteCopy.pending") }
     static var verified: String { L10n.text("FileWriteCopy.verified") }
     static var retryButton: String { L10n.text("FileWriteCopy.retryButton") }
-    static var activateButton: String { L10n.text("FileWriteCopy.activateButton") }
     static var activateMenu: String { L10n.text("FileWriteCopy.activateMenu") }
     static var deactivateMenu: String { L10n.text("FileWriteCopy.deactivateMenu") }
     static var activateDecisionsMenu: String { L10n.text("FileWriteCopy.activateDecisionsMenu") }
     static var deactivateDecisionsMenu: String { L10n.text("FileWriteCopy.deactivateDecisionsMenu") }
-    static var activateDecisionsButton: String { L10n.text("FileWriteCopy.activateDecisionsButton") }
-    static var notesTitle: String { L10n.text("FileWriteCopy.notesTitle") }
-    static var decisionsTitle: String { L10n.text("FileWriteCopy.decisionsTitle") }
     static var notesLater: String { L10n.text("FileWriteCopy.notesLater") }
     static var notesHelp: String { L10n.text("FileWriteCopy.notesHelp") }
     static var decisionsHelp: String { L10n.text("FileWriteCopy.decisionsHelp") }
     static var refusedFormat: String { L10n.text("FileWriteCopy.refusedFormat") }
-    static var needGrant: String { L10n.text("FileWriteCopy.needGrant") }
     static var writtenAbsentInFile: String { L10n.text("FileWriteCopy.writtenAbsentInFile") }
-
-    static func notesPrompt(libraryName: String) -> String {
-        L10n.text("FileWriteCopy.notesPrompt", libraryName)
-    }
-
-    static func decisionsPrompt(libraryName: String) -> String {
-        L10n.text("FileWriteCopy.decisionsPrompt", libraryName)
-    }
-
-    static func grantPanel(libraryName: String) -> String {
-        L10n.text("FileWriteCopy.grantPanel", libraryName)
-    }
 
     static func grantMismatch(libraryName: String) -> String {
         L10n.text("FileWriteCopy.grantMismatch", libraryName)

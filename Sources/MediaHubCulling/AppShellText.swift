@@ -11,15 +11,8 @@ enum AppShellText {
     /// Bouton par défaut du panneau d'ajout de dossier (`NSOpenPanel.prompt`).
     static var chooseFolderPanelPrompt: String { L10n.text("AppShellText.chooseFolderPanelPrompt") }
     static var grantContextLibrary: String { L10n.text("AppShellText.grantContextLibrary") }
-    static var chooseWriteFolderTitle: String { L10n.text("AppShellText.chooseWriteFolderTitle") }
     static var authorizeWritePrompt: String { L10n.text("AppShellText.authorizeWritePrompt") }
-    static var keywordsWriteTitle: String { L10n.text("AppShellText.keywordsWriteTitle") }
-    static var activateWriteButton: String { L10n.text("AppShellText.activateWriteButton") }
     static var notNowButton: String { L10n.text("AppShellText.notNowButton") }
-
-    static func keywordsWritePrompt(libraryName: String) -> String {
-        L10n.text("AppShellText.keywordsWritePrompt", libraryName)
-    }
 
     static func catalogOpenFailed(cause: String) -> String {
         L10n.text("AppShellText.catalogOpenFailed", plain(cause))
@@ -27,8 +20,6 @@ enum AppShellText {
 
     static var keywordTargetMissing: String { L10n.text("AppShellText.keywordTargetMissing") }
     static var keywordAssociationNotSaved: String { L10n.text("AppShellText.keywordAssociationNotSaved") }
-    static var keywordSavedWriteNotAllowed: String { L10n.text("AppShellText.keywordSavedWriteNotAllowed") }
-    static var keywordSavedWriteNotEnabled: String { L10n.text("AppShellText.keywordSavedWriteNotEnabled") }
 
     static func keywordWriteStatus(verified: Int, pending: Int, failed: Int) -> String {
         L10n.text("AppShellText.keywordWriteStatus", verified, pending, failed)

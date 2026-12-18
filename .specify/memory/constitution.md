@@ -215,6 +215,8 @@ Le geste d'écriture de note n'est pas une création de fichier. Il modifie le
 JPEG, le HEIC, le PNG ou le TIFF déjà présent, dans la slice qui l'autorise,
 après un droit d'écriture distinct. Le même signet couvre `digiKam:PickLabel` sur un JPEG
 pris en charge, après une activation propre aux décisions, distincte de celle des notes. Le même signet couvre les champs de mots-clés de la slice 036, après une activation propre aux mots-clés, distincte de celle des notes et de celle des décisions. Activer les notes ou les décisions n'autorise pas l'écriture des mots-clés. Un format refusé ne crée aucun fichier à côté de la photo.
+
+Activation commune, version 3.2.0, slice 091. Elle précise les phrases ci-dessus et celles des exceptions de note, de décision et de mots-clés du principe III. Les trois choix (notes, décisions, mots-clés) restent mémorisés à part et se désactivent séparément. La case cochée à l'ajout de la bibliothèque les active ensemble ; elle est décochée par défaut, et « originaux immuables par défaut » ne change pas. La commande « Autoriser l'écriture dans les fichiers » du menu de la bibliothèque n'active que les types jamais accordés. Activer un type par son menu, ou par l'avis de ce type, n'active pas les autres. Aucun geste de notation, de décision ou de mot-clé n'ouvre de demande d'accès : l'accès manquant est signalé dans l'inspecteur, sauf pour un type que la personne a désactivé, et la personne l'accorde quand elle le choisit.
 L'application NE DOIT PAS créer de fichier de façon implicite à côté de ces
 sources, ni lire le conteneur privé d'une autre application. Le travail lourd,
 y compris un accès disque bloquant, DOIT rester hors du thread d'interface.
@@ -390,7 +392,7 @@ pas :
 - macOS, Swift, ImageIO et SQLite forment le socle (`docs/03-plan.md`, section 10).
 - La version minimale visée est macOS 14, défaut déjà retenu par l'étude (`docs/03-plan.md`, section 8).
 - Le catalogue est un fichier SQLite privé, dans le dossier Application Support de l'application. L'application en est le seul écrivain (`docs/02-architecture.md`, section 6).
-- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. Au même choix, le droit `com.apple.security.files.user-selected.read-write` permet un second signet, créé sans l'option de lecture seule et conservé à part. Ce signet est une capacité : il n'est utilisé qu'après l'activation explicite de la catégorie concernée, notes, décisions ou mots-clés. Ces trois choix sont mémorisés à part du signet et les uns des autres. Une bibliothèque qui n'a que le signet de lecture, ou dont le signet d'écriture ne se résout plus après le renouvellement prévu par macOS, redemande le dossier une fois (`docs/02-architecture.md`, section 4).
+- L'application est sandboxée. Les dossiers de photos sont ceux que l'utilisateur choisit. Le signet de parcours reste en lecture seule. Au même choix, le droit `com.apple.security.files.user-selected.read-write` permet un second signet, créé sans l'option de lecture seule et conservé à part. Ce signet est une capacité : il n'est utilisé qu'après l'activation explicite de la catégorie concernée, notes, décisions ou mots-clés. Ces trois choix sont mémorisés à part du signet et les uns des autres ; depuis la version 3.2.0, la case cochée à l'ajout peut les activer ensemble. Une bibliothèque qui n'a que le signet de lecture, ou dont le signet d'écriture ne se résout plus après le renouvellement prévu par macOS, ne demande plus le dossier au geste : l'avis de l'inspecteur ou le menu de la bibliothèque mène au message préalable, puis au sélecteur placé sur le dossier parent (`docs/02-architecture.md`, section 4).
 - La référence visuelle validée est `Maquette/maquette2.png` : style Mac sombre, accents cuivre et pêche, interface épurée. Elle fixe l'apparence ; elle n'ajoute aucune fonction. Le périmètre fonctionnel reste celui des slices, et les ajustements structurels restent ceux de `docs/02-architecture.md`, section 5, établis d'abord d'après `Maquette/maquette1.png`, la première maquette, qui n'est plus la référence visuelle.
 
 Hypothèses encore ouvertes. Elles NE DOIVENT PAS être traitées comme des
@@ -463,4 +465,4 @@ implémentation importante. Les commandes s'invoquent dans le chat de Cursor :
 L'ordre indicatif des slices n'est pas une règle de cette constitution. Il est
 tenu dans `specs/README.md` et peut changer selon les résultats.
 
-**Version**: 3.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-15
+**Version**: 3.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-18

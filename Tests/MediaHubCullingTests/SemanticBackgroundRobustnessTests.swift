@@ -83,7 +83,8 @@ private final class RobustnessHost {
       keywordIndexer: { _ in IdleKeywordIndexer() },
       semanticServices: .testMock(encoder: encoderFactory),
       chooseFolder: { nil },
-      chooseWriteFolder: { nil }
+      chooseWriteFolder: { nil },
+        confirmWriteAuthorization: { _ in true }
     )
     model.semanticSession.systemConditionMonitoring = SystemConditionMonitoring(
       thermal: FakeThermalStateProvider(thermalState: .nominal),

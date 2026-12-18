@@ -86,7 +86,8 @@ final class ContentSearchLegacyRecipeAutoStartTests: XCTestCase {
             keywordIndexer: { _ in IdleKeywordIndexer() },
             semanticServices: services,
             chooseFolder: { nil },
-            chooseWriteFolder: { nil }
+            chooseWriteFolder: { nil },
+            confirmWriteAuthorization: { _ in true }
         )
         defer { model.shutDown() }
         await model.start()?.value

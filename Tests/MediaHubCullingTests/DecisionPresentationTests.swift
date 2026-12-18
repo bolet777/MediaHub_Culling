@@ -63,19 +63,8 @@ final class DecisionChoiceStyleTests: XCTestCase {
         XCTAssertTrue(DecisionRatingCopy.help.contains("PNG"))
         XCTAssertTrue(DecisionRatingCopy.help.contains("TIFF"))
         XCTAssertTrue(DecisionRatingCopy.help.contains("reste dans Culling"))
-        let panel = FileWriteCopy.grantPanel(libraryName: "Librairie_Amateur")
-        XCTAssertFalse(panel.contains("Enregistrer les étoiles dans vos photos ?"))
-        XCTAssertTrue(panel.contains("Librairie_Amateur"))
-        XCTAssertTrue(panel.contains("sans modifier l'image"))
-        XCTAssertTrue(panel.contains("Annuler laisse la note dans Culling"))
-        XCTAssertEqual(FileWriteCopy.notesTitle, "Enregistrer les notes dans les photos ?")
-        XCTAssertEqual(FileWriteCopy.activateButton, "Activer l'écriture")
         XCTAssertEqual(FileWriteCopy.activateMenu, "Activer l'écriture des notes")
         XCTAssertEqual(FileWriteCopy.deactivateMenu, "Désactiver l'écriture des notes")
-        let notes = FileWriteCopy.notesPrompt(libraryName: "Librairie_Amateur")
-        XCTAssertTrue(notes.contains("Librairie_Amateur"))
-        XCTAssertTrue(notes.contains("sans modifier les pixels ni les autres métadonnées"))
-        XCTAssertTrue(notes.contains("notes en attente"))
         let refused = FileWriteCopy.blocked(
             fileName: "IMG.HEIC", reason: .structure,
             detail: "La note Exif n'est pas une valeur modifiable sur place. Rien n'a été écrit."
@@ -89,32 +78,17 @@ final class DecisionChoiceStyleTests: XCTestCase {
         )
         XCTAssertTrue(kept.contains("L'original n'a pas été remis ; sa copie est gardée ici : /sauvegardes/1234.octets."), kept)
         XCTAssertFalse(refused.contains("copie est gardée"))
-        XCTAssertEqual(FileWriteCopy.decisionsTitle, "Enregistrer les décisions dans les photos ?")
-        XCTAssertEqual(FileWriteCopy.activateDecisionsButton, "Activer l'écriture des décisions")
         XCTAssertEqual(FileWriteCopy.activateDecisionsMenu, "Activer l'écriture des décisions")
         XCTAssertEqual(FileWriteCopy.deactivateDecisionsMenu, "Désactiver l'écriture des décisions")
-        let decisions = FileWriteCopy.decisionsPrompt(libraryName: "Librairie_Amateur")
-        XCTAssertTrue(decisions.contains("Librairie_Amateur"))
-        XCTAssertTrue(decisions.contains("fichiers compatibles"))
-        XCTAssertTrue(decisions.contains("sans modifier les pixels ni les autres métadonnées"))
-        XCTAssertTrue(decisions.contains("décisions en attente"))
-        XCTAssertFalse(decisions.contains("digiKam:PickLabel"))
-        XCTAssertFalse(decisions.contains(FileWriteCopy.activateButton))
         XCTAssertTrue(FileWriteCopy.decisionsHelp.contains("digiKam:PickLabel"))
         XCTAssertFalse(FileWriteCopy.notesHelp.contains("digiKam:PickLabel"))
+        // Slice 091 : les alertes d'activation au geste ont disparu ; reste le message préalable.
         assertActivationAlert(
-            DecisionsWriteAlert.prepared(libraryName: "Librairie_Amateur"),
-            title: FileWriteCopy.decisionsTitle,
-            body: decisions,
-            first: FileWriteCopy.activateDecisionsButton,
-            help: FileWriteCopy.decisionsHelp
-        )
-        assertActivationAlert(
-            NotesWriteAlert.prepared(libraryName: "Librairie_Amateur"),
-            title: FileWriteCopy.notesTitle,
-            body: notes,
-            first: FileWriteCopy.activateButton,
-            help: FileWriteCopy.notesHelp
+            WriteAuthorizationAlert.prepared(libraryName: "Librairie_Amateur"),
+            title: WriteAuthorizationText.alertTitle(libraryName: "Librairie_Amateur"),
+            body: WriteAuthorizationText.alertText(libraryName: "Librairie_Amateur"),
+            first: WriteAuthorizationText.continueButton,
+            help: nil
         )
         XCTAssertEqual(DecisionRatingCopy.state(nil), "Sans note")
         XCTAssertEqual(DecisionRatingCopy.state(1), "1 étoile")
@@ -138,7 +112,7 @@ final class DecisionChoiceStyleTests: XCTestCase {
 
     /// Texte simple à l'écran, nom technique seulement dans l'aide, Retour et Échap sur les boutons.
     private func assertActivationAlert(
-        _ alert: NSAlert, title: String, body: String, first: String, help: String
+        _ alert: NSAlert, title: String, body: String, first: String, help: String?
     ) {
         XCTAssertEqual(alert.messageText, title)
         XCTAssertEqual(alert.informativeText, body)

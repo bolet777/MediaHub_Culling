@@ -179,6 +179,12 @@ private struct SidebarView: View {
                         } withdraw: {
                             model.requestLibraryWithdrawal(id: library.id)
                         }
+                        .environment(\.libraryAuthorization, model.libraryMenuOffersAuthorization(library)
+                            ? LibraryAuthorizationAction(
+                                enabled: WriteAuthorizationRules.menuEnabled(library),
+                                perform: { model.authorizeFromLibraryMenu(libraryID: library.id) }
+                            )
+                            : nil)
                         if showsTree, !model.isPeriodTreeCollapsed {
                             PeriodTreeView(model: model, fromCatalog: library.state != .online)
                         }
@@ -259,6 +265,7 @@ private struct SidebarRow: View {
     var tree: Tree?
     let action: () -> Void
     let withdraw: () -> Void
+    @Environment(\.libraryAuthorization) private var authorization
 
     struct Tree {
         let collapsed: Bool
@@ -285,6 +292,11 @@ private struct SidebarRow: View {
             row
         }
         .contextMenu {
+            // Slice 091 : réglage de la bibliothèque ; répare aussi un signet perdu.
+            if let authorization {
+                Button(WriteAuthorizationText.libraryMenu, action: authorization.perform)
+                    .disabled(!authorization.enabled)
+            }
             Button(LibraryText.withdrawMenu, action: withdraw)
         }
         .accessibilityAction(named: LibraryText.withdrawMenu, withdraw)

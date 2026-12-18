@@ -66,7 +66,7 @@ final class NoteCompactStatusTests: XCTestCase {
     XCTAssertEqual(disabled?.detailText, FileWriteCopy.notesLater)
     let grant = status(base(needsGrant: true))
     XCTAssertEqual(grant?.iconName, "lock")
-    XCTAssertEqual(grant?.detailText, FileWriteCopy.needGrant)
+    XCTAssertEqual(grant?.detailText, WriteAuthorizationText.noteNotice)
     let written = status(base())
     XCTAssertEqual(written?.iconName, "star")
     XCTAssertEqual(written?.showsInfoButton, false)

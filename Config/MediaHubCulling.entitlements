@@ -7,7 +7,8 @@
     <key>com.apple.security.app-sandbox</key>
     <true/>
     <!-- Deux signets au choix du dossier : le parcours reste en lecture seule.
-         Le second, sans l'option de lecture seule, est une capacité. Les notes et les décisions s'en servent après leur activation propre.
+         Le second, sans l'option de lecture seule, est une capacité. Notes, décisions et mots-clés s'en servent après leur activation
+         (case cochée à l'ajout, avis de l'inspecteur, menu de la bibliothèque ou menu du type ; slice 091).
          Ce droit ne transforme pas un signet de lecture déjà enregistré. -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
