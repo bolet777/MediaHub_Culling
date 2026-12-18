@@ -61,6 +61,13 @@ final class GridUpdatePlanTests: XCTestCase {
         XCTAssertEqual(plan([1, 2, 2], [1, 2, 3]), .reload)
         XCTAssertEqual(plan([1, 2, 3], [1, 3, 3]), .reload)
         XCTAssertEqual(plan([], [4, 4]), .reload)
+        // Slice 090 : mêmes identifiants dans le même ordre, avec un doublon : chemin court, même réponse.
+        XCTAssertEqual(
+            GridUpdatePlan.make(
+                old: photos([1, 2, 2]), new: [photo(1), photo(2, state: .unreadable), photo(2)], maximumIndividual: 10
+            ),
+            .reload
+        )
     }
 
     func testTheResultIsDeterministic() {

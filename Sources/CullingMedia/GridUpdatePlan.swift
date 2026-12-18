@@ -18,6 +18,14 @@ public enum GridUpdatePlan: Equatable, Sendable {
 
     public static func make(old: [Photo], new: [Photo], maximumIndividual: Int) -> GridUpdatePlan {
         if old == new { return .unchanged }
+        // Slice 090 : mêmes identifiants dans le même ordre (cas d'une photo relue après une écriture) :
+        // une seule passe, position par position. Même résultat que le calcul général ci-dessous.
+        if old.count == new.count, old.elementsEqual(new, by: { $0.id == $1.id }) {
+            var seen = Set<Int64>(minimumCapacity: old.count)
+            for photo in old where !seen.insert(photo.id).inserted { return .reload }
+            let reloads = new.indices.filter { old[$0] != new[$0] }
+            return .cells(removals: [], insertions: [], reloads: reloads)
+        }
 
         var oldIndex: [Int64: Int] = [:]
         oldIndex.reserveCapacity(old.count)

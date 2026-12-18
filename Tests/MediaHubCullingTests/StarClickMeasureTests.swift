@@ -103,7 +103,7 @@ final class StarClickMeasureTests: XCTestCase {
         if let marker = ProcessInfo.processInfo.environment["MEDIAHUB_MEASURE_STAR_MARKER"] {
             try? "\(getpid())".write(toFile: marker, atomically: true, encoding: .utf8)
         }
-        var blocked: [Double] = [], shown: [Double] = [], written: [Double] = [], stalls: [Double] = []
+        var busy: [Double] = [], blocked: [Double] = [], shown: [Double] = [], written: [Double] = [], stalls: [Double] = []
         for stars in [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5] {
             let target = PhotoRating(stars)
             let ticker = MainStallTicker()
@@ -125,13 +125,14 @@ final class StarClickMeasureTests: XCTestCase {
             written.append(Self.ms(since: start))
             try await Task.sleep(nanoseconds: 300_000_000)
             stalls.append(ticker.stop())
+            busy.append(ticker.busyMs)
             XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(stars))
         }
         print(String(
             format: "[089-measure] n=%d" + (window == nil ? "" : " fenêtre") + " : bloqué méd %.0f / p90 %.0f ms ; étoile méd %.0f / p90 %.0f ms ; "
-                + "écrite méd %.0f ms ; plus long blocage méd %.0f / max %.0f ms",
+                + "écrite méd %.0f ms ; plus long blocage méd %.0f / max %.0f ms ; occupé méd %.0f ms",
             count, Self.median(blocked), Self.p90(blocked), Self.median(shown), Self.p90(shown),
-            Self.median(written), Self.median(stalls), stalls.max() ?? 0
+            Self.median(written), Self.median(stalls), stalls.max() ?? 0, Self.median(busy)
         ))
         print("[089-measure] n=\(count) étoile par clic : " + shown.map { String(format: "%.0f", $0) }.joined(separator: ","))
     }
@@ -172,6 +173,9 @@ final class StarClickMeasureTests: XCTestCase {
 private final class MainStallTicker {
     private var task: Task<Void, Never>?
     private var longest: Double = 0
+    private var busy: Double = 0
+    /// Temps occupé du fil principal : somme des retards au-delà de la milliseconde attendue.
+    var busyMs: Double { busy }
 
     func start() {
         task = Task { @MainActor [weak self] in
@@ -179,7 +183,11 @@ private final class MainStallTicker {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000)
                 let now = DispatchTime.now().uptimeNanoseconds
-                if let self { self.longest = max(self.longest, Double(now - last) / 1e6) }
+                if let self {
+                    let gap = Double(now - last) / 1e6
+                    self.longest = max(self.longest, gap)
+                    self.busy += max(0, gap - 1.2)
+                }
                 last = now
             }
         }

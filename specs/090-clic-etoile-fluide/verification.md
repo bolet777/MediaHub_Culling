@@ -13,7 +13,9 @@ Date : 2026-12-18. Base : `aa5a06b` (089). Étapes 1 et 2 commitées ; étape 3 
 | Étape 1 : index des notes | 102 ms | 231 ms | 32 ms | 48 ms |
 | + index non invalidé par une photo relue, cible des gestes en mémoire | 82 ms | 162 ms | 30 ms | 38 ms |
 | + grille sans parcours complet, `fileWriteInFlight` non publié (étape 2) | 70 ms | 148 ms | 32 ms | 35 ms |
-| Étape 3.1 : inspecteur, photos et entrées trouvées par identifiant | **29 ms** | **86 ms** | 21 ms | 24 ms |
+| Étape 3.1 : inspecteur, photos et entrées trouvées par identifiant | 29 ms | 86 ms | 21 ms | 24 ms |
+| Étape 3.2 : `settleAgreedNotes` partiel (**non retenu**) | 30 ms | 85 ms | 22 ms | 25 ms |
+| Étape 3.3 : diff de la grille en une passe si les identifiants sont inchangés | **28-30 ms** | **79-80 ms** | 21 ms | 23 ms |
 
 Objectif (< 50 ms par dessin à 81 102 photos) : **non atteint**.
 
@@ -68,3 +70,29 @@ Note d'audit : `@Observable` ajouté comme remède de fond à `docs/06-audit-com
 Nuance : `entryIdentity` cherchait la première entrée qui a cet identifiant pour identité *ou* pour membre ; il cherche maintenant d'abord par identité, puis par membre. Le résultat ne diffère que si une photo est à la fois l'identité d'une entrée et membre d'une autre, ce que le découpage en entrées (une photo par entrée) ne produit pas.
 
 Clic **29 ms** : objectif atteint pour le clic. Plus long blocage **86 ms** : pas encore. Passe complète : **2 635 réussis, 89 sautés, 0 échec**.
+
+## Étape 3.2 — `settleAgreedNotes` partiel : sans gain mesuré, non retenu
+
+Fait selon la demande : la règle de la 072 a d'abord été extraite telle quelle dans `AgreedNotesCheck`, puis un test d'équivalence l'a vérifiée. Ce test compare la vérification partielle à la complète sur 40 × 60 relectures aléatoires (notes, effacements, lectures de fichier, accords ; rapprochements réussis ou échoués). Trois sabotages ont été détectés : photos signalées la fois précédente oubliées, accord non comparé, aucun rapprochement.
+
+Mesure : `settleAgreedNotes` disparaît de l'échantillon, mais le diff des quatre dictionnaires qu'il demande coûte presque autant. Le banc compte désormais aussi le temps occupé par clic (somme des retards du fil principal au-delà de la milliseconde attendue) :
+
+| | Plus long blocage | Occupé par clic |
+|---|---|---|
+| Sans le point 2 | 86 ms | 411 ms |
+| Avec le point 2 | 85 ms | 401 ms |
+
+L'écart est dans le bruit : point non commité, conformément à la règle « un commit par point qui apporte un gain mesuré ». Le code et ses tests sont conservés dans [point2-settle-partiel.patch](point2-settle-partiel.patch).
+
+Reste du point 2 : `StarClickDisplayModelTests.testAFileReadThatAgreesWithTheLocalNoteRecordsTheAgreement`. Il fabrique un accord resté faux, comme une ligne ancienne, et vérifie qu'une relecture le refait. Il passe sur le code d'origine et comble un trou de couverture préexistant : aucun test de l'application ne couvrait ce rapprochement. Le sabotage « aucun rapprochement » le fait échouer.
+
+## Étape 3.3 — diff de la grille
+
+`GridUpdatePlan.make` : quand les identifiants sont les mêmes et dans le même ordre (photo relue après une écriture), une seule passe compare les photos position par position. Le contrôle des doublons est gardé ; le résultat est le même que le calcul général. Il est vérifié par le modèle de référence existant (`testRandomSequencesAgainstTheReferenceModel`, propriétés P2, P5 et P8), plus un cas de doublon dans le même ordre.
+
+Gain modeste mais reproduit : plus long blocage 85-86 → 79-80 ms (deux mesures), temps occupé 411 → 404-406 ms. Passe complète : **2 636 réussis, 89 sautés, 0 échec**.
+
+## Bilan de l'étape 3
+
+- **Clic** : 70 → **28-30 ms**, objectif atteint.
+- **Plus long blocage** : 148 → **79-80 ms**, objectif **non atteint**.

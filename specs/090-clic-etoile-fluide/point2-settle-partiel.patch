@@ -1,0 +1,335 @@
+diff --git a/Sources/MediaHubCulling/AgreedNotesCheck.swift b/Sources/MediaHubCulling/AgreedNotesCheck.swift
+new file mode 100644
+index 0000000..0e22d25
+--- /dev/null
++++ b/Sources/MediaHubCulling/AgreedNotesCheck.swift
+@@ -0,0 +1,58 @@
++import CullingCore
++
++/// Slice 090 : photos dont la note de Culling et celle de l'image concordent, mais dont l'accord enregistré
++/// dit encore le contraire (règle de la 072, reprise telle quelle d'`AppModel`).
++///
++/// La vérification complète parcourt toutes les lectures de fichier. La vérification partielle ne regarde
++/// que les photos dont une source a changé depuis la relecture précédente, plus celles signalées la fois
++/// précédente (un rapprochement peut avoir échoué). La règle ne dépend que des sources de la photo :
++/// une photo inchangée garde son résultat.
++enum AgreedNotesCheck {
++    static func needsSettling(_ id: Int64, in sources: NoteSourcesSnapshot) -> Bool {
++        switch sources.sync[id]?.relation {
++        case .conflict, .needsWrite: break
++        default: return false
++        }
++        guard let read = sources.fileRatings[id] else { return false }
++        let external = ExternalRatingRules.external(from: read)
++        if external.review != nil || external.failed { return false }
++        if let stars = sources.ratings[id]?.value { return external.token == .stars(stars) }
++        if sources.clears[id] != nil { return external.token == .absent || external.token == .zero }
++        return false
++    }
++
++    static func full(_ sources: NoteSourcesSnapshot) -> Set<Int64> {
++        Set(sources.fileRatings.keys.filter { needsSettling($0, in: sources) })
++    }
++
++    /// `changed == nil` (première relecture, ou trop de changements) : vérification complète.
++    static func partial(
++        _ sources: NoteSourcesSnapshot, changed: Set<Int64>?, flaggedBefore: Set<Int64>
++    ) -> Set<Int64> {
++        guard let changed else { return full(sources) }
++        return Set(changed.union(flaggedBefore).filter { needsSettling($0, in: sources) })
++    }
++
++    /// Photos dont une des sources de la règle (note, effacement, lecture du fichier, accord) diffère.
++    /// `nil` au-delà de `limit`.
++    static func changedIDs(
++        from old: NoteSourcesSnapshot, to new: NoteSourcesSnapshot, limit: Int
++    ) -> Set<Int64>? {
++        var changed = Set<Int64>()
++        func collect<V: Equatable>(_ before: [Int64: V], _ after: [Int64: V]) -> Bool {
++            guard before != after else { return true }
++            for (id, value) in after where before[id] != value {
++                changed.insert(id)
++                if changed.count > limit { return false }
++            }
++            for id in before.keys where after[id] == nil {
++                changed.insert(id)
++                if changed.count > limit { return false }
++            }
++            return true
++        }
++        guard collect(old.ratings, new.ratings), collect(old.clears, new.clears),
++              collect(old.fileRatings, new.fileRatings), collect(old.sync, new.sync) else { return nil }
++        return changed
++    }
++}
+diff --git a/Sources/MediaHubCulling/AppModel.swift b/Sources/MediaHubCulling/AppModel.swift
+index f120316..3653e26 100644
+--- a/Sources/MediaHubCulling/AppModel.swift
++++ b/Sources/MediaHubCulling/AppModel.swift
+@@ -166,6 +166,10 @@ final class AppModel: ObservableObject {
+     private(set) var fileWriteLaunches = 0
+     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
+     private var settlingNotes = false
++    /// Slice 090 : photos signalées par la dernière vérification des notes concordantes ; `nil` : la prochaine
++    /// vérification est complète. `settleRecheck` : photos modifiées hors relecture (clic), revues à la suivante.
++    private var settleFlagged: Set<Int64>?
++    private var settleRecheck: Set<Int64> = []
+     /// File, époques et drainage des notes. Absent si le catalogue n'a pas pu s'ouvrir.
+     private var noteWrites: NoteWriteCoordinator?
+     private let fileWriteBackups: URL?
+@@ -1243,6 +1247,7 @@ final class AppModel: ObservableObject {
+         ratingClears = [:]
+         fileRatings = [:]
+         ratingSync = [:]
++        settleFlagged = nil
+         fileWrites = [:]
+         technicalReadings = [:]
+         selectedLibraryID = libraryID
+@@ -2815,6 +2820,7 @@ final class AppModel: ObservableObject {
+         ratingClears = [:]
+         fileRatings = [:]
+         ratingSync = [:]
++        settleFlagged = nil
+         fileWrites = [:]
+         technicalReadings = [:]
+         selectedLibraryID = nil
+@@ -3298,6 +3304,7 @@ final class AppModel: ObservableObject {
+         if ratingSync[photoID] != one.sync[photoID] { ratingSync[photoID] = one.sync[photoID] }
+         if fileWrites[photoID] != one.fileWrites[photoID] { fileWrites[photoID] = one.fileWrites[photoID] }
+         refreshNoteIndex([photoID], wasValid: indexWasValid)
++        settleRecheck.insert(photoID)
+         if notesChanged { noteSourcesChanged() }
+     }
+ 
+@@ -3808,45 +3815,22 @@ final class AppModel: ObservableObject {
+         let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
+             || fileRatings != sources.fileRatings
+         let indexWasValid = noteIndexValid
+-        let changedIDs = notesChanged && indexWasValid ? Self.changedNoteIDs(
+-            ratings: (ratings, sources.ratings), clears: (ratingClears, sources.clears),
+-            fileRatings: (fileRatings, sources.fileRatings), limit: 1_000
+-        ) : nil
++        let changedIDs = AgreedNotesCheck.changedIDs(
++            from: NoteSourcesSnapshot(ratings: ratings, clears: ratingClears, fileRatings: fileRatings, sync: ratingSync),
++            to: sources, limit: 1_000
++        )
+         if ratings != sources.ratings { ratings = sources.ratings }
+         if ratingClears != sources.clears { ratingClears = sources.clears }
+         if fileRatings != sources.fileRatings { fileRatings = sources.fileRatings }
+-        if let changedIDs { refreshNoteIndex(changedIDs, wasValid: indexWasValid) }
++        if notesChanged, let changedIDs { refreshNoteIndex(changedIDs, wasValid: indexWasValid) }
+         if ratingSync != sources.sync { ratingSync = sources.sync }
+         let writesChanged = fileWrites != sources.fileWrites
+         if writesChanged { fileWrites = sources.fileWrites }
+         if notesChanged { noteSourcesChanged() }
+-        settleAgreedNotes()
++        settleAgreedNotes(changed: changedIDs)
+         if writesChanged { publishMemberWriteReport() }
+     }
+ 
+-    /// Photos dont une source de la note diffère entre deux instantanés. `nil` au-delà de `limit` :
+-    /// l'index sera alors reconstruit en entier.
+-    private static func changedNoteIDs(
+-        ratings: ([Int64: PhotoRating], [Int64: PhotoRating]), clears: ([Int64: String], [Int64: String]),
+-        fileRatings: ([Int64: FileRatingRead], [Int64: FileRatingRead]), limit: Int
+-    ) -> Set<Int64>? {
+-        var changed = Set<Int64>()
+-        func collect<V: Equatable>(_ pair: ([Int64: V], [Int64: V])) -> Bool {
+-            guard pair.0 != pair.1 else { return true }
+-            for (id, value) in pair.1 where pair.0[id] != value {
+-                changed.insert(id)
+-                if changed.count > limit { return false }
+-            }
+-            for id in pair.0.keys where pair.1[id] == nil {
+-                changed.insert(id)
+-                if changed.count > limit { return false }
+-            }
+-            return true
+-        }
+-        guard collect(ratings), collect(clears), collect(fileRatings) else { return nil }
+-        return changed
+-    }
+-
+     private func noteSourcesChanged() {
+         guard displayDependsOnNotes else { return }
+         recomputeDisplayedPhotos()
+@@ -3854,9 +3838,20 @@ final class AppModel: ObservableObject {
+ 
+     /// Les deux notes normalisées concordent, mais l'accord enregistré dit encore le contraire.
+     /// On le recalcule sans relire ni réécrire le fichier. Une note locale encore différente reste en attente.
+-    private func settleAgreedNotes() {
+-        guard let catalog, !settlingNotes else { return }
+-        let ids = fileRatings.keys.filter(agreedButNotRecorded)
++    /// Slice 090 : seules les photos changées depuis la relecture précédente, celles modifiées par un clic et
++    /// celles signalées la fois précédente sont revues (`AgreedNotesCheck`) ; la première fois, toutes.
++    private func settleAgreedNotes(changed: Set<Int64>?) {
++        guard let catalog, !settlingNotes else {
++            settleFlagged = nil
++            return
++        }
++        let current = NoteSourcesSnapshot(ratings: ratings, clears: ratingClears, fileRatings: fileRatings, sync: ratingSync)
++        let ids = AgreedNotesCheck.partial(
++            current, changed: settleFlagged == nil ? nil : changed?.union(settleRecheck),
++            flaggedBefore: settleFlagged ?? []
++        )
++        settleFlagged = ids
++        settleRecheck.removeAll()
+         guard !ids.isEmpty else { return }
+         settlingNotes = true
+         defer { settlingNotes = false }
+@@ -3865,19 +3860,6 @@ final class AppModel: ObservableObject {
+         }
+     }
+ 
+-    private func agreedButNotRecorded(_ id: Int64) -> Bool {
+-        switch ratingSync[id]?.relation {
+-        case .conflict, .needsWrite: break
+-        default: return false
+-        }
+-        guard let read = fileRatings[id] else { return false }
+-        let external = ExternalRatingRules.external(from: read)
+-        if external.review != nil || external.failed { return false }
+-        if let stars = ratings[id]?.value { return external.token == .stars(stars) }
+-        if ratingClears[id] != nil { return external.token == .absent || external.token == .zero }
+-        return false
+-    }
+-
+     private func externalNote(for photoID: Int64) -> ExternalNote {
+         fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
+     }
+diff --git a/Tests/MediaHubCullingTests/AgreedNotesCheckTests.swift b/Tests/MediaHubCullingTests/AgreedNotesCheckTests.swift
+new file mode 100644
+index 0000000..da4b6ec
+--- /dev/null
++++ b/Tests/MediaHubCullingTests/AgreedNotesCheckTests.swift
+@@ -0,0 +1,118 @@
++import CullingCore
++@testable import MediaHubCulling
++import XCTest
++
++/// Slice 090 : la vérification partielle des notes concordantes (règle de la 072) donne exactement
++/// le résultat de la vérification complète, relecture après relecture.
++final class AgreedNotesCheckTests: XCTestCase {
++    private let ids: [Int64] = Array(0..<30)
++    private let tokens: [ExternalRatingToken] = [
++        .absent, .zero, .stars(1), .stars(3), .stars(5), .rejected, .invalid, .contradictory, .unreadable,
++    ]
++    private let relations: [RatingRelation] = [.synced, .needsWrite, .conflict, .unreadable, .unsupported]
++
++    /// Suites aléatoires : quelques photos changent à chaque relecture ; parfois toutes ; un rapprochement
++    /// réussit (accord enregistré) ou échoue (la photo reste signalée).
++    func testThePartialCheckMatchesTheFullCheckOverManyRereads() {
++        var generator = SeededGenerator(seed: 0x090)
++        for _ in 0..<40 {
++            var current = randomSnapshot(&generator)
++            var flagged = AgreedNotesCheck.full(current)
++            for _ in 0..<60 {
++                var next = current
++                let touched = Int.random(in: 0...6, using: &generator)
++                for _ in 0..<touched { mutate(&next, ids.randomElement(using: &generator)!, &generator) }
++                for id in flagged where Bool.random(using: &generator) {
++                    next.sync[id] = sync(.synced) // rapprochement réussi
++                }
++                let changed = AgreedNotesCheck.changedIDs(from: current, to: next, limit: 1_000)
++                let partial = AgreedNotesCheck.partial(next, changed: changed, flaggedBefore: flagged)
++                XCTAssertEqual(partial, AgreedNotesCheck.full(next))
++                flagged = partial
++                current = next
++            }
++        }
++    }
++
++    func testCasesOfTheRule() {
++        var sources = NoteSourcesSnapshot()
++        sources.ratings[1] = PhotoRating(4)
++        sources.fileRatings[1] = read(.stars(4))
++        sources.sync[1] = sync(.needsWrite)
++        sources.clears[2] = "image:3"
++        sources.fileRatings[2] = read(.zero)
++        sources.sync[2] = sync(.conflict)
++        sources.ratings[3] = PhotoRating(4)
++        sources.fileRatings[3] = read(.stars(2))
++        sources.sync[3] = sync(.needsWrite)
++        sources.ratings[4] = PhotoRating(4)
++        sources.fileRatings[4] = read(.stars(4))
++        sources.sync[4] = sync(.synced)
++        sources.ratings[5] = PhotoRating(2)
++        sources.fileRatings[5] = FileRatingRead(imageToken: .stars(2), imageFailed: true)
++        sources.sync[5] = sync(.needsWrite)
++        XCTAssertEqual(AgreedNotesCheck.full(sources), [1, 2], "concordantes avec un accord à refaire")
++        XCTAssertEqual(AgreedNotesCheck.partial(sources, changed: [3, 4], flaggedBefore: [1]), [1])
++        XCTAssertEqual(AgreedNotesCheck.partial(sources, changed: nil, flaggedBefore: []), [1, 2])
++    }
++
++    func testTooManyChangesAskForTheFullCheck() {
++        var before = NoteSourcesSnapshot()
++        var after = NoteSourcesSnapshot()
++        for id in Int64(0)..<20 { before.fileRatings[id] = read(.absent); after.fileRatings[id] = read(.zero) }
++        XCTAssertNil(AgreedNotesCheck.changedIDs(from: before, to: after, limit: 10))
++        XCTAssertEqual(AgreedNotesCheck.changedIDs(from: before, to: after, limit: 50)?.count, 20)
++        after.sync[99] = sync(.needsWrite)
++        XCTAssertTrue(AgreedNotesCheck.changedIDs(from: before, to: after, limit: 50)?.contains(99) == true,
++                      "un changement d'accord seul compte")
++    }
++
++    private func randomSnapshot(_ generator: inout SeededGenerator) -> NoteSourcesSnapshot {
++        var snapshot = NoteSourcesSnapshot()
++        for id in ids { mutate(&snapshot, id, &generator) }
++        return snapshot
++    }
++
++    private func mutate(_ snapshot: inout NoteSourcesSnapshot, _ id: Int64, _ generator: inout SeededGenerator) {
++        switch Int.random(in: 0..<4, using: &generator) {
++        case 0:
++            snapshot.ratings[id] = Bool.random(using: &generator) ? PhotoRating(Int.random(in: 1...5, using: &generator)) : nil
++            if snapshot.ratings[id] != nil { snapshot.clears[id] = nil }
++        case 1:
++            snapshot.clears[id] = Bool.random(using: &generator) ? "image:absent" : nil
++            if snapshot.clears[id] != nil { snapshot.ratings[id] = nil }
++        case 2:
++            snapshot.fileRatings[id] = Int.random(in: 0..<5, using: &generator) == 0 ? nil : FileRatingRead(
++                imageToken: tokens.randomElement(using: &generator)!,
++                imageFailed: Int.random(in: 0..<8, using: &generator) == 0
++            )
++        default:
++            snapshot.sync[id] = Int.random(in: 0..<5, using: &generator) == 0
++                ? nil : sync(relations.randomElement(using: &generator)!)
++        }
++    }
++
++    private func read(_ token: ExternalRatingToken) -> FileRatingRead {
++        FileRatingRead(imageToken: token, imageFailed: false)
++    }
++
++    private func sync(_ relation: RatingRelation) -> RatingSyncState {
++        RatingSyncState(
++            agreed: relation == .synced, agreedCode: nil, agreedStars: nil, agreedClear: false,
++            pendingFileCode: nil, relation: relation, observedCode: nil
++        )
++    }
++}
++
++/// Générateur déterministe : un échec se reproduit.
++private struct SeededGenerator: RandomNumberGenerator {
++    private var state: UInt64
++    init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
++    mutating func next() -> UInt64 {
++        state &+= 0x9E37_79B9_7F4A_7C15
++        var z = state
++        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++        return z ^ (z >> 31)
++    }
++}
+diff --git a/Tests/Support/localization-literal-ceiling.json b/Tests/Support/localization-literal-ceiling.json
+index d10b106..1cbfc7c 100644
+--- a/Tests/Support/localization-literal-ceiling.json
++++ b/Tests/Support/localization-literal-ceiling.json
+@@ -169,6 +169,7 @@
+     "Sources/CullingMedia/ViewerImageLoader.swift": 0,
+     "Sources/CullingMedia/ViewerMemoryBudget.swift": 0,
+     "Sources/CullingMedia/WorkScheduler.swift": 0,
++    "Sources/MediaHubCulling/AgreedNotesCheck.swift": 0,
+     "Sources/MediaHubCulling/AppAlerts.swift": 0,
+     "Sources/MediaHubCulling/AppModel.swift": 0,
+     "Sources/MediaHubCulling/AppModel+ContentSearchAnalysis.swift": 0,

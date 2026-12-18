@@ -67,6 +67,48 @@ final class StarClickDisplayModelTests: XCTestCase {
         XCTAssertEqual(try host.model.catalog?.ratings(inLibrary: libraryID)[other], PhotoRating(5))
     }
 
+    /// Règle de la 072, vérification partielle de la 090 : un fichier relu qui porte la note de Culling
+    /// fait enregistrer l'accord, sans réécriture.
+    func testAFileReadThatAgreesWithTheLocalNoteRecordsTheAgreement() async throws {
+        try host.select(["2024/03/a.jpg"])
+        let id = try host.id("2024/03/a.jpg")
+        XCTAssertEqual(try host.model.catalog?.writeKeywordRead(fileRead(.absent), forPhoto: id), .written)
+        await host.waitUntil { self.host.model.fileRatings[id]?.imageToken == .absent }
+        host.model.rate(PhotoRating(3))
+        await host.waitUntil { self.host.model.ratingSync[id]?.relation == .needsWrite }
+        XCTAssertEqual(host.model.ratingSync[id]?.relation, .needsWrite, "écriture non activée : la note reste à écrire")
+        XCTAssertEqual(try host.model.catalog?.writeKeywordRead(fileRead(.stars(3)), forPhoto: id), .written)
+        await host.waitUntil { self.host.model.ratingSync[id]?.relation == .synced }
+        XCTAssertEqual(host.model.ratingSync[id]?.relation, .synced)
+        XCTAssertEqual(host.model.ratings[id], PhotoRating(3))
+
+        // Accord resté faux (comme une ligne ancienne) : seule la vérification de l'application le refait,
+        // à la relecture suivante, même si cette relecture vient d'une autre photo.
+        try TestCatalog.rawExecute(
+            "UPDATE cull_rating_sync SET relation = 'needsWrite', agreed = 0 WHERE asset_id = \(id)",
+            at: host.databaseURL
+        )
+        let other = try host.id("2024/03/b.jpg")
+        try host.model.catalog?.setRating(PhotoRating(1), forPhoto: other)
+        await host.waitUntil { self.host.model.ratings[other] == PhotoRating(1) }
+        func storedRelation() throws -> String? {
+            try TestCatalog.rawQuery(
+                "SELECT relation FROM cull_rating_sync WHERE asset_id = \(id)", at: host.databaseURL
+            ).first?.first
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while try storedRelation() != "synced", Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(try storedRelation(), "synced", "l'accord est enregistré sans réécriture")
+        XCTAssertEqual(host.model.ratings[id], PhotoRating(3))
+    }
+
+    private func fileRead(_ token: ExternalRatingToken) -> PhotoKeywordRead {
+        PhotoKeywordRead(
+            imageSize: 10, imageMTime: 1, imageStatus: .read, keywords: [],
+            fileRating: FileRatingRead(imageToken: token, imageFailed: false)
+        )
+    }
+
     func testAnotherPhotoRatedRightAfterKeepsBothNotes() async throws {
         try host.select(["2024/03/a.jpg"])
         let first = try host.id("2024/03/a.jpg")
