@@ -944,3 +944,38 @@ Mesures des slices 089 et 090, fenêtre affichée, Librairie (81 102 photos). `A
 Un clic sur une étoile provoque ainsi plusieurs dessins complets : l'étoile, la décision, la relecture des notes, puis l'état de l'écriture. Chacun relance des calculs proportionnels à la taille de la bibliothèque. La 090 traite ces calculs un par un : index des notes, cible des gestes, positions dans la grille.
 
 Le remède de fond est de passer `AppModel` à l'observation fine de Swift (`@Observable`, macOS 14). Une vue ne serait alors réévaluée que pour les propriétés qu'elle lit. C'est une refonte : toutes les vues, `@ObservedObject` / `@StateObject`, les `$model.x` et les tests qui observent `objectWillChange` sont concernés. Elle est hors slice : à planifier, avec mesure fenêtre affichée avant et après.
+
+### Essai `@Observable` (2026-12-18)
+
+Essai sur la branche `observable-appmodel` (commit `1425fe4`, **non fusionné, non maintenu**). `AppModel` et ses quatre sous-modèles (filtres, session sémantique, recherche par contenu, photos semblables) passent en `@Observable`. Seules les 104 anciennes propriétés `@Published` sont observées ; les 104 autres variables sont `@ObservationIgnored`.
+
+Mesures (`StarClickMeasureTests`, release, fenêtre affichée, médianes de 15 clics, deux passes de chaque côté) :
+
+| | `main` (`8358f0a`) | `@Observable` | Écart |
+|---|---|---|---|
+| 81 102 : clic | 29–30 ms | 17–23 ms | −25 à −40 % |
+| 81 102 : plus long blocage | 79 ms | 74–81 ms | aucun |
+| 81 102 : temps occupé par clic | 402–407 ms | 356–369 ms | −10 % environ |
+| 12 374 : clic | 22 ms | 11–15 ms | −40 % environ |
+| 12 374 : plus long blocage | 24 ms | 18–21 ms | faible |
+
+**Conclusion.** Le gain porte sur le clic, déjà sous l'objectif de 50 ms. Le plus long blocage ne bouge pas : il vient du travail du modèle après le clic (`applyNoteSources`, `recomputeDisplayedPhotos`, plan de la grille), pas des redessins SwiftUI. `@Observable` n'est donc pas le remède du blocage. C'est ce travail qu'il faut viser.
+
+**Affichages qui dépendaient d'un rafraîchissement accidentel.** Six tests de l'inspecteur échouent (`InspectorLayoutTests`, `InspectorColumnAlignmentTests`). En cause, les informations de la photo sélectionnée : `keywordInfo` et `peopleInfo` sont observées, mais leurs lecteurs les comparent à `keywordInfoPhotoID` et `peopleInfoPhotoID`, non observés et écrits après elles. Le redessin déclenché par l'information lit encore l'ancien identifiant et montre « en attente ». Sur `main`, une publication ultérieure sans rapport rattrape l'affichage. Affichages touchés :
+
+1. le compteur des personnes ;
+2. le compteur des mots-clés ;
+3. l'état de lecture des mots-clés (« Mots-clés pas encore lus » au lieu de « Aucun mot-clé lu ») ;
+4. les pastilles de mots-clés et la colonne « + » ;
+5. les actions d'ajout de la ligne (cible du clic absente).
+
+Le même motif (un lecteur qui mêle état observé et état ignoré) peut exister ailleurs, sans test qui le voie.
+
+**Coût estimé pour finir.**
+
+- Rendre ces lecteurs justes : observer les identifiants, ou les écrire avec l'information. Puis relire chaque propriété calculée d'`AppModel` qui lit un état ignoré.
+- Réécrire les sondes des tests qui vérifient des états intermédiaires (`ScopeTransition*`, `PeriodModelTests`, `StarClickDisplayModelTests`) : l'observation regroupe les changements et ne rend pas chaque valeur comme Combine.
+- Garder le renommage `CullingCore.Observation` → `FileObservation` (37 fichiers), sans lequel la macro ne compile pas.
+- Faire un contrôle manuel de toute l'interface.
+
+Ordre de grandeur : une slice complète, de taille comparable à 076, pour environ 10 ms de gain sur le clic.
