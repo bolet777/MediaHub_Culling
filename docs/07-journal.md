@@ -2133,3 +2133,158 @@ passage ; recherche 440 / 1 253, puis 443 / 1 267 ms. Plus haut que les
 niveau (40 / 31 ; 449 / 1 256). C'est la machine, pas la slice, comme ce
 matin. Sous la règle de départ (étoile 48 → 52,8 et 36 → 39,6 ; recherche
 444 → 488 et 1 254 → 1 379) : pas de régression.
+
+## Rapport final (2026-12-19)
+
+Branche `refactor/appmodel-types`, depuis `chantier-depart` (`a7b0d3c`) :
+37 commits, 31 slices `refactor(…)` (chantiers 1 à 31), 1 commit `test:` et
+5 commits `docs:`. Rien n'est poussé, rien n'est fusionné. Arbre propre.
+
+### Tailles (Sources)
+
+298 fichiers / 59 950 lignes → 354 fichiers / 61 265 lignes (+1 315 : en-têtes,
+imports et commentaires des nouveaux types).
+
+| Fichier (≥ 500 lignes au départ) | Avant | Après |
+|---|---:|---:|
+| MediaHubCulling/AppModel.swift | 5 009 | **4 034** |
+| MediaHubCulling/FilterBar.swift | 1 237 | 242 |
+| MediaHubCulling/LibraryWindow.swift | 904 | 123 |
+| MediaHubCulling/DecisionCommandBar.swift | 899 | 128 |
+| CullingCore/CatalogRelocation.swift | 800 | 489 |
+| CullingCore/CatalogRelocationProposals.swift | 788 | 245 |
+| MediaHubCulling/PhotoGridView.swift | 763 | 481 |
+| CullingCore/Catalog.swift | 698 | 454 |
+| CullingMedia/HEICNoteWriter.swift | 695 | 411 |
+| CullingMedia/ThumbnailDiskIndex.swift | 637 | **637** |
+| MediaHubCulling/RelocationProposalViews.swift | 607 | 373 |
+| CullingCore/CatalogRatings.swift | 597 | 467 |
+| MediaHubCulling/ContentSearchText.swift | 575 | 392 |
+| MediaHubCulling/AppModel+ContentSearchModel.swift | 550 | 357 |
+| MediaHubCulling/ViewerController.swift | 521 | 427 |
+| MediaHubCulling/RelocationSheet.swift | 521 | 338 |
+| MediaHubCulling/ViewerCanvas.swift | 517 | 46 |
+
+Fichiers au-dessus de 500 lignes : **17 → 2**.
+- `ThumbnailDiskIndex.swift` (637) : exception acceptée par l'auteur (B6).
+- `AppModel.swift` (4 034) : voir « Justification » ci-dessous.
+
+Le plus gros fichier suivant fait 489 lignes.
+
+### Membres d'`AppModel`
+
+Non privés : **536 → 419**. Ouverts : 450 → 393. `private(set)` : 86 → 26.
+Privés : 217 → 159.
+
+27 sous-types créés, tous `@MainActor final class`, à état `private(set)` ou
+privé :
+- **observés** (un seul relais `objectWillChange` chacun) : listes,
+  présentation, filtres, notes, décisions, actions groupées, relance, modèle
+  sémantique, recherche par contenu, vue agrandie, etc. ;
+- **non observés** (contexte de fermetures) : focus de l'inspecteur, lecture
+  technique, planification des écritures de note, etc.
+
+Chaque slice a sa ligne au journal.
+
+### Justification d'`AppModel.swift` au-dessus de 500 lignes
+
+Ce qui reste est la coordination entre les sous-modèles :
+- lancement, ajout, sélection, relance et retrait d'une bibliothèque ;
+- application des filtres combinables à la grille (projection, comptes,
+  panneau, enregistrement) ;
+- actions de décision et d'étoiles sur la sélection, avec leurs écritures ;
+- règles « la sélection pilote la vue agrandie et la comparaison » ;
+- glisser vers une collection et collections manuelles ;
+- branchement de la recherche par contenu sur la grille ;
+- fermeture.
+
+Chaque section lit ou écrit plusieurs sous-modèles à la fois. Les slices C5
+(retrait) et C11 (photos semblables) n'ont pas été faites, pour cette raison
+(décisions au journal). Descendre sous 500 lignes demanderait de découper la
+coordination elle-même en extensions de fichier : ce serait un déplacement de
+texte, pas un type. Ce n'était pas l'objet du chantier (types propres) et ce
+n'est pas fait. C'est le premier point de « Reste à faire ».
+
+### Avertissements et bancs
+
+- **Avertissements** : 73 → 73, même ensemble. Une passe a compté 72 (fichier
+  de test non recompilé en build incrémental).
+- **Bancs** (fenêtre affichée, release) :
+
+| Médiane (ms) | Départ (max des 2) | C10 | Fin (C7, 2 passages) |
+|---|---:|---:|---:|
+| Étoile, 81 102 photos | 48 | 27 | 40 / 39 |
+| Étoile, 12 374 photos | 36 | 22 | 31 / 30 |
+| Recherche validée, 10 000 | 444 | 421 | 440 / 443 |
+| Recherche validée, 30 000 | 1 254 | 1 214 | 1 253 / 1 267 |
+
+Les chiffres de fin suivent la charge de la machine : `HEAD` sans C7, mesuré
+juste après, donne 40 / 31 et 449 / 1 256. Aucune régression au sens de la
+règle de départ. Dans un état de machine comparable, l'étoile est plus rapide
+qu'au départ (27 / 22 contre 48 / 36, plusieurs passages dans la journée).
+
+**Passe complète finale** (C7) : 2 765 réussis (2 695 au départ, +70 tests de
+caractérisation), 90 sautés, 0 échec.
+
+### Commits
+
+Chantiers 1-4 (bloc A, sous-modèles) : `e82916c`, `72d7faa`, `c0f689f`,
+`f2fb2b7`. Chantiers 5-10 (bloc B, découpes de fichiers) : `dac3a3c`, `f4f9da2`,
+`27c665a`, `3b4307a`, `5912d6b`, `c668ed3`. Chantiers 11-31 (blocs C et W,
+types) : `602b7a0`, `5ad435b`, `5e772b7`, `fa90555`, `a8f2ad9`, `df295d5`,
+`05247bd`, `ec8372e`, `36f2efc`, `52ada05`, `0a948dc`, `a27c286`, `3dedb40`,
+`b70ee50`, `1bacb7f`, `c613bc4`, `9dafb38`, `f11fb7c`, `dd1dc9d`, `571fbf1`,
+`6ea0e18`. Test : `e697e95`. Docs : `59b8489`, `4926adb`, `cf157b6`, `7b26b38`,
+`3978b03`.
+
+### Contrôles manuels (≤ 15 min)
+
+Application isolée seulement (`./Scripts/run-app.sh --isolated`, identifiant
+`…MediaHubCulling.test`, catalogue séparé), ouverte depuis `.build/app-test/`,
+sur une bibliothèque de démonstration ou une copie jetable, **jamais sur la
+photothèque**.
+
+1. **Ouverture** : ajouter le dossier de test. La ligne d'état de lecture
+   apparaît puis disparaît, la grille se remplit, l'arbre des périodes et la
+   liste des mots-clés sont justes.
+2. **Décisions** : Garder / Rejeter / Peut-être au clavier sur une photo, puis
+   sur une sélection de 3. Le bilan de groupe s'affiche, ⌘Z annule. Avancer
+   après décision marche.
+3. **Étoiles** : 1 à 5 au clavier ; filtre par note ; écriture dans le fichier
+   seulement si elle est activée pour cette bibliothèque de test.
+4. **Filtres** : filtre par décision, par mot-clé, par date ; ouvrir le panneau
+   « Filtres », modifier le brouillon, Appliquer puis Fermer. Les pastilles
+   suivent, le focus revient à la grille.
+5. **Vue agrandie** : Espace, flèches, Échap ; la sélection suit. Depuis la
+   grille, `C` sur une photo, `C` sur une autre : la comparaison s'ouvre, Tab
+   change de volet, Échap la ferme et la dernière photo active reste
+   sélectionnée.
+6. **Recherche par contenu** (si le modèle est installé dans l'app isolée) :
+   mode Contenu, une requête. Résultats triés par proximité, volet
+   « détails », retrait de la pastille (tri et volets fermés). Sans modèle :
+   le panneau bloquant s'affiche et se ferme.
+7. **Collections** : glisser deux photos vers une collection manuelle ; créer
+   une collection intelligente depuis les filtres.
+8. **Couples RAW+JPEG** (si le dossier en contient) : consultation du fichier
+   et séparation.
+9. **Changer de bibliothèque**, puis revenir : vue agrandie fermée, marque `C`
+   effacée, filtres remis, bilan de relance absent.
+10. **Réglages** : l'autorisation d'écriture demande confirmation ; refuser ne
+    change rien.
+
+### Reste à faire
+
+- `AppModel.swift` (4 034 lignes) : découper la coordination par section en
+  extensions de fichier (filtres combinables, décisions, collections,
+  fermeture/retrait), si l'auteur veut la règle des 500 lignes appliquée à la
+  lettre. C'est du déplacement de texte, sans nouveau type.
+- C5 (retrait d'une bibliothèque) et C11 (photos semblables) : non faites, par
+  décision (coordination ; contrôleur déjà propriétaire de son état).
+- Trous de tests notés pendant les sabotages, jugés inobservables sans horloge
+  ou sans course injectée :
+  - W4 S1, une relance qui ignore les intentions différées ;
+  - C10 S2/S5, l'ordre des recalculs du panneau et sa cadence.
+- `ThumbnailDiskIndex.swift` (637) : exception acceptée, à reprendre dans un
+  chantier du cache de vignettes.
+- Fusion : à la main de l'auteur, après les contrôles manuels. Aucune fusion ni
+  poussée n'est faite ici.
