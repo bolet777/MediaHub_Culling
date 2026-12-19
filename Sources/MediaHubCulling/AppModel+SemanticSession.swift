@@ -10,7 +10,7 @@ extension AppModel: SemanticSessionHost {
     var semanticHostIsUsable: Bool { fatalError == nil }
 
     func semanticHostListsLibrary(_ id: Int64) -> Bool {
-        libraries.contains { $0.id == id }
+        libraryList.libraries.contains { $0.id == id }
     }
 
     var semanticHostModelIsReadyForIndexing: Bool {

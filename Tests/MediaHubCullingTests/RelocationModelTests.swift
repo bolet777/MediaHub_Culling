@@ -119,17 +119,17 @@ final class RelocationModelTests: XCTestCase {
 
     func testAnotherVolumeShowsANoticeAndUseThisVolumeIsAnExplicitGesture() async throws {
         let model = await ready(knownVolume: true)
-        try XCTSkipIf(model.libraries.first?.volumeUUID == nil, "volume non identifié sur cette machine")
+        try XCTSkipIf(model.libraryList.libraries.first?.volumeUUID == nil, "volume non identifié sur cette machine")
         model.fileObserver = VolumeOverrideFileObserver(volumeUUID: "AUTRE-VOLUME")
 
         await refreshAndWait(model)
         XCTAssertEqual(relocation.relocationNotice, .skipped(.volumeChanged(current: "AUTRE-VOLUME")))
-        XCTAssertNotEqual(model.libraries.first?.volumeUUID, "AUTRE-VOLUME", "l'identité enregistrée n'est pas remplacée toute seule")
+        XCTAssertNotEqual(model.libraryList.libraries.first?.volumeUUID, "AUTRE-VOLUME", "l'identité enregistrée n'est pas remplacée toute seule")
         XCTAssertEqual(model.photos.count, 30)
 
         relocation.useCurrentVolume()
-        await waitUntil { model.libraryRun.activeRun == nil && model.libraries.first?.volumeUUID == "AUTRE-VOLUME" }
-        XCTAssertEqual(model.libraries.first?.volumeUUID, "AUTRE-VOLUME")
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryList.libraries.first?.volumeUUID == "AUTRE-VOLUME" }
+        XCTAssertEqual(model.libraryList.libraries.first?.volumeUUID, "AUTRE-VOLUME")
         XCTAssertNil(relocation.relocationNotice)
     }
 

@@ -475,7 +475,7 @@ final class FilterBarModelTests: XCTestCase {
     /// Changer de bibliothèque termine la session et ferme le dialogue.
     func testChangingLibraryEndsTheSessionAndClosesTheSaveDialog() async throws {
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 }
         let first = try XCTUnwrap(model.selectedLibraryID)
         model.select(libraryID: first)
         model.toggleDecisionFilter(.keep)
@@ -483,7 +483,7 @@ final class FilterBarModelTests: XCTestCase {
         model.setDraftStars(.atLeast(2))
         model.requestSavingSmartCollection()
         XCTAssertTrue(model.isFilterSavePromptPresented)
-        let other = try XCTUnwrap(model.libraries.first { $0.id != first })
+        let other = try XCTUnwrap(model.libraryList.libraries.first { $0.id != first })
         model.select(libraryID: other.id)
         XCTAssertFalse(model.isFilterSavePromptPresented, "le dialogue est fermé")
         XCTAssertEqual(model.filterPanel.phase, .absent, "la session est terminée")
@@ -607,8 +607,8 @@ final class FilterBarModelTests: XCTestCase {
         defer { earlier.remove() }
         try earlier.addImage("only.jpg")
         await model.add(folder: earlier.root)
-        await host.waitUntil { self.model.libraries.count == 2 && self.model.selectedLibraryID != ownerID }
-        let firstListed = try XCTUnwrap(model.libraries.first)
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 && self.model.selectedLibraryID != ownerID }
+        let firstListed = try XCTUnwrap(model.libraryList.libraries.first)
         XCTAssertNotEqual(firstListed.id, ownerID, "la bibliothèque qui porte la collection n'est pas la première")
         model.select(libraryID: ownerID)
         await host.waitUntil {
@@ -651,7 +651,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(Set(stored.map(\.name)), ["À garder", "Rejetées"])
         XCTAssertEqual(stored.first { $0.name == "À garder" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Conserver")
         XCTAssertEqual(stored.first { $0.name == "Rejetées" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Rejeter")
-        let otherID = try XCTUnwrap(again.libraries.first { $0.id != ownerID }?.id)
+        let otherID = try XCTUnwrap(again.libraryList.libraries.first { $0.id != ownerID }?.id)
         XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
         let keep = try XCTUnwrap(again.collectionLists.collections.first { $0.collection.name == "À garder" })
         again.selectCollection(id: keep.id)
@@ -715,12 +715,12 @@ final class FilterBarModelTests: XCTestCase {
 
     func testChangingLibraryResetsTheFiltersAndTheirSearchText() async throws {
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 }
         let first = try XCTUnwrap(model.selectedLibraryID)
         model.toggleDecisionFilter(.keep)
         model.setFilterSearchText("a")
         XCTAssertFalse(model.filterBar.filters.isEmpty)
-        let other = try XCTUnwrap(model.libraries.first { $0.id != first })
+        let other = try XCTUnwrap(model.libraryList.libraries.first { $0.id != first })
         model.select(libraryID: other.id)
         XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.filterBar.filterSearchText, "")

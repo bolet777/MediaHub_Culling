@@ -29,9 +29,9 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(spacing: 2) {
-                    ForEach(model.libraries) { library in
+                    ForEach(model.libraryList.libraries) { library in
                         let showsTree = library.id == model.selectedLibraryID && model.hasPeriodTree
-                        let count = model.photoCounts[library.id] ?? 0
+                        let count = model.libraryList.photoCounts[library.id] ?? 0
                         SidebarRow(
                             library: library,
                             count: count,

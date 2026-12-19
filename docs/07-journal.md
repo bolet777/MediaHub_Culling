@@ -2342,3 +2342,42 @@ jamais effacée → 2 échecs.
 **Passe complète** : verte du premier coup, 2 767 réussis, 90 sautés, 0 échec.
 Avertissements 73, identiques. Bancs : étoile 28 / 21 ms ; recherche
 398 / 1 204 ms : pas de régression (machine revenue au niveau de C10).
+
+## D2 — `LibraryListModel` (chantier 33)
+
+**Fait.** Nouveau type `LibraryListModel` (36 lignes, observé, relais),
+propriété `libraryList`. Sortis d'`AppModel` : `libraries`, `photoCounts`
+(`@Published private(set)`), les deux observations du catalogue (privées),
+la relecture après une écriture (6 sites identiques → `reload(from:)`).
+`AppModel` garde la bibliothèque affichée et tout ce qui suit un changement de
+liste (retrait, voisine affichée). `AppModel.swift` : 3 998 → 3 995 lignes ;
+membres non privés : 416 → 415. Diff Sources ≈ 115 lignes (nouveau fichier
+compris).
+
+**Tests.** `LibraryListCharacterizationTests` (1 test) écrit avant, vert ×3 ;
+la vérification « liste là dès le lancement » ajoutée après S4, revalidée ×2
+sur l'ancien code. Une première validation par remisage n'avait exécuté
+aucun test : le `sed` de macOS ignore `\|`, la copie gardait les nouveaux
+accès et ne compilait pas. Refaite avec `sed -E` : verte ×2. Les
+validations C7, C10 et D1 n'avaient pas d'alternative dans leur motif :
+0 accès restant et 3 ou 2 tests exécutés, donc valides. Compte
+`objectWillChange` du retrait : [80], inchangé. Tests existants : accès
+seulement (41 lignes). Fichier ajouté au plafond de littéraux à 0.
+
+**Sabotages** (4, rendus identiques) :
+- S1 relais absent → caractérisation ;
+- S2 comptes non observés → caractérisation ;
+- S3 relecture sans effet → 5 échecs (`WriteAuthorization…`) ;
+- S4 liste non lue au lancement → non vu (l'observation la livre juste
+  après) alors que la fenêtre montrerait un instant l'écran « aucune
+  bibliothèque » ; vérification ajoutée, puis attrapé.
+
+**Passe complète** : verte du premier coup, 2 768 réussis, 90 sautés, 0 échec.
+Avertissements 73, identiques. Pas de bancs : la slice ne touche ni le clic,
+ni la grille, ni la recherche, ni l'inspecteur.
+
+**Fin du bloc D.** Ce qui reste de l'état d'`AppModel` est celui que la
+coordination relie : bibliothèque affichée, photos, grille affichée, entrées,
+sélection, sessions de dossiers, avis, quelques confirmations (retrait,
+suppression de collection : C3/C4/C5, décisions au journal) et les références
+aux sous-modèles et contrôleurs. Je n'extrais rien de plus.

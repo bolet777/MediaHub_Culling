@@ -114,7 +114,7 @@ final class RelocationProposalModelTests: XCTestCase {
         await waitUntil { made.photos.count == 12 && made.libraryRun.activeRun == nil }
         await waitUntil { made.libraryRun.keywordIndexing == .idle && made.libraryRun.discovery == .idle }
         try XCTSkipUnless(
-            made.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
+            made.libraryList.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
             "volume non identifié ou hors APFS sur cette machine : rapprochement non pris en charge ici"
         )
         return made

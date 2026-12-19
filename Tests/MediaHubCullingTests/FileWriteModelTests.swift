@@ -927,7 +927,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: secondJPEG), secondOriginal)
         XCTAssertNil(model.notes.ratings[secondPhotoID])
         XCTAssertNil(model.notes.fileWrites[secondPhotoID])
-        XCTAssertEqual(model.libraries.first { $0.id == firstLibraryID }?.notesWriteEnabled, true)
+        XCTAssertEqual(model.libraryList.libraries.first { $0.id == firstLibraryID }?.notesWriteEnabled, true)
 
         gate.release()
         await wait(model) { $0.noteWriting.fileWriteInFlight == false }

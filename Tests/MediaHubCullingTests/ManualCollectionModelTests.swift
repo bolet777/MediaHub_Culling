@@ -230,7 +230,7 @@ final class ManualCollectionModelTests: XCTestCase {
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
         let secondID = try XCTUnwrap(model.selectedLibraryID)
-        model.select(libraryID: try XCTUnwrap(model.libraries.first { $0.id != secondID }).id)
+        model.select(libraryID: try XCTUnwrap(model.libraryList.libraries.first { $0.id != secondID }).id)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
 
         model.beginCreatingManualCollection(addingSelectedPhoto: false)

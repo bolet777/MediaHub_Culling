@@ -25,7 +25,7 @@ struct LibraryWindow: View {
                     MessageView(
                         symbol: "exclamationmark.triangle", title: L10n.text("LibraryWindow.catalogueIndisponible"), detail: message
                     )
-                } else if model.libraries.isEmpty {
+                } else if model.libraryList.libraries.isEmpty {
                     if model.isRestoring {
                         ProgressView().controlSize(.small).tint(Theme.peach)
                     } else {

@@ -74,7 +74,7 @@ private struct PreviewBody: View {
     private var library: Bibliotheque {
         let id = anchoredLibrary.id
         if let live = model.selectedLibrary, live.id == id { return live }
-        return model.libraries.first { $0.id == id } ?? anchoredLibrary
+        return model.libraryList.libraries.first { $0.id == id } ?? anchoredLibrary
     }
 
     /// Fichier consulté. L'identité de l'entrée reste `photo`.

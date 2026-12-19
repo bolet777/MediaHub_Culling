@@ -48,7 +48,7 @@ struct MediaHubCullingApp: App {
                     .help(FileWriteCopy.decisionsHelp)
                     .disabled(model.selectedLibrary == nil)
                 Button(StarKeepText.menu) { model.confirmKeepAlreadyStarred() }
-                    .disabled(model.libraries.isEmpty)
+                    .disabled(model.libraryList.libraries.isEmpty)
                 RefreshMenuItem(model: model)
             }
             // Édition › Tout sélectionner. Le premier répondeur décide : un champ sélectionne son texte,

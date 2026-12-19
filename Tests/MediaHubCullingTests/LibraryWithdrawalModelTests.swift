@@ -41,8 +41,8 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
     func testCancelKeepsTheLibraryAndConfirmShowsTheOneBelowThenTheOneAbove() async throws {
         let model = try await makeModel(count: 3)
-        await waitUntil { model.libraries.count == 3 && model.libraryRun.activeRun == nil && model.libraryRun.discovery == .idle }
-        let ordered = model.libraries
+        await waitUntil { model.libraryList.libraries.count == 3 && model.libraryRun.activeRun == nil && model.libraryRun.discovery == .idle }
+        let ordered = model.libraryList.libraries
         let middle = ordered[1]
 
         model.select(libraryID: middle.id)
@@ -55,18 +55,18 @@ final class LibraryWithdrawalModelTests: XCTestCase {
             LibraryText.withdrawalMessage,
             "Les fichiers du disque ne seront ni supprimés ni déplacés. La bibliothèque disparaît de la liste. Ses décisions et ses collections restent dans le catalogue."
         )
-        XCTAssertEqual(model.libraries.map(\.id), ordered.map(\.id), "rien n'est retiré avant la confirmation")
+        XCTAssertEqual(model.libraryList.libraries.map(\.id), ordered.map(\.id), "rien n'est retiré avant la confirmation")
         model.requestGridFocus()
         XCTAssertEqual(model.gridFocusToken, token)
         model.cancelLibraryWithdrawal()
         XCTAssertNil(model.pendingLibraryWithdrawal)
-        XCTAssertEqual(model.libraries.map(\.id), ordered.map(\.id))
+        XCTAssertEqual(model.libraryList.libraries.map(\.id), ordered.map(\.id))
         XCTAssertGreaterThan(model.gridFocusToken, token)
 
         model.requestLibraryWithdrawal(id: middle.id)
         model.confirmLibraryWithdrawal()
         XCTAssertNil(model.pendingLibraryWithdrawal)
-        XCTAssertEqual(model.libraries.map(\.id), [ordered[0].id, ordered[2].id])
+        XCTAssertEqual(model.libraryList.libraries.map(\.id), [ordered[0].id, ordered[2].id])
         XCTAssertEqual(model.selectedLibraryID, ordered[2].id, "la bibliothèque d'en dessous s'affiche")
         await waitUntil {
             model.libraryRun.activeRun == nil && model.photos.contains { $0.libraryId == ordered[2].id }
@@ -74,19 +74,19 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
         model.requestLibraryWithdrawal(id: ordered[2].id)
         model.confirmLibraryWithdrawal()
-        XCTAssertEqual(model.libraries.map(\.id), [ordered[0].id])
+        XCTAssertEqual(model.libraryList.libraries.map(\.id), [ordered[0].id])
         XCTAssertEqual(model.selectedLibraryID, ordered[0].id, "la dernière retirée laisse celle d'au-dessus")
 
         model.requestLibraryWithdrawal(id: ordered[0].id)
         model.confirmLibraryWithdrawal()
-        XCTAssertEqual(model.libraries, [])
+        XCTAssertEqual(model.libraryList.libraries, [])
         XCTAssertNil(model.selectedLibraryID)
         XCTAssertEqual(model.photos, [])
         XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.libraryRun.discovery, .idle)
         XCTAssertNil(model.libraryRun.activeRun)
         try? await Task.sleep(nanoseconds: 150_000_000)
-        XCTAssertEqual(model.libraries, [])
+        XCTAssertEqual(model.libraryList.libraries, [])
         XCTAssertNil(model.selectedLibraryID)
         XCTAssertEqual(model.photos, [])
         XCTAssertNil(model.keywordError)
@@ -110,7 +110,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
         model.requestLibraryWithdrawal(id: libraryID)
         model.confirmLibraryWithdrawal()
-        XCTAssertEqual(model.libraries, [])
+        XCTAssertEqual(model.libraryList.libraries, [])
         XCTAssertNil(model.selectedLibraryID)
 
         await model.add(folder: folder.root)
@@ -148,7 +148,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.requestLibraryWithdrawal(id: secondID)
         model.confirmLibraryWithdrawal()
         XCTAssertEqual(model.selectedLibraryID, firstID)
-        XCTAssertFalse(model.libraries.contains { $0.id == secondID })
+        XCTAssertFalse(model.libraryList.libraries.contains { $0.id == secondID })
         await waitUntil { model.photos.map(\.relativePath) == ["alpha.jpg"] && model.libraryRun.activeRun == nil }
         XCTAssertNil(model.keywordError)
 
@@ -176,12 +176,12 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         await waitUntil { model.decisionState.decisions[photoID] == .keep }
         model.requestLibraryWithdrawal(id: libraryID)
         model.confirmLibraryWithdrawal()
-        XCTAssertEqual(model.libraries, [])
+        XCTAssertEqual(model.libraryList.libraries, [])
 
         access.volumeUUID = "DISQUE-B"
         await model.add(folder: folder.root)
         XCTAssertEqual(model.notice, LibraryText.volumeRefusal)
-        XCTAssertEqual(model.libraries, [])
+        XCTAssertEqual(model.libraryList.libraries, [])
         XCTAssertNil(model.selectedLibraryID)
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT hidden, volume_uuid FROM src_root", at: catalogFile), [["1", "DISQUE-A"]])
         XCTAssertEqual(try TestCatalog.rawDecisionRows(at: catalogFile).map(\.flag), ["keep"])

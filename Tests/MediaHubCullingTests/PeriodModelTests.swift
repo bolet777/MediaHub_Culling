@@ -311,14 +311,14 @@ final class PeriodModelTests: XCTestCase {
         XCTAssertEqual(model.periodTree.index.years.map(\.year), [2020], "l'arbre de la nouvelle bibliothèque")
         XCTAssertTrue(model.periodTree.expandedYears.isEmpty)
 
-        let firstID = try XCTUnwrap(model.libraries.first { $0.name == rig.library.root.lastPathComponent }).id
+        let firstID = try XCTUnwrap(model.libraryList.libraries.first { $0.name == rig.library.root.lastPathComponent }).id
         model.select(libraryID: firstID)
         await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount }
         model.selectPeriod(.month(year: 2024, month: 3))
         XCTAssertTrue(model.periodTree.isYearExpanded(2024))
         model.periodTree.toggleCollapsed()
 
-        let otherID = try XCTUnwrap(model.libraries.first { $0.id != firstID }).id
+        let otherID = try XCTUnwrap(model.libraryList.libraries.first { $0.id != firstID }).id
         model.select(libraryID: otherID)
         XCTAssertNil(model.viewScope.activePeriod, "la période n'est pas conservée pour une autre bibliothèque")
         XCTAssertTrue(model.periodTree.expandedYears.isEmpty, "années repliées")

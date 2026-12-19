@@ -24,8 +24,9 @@ private final class ProgressThrottle: @unchecked Sendable {
 /// principal ; ce modèle ne reçoit que des résultats.
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var libraries: [Bibliotheque] = []
-    @Published private(set) var photoCounts: [Int64: Int] = [:]
+    /// Chantier D2 : liste des bibliothèques et nombre de photos de chacune.
+    let libraryList = LibraryListModel()
+    private var libraryListSink: AnyCancellable?
     @Published private(set) var selectedLibraryID: Int64?
     /// **Toutes** les photos de la bibliothèque affichée, filtre ou pas. C'est le
     /// total de « n photos sur N ». La grille, la sélection, les flèches et
@@ -282,8 +283,6 @@ final class AppModel: ObservableObject {
     var similarPhotoSearchController: SimilarPhotoSearchController?
     var similarPhotoSearchStateSink: AnyCancellable?
     var similarPhotoRankedScope: (generation: UInt64, entryIDs: Set<Int64>)?
-    private var librarySubscription: CatalogSubscription?
-    private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
     private var noteSourcesSubscription: CatalogSubscription?
     /// Invalide une vérification des photos affichées devenue périmée.
@@ -352,7 +351,7 @@ final class AppModel: ObservableObject {
                 observer: { [weak self] in self?.fileObserver ?? SystemFileObserver() },
                 backupDirectory: fileWriteBackups,
                 notesWriteEnabled: { [weak self] id in
-                    self?.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
+                    self?.libraryList.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
                 },
                 onOutcome: { [weak self] outcome, target, valeur in
                     self?.noteWriting.apply(outcome, target: target, valeur: valeur)
@@ -373,7 +372,7 @@ final class AppModel: ObservableObject {
             )
             keywordWrites = KeywordWriteCoordinator(
                 catalog: catalog,
-                library: { [weak self] id in self?.libraries.first(where: { $0.id == id }) },
+                library: { [weak self] id in self?.libraryList.libraries.first(where: { $0.id == id }) },
                 photo: { [weak self] id in self?.photos.first(where: { $0.id == id }) },
                 root: { [weak self] library in
                     self?.sessions[library.id]?.url ?? URL(fileURLWithPath: library.lastPath)
@@ -416,7 +415,7 @@ final class AppModel: ObservableObject {
         ))
         noteWriting.connect(NoteWriteScheduling.Context(
             photo: { [weak self] id in self?.photos.first(where: { $0.id == id }) },
-            library: { [weak self] id in self?.libraries.first(where: { $0.id == id }) },
+            library: { [weak self] id in self?.libraryList.libraries.first(where: { $0.id == id }) },
             catalog: { [weak self] in self?.catalog },
             target: { [weak self] photo, library in self?.directTarget(for: photo, library: library) },
             notesWritable: { [weak self] library in self?.notesWritable(library) ?? false },
@@ -449,6 +448,7 @@ final class AppModel: ObservableObject {
         contentSearchStateModelSink = contentSearchState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         viewerSessionSink = viewerSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         coupleWriteReportSink = coupleWriteReport.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        libraryListSink = libraryList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -502,7 +502,7 @@ final class AppModel: ObservableObject {
     }
 
     var selectedLibrary: Bibliotheque? {
-        libraries.first { $0.id == selectedLibraryID }
+        libraryList.libraries.first { $0.id == selectedLibraryID }
     }
 
     var selectedPhoto: Photo? {
@@ -739,7 +739,7 @@ final class AppModel: ObservableObject {
 
     /// Slice 091 : aucune fenêtre. Sans accord ou sans signet utilisable, l'association reste dans Culling.
     private func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
-        guard let library = libraries.first(where: { $0.id == libraryID }) else { return }
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
         guard library.keywordsWriteEnabled == true, writeAccess.bookmarkUsable(library) else {
             writeAccess.raise(.keywords, library: library)
             return
@@ -782,10 +782,7 @@ final class AppModel: ObservableObject {
                 reinstallRefusedContentSearchController()
             }
         }
-        librarySubscription = catalog.observeLibraries { [weak self] in self?.libraries = $0 }
-        countSubscription = catalog.observePhotoCounts { [weak self] in self?.photoCounts = $0 }
-        let known = (try? catalog.libraries()) ?? []
-        libraries = known
+        let known = libraryList.observe(catalog: catalog)
         return Task {
             if resolvesEmbeddedIntegrity {
                 await resolveContentSearchModelForLaunch()
@@ -822,19 +819,19 @@ final class AppModel: ObservableObject {
 
     /// Menu de la bibliothèque : répare le signet et active les types jamais accordés.
     func authorizeFromLibraryMenu(libraryID: Int64) {
-        guard let library = libraries.first(where: { $0.id == libraryID }) else { return }
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
         authorizeWrites(libraryID: libraryID, kinds: WriteAuthorizationRules.menuKinds(library))
     }
 
     /// Un type à `false` n'est jamais activé ici. Les écritures en attente des types activés reprennent.
     private func authorizeWrites(libraryID: Int64, kinds: LibraryWriteKinds) {
-        guard let library = libraries.first(where: { $0.id == libraryID }), claimWriteBookmark(for: library) else { return }
-        let current = libraries.first { $0.id == libraryID } ?? library
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }), claimWriteBookmark(for: library) else { return }
+        let current = libraryList.libraries.first { $0.id == libraryID } ?? library
         let requested = WriteAuthorizationRules.requested(kinds, library: current)
         try? catalog?.enableWrites(requested, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
-        guard let updated = libraries.first(where: { $0.id == libraryID }) else { return }
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
+        guard let updated = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
         if updated.notesWriteEnabled == true { noteWriting.resumePending(in: libraryID) }
         if updated.decisionsWriteEnabled == true { resumePendingPickWrites(in: libraryID) }
         if updated.keywordsWriteEnabled == true { Task { await self.keywordWrites?.resumePending(libraryID: libraryID) } }
@@ -849,7 +846,7 @@ final class AppModel: ObservableObject {
             }.value
             sessions[added.0.id]?.stop()
             sessions[added.0.id] = added.1
-            if let listed = try? catalog?.libraries() { libraries = listed }
+            libraryList.reload(from: catalog)
             select(libraryID: added.0.id, restart: true)
         } catch CatalogError.withdrawnOnDifferentVolume {
             notice = LibraryText.volumeRefusal
@@ -2141,7 +2138,7 @@ final class AppModel: ObservableObject {
 
     /// Demande le retrait : une confirmation s'affiche, la liste ne change pas avant.
     func requestLibraryWithdrawal(id: Int64) {
-        guard fatalError == nil, let library = libraries.first(where: { $0.id == id }) else { return }
+        guard fatalError == nil, let library = libraryList.libraries.first(where: { $0.id == id }) else { return }
         let pairs = (try? catalog?.capturePairs(inLibrary: id)) ?? []
         let linked = pairs.flatMap { pair -> [Int64] in
             guard pair.bothLinked else { return [] }
@@ -2166,7 +2163,7 @@ final class AppModel: ObservableObject {
     func confirmLibraryWithdrawal() {
         guard let catalog, let library = pendingLibraryWithdrawal else { return }
         let removedID = library.id
-        let previous = libraries
+        let previous = libraryList.libraries
         pendingLibraryWithdrawal = nil
         do {
             try catalog.withdrawLibrary(id: removedID)
@@ -2180,14 +2177,14 @@ final class AppModel: ObservableObject {
         sessions[removedID]?.stop()
         sessions[removedID] = nil
         semanticSession.libraryWillBeWithdrawn(removedID)
-        libraries = (try? catalog.libraries()) ?? previous.filter { $0.id != removedID }
+        libraryList.replace(with: (try? catalog.libraries()) ?? previous.filter { $0.id != removedID })
         guard selectedLibraryID == removedID else {
             requestGridFocus()
             return
         }
         closeViewer()
         closeComparison()
-        if let next = Self.libraryToShow(afterRemoving: removedID, from: previous, now: libraries) {
+        if let next = Self.libraryToShow(afterRemoving: removedID, from: previous, now: libraryList.libraries) {
             select(libraryID: next.id)
         } else {
             clearDisplayedLibrary()
@@ -2734,7 +2731,7 @@ final class AppModel: ObservableObject {
 
     /// Slice 091 : notes accordées et signet utilisable. Sinon l'avis, et aucune fenêtre.
     private func notesWritable(_ library: Bibliotheque) -> Bool {
-        let current = libraries.first { $0.id == library.id } ?? library
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
         guard current.notesWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
             writeAccess.raise(.notes, library: current)
             return false
@@ -2744,8 +2741,8 @@ final class AppModel: ObservableObject {
 
     private func storeNotesChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setNotesWriteEnabled(enabled, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Active les notes. Un signet absent ou inutilisable passe par le message, puis le sélecteur.
@@ -2758,7 +2755,7 @@ final class AppModel: ObservableObject {
 
     /// Le signet d'écriture s'ouvre, ou le parcours de la slice 091 le reprend. « Pas maintenant » et Annuler s'arrêtent là.
     private func claimWriteBookmark(for library: Bibliotheque) -> Bool {
-        let current = libraries.first { $0.id == library.id } ?? library
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
         let outcome = writeAuthorization.ensureBookmark(
             for: current,
             opens: { writeBookmarkOpens(current) },
@@ -2770,10 +2767,10 @@ final class AppModel: ObservableObject {
         requestGridFocus()
         switch outcome {
         case .ready:
-            if let listed = try? catalog?.libraries() { libraries = listed }
+            libraryList.reload(from: catalog)
             writeAccess.grantWorks(libraryID: current.id)
             decisionState.setDecisionError(nil)
-            return libraries.first { $0.id == library.id }?.writeBookmark != nil
+            return libraryList.libraries.first { $0.id == library.id }?.writeBookmark != nil
         case .declined:
             return false
         case let .refused(text):
@@ -2787,7 +2784,7 @@ final class AppModel: ObservableObject {
         let opened = access.openWrite(library)
         guard case let .granted(session, _) = opened else { return false }
         session.stop()
-        if let listed = try? catalog?.libraries() { libraries = listed }
+        libraryList.reload(from: catalog)
         writeAccess.grantWorks(libraryID: library.id)
         return true
     }
@@ -2825,8 +2822,8 @@ final class AppModel: ObservableObject {
 
     private func storeDecisionsChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setDecisionsWriteEnabled(enabled, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Retire les décisions pas encore écrites. Celles déjà remplacées dans le fichier restent.
@@ -2837,7 +2834,7 @@ final class AppModel: ObservableObject {
 
     /// Reprend les décisions locales encore à écrire. Les notes ne sont pas concernées.
     private func resumePendingPickWrites(in libraryID: Int64, excluding: Set<Int64> = []) {
-        guard libraries.first(where: { $0.id == libraryID })?.decisionsWriteEnabled == true else { return }
+        guard libraryList.libraries.first(where: { $0.id == libraryID })?.decisionsWriteEnabled == true else { return }
         let waiting = (try? catalog?.photosAwaitingPickWrite(inLibrary: libraryID)) ?? []
         let ids = waiting.filter { !excluding.contains($0) }
         guard !ids.isEmpty else { return }
@@ -3735,7 +3732,7 @@ final class AppModel: ObservableObject {
         refreshPickNotice()
         guard !candidates.isEmpty, let library = selectedLibrary else { return }
         // Slice 091 : aucune fenêtre. La décision reste en attente dans Culling, l'avis dit pourquoi.
-        let current = libraries.first { $0.id == library.id } ?? library
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
         guard current.decisionsWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
             writeAccess.raise(.decisions, library: current)
             return

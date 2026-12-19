@@ -71,9 +71,9 @@ final class CapturePairLifecycleTests: XCTestCase {
         await host.open(photos: 2, displayed: 1)
         let first = try libraryID(host)
         await host.model.add(folder: host.other.root)
-        await host.waitUntil { host.model.libraries.count == 2 && host.model.libraryRun.activeRun == nil }
+        await host.waitUntil { host.model.libraryList.libraries.count == 2 && host.model.libraryRun.activeRun == nil }
         let catalog = try XCTUnwrap(host.model.catalog)
-        let second = try XCTUnwrap(host.model.libraries.map(\.id).first { $0 != first })
+        let second = try XCTUnwrap(host.model.libraryList.libraries.map(\.id).first { $0 != first })
         let left = try catalog.capturePairs(inLibrary: first)
         let right = try catalog.capturePairs(inLibrary: second)
         let leftIDs = Set(left.flatMap { [$0.jpegAssetID, $0.dngAssetID].compactMap { $0 } })

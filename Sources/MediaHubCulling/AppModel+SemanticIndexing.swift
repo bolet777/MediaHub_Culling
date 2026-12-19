@@ -37,7 +37,7 @@ extension AppModel {
   /// Contexte de lecture sûre : bibliothèques encore listées et espace actif configuré.
   func semanticEmbeddingServeContext() -> SemanticEmbeddingServeContext? {
     guard catalog != nil else { return nil }
-    let visible = Set(libraries.filter { !$0.hidden }.map(\.id))
+    let visible = Set(libraryList.libraries.filter { !$0.hidden }.map(\.id))
     return SemanticEmbeddingServeContext(
       activeVectorSpaceID: semanticServices.configuration.activeVectorSpace.id,
       visibleLibraryIDs: visible

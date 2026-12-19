@@ -426,7 +426,7 @@ final class CollectionModelTests: XCTestCase {
         await waitUntil { model.photos.count == 2 }
         await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.activeRun == nil }
         let secondID = try XCTUnwrap(model.selectedLibraryID)
-        let firstID = try XCTUnwrap(model.libraries.first { $0.id != secondID }?.id)
+        let firstID = try XCTUnwrap(model.libraryList.libraries.first { $0.id != secondID }?.id)
         model.select(libraryID: firstID)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.activeRun == nil }
 

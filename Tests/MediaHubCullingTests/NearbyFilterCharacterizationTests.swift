@@ -107,9 +107,9 @@ final class NearbyFilterCharacterizationTests: XCTestCase {
         XCTAssertEqual(model.filterChips, [.decision(.undecided), .name, .captureDays])
 
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 && self.model.libraryRun.activeRun == nil }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 && self.model.libraryRun.activeRun == nil }
         if model.selectedLibraryID == first {
-            let second = try XCTUnwrap(model.libraries.first { $0.id != first }).id
+            let second = try XCTUnwrap(model.libraryList.libraries.first { $0.id != first }).id
             model.select(libraryID: second)
         }
         await host.waitUntil { self.model.selectedLibraryID != first && self.model.libraryRun.activeRun == nil }
