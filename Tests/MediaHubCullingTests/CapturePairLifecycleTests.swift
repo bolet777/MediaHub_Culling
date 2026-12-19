@@ -25,7 +25,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         host.model.setSortDirection(.ascending)
 
         await host.reopen(photos: 2)
-        XCTAssertTrue(host.model.consultedByEntry.isEmpty)
+        XCTAssertTrue(host.model.capturePairBrowsing.consultedByEntry.isEmpty)
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == jpeg })
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == dng })
         host.model.selectedPhotoID = jpeg

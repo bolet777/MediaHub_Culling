@@ -49,8 +49,6 @@ final class AppModel: ObservableObject {
             entryPositionsStorage = nil
         }
     }
-    /// Fichier consulté pour une entrée, pour cette session seulement. Absent : le JPEG.
-    @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
     /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
     @Published private(set) var memberWriteReport: String?
     /// Catégorie du bilan : il reste associé à la note (FR-033). Une décision ou un geste sur les mots-clés
@@ -58,7 +56,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var memberWriteReportCategory: WriteReportCategory?
     /// Ajouté aux confirmations existantes quand elles visent les deux fichiers d'un couple.
     @Published private(set) var concernedFilesClause: String = ""
-    private var capturePairs: [StoredCapturePair] = []
     private var resultFileCount = 0
     /// Ce que dit un bilan d'écriture par fichier.
     enum WriteReportCategory: Equatable, Sendable { case note }
@@ -259,6 +256,9 @@ final class AppModel: ObservableObject {
     /// Chantier W1 : sélecteur d'ajout de mots-clés (requête, cibles figées, avis).
     let keywordPicker = KeywordPickerModel()
     private var keywordPickerSink: AnyCancellable?
+    /// Chantier C13 : couples enregistrés et fichier consulté par entrée.
+    let capturePairBrowsing = CapturePairBrowsing()
+    private var capturePairBrowsingSink: AnyCancellable?
     /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
     var beforeGroupWrite: (() -> Void)?
     private var pendingGroupUndo: PendingGroupUndo?
@@ -559,6 +559,7 @@ final class AppModel: ObservableObject {
         technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         keywordPickerSink = keywordPicker.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        capturePairBrowsingSink = capturePairBrowsing.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1243,7 +1244,7 @@ final class AppModel: ObservableObject {
             photos: photos, scope: currentScope, periodIndex: periodTree.index,
             filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
-            capturePairs: capturePairs, sortDirection: presentation.sortDirection,
+            capturePairs: capturePairBrowsing.pairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
         )
     }
@@ -1290,17 +1291,12 @@ final class AppModel: ObservableObject {
 
 
     private func reloadCapturePairs() {
-        guard let catalog, let libraryID = selectedLibraryID else {
-            capturePairs = []
-            return
-        }
-        capturePairs = (try? catalog.capturePairs(inLibrary: libraryID)) ?? []
+        capturePairBrowsing.reload(catalog: catalog, libraryID: selectedLibraryID)
     }
 
     private func clearBrowseSession() {
         browseEntries = []
-        consultedByEntry = [:]
-        capturePairs = []
+        capturePairBrowsing.clear()
         resultFileCount = 0
         disarmCoupleWriteReport()
         concernedFilesClause = ""
@@ -1334,7 +1330,7 @@ final class AppModel: ObservableObject {
 
     func consultedFile(forEntry identity: Int64) -> Photo? {
         guard let entry = browseEntry(identity: identity) else { return photo(withID: identity) }
-        let fileID = BrowseConsultation.fileID(entry: entry, choice: consultedByEntry)
+        let fileID = capturePairBrowsing.consultedFileID(for: entry)
         return photo(withID: fileID)
     }
 
@@ -1344,12 +1340,7 @@ final class AppModel: ObservableObject {
 
     func pairContext(for identity: Int64) -> (pair: StoredCapturePair, entry: BrowseEntry?)? {
         let entry = browseEntry(identity: identity)
-        let pair = capturePairs.first { pair in
-            if let jpeg = pair.jpegAssetID, jpeg == identity || entry?.memberIDs.contains(jpeg) == true { return true }
-            if let dng = pair.dngAssetID, dng == identity || entry?.memberIDs.contains(dng) == true { return true }
-            return false
-        }
-        guard let pair else { return nil }
+        guard let pair = capturePairBrowsing.pair(for: identity, entry: entry) else { return nil }
         return (pair, entry)
     }
 
@@ -1360,9 +1351,7 @@ final class AppModel: ObservableObject {
         guard let entry = browseEntries.first(where: { $0.identity == selectedPhotoID }),
               entry.kind == .couple, entry.memberIDs.count == 2 else { return }
         let fileID = dng ? entry.memberIDs[1] : entry.memberIDs[0]
-        var next = consultedByEntry
-        next[entry.identity] = fileID
-        consultedByEntry = next
+        capturePairBrowsing.consult(fileID, forEntry: entry.identity)
         if let photo = photos.first(where: { $0.id == fileID }) {
             preview.show(photo: photo, library: selectedLibrary, root: selectedRoot, catalog: catalog)
         }
@@ -1392,12 +1381,7 @@ final class AppModel: ObservableObject {
 
     private func pairForSelection() -> StoredCapturePair? {
         guard let id = selectedPhotoID else { return nil }
-        return capturePairs.first { pair in
-            pair.jpegAssetID == id || pair.dngAssetID == id
-                || browseEntry(identity: id)?.memberIDs.contains { member in
-                    member == pair.jpegAssetID || member == pair.dngAssetID
-                } == true
-        }
+        return capturePairBrowsing.pair(forSelected: id) { browseEntry(identity: id) }
     }
 
     private func refreshOpenSurfaces() {
@@ -1459,11 +1443,8 @@ final class AppModel: ObservableObject {
     }
 
     private func coupleFileNames(in ids: [Int64]) -> [String] {
-        let set = Set(ids)
         var names: [String] = []
-        for pair in capturePairs where pair.bothLinked {
-            guard let jpeg = pair.jpegAssetID, let dng = pair.dngAssetID,
-                  set.contains(jpeg), set.contains(dng) else { continue }
+        for (jpeg, dng) in capturePairBrowsing.linkedCouples(in: Set(ids)) {
             if let name = photo(withID: jpeg)?.fileName { names.append(name) }
             if let name = photo(withID: dng)?.fileName { names.append(name) }
         }
@@ -4602,7 +4583,7 @@ final class AppModel: ObservableObject {
             libraryID: libraryID,
             space: semanticServices.configuration.activeVectorSpace,
             photos: photos,
-            pairs: capturePairs,
+            pairs: capturePairBrowsing.pairs,
             serveContext: serveContext,
             scanEntryLimit: contentSearchController?.scanEntryLimit ?? SearchCut.limit
         )
@@ -4653,7 +4634,7 @@ final class AppModel: ObservableObject {
         let entries = LibraryProjection.base(projectionInput()).entries
         return BrowseSnapshot(
             entries: entries,
-            capturePairs: capturePairs,
+            capturePairs: capturePairBrowsing.pairs,
             displayedPhotoIDs: entries.map(\.identity)
         )
     }

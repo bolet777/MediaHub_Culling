@@ -1202,3 +1202,69 @@ Fichiers de `Sources` au-dessus de 500 lignes : `AppModel.swift` seul, plus
 l'exception `ThumbnailDiskIndex.swift` (637). Passe complète de `52ada05` :
 2 733 réussis, 0 échec (écran allumé). Avertissements : 73, identiques au
 départ.
+
+## Reprise (2026-12-19, 07:19) — écran allumé, session ouverte
+
+Branche `refactor/appmodel-types`, arbre propre, `stash@{0}` (C13) rendu par
+`git stash pop`. Écran allumé (`pmset -g log` : « Display is turned on » à
+07:19), session ouverte (`CGSSessionScreenIsLocked` absent).
+
+**Bancs de ce matin : machine plus lente, pas le code.** Le premier banc de
+C13 a donné étoile 81 102 méd 49 (12 374 : 35), contre 27-29 hier soir. Le
+même banc sur `HEAD` sans C13 (W1, C13 mis de côté le temps de la mesure) :
+50 / 33. Sur `36f2efc` (W2, mesuré 28 / 21 hier), construit dans un worktree
+jetable hors du dépôt puis retiré : 42 / 33. Time Machine (`backupd`) tournait
+et la session était active (WindowServer ≈ 25 % du processeur). Mesures
+alternées, mêmes conditions :
+
+| passe | W2 81 102 | W2 12 374 | C13 81 102 | C13 12 374 |
+|---|---|---|---|---|
+| 1 | 43 | 34 | 43 | 31 |
+| 2 | 42 | 30 | 39 | 32 |
+
+C13 est au niveau de W2 : aucune régression imputable. Les comparaisons de ce
+jour se font donc contre une référence mesurée le même jour.
+
+**W1, bancs refaits écran allumé** (`HEAD` = W1) : étoile 50 / 33 (même plage
+que W2 aujourd'hui) ; recherche 10 000 : 424, 30 000 : 1 228. Pas de
+régression.
+
+## C13 — couples : consultation (faite)
+
+**Ce qui a bougé.** `consultedByEntry` et les couples enregistrés de la
+bibliothèque affichée → `CapturePairBrowsing` (65 lignes, observé, relais) :
+`reload(catalog:libraryID:)`, `clear()`, `consult(_:forEntry:)`,
+`consultedFileID(for:)`, `pair(for:entry:)`, `pair(forSelected:entry:)`,
+`linkedCouples(in:)`. `AppModel` garde la consultation telle que les gestes la
+demandent (prévisualisation, vue agrandie, comparaison), la séparation et le
+regroupement (ils écrivent le catalogue puis relisent), `pairContext`,
+`consultedFile` et la clause des fichiers concernés. Le bilan d'écriture d'un
+couple reste au circuit d'écriture (W4), comme prévu. Accès changés :
+`CapturePairLifecycleTests` (1 ligne). Plafond des textes : le nouveau fichier
+à 0.
+
+**Tailles.** `AppModel.swift` 4 681 → 4 662 ; `CapturePairBrowsing` 65.
+**Membres non privés d'`AppModel`** : 478 → 478 (l'état déplacé était
+privé).
+
+**Caractérisation** : `CapturePairBrowsingCharacterizationTests` (2 tests,
+verts avant extraction ; nom vérifié libre) — choix consulté retenu par
+entrée, perdu avec la bibliothèque, retour sur le JPEG ; contexte du couple et
+séparation qui suivent le couple enregistré.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation ;
+2. consultation non retenue → caractérisation, `CapturePairLifecycleTests` ;
+3. `clear()` qui garde le choix → caractérisation ;
+4. couple recherché par le seul JPEG (un DNG membre ignoré) →
+   `CapturePairLifecycleTests`.
+
+**Passe complète** : verte, 2 735 réussis, 90 sautés, 0 échec (écran allumé).
+**Avertissements** : 73 (identiques).
+**Bancs** : voir la reprise ci-dessus (étoile au niveau de W2 mesuré le même
+jour ; recherche 10 000 : 424 / 421, 30 000 : 1 175 / 1 174).
+
+**Contrôles manuels.** Couple JPEG + DNG : bascule JPEG/DNG dans
+l'inspecteur, la vue agrandie et la comparaison ; changer de photo puis
+revenir (le choix reste) ; changer de bibliothèque puis revenir (retour au
+JPEG) ; séparer puis regrouper.
