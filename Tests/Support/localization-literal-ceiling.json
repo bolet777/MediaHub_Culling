@@ -13,6 +13,7 @@
     "Sources/CullingCore/CatalogCollections.swift": 0,
     "Sources/CullingCore/CatalogCapture.swift": 0,
     "Sources/CullingCore/CatalogLocation.swift": 0,
+    "Sources/CullingCore/CatalogRatingSync.swift": 0,
     "Sources/CullingCore/CatalogRelocation+Undo.swift": 0,
     "Sources/CullingCore/CatalogRelocationConfirmation.swift": 0,
     "Sources/CullingCore/CatalogRelocationProposalTypes.swift": 0,
@@ -375,6 +376,7 @@
         "Sources/CullingCore/CatalogPeople.swift",
         "Sources/CullingCore/CatalogFileWrite.swift",
         "Sources/CullingCore/CatalogRatings.swift",
+        "Sources/CullingCore/CatalogRatingSync.swift",
         "Sources/CullingCore/Keyword.swift"
       ]
     },

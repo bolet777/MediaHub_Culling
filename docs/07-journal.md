@@ -911,3 +911,36 @@ Pas de régression.
 
 **Contrôles manuels** (bibliothèque de test, écriture activée) : noter une
 photo HEIC, la relire dans l'inspecteur ; retirer la note.
+
+## W8 — `CatalogRatings.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement, plan ci-dessus) : la synchronisation des
+notes (`ratingSync(forPhoto:)`, `reconcileCurrentRating`, `observeRatingSync`,
+`reconcileRating`, `adoptRatingConflicts`, les deux `fetchRatingSync`,
+`ratingSync(from:)`) → `CatalogRatingSync.swift`, dans `extension Catalog`.
+Aucune requête, aucune règle, aucun schéma ne change.
+**Visibilité élargie** (privé → interne à `CullingCore`) :
+`Catalog.ratingValue(_:db:)`, lu par l'écriture des notes (resté) et par la
+réconciliation (déplacée). Seule ligne différente avec l'enveloppe.
+**Exemption** : `CatalogRatingSync.swift` ajouté à
+`catalog_invalid_read_developer` (même texte déplacé, même raison). Plafond `0`.
+
+**Tailles.** `CatalogRatings.swift` 597 → 467 ; `CatalogRatingSync` 134.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. accord fichier jamais relu → 3 tests `RatingSyncCatalogTests` ;
+2. « garder la note locale » ignoré → `RatingSyncCatalogTests.testARestoreKeepsTheLocalRating…` ;
+3. **non repéré** (lacune antérieure, notée) : un effacement local (« sans
+   note » posé dans Culling) ignoré par la réconciliation.
+
+**Passe complète** : verte, 2 725 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Banc de l'étoile** : 81 102 méd 27, écrite 362 ; 12 374 méd 20, écrite 137.
+Pas de régression.
+
+**Contrôles manuels** (bibliothèque de test) : note changée dans le fichier
+par un autre logiciel puis relue ; note posée dans Culling puis fichier remis
+sans note.
+
+**Fichiers au-dessus de 500 lignes après W8** : `AppModel.swift` (4 738)
+seulement, plus l'exception `ThumbnailDiskIndex.swift` (637).
