@@ -178,7 +178,7 @@ final class FileWriteModelTests: XCTestCase {
         // l'avis propose de réparer, et aucune autre écriture ne part sur ce signet.
         await host.waitUntil { host.model.fileWrites[id]?.kind == .pending }
         XCTAssertNil(host.model.fileWrites[id]?.failureReason)
-        XCTAssertEqual(host.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(host.model.writeAccess.notice?.kind, .notes)
         XCTAssertEqual(host.model.ratings[id]?.value, 3)
         try host.select(["2024/03/b.jpg"])
         let other = try host.id("2024/03/b.jpg")

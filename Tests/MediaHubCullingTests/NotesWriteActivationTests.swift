@@ -39,7 +39,7 @@ final class NotesWriteActivationTests: XCTestCase {
         await box.wait { $0.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(2))
         await box.wait { $0.ratings[id]?.value == 2 }
@@ -103,7 +103,7 @@ final class NotesWriteActivationTests: XCTestCase {
         await box.wait { $0.ratings[id]?.value == 3 && $0.fileWriteInFlight == false }
         XCTAssertEqual(folders.count, 0)
         XCTAssertEqual(box.prompts, 0)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
         box.model.authorizeFromNotice()
         XCTAssertEqual(box.prompts, 1, "le message préalable, puis le sélecteur")
         XCTAssertEqual(folders.count, 1)
@@ -229,7 +229,7 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(box.prompts, 0)
         XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
         XCTAssertNil(box.model.selectedLibrary?.decisionsWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .decisions, "l'avis suit le dernier geste")
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .decisions, "l'avis suit le dernier geste")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(2))
         box.model.decide(.maybe)

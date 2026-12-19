@@ -28,7 +28,7 @@ struct DecisionPanel: View {
             if let notice = model.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }
-            if let notice = model.writeNotice, notice.libraryID == model.selectedLibraryID {
+            if let notice = model.writeAccess.notice, notice.libraryID == model.selectedLibraryID {
                 WriteNoticeView(notice: notice) { model.inspectorFocus.perform { model.authorizeFromNotice() } }
             }
         }

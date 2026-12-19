@@ -23,7 +23,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
         XCTAssertEqual(box.windows, 0)
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.addKnownKeyword(pathKey: "portrait", displayPath: "Portrait", components: ["Portrait"])
@@ -53,7 +53,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         box.model.authorizeFromNotice()
         await box.wait {
             self.relation($0, id: id, key: "attente") == "verified"
@@ -91,7 +91,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, true)
         XCTAssertEqual(try Data(contentsOf: jpeg), rated)
         XCTAssertFalse((String(data: rated, encoding: .isoLatin1) ?? "").contains("Reportage"))

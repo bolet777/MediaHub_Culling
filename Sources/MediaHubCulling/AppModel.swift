@@ -140,8 +140,6 @@ final class AppModel: ObservableObject {
     /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
     private var writeDiagnostics: [Int64: String] = [:]
     private var groupWriteLedger: GroupWriteLedger?
-    /// Signet d'écriture présent, mais macOS ne l'ouvre plus. L'avis et le menu de la bibliothèque proposent de redésigner le dossier.
-    private var writeGrantInvalid: Set<Int64> = []
     /// Intention locale encore à recopier, y compris quand une écriture vérifiée précédente reste affichée.
     private var deferredFileWrites: Set<Int64> = []
     /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
@@ -255,6 +253,9 @@ final class AppModel: ObservableObject {
     /// Chantier C8 : lecture technique (lectures, demande, automatisme).
     let technical = TechnicalReadingModel()
     private var technicalSink: AnyCancellable?
+    /// Chantier W2 : avis d'autorisation d'écriture et signets devenus inutilisables.
+    let writeAccess = WriteAuthorizationModel()
+    private var writeAccessSink: AnyCancellable?
     /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
     var beforeGroupWrite: (() -> Void)?
     private var pendingGroupUndo: PendingGroupUndo?
@@ -553,6 +554,7 @@ final class AppModel: ObservableObject {
             viewerIsDecoding: { [weak self] id in self?.viewerIsDecoding(id) ?? false }
         ))
         technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -776,7 +778,7 @@ final class AppModel: ObservableObject {
         let ext = photo.fileExtension.lowercased()
         guard RatingFileWrite.extensionEcrivable(ext) else { return false }
         return WriteAuthorizationRules.needsNotice(
-            setting: library.notesWriteEnabled, bookmarkUsable: writeBookmarkUsable(library)
+            setting: library.notesWriteEnabled, bookmarkUsable: writeAccess.bookmarkUsable(library)
         )
     }
 
@@ -937,8 +939,8 @@ final class AppModel: ObservableObject {
     /// Slice 091 : aucune fenêtre. Sans accord ou sans signet utilisable, l'association reste dans Culling.
     private func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
         guard let library = libraries.first(where: { $0.id == libraryID }) else { return }
-        guard library.keywordsWriteEnabled == true, writeBookmarkUsable(library) else {
-            raiseWriteNotice(.keywords, library: library)
+        guard library.keywordsWriteEnabled == true, writeAccess.bookmarkUsable(library) else {
+            writeAccess.raise(.keywords, library: library)
             return
         }
         Task { await self.keywordWrites?.write(library: library, photoIDs: photoIDs, components: components, pathKey: pathKey) }
@@ -1011,12 +1013,9 @@ final class AppModel: ObservableObject {
 
     /// Ajoute (ou met à jour) la bibliothèque d'un dossier déjà choisi, ouvre
     /// l'accès et l'affiche.
-    /// Slice 091 : une valeur est restée dans Culling faute d'autorisation. Jamais pour un type désactivé par son menu.
-    @Published private(set) var writeNotice: WriteNotice?
-
     /// Bouton « Autoriser… » de l'avis : seul le type de l'avis est activé.
     func authorizeFromNotice() {
-        guard let notice = writeNotice else { return }
+        guard let notice = writeAccess.notice else { return }
         authorizeWrites(libraryID: notice.libraryID, kinds: notice.kind)
     }
 
@@ -1026,10 +1025,6 @@ final class AppModel: ObservableObject {
         authorizeWrites(libraryID: libraryID, kinds: WriteAuthorizationRules.menuKinds(library))
     }
 
-    func libraryMenuOffersAuthorization(_ library: Bibliotheque) -> Bool {
-        WriteAuthorizationRules.menuOffered(library, bookmarkUsable: writeBookmarkUsable(library))
-    }
-
     /// Un type à `false` n'est jamais activé ici. Les écritures en attente des types activés reprennent.
     private func authorizeWrites(libraryID: Int64, kinds: LibraryWriteKinds) {
         guard let library = libraries.first(where: { $0.id == libraryID }), claimWriteBookmark(for: library) else { return }
@@ -1037,33 +1032,11 @@ final class AppModel: ObservableObject {
         let requested = WriteAuthorizationRules.requested(kinds, library: current)
         try? catalog?.enableWrites(requested, forLibrary: libraryID)
         if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
+        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
         guard let updated = libraries.first(where: { $0.id == libraryID }) else { return }
         if updated.notesWriteEnabled == true { resumePendingFileWrites(in: libraryID) }
         if updated.decisionsWriteEnabled == true { resumePendingPickWrites(in: libraryID) }
         if updated.keywordsWriteEnabled == true { Task { await self.keywordWrites?.resumePending(libraryID: libraryID) } }
-    }
-
-    private func writeBookmarkUsable(_ library: Bibliotheque) -> Bool {
-        library.writeBookmark != nil && !writeGrantInvalid.contains(library.id)
-    }
-
-    /// Pose l'avis du type, seulement si la règle le veut (jamais accordé, ou signet perdu).
-    private func raiseWriteNotice(_ kind: LibraryWriteKinds, library: Bibliotheque) {
-        guard WriteAuthorizationRules.needsNotice(
-            setting: library.writeSetting(kind), bookmarkUsable: writeBookmarkUsable(library)
-        ) else { return }
-        writeNotice = WriteNotice(kind: kind, libraryID: library.id)
-    }
-
-    /// Retire l'avis devenu sans objet : autre bibliothèque, type accordé ou désactivé.
-    private func refreshWriteNotice() {
-        guard let notice = writeNotice else { return }
-        let stillNeeded = notice.libraryID == selectedLibraryID
-            && libraries.first(where: { $0.id == notice.libraryID }).map {
-                WriteAuthorizationRules.needsNotice(setting: $0.writeSetting(notice.kind), bookmarkUsable: writeBookmarkUsable($0))
-            } == true
-        if !stillNeeded { writeNotice = nil }
     }
 
     func add(folder url: URL, enablesWrites: Bool = false) async {
@@ -1094,7 +1067,7 @@ final class AppModel: ObservableObject {
         relocationModel?.deactivate()
         displayedCheckToken &+= 1
         if libraryID != selectedLibraryID {
-            writeNotice = nil
+            writeAccess.dismiss()
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
             resetKeywordFilterState()
@@ -3190,10 +3163,10 @@ final class AppModel: ObservableObject {
             if !grouped { decisionError = nil }
         case let .refused(_, detail) where detail == DirectFileWriteExecution.unusableWriteGrant:
             // Slice 091 : signet perdu. Pas un échec : la note reste en attente dans Culling, l'avis propose de réparer.
-            writeGrantInvalid.insert(target.libraryID)
+            writeAccess.grantFailed(libraryID: target.libraryID)
             if let valeur { rememberUnwritten(target.assetID, valeur: valeur) }
             if let library = libraries.first(where: { $0.id == target.libraryID }) {
-                raiseWriteNotice(.notes, library: library)
+                writeAccess.raise(.notes, library: library)
             }
         case let .refused(reason, detail):
             absorbGroupOutcome(target, reason: reason)
@@ -3228,7 +3201,7 @@ final class AppModel: ObservableObject {
         guard detail == DirectFileWriteExecution.unusableWriteGrant else {
             return HEICNoteL10n.localizedDiagnostic(detail) ?? detail
         }
-        writeGrantInvalid.insert(libraryID)
+        writeAccess.grantFailed(libraryID: libraryID)
         return nil
     }
 
@@ -3247,8 +3220,8 @@ final class AppModel: ObservableObject {
     /// Slice 091 : notes accordées et signet utilisable. Sinon l'avis, et aucune fenêtre.
     private func notesWritable(_ library: Bibliotheque) -> Bool {
         let current = libraries.first { $0.id == library.id } ?? library
-        guard current.notesWriteEnabled == true, writeBookmarkUsable(current) else {
-            raiseWriteNotice(.notes, library: current)
+        guard current.notesWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
+            writeAccess.raise(.notes, library: current)
             return false
         }
         return true
@@ -3257,7 +3230,7 @@ final class AppModel: ObservableObject {
     private func storeNotesChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setNotesWriteEnabled(enabled, forLibrary: libraryID)
         if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
+        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Active les notes. Un signet absent ou inutilisable passe par le message, puis le sélecteur.
@@ -3283,7 +3256,7 @@ final class AppModel: ObservableObject {
         switch outcome {
         case .ready:
             if let listed = try? catalog?.libraries() { libraries = listed }
-            writeGrantInvalid.remove(current.id)
+            writeAccess.grantWorks(libraryID: current.id)
             decisionError = nil
             return libraries.first { $0.id == library.id }?.writeBookmark != nil
         case .declined:
@@ -3300,7 +3273,7 @@ final class AppModel: ObservableObject {
         guard case let .granted(session, _) = opened else { return false }
         session.stop()
         if let listed = try? catalog?.libraries() { libraries = listed }
-        writeGrantInvalid.remove(library.id)
+        writeAccess.grantWorks(libraryID: library.id)
         return true
     }
 
@@ -3343,7 +3316,7 @@ final class AppModel: ObservableObject {
     private func storeDecisionsChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setDecisionsWriteEnabled(enabled, forLibrary: libraryID)
         if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
+        writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Retire les décisions pas encore écrites. Celles déjà remplacées dans le fichier restent.
@@ -4469,8 +4442,8 @@ final class AppModel: ObservableObject {
         guard !candidates.isEmpty, let library = selectedLibrary else { return }
         // Slice 091 : aucune fenêtre. La décision reste en attente dans Culling, l'avis dit pourquoi.
         let current = libraries.first { $0.id == library.id } ?? library
-        guard current.decisionsWriteEnabled == true, writeBookmarkUsable(current) else {
-            raiseWriteNotice(.decisions, library: current)
+        guard current.decisionsWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
+            writeAccess.raise(.decisions, library: current)
             return
         }
         pickWrites?.enqueue(candidates, rebind: rebind)

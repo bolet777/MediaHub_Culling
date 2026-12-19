@@ -21,7 +21,7 @@ final class LibraryAddWriteChoiceTests: XCTestCase {
         box.model.rate(PhotoRating(4))
         await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false }
         XCTAssertEqual(box.windows.total, 0)
-        XCTAssertNil(box.model.writeNotice)
+        XCTAssertNil(box.model.writeAccess.notice)
     }
 
     func testCheckedBoxWithoutAWriteBookmarkEnablesNothing() async throws {

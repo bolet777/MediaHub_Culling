@@ -1000,3 +1000,82 @@ différentes (avertissement) ; changer de bibliothèque pendant une lecture.
 déjà (`SimilarPhotoSearchController`). `AppModel+SimilarPhotoSearch.swift`
 (273) ne fait que relier ce contrôleur à la recherche par contenu, au corpus,
 à la projection et au focus : c'est de la coordination, comme C5.
+
+## Plan W2 — autorisation d'écriture (écrit avant la slice)
+
+**Sort** vers `WriteAuthorizationModel` (`@MainActor final class`, observé,
+relais : `DecisionPanel` affiche l'avis) : `writeNotice` (→ `notice`),
+`writeGrantInvalid` (→ privé, avec `grantFailed` / `grantWorks`),
+`writeBookmarkUsable`, `raiseWriteNotice`, `refreshWriteNotice` (reçoit la
+liste des bibliothèques et la bibliothèque affichée),
+`libraryMenuOffersAuthorization`. Uniquement de l'état et des règles déjà
+dans `WriteAuthorizationRules` ; le modèle n'ouvre aucun signet, n'écrit ni
+le catalogue ni un fichier.
+**Reste dans `AppModel`** (coordination : liste des bibliothèques, catalogue,
+accès, écritures en attente, focus, erreur de décision) :
+`authorizeFromNotice`, `authorizeFromLibraryMenu`, `authorizeWrites`,
+`claimWriteBookmark`, `writeBookmarkOpens`, `activateNotesWriting`, les
+commandes de menu et les `store…Choice`, le `WriteAuthorizationFlow`.
+**Ordre des appels inchangé** à chaque site : chaque appel de règle est
+remplacé sur place par l'appel au modèle.
+**Risque** : faible à moyen (circuit d'écriture, mais aucune ligne
+d'écriture ne bouge). Contrôles : `WriteAuthorization*`, `*WriteActivation*`,
+`FileWrite*`, `LibraryAddWriteChoice*`, deux sabotages au moins, passe
+complète, bancs de l'étoile (la note passe par `notesWritable`).
+
+## W2 — autorisation d'écriture (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `writeNotice` →
+`writeAccess.notice`, `writeGrantInvalid` → privé dans le modèle
+(`grantFailed` / `grantWorks`), `writeBookmarkUsable` → `bookmarkUsable`,
+`raiseWriteNotice` → `raise`, `refreshWriteNotice` → `refresh(libraries:selectedLibraryID:)`,
+`libraryMenuOffersAuthorization` → `menuOffersAuthorization`, et la remise à
+zéro au changement de bibliothèque → `dismiss()`. Type :
+`WriteAuthorizationModel` (52 lignes, observé, relais). Chaque appel est
+remplacé sur place : aucun ordre d'appel ne change. Le parcours
+d'autorisation, les menus, `store…Choice`, la reprise des écritures et le
+`WriteAuthorizationFlow` restent dans `AppModel`. Accès changés :
+`DecisionPanel`, `LibrarySidebar` et 6 fichiers de tests.
+
+**Tailles.** `AppModel.swift` 4 737 → 4 710 ; `WriteAuthorizationModel` 52.
+**Membres non privés d'`AppModel`** : 482 → 481 (l'avis ; les autres
+membres déplacés étaient privés).
+
+**Caractérisation** : `WriteNoticeCharacterizationTests` — l'avis suit le
+dernier geste (notes puis décisions), sans aucune fenêtre ; une autre
+bibliothèque fait tomber l'avis et le retour ne le repose pas sans nouveau
+geste (2 tests, verts avant extraction, stables sur 3 passes). Un troisième
+test, **ajouté après l'extraction** parce qu'il ne peut exister qu'avec le
+sous-objet : `dismiss()` publie exactement un changement du modèle de l'app
+(relais). Le relais retiré n'était repéré par aucun autre test ; il l'est
+maintenant.
+
+**Incident (corrigé avant le commit).** La caractérisation a d'abord été
+écrite sous le nom `WriteAuthorizationCharacterizationTests.swift`, **qui
+existait déjà** (6 tests de la slice 091) : le fichier a été écrasé. La
+première passe complète l'a montré (2 725 réussis au lieu de 2 731 ; la
+comparaison des noms de tests a désigné les 6 manquants). Le fichier a été
+restauré à l'identique depuis `HEAD` et la caractérisation renommée
+`WriteNoticeCharacterizationTests`. Contrôle fait sur tout le chantier
+depuis `chantier-depart` : aucun `func test` supprimé, chaque fichier de
+tests modifié a autant de lignes retirées qu'ajoutées (accès renommés),
+assertions 14 994 → 15 191. Les fichiers de caractérisation des slices
+précédentes ont tous été **ajoutés** (vérifié). Désormais, l'existence du
+fichier est vérifiée avant toute création.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. changement de bibliothèque qui garde l'avis → caractérisation ;
+2. signet invalide ignoré → `FileWriteModelTests`, `WriteAuthorizationFlowTests`,
+   `WriteAuthorizationNoticeTests` ;
+3. avis jamais retiré → 3 tests `WriteAuthorizationFlowTests` ;
+4. relais retiré → repéré seulement par le test de relais ajouté (voir plus haut).
+
+**Passe complète** : verte, 2 731 réussis, 90 sautés, 0 échec (seconde
+passe, après la restauration). **Avertissements** : 73 (identiques).
+**Banc de l'étoile** : 81 102 méd 28, écrite 363 ; 12 374 méd 21, écrite 136.
+Pas de régression.
+
+**Contrôles manuels** (bibliothèque de test jamais autorisée) : noter,
+décider, ajouter un mot-clé → avis du bon type, aucune fenêtre ; « Autoriser… »
+de l'avis ; menu de la bibliothèque (réparer un signet) ; changer de
+bibliothèque puis revenir : pas d'avis.

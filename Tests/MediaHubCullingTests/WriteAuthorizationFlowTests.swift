@@ -19,7 +19,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { _ in box.relation(id, key: "reportage") == "local" }
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
 
         box.model.authorizeFromNotice()
         await box.wait { _ in box.relation(id, key: "reportage") == "verified" }
@@ -28,7 +28,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertNil(stored.notesWriteEnabled, "seul le type de l'avis est activé")
         XCTAssertNil(stored.decisionsWriteEnabled)
         XCTAssertEqual(box.windows.total, 0)
-        XCTAssertNil(box.model.writeNotice)
+        XCTAssertNil(box.model.writeAccess.notice)
         let packet = String(data: try Data(contentsOf: jpeg), encoding: .isoLatin1) ?? ""
         XCTAssertTrue(packet.contains("Reportage"))
     }
@@ -43,7 +43,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         box.model.rate(PhotoRating(3))
         await box.wait { $0.ratings[id]?.value == 3 }
         await box.settle()
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
 
         box.windows.folder = box.library.root
         box.model.authorizeFromNotice()
@@ -56,7 +56,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertEqual(stored.notesWriteEnabled, true)
         XCTAssertNil(stored.decisionsWriteEnabled)
         XCTAssertNil(stored.keywordsWriteEnabled)
-        XCTAssertNil(box.model.writeNotice)
+        XCTAssertNil(box.model.writeAccess.notice)
     }
 
     func testNotNowStopsBeforeThePicker() async throws {
@@ -77,7 +77,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertEqual(box.windows.folders, 0)
         XCTAssertNil(box.stored()?.writeBookmark)
         XCTAssertNil(box.stored()?.notesWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes, "l'avis reste")
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes, "l'avis reste")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
     }
 
@@ -98,7 +98,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertEqual(box.windows.folders, 1)
         XCTAssertNil(box.stored()?.writeBookmark)
         XCTAssertNil(box.stored()?.notesWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
     }
 
@@ -129,7 +129,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         let libraryID = try XCTUnwrap(box.stored()).id
         try box.model.catalog?.setDecisionsWriteEnabled(false, forLibrary: libraryID)
         await box.relaunch()
-        XCTAssertTrue(box.model.libraryMenuOffersAuthorization(try XCTUnwrap(box.stored())))
+        XCTAssertTrue(box.model.writeAccess.menuOffersAuthorization(try XCTUnwrap(box.stored())))
 
         box.windows.folder = box.library.root
         box.model.authorizeFromLibraryMenu(libraryID: libraryID)
@@ -141,7 +141,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertEqual(stored.notesWriteEnabled, true)
         XCTAssertEqual(stored.keywordsWriteEnabled, true)
         XCTAssertEqual(stored.decisionsWriteEnabled, false, "un type désactivé par son menu reste désactivé")
-        XCTAssertFalse(box.model.libraryMenuOffersAuthorization(stored))
+        XCTAssertFalse(box.model.writeAccess.menuOffersAuthorization(stored))
     }
 
     func testTheLibraryMenuRepairsACorruptBookmarkAndResumesTheKeptNote() async throws {
@@ -157,8 +157,8 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         box.model.rate(PhotoRating(4))
         await box.wait { $0.ratings[id]?.value == 4 }
         await box.settle()
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
-        XCTAssertTrue(box.model.libraryMenuOffersAuthorization(try XCTUnwrap(box.stored())))
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
+        XCTAssertTrue(box.model.writeAccess.menuOffersAuthorization(try XCTUnwrap(box.stored())))
 
         box.windows.folder = box.library.root
         box.model.authorizeFromLibraryMenu(libraryID: libraryID)
@@ -169,8 +169,8 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         XCTAssertEqual(stored.notesWriteEnabled, true)
         XCTAssertEqual(stored.decisionsWriteEnabled, true)
         XCTAssertEqual(stored.keywordsWriteEnabled, true)
-        XCTAssertFalse(box.model.libraryMenuOffersAuthorization(stored))
-        XCTAssertNil(box.model.writeNotice)
+        XCTAssertFalse(box.model.writeAccess.menuOffersAuthorization(stored))
+        XCTAssertNil(box.model.writeAccess.notice)
     }
 
     /// T011 : visibilité et état de l'entrée du menu, sur des valeurs de bibliothèque.

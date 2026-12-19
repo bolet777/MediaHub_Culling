@@ -58,7 +58,7 @@ struct SidebarView: View {
                         } withdraw: {
                             model.requestLibraryWithdrawal(id: library.id)
                         }
-                        .environment(\.libraryAuthorization, model.libraryMenuOffersAuthorization(library)
+                        .environment(\.libraryAuthorization, model.writeAccess.menuOffersAuthorization(library)
                             ? LibraryAuthorizationAction(
                                 enabled: WriteAuthorizationRules.menuEnabled(library),
                                 perform: { model.authorizeFromLibraryMenu(libraryID: library.id) }

@@ -338,6 +338,7 @@
     "Sources/MediaHubCulling/ViewerController.swift": 0,
     "Sources/MediaHubCulling/ViewerText.swift": 0,
     "Sources/MediaHubCulling/WriteAuthorization.swift": 0,
+    "Sources/MediaHubCulling/WriteAuthorizationModel.swift": 0,
     "Sources/MediaHubCulling/WriteAuthorizationPanel.swift": 0,
     "Sources/MediaHubCulling/WriteNoticeView.swift": 0
   },
