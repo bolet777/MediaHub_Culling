@@ -304,6 +304,7 @@
     "Sources/MediaHubCulling/RelocationText+Proposals.swift": 0,
     "Sources/MediaHubCulling/RelocationText.swift": 0,
     "Sources/MediaHubCulling/ScopeBar.swift": 0,
+    "Sources/MediaHubCulling/SelectedPhotoInfoModel.swift": 0,
     "Sources/MediaHubCulling/SemanticIndexingCoordinator.swift": 0,
     "Sources/MediaHubCulling/SemanticModelFolderPicker.swift": 0,
     "Sources/MediaHubCulling/SemanticModelImportRunner.swift": 0,

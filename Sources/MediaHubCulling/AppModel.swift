@@ -110,6 +110,9 @@ final class AppModel: ObservableObject {
     /// Chantier A3 : arbre des périodes (index, années dépliées, repli), reconstruit à chaque émission de `photos`.
     let periodTree = PeriodTreeModel()
     private var periodTreeSink: AnyCancellable?
+    /// Mots-clés et personnes de la photo sélectionnée (chantier C1).
+    let selectedPhotoInfo = SelectedPhotoInfoModel()
+    private var selectedPhotoInfoSink: AnyCancellable?
     /// Vue d'une période : **exclusive** (ni filtre, ni collection, ni personne). `nil` : aucune.
     @Published private(set) var activePeriod: PeriodSelection?
     /// Décisions des photos de la bibliothèque affichée, telles que le
@@ -367,12 +370,6 @@ final class AppModel: ObservableObject {
     var fileObserver: any FileObserving = SystemFileObserver()
     /// Geste « Retirer quand même » : la prochaine découverte n'applique pas l'heuristique du dossier suspect.
     private var bypassSuspectGuardOnce = false
-    /// Ce que le catalogue contient pour `keywordInfoPhotoID`, jamais pour une autre photo.
-    @Published private var keywordInfo: PhotoKeywordInfo = .pending
-    private var keywordInfoPhotoID: Int64?
-    /// Ce que le catalogue contient pour les personnes de `peopleInfoPhotoID`, jamais pour une autre photo.
-    @Published private var peopleInfo: PhotoPeopleInfo = .pending
-    private var peopleInfoPhotoID: Int64?
     /// Option « Passer à la photo suivante après une décision » (FR-017).
     /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
     /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
@@ -459,7 +456,6 @@ final class AppModel: ObservableObject {
     /// Remplace la mesure réelle dans les tests. Nil : `TechnicalReading.measure`.
     var technicalMeasureHook: (@Sendable (URL) throws -> TechnicalReading.Indicators)?
     var automaticStabilizationNanoseconds: UInt64 = TechnicalAutomaticRules.stabilizationNanoseconds
-    private var keywordSubscription: CatalogSubscription?
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
     private var collectionSubscription: CatalogSubscription?
@@ -468,7 +464,6 @@ final class AppModel: ObservableObject {
     private var membershipSubscription: CatalogSubscription?
     private var membershipPhotoID: Int64?
     private var personSubscription: CatalogSubscription?
-    private var peopleInfoSubscription: CatalogSubscription?
     /// Photos de la bibliothèque qui portent le nom de la personne affichée.
     private var personPhotoIDs: Set<Int64> = []
     /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
@@ -602,6 +597,7 @@ final class AppModel: ObservableObject {
         keywordListSink = keywordList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         peopleListSink = peopleList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         periodTreeSink = periodTree.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        selectedPhotoInfoSink = selectedPhotoInfo.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -877,38 +873,14 @@ final class AppModel: ObservableObject {
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
     /// précédente : tant que le catalogue n'a pas répondu pour CETTE photo, la
     /// réponse est « pas encore lus », quelle que soit la lenteur de la lecture.
-    var selectedKeywordInfo: PhotoKeywordInfo {
-        guard let selectedPhotoID, keywordInfoPhotoID == selectedPhotoID else { return .pending }
-        return keywordInfo
-    }
+    var selectedKeywordInfo: PhotoKeywordInfo { selectedPhotoInfo.keywords(of: selectedPhotoID) }
 
     /// Personnes de la photo sélectionnée. Jamais celles d'une sélection précédente : tant que le
     /// catalogue n'a pas répondu pour CETTE photo, la réponse est « pas encore lues ».
-    var selectedPeopleInfo: PhotoPeopleInfo {
-        guard let selectedPhotoID, peopleInfoPhotoID == selectedPhotoID else { return .pending }
-        return peopleInfo
-    }
+    var selectedPeopleInfo: PhotoPeopleInfo { selectedPhotoInfo.people(of: selectedPhotoID) }
 
     private func selectionChangedForKeywords() {
-        keywordSubscription = nil
-        keywordInfo = .pending
-        keywordInfoPhotoID = nil
-        peopleInfoSubscription = nil
-        peopleInfo = .pending
-        peopleInfoPhotoID = nil
-        if let catalog, let id = selectedPhotoID {
-            peopleInfoSubscription = catalog.observePeopleInfo(forPhoto: id) { [weak self] info in
-                guard let self, self.selectedPhotoID == id else { return }
-                self.peopleInfo = info
-                self.peopleInfoPhotoID = id
-            }
-        }
-        guard let catalog, let id = selectedPhotoID else { return }
-        keywordSubscription = catalog.observeKeywordInfo(forPhoto: id) { [weak self] info in
-            guard let self, self.selectedPhotoID == id else { return }
-            self.keywordInfo = info
-            self.keywordInfoPhotoID = id
-        }
+        selectedPhotoInfo.follow(selectedPhotoID, in: catalog) { [weak self] id in self?.selectedPhotoID == id }
     }
 
     @Published var keywordPickerOpen = false
@@ -4679,7 +4651,7 @@ final class AppModel: ObservableObject {
         technicalSubscription = nil
         abandonTechnicalReading()
         relocationModel?.shutDown()
-        keywordSubscription = nil
+        selectedPhotoInfo.stopObserving()
         filterSubscription = nil
         limitsSubscription = nil
         keywordList.stopObserving()
@@ -4689,7 +4661,6 @@ final class AppModel: ObservableObject {
         membershipSubscription = nil
         peopleList.stopObserving()
         personSubscription = nil
-        peopleInfoSubscription = nil
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }

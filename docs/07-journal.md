@@ -630,3 +630,43 @@ bibliothèque ; feuille « Rapprochements » : confirmer, refuser, défaire.
 (`AppModel` 4 894, `HEICNoteWriter` 695 et `CatalogRatings` 597 attendent
 le bloc W ; `AppModel+ContentSearchModel` 550 attend C9) ; plus
 `ThumbnailDiskIndex` 637 en exception.
+
+## C1 — informations de la photo sélectionnée (faite)
+
+**Ce qui a bougé.** `keywordInfo`, `keywordInfoPhotoID`, `peopleInfo`,
+`peopleInfoPhotoID` et les deux abonnements (`keywordSubscription`,
+`peopleInfoSubscription`) quittent `AppModel` pour
+`SelectedPhotoInfoModel` (`@MainActor final class`, observé : inspecteur).
+Méthodes : `keywords(of:)`, `people(of:)` (rien tant que le catalogue n'a pas
+répondu pour CETTE photo), `follow(_:in:isSelected:)` (corps repris de
+`selectionChangedForKeywords`, la garde « encore sélectionnée » passe par la
+fermeture), `stopObserving()`. Relais `objectWillChange` comme en A1-A3.
+`AppModel` garde `selectedKeywordInfo` et `selectedPeopleInfo` : ils
+**combinent** la sélection et l'information (façade justifiée, §2), et
+`selectionChangedForKeywords` (une ligne). `shutDown` appelle
+`selectedPhotoInfo.stopObserving()` à la place des deux remises à zéro.
+Aucune vue ni aucun test ne change d'accès.
+
+**Tailles.** `AppModel.swift` 4 894 → 4 865 ; `SelectedPhotoInfoModel` 57.
+**Membres d'`AppModel`** : non privés 518 → 519 (+ `selectedPhotoInfo` ; les
+membres sortis étaient tous privés) ; privés 217 → 211.
+
+**Caractérisation** : `SelectedPhotoInfoCharacterizationTests` (3 tests,
+verts avant extraction) — jamais l'information de la photo précédente (ni
+mots-clés ni personnes), suivi du catalogue pour la seule photo choisie,
+relais vers les vues.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. mots-clés jamais suivis → 3 tests `KeywordPanelTests` ;
+2. personnes jamais suivies → `PeopleModelTests.testAKeywordNamedLikeAPerson…` ;
+3. relais retiré → `SelectedPhotoInfoCharacterizationTests.testViewsObserving…` ;
+4. réponse rangée sans sa photo (réponse d'une autre photo acceptée) → 3 tests `KeywordPanelTests`.
+
+**Passe complète** : verte, 2 715 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (inspecteur) : étoile 81 102 méd 37, 12 374 méd 30 ; recherche
+10 000 : 412, 30 000 : 1 145. Pas de régression.
+
+**Contrôles manuels.** Inspecteur : passer vite d'une photo à l'autre, les
+mots-clés et personnes affichés sont toujours ceux de la photo choisie ;
+ajouter un mot-clé à la photo sélectionnée, il apparaît.
