@@ -51,22 +51,30 @@ let package = Package(
             path: "Tests/Support",
             exclude: ["localization-literal-ceiling.json", "shipped-translation-identity-allowlist.json"]
         ),
+        // Démarrage des bundles de test : un constructeur C inscrit l'observateur de langue de CullingTestSupport.
+        .target(
+            name: "CullingTestBootstrap",
+            dependencies: ["CullingTestSupport"],
+            path: "Tests/Bootstrap"
+        ),
         .testTarget(
             name: "CullingCoreTests",
-            dependencies: ["CullingCore", "CullingTestSupport", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: [
+                "CullingCore", "CullingTestSupport", "CullingTestBootstrap", .product(name: "GRDB", package: "GRDB.swift"),
+            ]
         ),
         // Comportement de l'application : clavier de la grille, aperçu, focus.
         .testTarget(
             name: "MediaHubCullingTests",
             dependencies: [
-                "MediaHubCulling", "CullingMedia", "CullingCore", "CullingTestSupport",
+                "MediaHubCulling", "CullingMedia", "CullingCore", "CullingTestSupport", "CullingTestBootstrap",
                 // Slice 012 : observateur de transactions du harnais de mesure.
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
         .testTarget(
             name: "CullingMediaTests",
-            dependencies: ["CullingMedia", "CullingCore", "CullingTestSupport"]
+            dependencies: ["CullingMedia", "CullingCore", "CullingTestSupport", "CullingTestBootstrap"]
         ),
         .executableTarget(
             name: "SemanticIndexCrashProbe",

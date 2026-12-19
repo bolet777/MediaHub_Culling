@@ -180,7 +180,7 @@ Pour la grille, tester aussi la chaîne réelle (`PhotoGrid` dans un `HStack` Sw
 
 Langues livrées : `fr`, `en`. `AppLanguage.shippedLanguages = [.fr, .en]`. La région de développement reste `fr`. Pas de réglage de langue dans l'application.
 
-Les tests MediaHub forcent le français avant chaque test (`LocalizationTestSupport` : `AppLocale.useFrenchForTests()` + `L10n.resetForTests()`). Un test anglais applique la langue après ce réglage, puis la remet :
+Chaque test repart du français (`TestLanguageBootstrap`, dans `Tests/Support` : `AppLocale.useFrenchForTests()` avant chaque cas, toutes cibles). L'observateur est inscrit au chargement du bundle par le constructeur C de la cible `CullingTestBootstrap` (`Tests/Bootstrap/bootstrap.c`) : une globale Swift paresseuse ne s'exécute que si quelqu'un la lit, et l'ancienne inscription (`LocalizationTestSupport`) ne s'exécutait jamais. Le bundle de chaînes (`L10n.bundle`) n'est pas rétabli par l'observateur : les tests qui le changent le rétablissent eux-mêmes. Un test anglais applique la langue après ce réglage, puis la remet :
 
 ```swift
 L10n.resetForTests()
@@ -203,7 +203,7 @@ Sans variable, un Mac en anglais (`en-US`, `en-GB`) affiche l'anglais. Un Mac en
 |-----------|------|
 | `AppLanguage` / `AppLanguageTests` | Résolution système, repli `fr`, locales de présentation |
 | `AppLanguageInfrastructureTests` | Non-régression `Format.bytes` et mois, tri, garde-fous livraison / catalogue / scripts |
-| `LocalizationTestSupport` | Avant chaque test MediaHub : `AppLocale.useFrenchForTests()` + `L10n.resetForTests()` |
+| `TestLanguageBootstrap` + `CullingTestBootstrap` | Avant chaque test, toutes cibles : `AppLocale.useFrenchForTests()`. Gardé par `TestLanguageIsolationTests` et `CoreTestLanguageIsolationTests` |
 
 `run-app.sh` utilise `open --env CULLING_FORCE_LANGUAGE=…` en configuration **debug** (défaut). `open` ne relie pas le terminal à l’application : le journal de langue n’y apparaît pas.
 
@@ -233,7 +233,7 @@ Tests automatisés documentés dans [verification.md](../specs/049-fondations-lo
 |-------|--------|------|
 | `LocalizationCatalogTests` | **fast** (et au-delà) | Pilote FR, fixture `en`, complétude / pluriels auto, clés code ↔ catalogue, `resolveStringsBundle(main:)` |
 | `EmbedLocalizationBundleScriptTests` | **fast** | Exécute `embed-localization-bundle.sh` + `CULLING_BUILD_BIN` ; Release seulement si `.build/out/Products/Release/…bundle` existe |
-| `LocalizationTestSupport` | **fast** | Observateur XCTest : `AppLocale` + `L10n` en français avant chaque cas MediaHub |
+| `TestLanguageIsolationTests`, `CoreTestLanguageIsolationTests` | **core**, **fast** | Garde du support : `testA…` laisse l'anglais, `testB…` doit repartir du français (rouges avant le constructeur C) |
 
 `InstallAppScriptTests` / `RunAppScriptTests` : inchangés (**integration** / **full** ou opt-in), vérifient `CULLING_BUILD_BIN` dans le source des scripts.
 
