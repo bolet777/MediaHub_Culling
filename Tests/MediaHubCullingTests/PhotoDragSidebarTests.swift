@@ -46,19 +46,19 @@ final class PhotoDragSidebarTests: XCTestCase {
         model.beginPhotoDrag(PhotoDrag.Payload(libraryID: model.selectedLibraryID!, photoIDs: [photo.id]))
         XCTAssertTrue(hit(manualPoint) is SidebarDragView, "pendant le glissement, la surface reçoit le dépôt")
         XCTAssertEqual(surface.applyDrag(at: manualPoint), .copy)
-        XCTAssertEqual(model.photoDropCue, .accept(manual.id))
+        XCTAssertEqual(model.photoDrag.cue, .accept(manual.id))
         await settle()
         XCTAssertEqual(try marker("sidebar-drop-state", label: "Cible").accessibilityValue() as? String, "accept")
 
         let smartPoint = try windowPoint(name: "sidebar-smart-row", label: "Intelligente")
         XCTAssertEqual(surface.applyDrag(at: smartPoint), [])
-        XCTAssertEqual(model.photoDropCue, .refuseSmart(smart.id))
+        XCTAssertEqual(model.photoDrag.cue, .refuseSmart(smart.id))
         await settle()
         XCTAssertEqual(try marker("sidebar-drop-state", label: "Intelligente").accessibilityValue() as? String, "refuse")
 
         let libraryPoint = try windowPoint(name: "sidebar-library-row", label: model.selectedLibrary?.name ?? "")
         XCTAssertEqual(surface.applyDrag(at: libraryPoint), [])
-        XCTAssertEqual(model.photoDropCue, .refuseIncompatible)
+        XCTAssertEqual(model.photoDrag.cue, .refuseIncompatible)
         await settle()
         XCTAssertNotNil(markerOrNil("sidebar-drop-banner"))
 
@@ -71,7 +71,7 @@ final class PhotoDragSidebarTests: XCTestCase {
         XCTAssertTrue(surface.performDrop(at: manualPoint))
         XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == manual.id }?.presentCount, 1)
         XCTAssertEqual(model.groupResult?.text, "1 photo ajoutée à « Cible ».")
-        XCTAssertNil(model.photoDragCount)
+        XCTAssertNil(model.photoDrag.count)
         let afterHit = hit(manualPoint)
         XCTAssertFalse(afterHit is SidebarDragView, "sans glissement, la ligne reçoit de nouveau le clic")
     }
@@ -105,7 +105,7 @@ final class PhotoDragSidebarTests: XCTestCase {
         if let grid, let gridOrigin {
             XCTAssertEqual(grid.contentView.bounds.origin.y, gridOrigin, "la grille ne défile pas")
         }
-        model.finishPhotoDrag()
+        model.photoDrag.finish()
         XCTAssertEqual(try members().count, 0)
     }
 

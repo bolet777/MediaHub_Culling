@@ -216,6 +216,7 @@
     "Sources/MediaHubCulling/PeopleListModel.swift": 0,
     "Sources/MediaHubCulling/PeriodTreeModel.swift": 0,
     "Sources/MediaHubCulling/PhotoArea.swift": 0,
+    "Sources/MediaHubCulling/PhotoDragModel.swift": 0,
     "Sources/MediaHubCulling/PhotoGridView+Interaction.swift": 0,
     "Sources/MediaHubCulling/PhotoGridView+Layout.swift": 0,
     "Sources/MediaHubCulling/PreviewSameLocationMenu.swift": 0,

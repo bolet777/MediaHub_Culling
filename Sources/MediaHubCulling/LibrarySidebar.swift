@@ -89,7 +89,7 @@ struct SidebarView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .overlay(alignment: .bottom) {
-                if model.photoDropCue == .refuseIncompatible {
+                if model.photoDrag.cue == .refuseIncompatible {
                     Text(PhotoDragText.incompatibleBanner)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)

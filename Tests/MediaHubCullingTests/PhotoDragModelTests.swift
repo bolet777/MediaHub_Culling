@@ -28,7 +28,7 @@ final class PhotoDragModelTests: XCTestCase {
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
         XCTAssertEqual(host.model.groupResult?.text, "1 photo ajoutée à « Tirage ».")
         XCTAssertEqual(host.model.groupResult?.undoAvailable, false)
-        XCTAssertNil(host.model.photoDragCount)
+        XCTAssertNil(host.model.photoDrag.count)
 
         let several = try offer(
             dragging: "2024/03/b.jpg",
@@ -127,7 +127,7 @@ final class PhotoDragModelTests: XCTestCase {
         host.model.beginPhotoDrag(offer)
         host.model.refusePhotoDrop(.smart(smart.id))
         XCTAssertEqual(host.model.groupResult?.text, PhotoDragText.smartRefusal)
-        XCTAssertNil(host.model.photoDragCount)
+        XCTAssertNil(host.model.photoDrag.count)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
@@ -146,7 +146,7 @@ final class PhotoDragModelTests: XCTestCase {
         let before = try host.members()
         let offer = try offer(dragging: "2024/03/b.jpg", selected: ["2024/03/b.jpg", "2024/03/c.jpg"])
         host.model.beginPhotoDrag(offer)
-        host.model.finishPhotoDrag()
+        host.model.photoDrag.finish()
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
         XCTAssertNil(host.model.groupResult)
         XCTAssertEqual(try host.members(), before)

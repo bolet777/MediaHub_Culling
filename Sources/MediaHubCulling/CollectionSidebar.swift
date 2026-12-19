@@ -108,7 +108,7 @@ struct CollectionSection: View {
                         summary: summary,
                         isActive: summary.id == model.activeCollectionID,
                         provisional: model.areCollectionCountsProvisional,
-                        dropChrome: model.photoDropChrome(smartID: summary.id),
+                        dropChrome: model.photoDrag.chrome(smartID: summary.id),
                         select: { model.selectCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }

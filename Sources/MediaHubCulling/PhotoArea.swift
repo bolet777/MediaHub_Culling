@@ -54,7 +54,7 @@ struct PhotoArea: View {
                     return model.selection
                 },
                 onPhotoDragBegan: { model.beginPhotoDrag($0) },
-                onPhotoDragFinished: { model.finishPhotoDrag() },
+                onPhotoDragFinished: { model.photoDrag.finish() },
                 undoManager: model.undoManager,
                 coupleIdentities: model.coupleIdentities,
                 onVisiblePhotos: { model.noteVisiblePhotos($0) },

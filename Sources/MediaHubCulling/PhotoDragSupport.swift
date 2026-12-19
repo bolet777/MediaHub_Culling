@@ -177,7 +177,7 @@ final class SidebarDragView: NSView {
 
     /// Hors glissement, la vue n'existe pas pour les clics : la barre reste utilisable.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        let dragging = readModel { $0.photoDragCount != nil } ?? false
+        let dragging = readModel { $0.photoDrag.count != nil } ?? false
         guard dragging else { return nil }
         return bounds.contains(point) ? self : nil
     }
@@ -191,7 +191,7 @@ final class SidebarDragView: NSView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        updateModel { $0.clearPhotoDropTarget() }
+        updateModel { $0.photoDrag.clearTarget() }
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
@@ -231,13 +231,13 @@ final class SidebarDragView: NSView {
     private func updateCue(at windowPoint: NSPoint) -> NSDragOperation {
         let target = resolvedTarget(at: windowPoint)
         updateModel { $0.setPhotoDropTarget(target) }
-        let accepts = readModel { $0.photoDropCue?.acceptsDrop == true } ?? false
+        let accepts = readModel { $0.photoDrag.cue?.acceptsDrop == true } ?? false
         if case .manual = target, accepts { return .copy }
         return []
     }
 
     func resolvedTarget(at windowPoint: NSPoint) -> PhotoDropTarget {
-        guard readModel({ $0.photoDragCount != nil }) == true,
+        guard readModel({ $0.photoDrag.count != nil }) == true,
               let root = sidebarScrollView()?.documentView ?? window?.contentView else {
             return .none
         }

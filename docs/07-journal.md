@@ -776,3 +776,50 @@ coordination de la bibliothèque active (sessions, session sémantique, vue
 agrandie, choix de la voisine) ; seul `pendingLibraryWithdrawal` sortirait,
 pour un gain de quelques lignes et une indirection de plus. Elle reste dans
 `AppModel`, dont c'est le rôle (§3 : « bibliothèque active »).
+
+## C6 — glissement de photos (faite)
+
+**Ce qui a bougé.** `photoDragCount` (→ `count`), `photoDropCue` (→ `cue`),
+`draggedPhotos` (→ `payload`, `private(set)`), `photoDropChrome(manualID:)` et
+`(smartID:)` (→ `chrome`), `finishPhotoDrag` (→ `finish`),
+`clearPhotoDropTarget` (→ `clearTarget`) → `PhotoDragModel`
+(`@MainActor final class`, observé, relais). `setTarget(_:acceptsManual:)`
+garde la logique de surbrillance ; la règle d'acceptation (collection manuelle
+de la même bibliothèque, celle qui est affichée) est passée par `AppModel`,
+qui garde `setPhotoDropTarget`, `beginPhotoDrag` (développe les couples avec
+`browseEntries` puis fige), `dropDraggedPhotos` (écrit des appartenances dans
+le catalogue, bilan de groupe) et `refusePhotoDrop` (bilan). Le modèle
+n'écrit jamais rien. Accès changés : `PhotoDragSupport`, `CollectionSidebar`,
+`ManualCollectionSection`, `PhotoArea`, `LibrarySidebar` et 4 fichiers de
+tests.
+
+**Tailles.** `AppModel.swift` 4 779 → 4 738 ; `PhotoDragModel` 63.
+**Membres non privés d'`AppModel`** : 507 → 502.
+
+**Caractérisation** : `PhotoDragCharacterizationTests` (2 tests, verts avant
+extraction) — surbrillance seulement pendant un glissement, nombre figé,
+quitter une ligne garde le glissement, la fin efface tout ; relais.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. nombre non figé → caractérisation, `CapturePairLifecycleTests` ;
+2. la fin garde les photos figées → caractérisation, `PhotoDragModelTests` ;
+3. relais retiré → caractérisation, `PhotoDragSidebarTests` ;
+4. **non repéré** (lacune antérieure, notée) : une collection manuelle d'une
+   autre bibliothèque acceptée en surbrillance. Aucun test ne monte deux
+   bibliothèques pendant un glissement ; le dépôt lui-même reste refusé par
+   `dropDraggedPhotos` (garde inchangée, couverte).
+
+**Passe complète** : verte, 2 725 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques). Pas de bancs (ni clic, ni grille, ni
+recherche, ni inspecteur touchés).
+
+**Contrôles manuels.** Glisser une photo puis plusieurs sur une collection
+manuelle (surbrillance, dépôt, message) ; sur une collection intelligente
+(refus) ; relâcher hors cible.
+
+**C7 (vue agrandie et comparaison) : reportée, décision.** Ouverture,
+fermeture et pas à pas lisent et écrivent la sélection, la grille affichée,
+le panneau de filtres et le clavier à chaque ligne ; un sous-modèle ne
+porterait que trois booléens et un identifiant, la logique restant dans
+`AppModel`. Reprise possible après C14 (portée), quand la grille affichée
+aura son propre type.

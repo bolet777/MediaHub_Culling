@@ -123,7 +123,7 @@ struct ManualCollectionSection: View {
                     ManualCollectionRowView(
                         summary: summary,
                         isActive: summary.id == model.activeCollectionID && model.memberPhotoIDs != nil,
-                        dropChrome: model.photoDropChrome(manualID: summary.id),
+                        dropChrome: model.photoDrag.chrome(manualID: summary.id),
                         select: { model.selectManualCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }

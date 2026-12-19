@@ -106,7 +106,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         await host.waitUntil { host.model.displayedPhotos.count == 1 }
         host.model.selectedPhotoID = jpeg
         host.model.beginPhotoDrag(PhotoDrag.Payload(libraryID: library, photoIDs: [jpeg]))
-        XCTAssertEqual(host.model.photoDragCount, 2 as Int?)
+        XCTAssertEqual(host.model.photoDrag.count, 2 as Int?)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: collection))
         let members = try XCTUnwrap(host.model.catalog).photoIDs(inCollection: collection)
         XCTAssertEqual(Set(members), [jpeg, dng])
