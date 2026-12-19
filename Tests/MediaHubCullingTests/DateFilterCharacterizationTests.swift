@@ -93,7 +93,7 @@ final class DateFilterCharacterizationTests: XCTestCase {
         model.submitCollectionDraft()
         let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(CollectionRule.encoding(of: FilterCriteria(decisions: [.keep], formats: [.jpeg]))?.version, 2)
-        XCTAssertEqual(model.activeCollectionID, summary.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, summary.id)
         XCTAssertEqual(summary.photoCount, model.displayedPhotoCount)
         XCTAssertEqual(summary.photoCount, 3)
 

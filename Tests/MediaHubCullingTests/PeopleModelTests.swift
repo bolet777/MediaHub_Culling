@@ -148,8 +148,8 @@ final class PeopleModelTests: XCTestCase {
     func testTheSectionListsTheFivePeopleWithTheFrozenCounts() async {
         let model = await readyModel()
         XCTAssertEqual(model.peopleList.people.map { "\($0.displayName) \($0.photoCount)" }, PeopleLibraryFixtures.expectedPeople.map { "\($0.name) \($0.count)" })
-        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).count, 5)
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 5, "moins de huit : tout est montré, sans dépliant")
+        XCTAssertEqual(model.peopleList.rows(keeping: model.viewScope.activePerson).count, 5)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 5, "moins de huit : tout est montré, sans dépliant")
         XCTAssertEqual(PeopleText.count(8, provisional: false), "8")
         XCTAssertEqual(PeopleText.count(8, provisional: true), "8…")
         XCTAssertEqual(PeopleText.rowLabel(model.peopleList.people[1], provisional: false), "Personne Camille, 7 photos")
@@ -211,7 +211,7 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.photos.count == PeopleLibraryFixtures.photoCount && model.keywordIndexing != .idle }
         XCTAssertFalse(model.isFilterResultPartial, "aucune portée : rien n'est partiel")
         model.selectPerson(nameKey: KeywordNormalization.comparisonForm("Camille"), displayName: "Camille")
-        XCTAssertNotNil(model.activePerson)
+        XCTAssertNotNil(model.viewScope.activePerson)
         XCTAssertTrue(model.isFilterResultPartial, "la vue d'une personne pendant la lecture est partielle (signalée dans la barre)")
         await gate.open()
         await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
@@ -228,16 +228,16 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.photos.count == 42 && model.activeRun == nil }
         await waitUntil { model.peopleList.people.count == 41 }
         XCTAssertEqual(model.peopleList.people.count, 41)
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 8)
         XCTAssertEqual(PeopleText.allPeople(41), "Toutes les personnes (41)")
-        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).count, 41, "le total annoncé est celui de la liste complète")
+        XCTAssertEqual(model.peopleList.rows(keeping: model.viewScope.activePerson).count, 41, "le total annoncé est celui de la liste complète")
 
         let token = model.gridFocusToken
         model.togglePeopleList()
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 41, "déplié sur place")
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 41, "déplié sur place")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le dépliant rend le clavier à la grille")
         model.togglePeopleList()
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 8)
         XCTAssertEqual(PeopleText.lessPeople, "Moins de personnes")
     }
 
@@ -267,11 +267,11 @@ final class PeopleModelTests: XCTestCase {
             PeopleText.bar(name: "Camille", shown: 7, total: 29, partial: true),
             "Personne : Camille · 7 photos sur 29 · résultat partiel, lecture en cours"
         )
-        XCTAssertEqual(model.activePerson?.nameKey, camille.nameKey)
+        XCTAssertEqual(model.viewScope.activePerson?.nameKey, camille.nameKey)
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier reste à la grille")
-        XCTAssertNil(model.keywordFilter)
-        XCTAssertNil(model.activeCollectionID)
-        XCTAssertNil(model.memberPhotoIDs)
+        XCTAssertNil(model.viewScope.keywordFilter)
+        XCTAssertNil(model.viewScope.activeCollectionID)
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertFalse(model.canSaveCollection, "une personne n'est pas un filtre enregistrable")
     }
 
@@ -308,7 +308,7 @@ final class PeopleModelTests: XCTestCase {
             try open("Thomas", in: model)
             XCTAssertEqual(model.displayedPhotoCount, 8)
             leave()
-            XCTAssertNil(model.activePerson)
+            XCTAssertNil(model.viewScope.activePerson)
             XCTAssertEqual(model.displayedPhotoCount, 29, "toute la bibliothèque, pas seulement un filtre retiré")
         }
         model.leavePerson()
@@ -321,9 +321,9 @@ final class PeopleModelTests: XCTestCase {
         let model = await readyModel()
         func scopes() -> [String] {
             var found: [String] = []
-            if model.keywordFilter != nil { found.append("filtre") }
-            if model.memberPhotoIDs != nil { found.append("manuelle") }
-            if model.activePerson != nil { found.append("personne") }
+            if model.viewScope.keywordFilter != nil { found.append("filtre") }
+            if model.viewScope.memberPhotoIDs != nil { found.append("manuelle") }
+            if model.viewScope.activePerson != nil { found.append("personne") }
             return found
         }
         // Une collection manuelle de deux photos et une collection intelligente.
@@ -349,38 +349,38 @@ final class PeopleModelTests: XCTestCase {
 
         model.applyKeywordFilter(pathKey: KeywordNormalization.key(of: ["Camille"]), components: ["Camille"])
         XCTAssertEqual(scopes(), ["filtre"], "un filtre remplace la personne")
-        XCTAssertNil(model.activePerson)
+        XCTAssertNil(model.viewScope.activePerson)
         XCTAssertEqual(model.displayedPhotoCount, 1)
 
         try open("Sophie", in: model)
         XCTAssertEqual(scopes(), ["personne"], "une personne remplace le filtre")
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotoCount, 5)
 
         model.selectManualCollection(id: manual)
         XCTAssertEqual(scopes(), ["manuelle"], "une collection manuelle remplace la personne")
-        XCTAssertNil(model.activePerson)
+        XCTAssertNil(model.viewScope.activePerson)
         XCTAssertEqual(model.displayedPhotoCount, 2)
 
         try open("Thomas", in: model)
         XCTAssertEqual(scopes(), ["personne"], "une personne remplace la collection manuelle")
-        XCTAssertNil(model.memberPhotoIDs)
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertNil(model.activeManualCollection)
         XCTAssertEqual(model.displayedPhotoCount, 8)
 
         model.selectCollection(id: smart)
         XCTAssertEqual(scopes(), ["filtre"], "une collection intelligente remplace la personne")
-        XCTAssertNil(model.activePerson)
-        XCTAssertEqual(model.activeCollectionID, smart)
+        XCTAssertNil(model.viewScope.activePerson)
+        XCTAssertEqual(model.viewScope.activeCollectionID, smart)
 
         try open("Thomas", in: model)
         XCTAssertEqual(scopes(), ["personne"], "une personne remplace la collection intelligente")
-        XCTAssertNil(model.activeCollectionID, "plus aucune collection active")
+        XCTAssertNil(model.viewScope.activeCollectionID, "plus aucune collection active")
         XCTAssertNil(model.activeCollection)
 
         try open("Sophie", in: model)
-        XCTAssertEqual(model.activePerson?.displayName, "Sophie", "une personne remplace une autre")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Sophie", "une personne remplace une autre")
         XCTAssertEqual(model.displayedPhotoCount, 5)
 
         model.openKeywordList()
@@ -397,14 +397,14 @@ final class PeopleModelTests: XCTestCase {
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 4 && model.activeRun == nil }
         await waitUntil { model.peopleList.people.count == 2 }
-        XCTAssertNil(model.activePerson, "une personne ne vaut que pour sa bibliothèque")
+        XCTAssertNil(model.viewScope.activePerson, "une personne ne vaut que pour sa bibliothèque")
         XCTAssertEqual(model.peopleList.people.map(\.displayName).sorted(), ["Personne 00", "Personne 01"])
         XCTAssertFalse(model.peopleList.isExpanded)
         XCTAssertEqual(model.displayedPhotoCount, 4)
 
         model.select(libraryID: first)
         await waitUntil { model.photos.count == PeopleLibraryFixtures.photoCount && model.peopleList.people.count == 5 }
-        XCTAssertNil(model.activePerson, "jamais conservée au retour")
+        XCTAssertNil(model.viewScope.activePerson, "jamais conservée au retour")
         XCTAssertEqual(model.displayedPhotoCount, 29)
         XCTAssertTrue(model.peopleList.people.contains { $0.displayName == "Camille" })
     }
@@ -478,7 +478,7 @@ final class PeopleModelTests: XCTestCase {
         let token = model.gridFocusToken
         let thomas = try XCTUnwrap(model.selectedPeopleInfo.people.first { $0.displayName == "Thomas" })
         model.selectPerson(nameKey: thomas.nameKey, displayName: thomas.displayName)
-        XCTAssertEqual(model.activePerson?.displayName, "Thomas")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Thomas")
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertEqual(model.selectedPhotoID, model.photos.first { $0.relativePath == path("P08") }?.id, "sa photo est dans la vue")
         XCTAssertGreaterThan(model.gridFocusToken, token)
@@ -550,16 +550,16 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.activeRun == nil && model.displayedPhotos.isEmpty }
         await waitUntil { !model.peopleList.people.contains { $0.displayName == "Camille Durand" } }
 
-        XCTAssertEqual(model.activePerson?.displayName, "Camille Durand", "la vue ne se ferme jamais seule")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Camille Durand", "la vue ne se ferme jamais seule")
         XCTAssertTrue(model.displayedPhotos.isEmpty)
         XCTAssertNil(model.selectedPhotoID, "la photo est sortie de la vue sans geste : sélection vidée")
-        let row = try XCTUnwrap(model.peopleList.rows(keeping: model.activePerson).first { $0.nameKey == model.activePerson?.nameKey }, "la ligne reste")
+        let row = try XCTUnwrap(model.peopleList.rows(keeping: model.viewScope.activePerson).first { $0.nameKey == model.viewScope.activePerson?.nameKey }, "la ligne reste")
         XCTAssertEqual(row.photoCount, 0)
         XCTAssertEqual(PeopleText.noPhoto, "Aucune photo de la bibliothèque ne porte plus ce nom.")
 
         model.leavePerson()
         XCTAssertEqual(model.displayedPhotoCount, 29)
-        XCTAssertFalse(model.peopleList.rows(keeping: model.activePerson).contains { $0.displayName == "Camille Durand" }, "elle disparaît de la liste après la sortie")
+        XCTAssertFalse(model.peopleList.rows(keeping: model.viewScope.activePerson).contains { $0.displayName == "Camille Durand" }, "elle disparaît de la liste après la sortie")
         XCTAssertEqual(model.peopleList.people.map(\.displayName), ["Thomas", "Camille", "Sophie", "Éloïse"])
     }
 
@@ -578,7 +578,7 @@ final class PeopleModelTests: XCTestCase {
 
         XCTAssertEqual(model.displayedPhotoCount, 6, "la vue ouverte suit")
         XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Sophie" }?.photoCount, 6, "la ligne suit")
-        XCTAssertEqual(model.activePerson?.displayName, "Sophie")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Sophie")
         // Slice 084 (Q4) : « Actualiser » relit toutes les photos (avant : la photo modifiée et l'image illisible).
         XCTAssertEqual(model.refreshReport?.reread, model.photos.count, "toutes les photos relues")
     }
@@ -644,7 +644,7 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { relaunched.peopleList.people.count == 5 }
         XCTAssertEqual(spyAgain.all, [], "rien n'est relu au relancement")
         XCTAssertEqual(relaunched.peopleList.people.count, 5, "la section revient du catalogue")
-        XCTAssertNil(relaunched.activePerson, "la vue n'est pas restaurée")
+        XCTAssertNil(relaunched.viewScope.activePerson, "la vue n'est pas restaurée")
         XCTAssertEqual(try dump(), before)
     }
 
@@ -655,7 +655,7 @@ final class PeopleModelTests: XCTestCase {
         let reference = shown(model)
         try TestCatalog.rawExecute("DROP TABLE src_person", at: catalogFile)
         model.selectPerson(nameKey: "camille", displayName: "Camille")
-        XCTAssertNil(model.activePerson, "pas de vue à moitié appliquée")
+        XCTAssertNil(model.viewScope.activePerson, "pas de vue à moitié appliquée")
         XCTAssertEqual(shown(model), reference, "la grille est inchangée")
         let message = try XCTUnwrap(model.keywordError)
         XCTAssertTrue(message.hasPrefix("La personne n'a pas pu être affichée"))

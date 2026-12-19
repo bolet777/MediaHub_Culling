@@ -275,7 +275,7 @@ struct LibraryContent: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
-        } else if model.displayedPhotos.isEmpty, model.keywordFilter != nil {
+        } else if model.displayedPhotos.isEmpty, model.viewScope.keywordFilter != nil {
             // Filtre sans résultat : la barre reste, le filtre n'est pas retiré seul.
             VStack(spacing: 14) {
                 MessageView(symbol: "tag.slash", title: KeywordFilterText.noResult, detail: nil)
@@ -284,7 +284,7 @@ struct LibraryContent: View {
                     .focusable(false)
                     .padding(.bottom, 40)
             }
-        } else if model.displayedPhotos.isEmpty, model.activePerson != nil {
+        } else if model.displayedPhotos.isEmpty, model.viewScope.activePerson != nil {
             // Personne sans photo : la vue reste, elle ne se ferme jamais seule.
             VStack(spacing: 14) {
                 MessageView(symbol: "person.crop.circle.badge.questionmark", title: PeopleText.noPhoto, detail: nil)
@@ -293,7 +293,7 @@ struct LibraryContent: View {
                     .focusable(false)
                     .padding(.bottom, 40)
             }
-        } else if model.displayedPhotos.isEmpty, model.activeNoteFilter != nil {
+        } else if model.displayedPhotos.isEmpty, model.viewScope.activeNoteFilter != nil {
             VStack(spacing: 14) {
                 MessageView(symbol: "star.slash", title: L10n.text("LibraryContent.aucunePhotoPourCetteNote"), detail: nil)
                 Button(L10n.text("LibraryContent.retirerFiltre")) { model.clearNoteFilter() }
@@ -301,7 +301,7 @@ struct LibraryContent: View {
                     .focusable(false)
                     .padding(.bottom, 40)
             }
-        } else if model.displayedPhotos.isEmpty, model.activePeriod != nil {
+        } else if model.displayedPhotos.isEmpty, model.viewScope.activePeriod != nil {
             // Période devenue vide (actualisation) : la vue reste, elle ne se ferme jamais seule.
             VStack(spacing: 14) {
                 MessageView(symbol: "folder", title: PeriodText.emptyTitle, detail: nil)

@@ -109,13 +109,13 @@ struct KeywordFilterBar: View {
                         activeCollection(collection)
                     } else if let manual = model.activeManualCollection {
                         ManualCollectionBar(model: model, summary: manual)
-                    } else if let person = model.activePerson {
+                    } else if let person = model.viewScope.activePerson {
                         PersonBar(model: model, person: person)
-                    } else if let period = model.activePeriod {
+                    } else if let period = model.viewScope.activePeriod {
                         PeriodBar(model: model, selection: period)
-                    } else if let note = model.activeNoteFilter {
+                    } else if let note = model.viewScope.activeNoteFilter {
                         NoteFilterBar(model: model, choice: note)
-                    } else if let filter = model.keywordFilter {
+                    } else if let filter = model.viewScope.keywordFilter {
                         activeFilter(filter)
                     }
                     Spacer(minLength: 0)
@@ -126,7 +126,7 @@ struct KeywordFilterBar: View {
             if let manual = model.activeManualCollection, manual.missingCount > 0 {
                 MissingMembersNotice(model: model, summary: manual)
             }
-            if model.keywordFilter != nil || model.filters.keyword != nil || model.ruleCriteria?.keyword != nil,
+            if model.viewScope.keywordFilter != nil || model.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
                let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle")
@@ -146,28 +146,28 @@ struct KeywordFilterBar: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "keyword-filter-bar"))
         .accessibilityIdentifier("keyword-filter-bar")
-        .onChange(of: model.keywordFilter) { _, new in
+        .onChange(of: model.viewScope.keywordFilter) { _, new in
             // Une collection annonce elle-même (ci-dessous) : pas deux annonces pour un geste.
-            guard model.activeCollectionID == nil else { return }
+            guard model.viewScope.activeCollectionID == nil else { return }
             Self.announce(KeywordFilterText.announcement(
                 new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
             ))
         }
-        .onChange(of: model.activeCollectionID) { old, new in
+        .onChange(of: model.viewScope.activeCollectionID) { old, new in
             if new != nil, let name = model.activeCollection?.collection.name ?? model.activeManualCollection?.collection.name {
                 Self.announce(CollectionText.announcement(
                     name: name, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
                 ))
-            } else if new == nil, old != nil, model.keywordFilter == nil, model.activePeriod == nil {
+            } else if new == nil, old != nil, model.viewScope.keywordFilter == nil, model.viewScope.activePeriod == nil {
                 Self.announce(CollectionText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
-        .onChange(of: model.activePerson?.nameKey) { old, new in
-            if new != nil, let person = model.activePerson {
+        .onChange(of: model.viewScope.activePerson?.nameKey) { old, new in
+            if new != nil, let person = model.viewScope.activePerson {
                 Self.announce(PeopleText.announcement(
                     name: person.displayName, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
                 ))
-            } else if new == nil, old != nil, model.keywordFilter == nil, model.activeCollectionID == nil, model.activePeriod == nil {
+            } else if new == nil, old != nil, model.viewScope.keywordFilter == nil, model.viewScope.activeCollectionID == nil, model.viewScope.activePeriod == nil {
                 Self.announce(PeopleText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
@@ -176,10 +176,10 @@ struct KeywordFilterBar: View {
                 filters: new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
             ))
         }
-        .onChange(of: model.activePeriod) { old, new in
+        .onChange(of: model.viewScope.activePeriod) { old, new in
             if let new {
                 Self.announce(PeriodText.announcement(new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount))
-            } else if old != nil, model.keywordFilter == nil, model.activeCollectionID == nil, model.activePerson == nil {
+            } else if old != nil, model.viewScope.keywordFilter == nil, model.viewScope.activeCollectionID == nil, model.viewScope.activePerson == nil {
                 Self.announce(PeriodText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
@@ -189,15 +189,15 @@ struct KeywordFilterBar: View {
     private var hasContent: Bool {
         if hasScopeBar { return true }
         if let manual = model.activeManualCollection, manual.missingCount > 0 { return true }
-        if model.keywordFilter != nil || model.filters.keyword != nil || model.ruleCriteria?.keyword != nil,
+        if model.viewScope.keywordFilter != nil || model.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
            KeywordFilterText.incomplete(model.keywordReadLimits) != nil { return true }
         return false
     }
 
     /// Une vue autre que la bibliothèque entière est affichée : sa barre reste au-dessus des filtres.
     private var hasScopeBar: Bool {
-        model.activeCollection != nil || model.activeManualCollection != nil || model.activePerson != nil
-            || model.activePeriod != nil || model.activeNoteFilter != nil || model.keywordFilter != nil
+        model.activeCollection != nil || model.activeManualCollection != nil || model.viewScope.activePerson != nil
+            || model.viewScope.activePeriod != nil || model.viewScope.activeNoteFilter != nil || model.viewScope.keywordFilter != nil
     }
 
     /// Collection sélectionnée : « Collection : Architecture · 8 photos sur 29 » et « Quitter la

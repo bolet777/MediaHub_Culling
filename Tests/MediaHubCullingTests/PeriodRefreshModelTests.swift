@@ -95,7 +95,7 @@ final class PeriodRefreshModelTests: XCTestCase {
         XCTAssertEqual(model.periodTree.index.total, 33)
         XCTAssertEqual(model.libraryPhotoCount, 33, "le nombre de l'en-tête")
         XCTAssertEqual(model.periodTree.index.years.map(\.count).reduce(0, +) + model.periodTree.index.outsideCount, 33)
-        XCTAssertEqual(model.activePeriod, .month(year: 2024, month: 3), "la vue reste ouverte")
+        XCTAssertEqual(model.viewScope.activePeriod, .month(year: 2024, month: 3), "la vue reste ouverte")
         XCTAssertEqual(model.displayedPhotoCount, 9, "mars a un fichier de plus")
         XCTAssertTrue(shown(model).contains("2024/03/nouvelle.jpg"))
         XCTAssertEqual(model.selectedPhotoID, selected, "sa photo est toujours dans la période : sélection conservée")
@@ -137,13 +137,13 @@ final class PeriodRefreshModelTests: XCTestCase {
         try FileManager.default.removeItem(at: library.url("2024/11/n1.jpg"))
         await refreshAndWait(model, expecting: 28)
 
-        XCTAssertEqual(model.activePeriod, .month(year: 2024, month: 11), "la vue ne se ferme jamais seule")
+        XCTAssertEqual(model.viewScope.activePeriod, .month(year: 2024, month: 11), "la vue ne se ferme jamais seule")
         XCTAssertEqual(model.displayedPhotoCount, 0)
         XCTAssertNil(model.selectedPhotoID, "sa photo est sortie : sélection vidée, aucune autre choisie")
         XCTAssertEqual(PeriodText.emptyTitle, "Aucune photo dans cette période.")
         XCTAssertEqual(model.libraryPhotoCount, 28)
         model.leavePeriod()
-        XCTAssertNil(model.activePeriod)
+        XCTAssertNil(model.viewScope.activePeriod)
         XCTAssertEqual(model.displayedPhotoCount, 28, "« Toute la bibliothèque »")
     }
 
@@ -155,7 +155,7 @@ final class PeriodRefreshModelTests: XCTestCase {
         await refreshAndWait(model, expecting: PeriodLibraryFixtures.photoCount)
         XCTAssertEqual(tree(model), before)
         XCTAssertEqual(shown(model), shownBefore)
-        XCTAssertEqual(model.activePeriod, .year(2023))
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2023))
     }
 
     // MARK: - Dossier non disponible (SC-004)
@@ -217,7 +217,7 @@ final class PeriodRefreshModelTests: XCTestCase {
         let second = makeModel()
         await second.start()?.value
         await waitUntil { second.photos.count == PeriodLibraryFixtures.photoCount }
-        XCTAssertNil(second.activePeriod, "la période n'est pas conservée au relancement")
+        XCTAssertNil(second.viewScope.activePeriod, "la période n'est pas conservée au relancement")
         XCTAssertEqual(second.displayedPhotoCount, 29, "la bibliothèque entière")
         XCTAssertTrue(second.hasPeriodTree, "l'arbre est présent")
         XCTAssertTrue(second.periodTree.expandedYears.isEmpty, "années repliées")

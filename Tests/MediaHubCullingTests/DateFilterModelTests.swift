@@ -163,7 +163,7 @@ final class DateFilterModelTests: XCTestCase {
         model.submitCollectionDraft()
         let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(summary.photoCount, 2)
-        XCTAssertEqual(model.activeCollectionID, summary.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, summary.id)
         XCTAssertTrue(model.filters.isEmpty)
         XCTAssertEqual(shown(), [b, c])
         XCTAssertEqual(summary.collection.rule, .combined(FilterCriteria(captureDays: range("2024-07-28", "2024-08-09"))))

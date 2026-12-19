@@ -244,7 +244,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(Set(selections.compactMap { $0 }), [selected])
         XCTAssertFalse(selections.contains { $0 == nil }, "la sélection n'a jamais été vidée : sa photo est toujours dans les résultats")
         XCTAssertEqual(model.selectedPhotoID, selected)
-        XCTAssertEqual(model.keywordFilter, lieuxArchitecture, "le filtre reste actif")
+        XCTAssertEqual(model.viewScope.keywordFilter, lieuxArchitecture, "le filtre reste actif")
         XCTAssertEqual(names(model), [
             "gothique.tiff", "reunion-commune.jpg", "architecture-ambigue.jpg", "sidecar-sans-mot-cle.jpg",
             "deux-sidecars.jpg", "branche-a.jpg", "sans-mot-cle.jpg",
@@ -252,7 +252,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(model.displayedPhotoCount, 7)
         XCTAssertEqual(model.libraryPhotoCount, KeywordFixtures.photoCount)
         XCTAssertEqual(
-            KeywordFilterText.bar(try XCTUnwrap(model.keywordFilter), shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: model.isFilterResultPartial),
+            KeywordFilterText.bar(try XCTUnwrap(model.viewScope.keywordFilter), shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: model.isFilterResultPartial),
             "Filtre : Lieux › Architecture · 7 photos sur 29"
         )
         // La liste se recalcule avec les fichiers.
@@ -346,7 +346,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         await refreshAndWait(model)
         await waitUntil { model.displayedPhotoCount == 0 }
 
-        XCTAssertEqual(model.keywordFilter, stylesArchitecture, "le filtre ne se retire jamais seul")
+        XCTAssertEqual(model.viewScope.keywordFilter, stylesArchitecture, "le filtre ne se retire jamais seul")
         XCTAssertEqual(model.displayedPhotos, [])
         XCTAssertEqual(model.libraryPhotoCount, KeywordFixtures.photoCount)
         XCTAssertNil(model.selectedPhotoID)

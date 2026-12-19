@@ -104,7 +104,7 @@ final class InspectorLayoutTests: XCTestCase {
         try await click(marker("inspector-keyword-pill", in: view), in: scene.window)
         try await settle(view)
         XCTAssertEqual(value("inspector-row-keywords", in: view), before)
-        XCTAssertNotNil(scene.model.keywordFilter)
+        XCTAssertNotNil(scene.model.viewScope.keywordFilter)
         scene.model.clearKeywordFilter()
 
         try await click(marker("inspector-overflow", in: view), in: scene.window)

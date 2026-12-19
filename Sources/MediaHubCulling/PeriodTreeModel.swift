@@ -7,7 +7,7 @@ import CullingCore
 ///
 /// Classement par **dossiers** des photos (slice 007), reconstruit en mémoire à chaque nouvelle liste de photos :
 /// aucune requête, aucun fichier lu. Le dépliage est en mémoire seulement, jamais enregistré. La période affichée
-/// (`activePeriod`) est une portée et reste dans `AppModel`.
+/// (`activePeriod`) est une portée, tenue par `ViewScopeModel`.
 @MainActor
 final class PeriodTreeModel: ObservableObject {
     /// Arbre des périodes (slice 007) : classement par **dossiers** des photos, reconstruit à chaque

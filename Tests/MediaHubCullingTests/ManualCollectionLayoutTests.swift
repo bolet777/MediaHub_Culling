@@ -346,7 +346,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         model.confirmCollectionDeletion()
         await waitUntil { self.window.attachedSheet == nil }
         XCTAssertTrue(model.collectionLists.manualCollections.isEmpty)
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
         assertLayoutIsStable(await settle(), against: reference, "après suppression", checksGrid: false)
     }

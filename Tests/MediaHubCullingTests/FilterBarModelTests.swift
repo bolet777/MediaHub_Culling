@@ -129,13 +129,13 @@ final class FilterBarModelTests: XCTestCase {
         model.toggleDecisionFilter(.keep)
         model.setFilterSearchText("a")
         XCTAssertEqual(shown(), [a], "les filtres s'appliquent dans la vue courante")
-        XCTAssertEqual(model.activePeriod, .year(2024))
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024))
         XCTAssertFalse(model.canSaveCollection, "hors bibliothèque entière, la combinaison n'est pas reproductible : pas de bouton")
 
         model.clearAllFilters()
         XCTAssertTrue(model.filters.isEmpty)
         XCTAssertEqual(model.filterSearchText, "")
-        XCTAssertEqual(model.activePeriod, .year(2024), "la vue n'a pas changé")
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024), "la vue n'a pas changé")
         XCTAssertEqual(model.displayedPhotoCount, 4)
         XCTAssertEqual(model.libraryPhotoCount, 8)
     }
@@ -301,7 +301,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertTrue(model.filters.isEmpty)
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertNil(model.filterPanel.draft)
-        XCTAssertEqual(model.activePeriod, .year(2024), "Tout effacer ne quitte pas la période")
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024), "Tout effacer ne quitte pas la période")
         XCTAssertFalse(model.applyFilterDraft())
         XCTAssertTrue(model.filters.isEmpty)
 
@@ -558,7 +558,7 @@ final class FilterBarModelTests: XCTestCase {
         let collection = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(collection.collection.name, "Archi à garder")
         XCTAssertEqual(collection.photoCount, 1)
-        XCTAssertEqual(model.activeCollectionID, collection.id, "la collection est la vue")
+        XCTAssertEqual(model.viewScope.activeCollectionID, collection.id, "la collection est la vue")
         XCTAssertTrue(model.filters.isEmpty, "la combinaison est devenue la règle : les chips s'effacent")
         XCTAssertEqual(shown(), [a])
 
@@ -572,7 +572,7 @@ final class FilterBarModelTests: XCTestCase {
         model.setFilterSearchText("b.jpg")
         XCTAssertEqual(shown(), [b])
         model.clearAllFilters()
-        XCTAssertEqual(model.activeCollectionID, collection.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, collection.id)
         XCTAssertEqual(shown(), [a, b])
         XCTAssertFalse(model.canSaveCollection, "une collection affichée n'est pas ré-enregistrée telle quelle")
 
@@ -692,7 +692,7 @@ final class FilterBarModelTests: XCTestCase {
         await host.waitUntil { self.model.collectionLists.collections.contains { $0.id == old.id } }
         model.selectCollection(id: old.id)
         XCTAssertEqual(shown(), [a, b])
-        XCTAssertEqual(model.activeCollectionID, old.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, old.id)
         // Un filtre de la barre s'ajoute dans l'ancienne collection ; la règle enregistrée ne bouge pas.
         try await decide(a, .keep, expecting: .keep)
         model.toggleDecisionFilter(.keep)
@@ -703,7 +703,7 @@ final class FilterBarModelTests: XCTestCase {
 
         // Un mot-clé seul, depuis la barre, s'enregistre comme avant : une règle de la version 1.
         model.leaveCollection()
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         model.setKeywordCriterion(pathKey: KeywordNormalization.key(of: ["Portrait"]), components: ["Portrait"])
         XCTAssertEqual(shown(), [e])
         model.beginSavingCollection()

@@ -122,7 +122,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertTrue(found.contains("Architecture") && found.contains("Lieux › Architecture") && found.contains("Styles › Architecture"))
         XCTAssertLessThan(found.count, all)
         XCTAssertEqual(model.displayedPhotos.count, KeywordFixtures.photoCount, "la recherche ne filtre pas la grille")
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
 
         model.keywordList.setSearchText("zzz-rien")
         XCTAssertEqual(model.keywordList.visibleKeywords, [])
@@ -203,7 +203,7 @@ final class KeywordFilterTests: XCTestCase {
         apply(Self.lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         apply(Self.stylesArchitecture, in: model)
-        XCTAssertEqual(model.keywordFilter, Self.stylesArchitecture)
+        XCTAssertEqual(model.viewScope.keywordFilter, Self.stylesArchitecture)
         XCTAssertEqual(Set(names(model.displayedPhotos)), ["branche-b.jpg", "architecture-ambigue.jpg"])
     }
 
@@ -229,7 +229,7 @@ final class KeywordFilterTests: XCTestCase {
 
         model.clearKeywordFilter()
 
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotos, model.photos)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
         XCTAssertEqual(model.selectedPhotoID, selected, "la photo reste visible : la sélection est conservée")
@@ -270,7 +270,7 @@ final class KeywordFilterTests: XCTestCase {
         await waitUntil { !model.selectedKeywordInfo.keywords.isEmpty }
         let keyword = try XCTUnwrap(model.selectedKeywordInfo.keywords.first { $0.displayText == "Lieux › Architecture" })
         model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
-        XCTAssertEqual(model.keywordFilter, Self.lieuxArchitecture)
+        XCTAssertEqual(model.viewScope.keywordFilter, Self.lieuxArchitecture)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertNotNil(model.selectedPhotoID, "la photo du bloc porte ce mot-clé : elle reste sélectionnée")
     }
@@ -294,7 +294,7 @@ final class KeywordFilterTests: XCTestCase {
         let nothing = KeywordFilter(pathKey: KeywordNormalization.key(of: ["Disparu"]), components: ["Disparu"])
         apply(nothing, in: model)
 
-        XCTAssertEqual(model.keywordFilter, nothing, "le filtre n'est pas retiré seul")
+        XCTAssertEqual(model.viewScope.keywordFilter, nothing, "le filtre n'est pas retiré seul")
         XCTAssertEqual(model.displayedPhotos, [])
         XCTAssertEqual(model.displayedPhotoCount, 0)
         XCTAssertEqual(model.libraryPhotoCount, KeywordFixtures.photoCount)
@@ -306,7 +306,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertEqual(KeywordFilterText.noResult, "Aucune photo ne porte plus ce mot-clé.")
 
         model.clearKeywordFilter()
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
 
@@ -321,7 +321,7 @@ final class KeywordFilterTests: XCTestCase {
 
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 && model.selectedLibraryID != firstID }
-        XCTAssertNil(model.keywordFilter, "le filtre ne passe pas à l'autre bibliothèque")
+        XCTAssertNil(model.viewScope.keywordFilter, "le filtre ne passe pas à l'autre bibliothèque")
         XCTAssertFalse(model.keywordList.isOpen)
         XCTAssertEqual(model.keywordList.searchText, "")
         XCTAssertEqual(names(model.displayedPhotos), ["z1.jpg", "z2.jpg"])
@@ -329,7 +329,7 @@ final class KeywordFilterTests: XCTestCase {
 
         model.select(libraryID: firstID)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
-        XCTAssertNil(model.keywordFilter, "il n'est pas conservé au retour")
+        XCTAssertNil(model.viewScope.keywordFilter, "il n'est pas conservé au retour")
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
 

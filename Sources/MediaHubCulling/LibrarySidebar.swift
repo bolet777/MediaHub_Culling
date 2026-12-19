@@ -37,9 +37,9 @@ struct SidebarView: View {
                             count: count,
                             // Une collection, une personne ou une période sélectionnée prend la surbrillance :
                             // jamais deux lignes.
-                            isSelected: library.id == model.selectedLibraryID && model.activeCollectionID == nil
-                                && model.activePerson == nil && model.activePeriod == nil
-                                && model.activeNoteFilter == nil,
+                            isSelected: library.id == model.selectedLibraryID && model.viewScope.activeCollectionID == nil
+                                && model.viewScope.activePerson == nil && model.viewScope.activePeriod == nil
+                                && model.viewScope.activeNoteFilter == nil,
                             tree: showsTree
                                 ? SidebarRow.Tree(
                                     collapsed: model.periodTree.isCollapsed,

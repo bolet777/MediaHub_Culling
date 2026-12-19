@@ -5,8 +5,8 @@ import CullingCore
 /// section « Personnes » de la barre latérale l'affiche ; `AppModel` relaie ses changements aux vues qui l'observent.
 ///
 /// Une ligne par nom inscrit dans les fichiers, avec son nombre de photos, et les limites de lecture ; lues dans le
-/// catalogue, jamais une copie de photos. La vue d'une personne (`activePerson`) reste dans `AppModel` : c'est une
-/// portée ; ce type la reçoit seulement pour garder sa ligne.
+/// catalogue, jamais une copie de photos. La vue d'une personne (`activePerson`) est une portée,
+/// tenue par `ViewScopeModel` ; ce type la reçoit seulement pour garder sa ligne.
 @MainActor
 final class PeopleListModel: ObservableObject {
     /// Nombre de lignes montrées tant que la liste n'est pas dépliée.

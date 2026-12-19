@@ -165,7 +165,7 @@ struct PeopleSection: View {
     @State private var showsIncompleteDetail = false
 
     var body: some View {
-        let rows = model.peopleList.visibleRows(keeping: model.activePerson)
+        let rows = model.peopleList.visibleRows(keeping: model.viewScope.activePerson)
         VStack(alignment: .leading, spacing: 2) {
             SidebarSectionHeader(title: PeopleText.sectionTitle, help: PeopleText.sectionHelp) { EmptyView() }
 
@@ -179,12 +179,12 @@ struct PeopleSection: View {
                 ForEach(rows) { person in
                     PersonRowView(
                         person: person,
-                        isActive: person.nameKey == model.activePerson?.nameKey,
+                        isActive: person.nameKey == model.viewScope.activePerson?.nameKey,
                         provisional: model.arePeopleCountsProvisional,
                         select: { model.selectPerson(nameKey: person.nameKey, displayName: person.displayName) }
                     )
                 }
-                if model.peopleList.rows(keeping: model.activePerson).count > PeopleListModel.collapsedRowCount {
+                if model.peopleList.rows(keeping: model.viewScope.activePerson).count > PeopleListModel.collapsedRowCount {
                     allPeopleButton
                 }
             }
@@ -199,7 +199,7 @@ struct PeopleSection: View {
     }
 
     private var allPeopleButton: some View {
-        let title = model.peopleList.isExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleList.rows(keeping: model.activePerson).count)
+        let title = model.peopleList.isExpanded ? PeopleText.lessPeople : PeopleText.allPeople(model.peopleList.rows(keeping: model.viewScope.activePerson).count)
         return Button { model.togglePeopleList() } label: {
             HStack(spacing: 8) {
                 Text(title)

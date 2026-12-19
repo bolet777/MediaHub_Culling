@@ -164,7 +164,7 @@ struct PeriodTreeView: View {
                 YearRowView(
                     node: node,
                     expanded: model.periodTree.isYearExpanded(node.year),
-                    selection: model.activePeriod,
+                    selection: model.viewScope.activePeriod,
                     provisional: provisional,
                     fromCatalog: fromCatalog,
                     toggle: { model.periodTree.toggleYear(node.year) },
@@ -176,11 +176,11 @@ struct PeriodTreeView: View {
                     title: PeriodText.outsideTitle,
                     count: model.periodTree.index.outsideCount,
                     indent: PeriodMetrics.chevronInset,
-                    selected: model.activePeriod == .outside,
+                    selected: model.viewScope.activePeriod == .outside,
                     provisional: provisional,
                     help: helpText(.outside),
                     label: PeriodText.outsideLabel(
-                        count: model.periodTree.index.outsideCount, selected: model.activePeriod == .outside, provisional: provisional
+                        count: model.periodTree.index.outsideCount, selected: model.viewScope.activePeriod == .outside, provisional: provisional
                     ),
                     action: { model.selectPeriod(.outside) }
                 )

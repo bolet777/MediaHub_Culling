@@ -227,7 +227,7 @@ final class PeopleGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.count, 7, "la photo disparue quitte la vue")
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, sans en choisir une autre")
         XCTAssertNil(grid.selectedID)
-        XCTAssertEqual(model.activePerson?.displayName, "Thomas", "la vue reste ouverte")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Thomas", "la vue reste ouverte")
         XCTAssertEqual(model.displayedPhotoCount, model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount)
     }
 }

@@ -58,7 +58,7 @@ final class PeopleListCharacterizationTests: XCTestCase {
         let thomas = try XCTUnwrap(model.peopleList.people.first { $0.displayName == "thomas" })
         XCTAssertEqual(thomas.photoCount, 2)
         model.selectPerson(nameKey: thomas.nameKey, displayName: thomas.displayName)
-        XCTAssertEqual(model.activePerson?.displayName, "thomas")
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "thomas")
 
         for name in ["c.jpg", "d.jpg", "e.jpg"] {
             try KeywordFixtures.write(ScopeLibraryFixtures.image(architecture: false, people: ["Thomas"]), to: name, in: library)
@@ -67,8 +67,8 @@ final class PeopleListCharacterizationTests: XCTestCase {
         await waitUntil { model.activeRun == nil && model.peopleList.people.first { $0.nameKey == thomas.nameKey }?.photoCount == 5 }
 
         XCTAssertEqual(model.peopleList.people.first { $0.nameKey == thomas.nameKey }?.displayName, "Thomas", "la liste suit le catalogue")
-        XCTAssertEqual(model.activePerson?.displayName, "Thomas", "la vue ouverte prend l'orthographe la plus fréquente")
-        XCTAssertEqual(model.activePerson?.nameKey, thomas.nameKey)
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Thomas", "la vue ouverte prend l'orthographe la plus fréquente")
+        XCTAssertEqual(model.viewScope.activePerson?.nameKey, thomas.nameKey)
         XCTAssertEqual(model.displayedPhotoCount, 5)
     }
 
@@ -83,11 +83,11 @@ final class PeopleListCharacterizationTests: XCTestCase {
         await waitUntil { model.activeRun == nil && model.peopleList.people.count == 1 }
 
         XCTAssertEqual(model.peopleList.people.map(\.displayName), ["thomas"])
-        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).map(\.displayName), LibraryPerson.sort(model.peopleList.people + [
+        XCTAssertEqual(model.peopleList.rows(keeping: model.viewScope.activePerson).map(\.displayName), LibraryPerson.sort(model.peopleList.people + [
             LibraryPerson(nameKey: lou.nameKey, displayName: "Lou", photoCount: 0),
         ]).map(\.displayName))
-        XCTAssertEqual(model.peopleList.rows(keeping: model.activePerson).first { $0.nameKey == lou.nameKey }?.photoCount, 0)
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson), model.peopleList.rows(keeping: model.activePerson), "moins de huit lignes : toutes visibles")
+        XCTAssertEqual(model.peopleList.rows(keeping: model.viewScope.activePerson).first { $0.nameKey == lou.nameKey }?.photoCount, 0)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson), model.peopleList.rows(keeping: model.viewScope.activePerson), "moins de huit lignes : toutes visibles")
     }
 
     func testViewsObservingTheAppModelHearEveryChangeOfTheList() async {

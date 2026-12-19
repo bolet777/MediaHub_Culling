@@ -338,7 +338,7 @@ final class KeywordLayoutTests: XCTestCase {
         model.applyKeywordFilter(pathKey: architecture.pathKey, components: architecture.components)
         XCTAssertNotNil(model.keywordError)
         assertLayoutIsStable(await settle(), against: reference, "bannière d'erreur de lecture des mots-clés")
-        XCTAssertNil(model.keywordFilter, "le filtre n'est pas appliqué à moitié")
+        XCTAssertNil(model.viewScope.keywordFilter, "le filtre n'est pas appliqué à moitié")
     }
 
     // MARK: - Actualisation (story 3) : ligne d'état, bilan, avancement
@@ -386,7 +386,7 @@ final class KeywordLayoutTests: XCTestCase {
         let stale = await settle()
         XCTAssertEqual(model.keywordFreshness, .stale(.filesNotReread(4)))
         XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 3, unreadablePhotos: 2, notReread: 4))
-        XCTAssertNotNil(model.keywordFilter, "le filtre reste actif")
+        XCTAssertNotNil(model.viewScope.keywordFilter, "le filtre reste actif")
         assertLayoutIsStable(stale, against: reference, "données en partie anciennes et bilan avec filtre actif")
         XCTAssertGreaterThan(stale.grid.height, 100, "la grille garde une hauteur utilisable")
 

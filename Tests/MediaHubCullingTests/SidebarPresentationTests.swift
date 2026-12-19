@@ -217,9 +217,9 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         try await mount(photoCount: photos)
         await waitUntil {
             self.model.peopleList.readLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4)
-                && self.model.peopleList.rows(keeping: self.model.activePerson).count > 8
+                && self.model.peopleList.rows(keeping: self.model.viewScope.activePerson).count > 8
         }
-        XCTAssertGreaterThan(model.peopleList.rows(keeping: model.activePerson).count, 8)
+        XCTAssertGreaterThan(model.peopleList.rows(keeping: model.viewScope.activePerson).count, 8)
         XCTAssertEqual(model.peopleList.readLimits.photosPotentiallyIncomplete, 4)
         let reference = try XCTUnwrap(measure())
         _ = await settleMarkers()
@@ -236,7 +236,7 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(warning.frame.height, SidebarMetrics.libraryChevronHeight)
         XCTAssertLessThanOrEqual(warning.frame.maxX, collapsed.sidebar.maxX + 1)
         let more = try XCTUnwrap(collapsed.first("sidebar-people-more"))
-        XCTAssertEqual(more.label, PeopleText.allPeople(model.peopleList.rows(keeping: model.activePerson).count))
+        XCTAssertEqual(more.label, PeopleText.allPeople(model.peopleList.rows(keeping: model.viewScope.activePerson).count))
         XCTAssertGreaterThanOrEqual(more.frame.height, SidebarMetrics.libraryChevronHeight)
         XCTAssertGreaterThan(more.frame.width, collapsed.sidebar.width * 0.7)
         let chevron = try XCTUnwrap(collapsed.first("sidebar-people-chevron"))

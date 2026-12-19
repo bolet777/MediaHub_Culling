@@ -290,7 +290,7 @@ final class PeriodLayoutTests: XCTestCase {
         model.refresh()
         await waitUntil { self.model.activeRun == nil && self.model.displayedPhotos.isEmpty }
         let empty = await settle()
-        XCTAssertNotNil(model.activePeriod)
+        XCTAssertNotNil(model.viewScope.activePeriod)
         assertLayoutIsStable(empty, against: reference, "période vide", checksGrid: false)
         model.leavePeriod()
         await waitUntil { self.model.displayedPhotoCount == PeriodLibraryFixtures.photoCount - 1 }

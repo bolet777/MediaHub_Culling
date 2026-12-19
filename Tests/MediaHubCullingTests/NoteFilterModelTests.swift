@@ -44,7 +44,7 @@ final class NoteFilterModelTests: XCTestCase {
         host.model.applyNoteFilter(.review)
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [reviewID])
         host.model.clearNoteFilter()
-        XCTAssertNil(host.model.activeNoteFilter)
+        XCTAssertNil(host.model.viewScope.activeNoteFilter)
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == reviewID })
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == ratedID })
     }
@@ -83,13 +83,13 @@ final class NoteFilterModelTests: XCTestCase {
         XCTAssertEqual(Set(host.model.displayedPhotos.map(\.id)), [firstID, secondID])
 
         host.model.applyKeywordFilter(pathKey: "absent", components: ["Absent"])
-        XCTAssertNil(host.model.activeNoteFilter)
-        XCTAssertNotNil(host.model.keywordFilter)
+        XCTAssertNil(host.model.viewScope.activeNoteFilter)
+        XCTAssertNotNil(host.model.viewScope.keywordFilter)
         host.model.selectPeriod(.year(2024))
-        XCTAssertNil(host.model.keywordFilter)
-        XCTAssertEqual(host.model.activePeriod, .year(2024))
+        XCTAssertNil(host.model.viewScope.keywordFilter)
+        XCTAssertEqual(host.model.viewScope.activePeriod, .year(2024))
         host.model.applyNoteFilter(.atLeast(5))
-        XCTAssertNil(host.model.activePeriod)
+        XCTAssertNil(host.model.viewScope.activePeriod)
 
         try host.select([first])
         host.model.rate(PhotoRating(1))
@@ -119,7 +119,7 @@ final class NoteFilterModelTests: XCTestCase {
         await host.waitUntil {
             again.photos.count == SelectionTestHost.paths.count && again.ratings[id]?.value == 3
         }
-        XCTAssertNil(again.activeNoteFilter)
+        XCTAssertNil(again.viewScope.activeNoteFilter)
         XCTAssertEqual(again.ratings[id]?.value, 3)
         again.shutDown()
     }

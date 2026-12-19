@@ -120,7 +120,7 @@ final class ScopeTransitionTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Archi")
         model.submitCollectionDraft()
-        let smartID = try XCTUnwrap(model.activeCollectionID, "la collection est devenue la vue active")
+        let smartID = try XCTUnwrap(model.viewScope.activeCollectionID, "la collection est devenue la vue active")
         model.clearKeywordFilter()
 
         // Collection manuelle : trois photos choisies, qui ne coïncident avec aucune autre vue.
@@ -175,16 +175,16 @@ final class ScopeTransitionTests: XCTestCase {
     private func barKind(_ model: AppModel) -> String? {
         if model.activeCollection != nil { return "collection" }
         if model.activeManualCollection != nil { return "manuelle" }
-        if model.activePerson != nil { return "personne" }
-        if model.keywordFilter != nil { return "filtre" }
+        if model.viewScope.activePerson != nil { return "personne" }
+        if model.viewScope.keywordFilter != nil { return "filtre" }
         return nil
     }
 
     private func state(_ model: AppModel) -> ViewState {
         ViewState(
-            filterKey: model.keywordFilter?.pathKey, activeCollectionID: model.activeCollectionID,
+            filterKey: model.viewScope.keywordFilter?.pathKey, activeCollectionID: model.viewScope.activeCollectionID,
             smartCollectionID: model.activeCollection?.id, manualCollectionID: model.activeManualCollection?.id,
-            personKey: model.activePerson?.nameKey, barKind: barKind(model),
+            personKey: model.viewScope.activePerson?.nameKey, barKind: barKind(model),
             shown: model.displayedPhotos.map(\.relativePath), shownCount: model.displayedPhotoCount,
             libraryCount: model.libraryPhotoCount, canSave: model.canSaveCollection, partial: model.isFilterResultPartial
         )
@@ -469,11 +469,11 @@ final class ScopeTransitionTests: XCTestCase {
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)
 
             model.select(libraryID: otherID)
-            XCTAssertNil(model.keywordFilter, "\(scope) : aucune vue ne suit dans l'autre bibliothèque")
-            XCTAssertNil(model.activeCollectionID)
+            XCTAssertNil(model.viewScope.keywordFilter, "\(scope) : aucune vue ne suit dans l'autre bibliothèque")
+            XCTAssertNil(model.viewScope.activeCollectionID)
             XCTAssertNil(model.activeCollection)
             XCTAssertNil(model.activeManualCollection)
-            XCTAssertNil(model.activePerson)
+            XCTAssertNil(model.viewScope.activePerson)
             XCTAssertNil(model.selectedPhotoID)
             XCTAssertFalse(model.canSaveCollection)
             await waitUntil { model.photos.count == 2 && model.activeRun == nil }

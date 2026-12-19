@@ -121,7 +121,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Archi")
         model.submitCollectionDraft()
-        let smartID = try XCTUnwrap(model.activeCollectionID, "la collection est devenue la vue active")
+        let smartID = try XCTUnwrap(model.viewScope.activeCollectionID, "la collection est devenue la vue active")
         model.clearKeywordFilter()
 
         // Collection manuelle : trois photos choisies, qui ne coïncident avec aucune autre vue.
@@ -166,17 +166,17 @@ final class ScopeTransitionPeriodTests: XCTestCase {
     private func barKind(_ model: AppModel) -> String? {
         if model.activeCollection != nil { return "collection" }
         if model.activeManualCollection != nil { return "manuelle" }
-        if model.activePerson != nil { return "personne" }
-        if model.activePeriod != nil { return "période" }
-        if model.keywordFilter != nil { return "filtre" }
+        if model.viewScope.activePerson != nil { return "personne" }
+        if model.viewScope.activePeriod != nil { return "période" }
+        if model.viewScope.keywordFilter != nil { return "filtre" }
         return nil
     }
 
     private func state(_ model: AppModel) -> ViewState {
         ViewState(
-            filterKey: model.keywordFilter?.pathKey, activeCollectionID: model.activeCollectionID,
+            filterKey: model.viewScope.keywordFilter?.pathKey, activeCollectionID: model.viewScope.activeCollectionID,
             smartCollectionID: model.activeCollection?.id, manualCollectionID: model.activeManualCollection?.id,
-            personKey: model.activePerson?.nameKey, period: model.activePeriod, barKind: barKind(model),
+            personKey: model.viewScope.activePerson?.nameKey, period: model.viewScope.activePeriod, barKind: barKind(model),
             shown: model.displayedPhotos.map(\.relativePath), shownCount: model.displayedPhotoCount,
             libraryCount: model.libraryPhotoCount, canSave: model.canSaveCollection
         )
@@ -264,7 +264,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
             enter(other, rig)
             cancellables = []
             XCTAssertEqual(state(model), freshOther, "période → \(other) : même état qu'en y entrant depuis la bibliothèque entière, rien de la période ne reste")
-            XCTAssertNil(model.activePeriod)
+            XCTAssertNil(model.viewScope.activePeriod)
             XCTAssertEqual(emitted, [expected(other)], "période → \(other) : une seule grille publiée")
             XCTAssertGreaterThan(model.gridFocusToken, token, "période → \(other) : le clavier revient à la grille")
             model.clearKeywordFilter()
@@ -467,7 +467,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         model.selectedPhotoID = target
         model.addSelectedPhoto(toCollection: rig.manualID)
         XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == rig.manualID }?.presentCount, 4)
-        XCTAssertEqual(model.activePeriod, march, "ajouter à une collection ne change pas la vue")
+        XCTAssertEqual(model.viewScope.activePeriod, march, "ajouter à une collection ne change pas la vue")
         model.selectManualCollection(id: rig.manualID)
         XCTAssertTrue(model.displayedPhotos.map(\.relativePath).contains("2024/03/a3.jpg"))
         XCTAssertEqual(model.displayedPhotoCount, 4)

@@ -31,7 +31,7 @@ final class GroupCollectionModelTests: XCTestCase {
         XCTAssertEqual(host.model.groupResult?.text, "4 photos ajoutées à « Essai ». 2 y étaient déjà.")
         XCTAssertEqual(host.model.groupResult?.undoAvailable, false)
         XCTAssertEqual(host.model.selection, selection)
-        XCTAssertNil(host.model.activeCollectionID)
+        XCTAssertNil(host.model.viewScope.activeCollectionID)
         let after = try host.members()
         for row in beforeMembers {
             XCTAssertTrue(after.contains(row), "date et chemin du membre existant")

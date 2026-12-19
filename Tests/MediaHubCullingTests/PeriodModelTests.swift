@@ -119,7 +119,7 @@ final class PeriodModelTests: XCTestCase {
         let rig = try await makeRig()
         let model = rig.model
         XCTAssertTrue(model.hasPeriodTree)
-        XCTAssertNil(model.activePeriod, "au départ : la bibliothèque entière")
+        XCTAssertNil(model.viewScope.activePeriod, "au départ : la bibliothèque entière")
         XCTAssertTrue(model.periodTree.expandedYears.isEmpty, "années repliées au premier affichage")
         XCTAssertFalse(model.periodTree.isCollapsed, "l'arbre est présent")
         let tree = model.periodTree.index.years.map { year in
@@ -166,7 +166,7 @@ final class PeriodModelTests: XCTestCase {
         let model = try await makeRig().model
         for row in allRows {
             model.selectPeriod(row.selection)
-            XCTAssertEqual(model.activePeriod, row.selection, "\(row.selection)")
+            XCTAssertEqual(model.viewScope.activePeriod, row.selection, "\(row.selection)")
             XCTAssertEqual(shown(model), inLibraryOrder(row.paths), "\(row.selection) : exactement ses photos, dans l'ordre de la bibliothèque")
             XCTAssertEqual(model.displayedPhotoCount, row.paths.count, "\(row.selection) : la grille")
             XCTAssertEqual(model.periodTree.index.count(of: row.selection), row.paths.count, "\(row.selection) : la ligne de l'arbre")
@@ -176,10 +176,10 @@ final class PeriodModelTests: XCTestCase {
                 "\(row.selection) : la barre"
             )
             // Une seule vue : rien d'une autre vue n'est actif.
-            XCTAssertNil(model.keywordFilter)
-            XCTAssertNil(model.activeCollectionID)
+            XCTAssertNil(model.viewScope.keywordFilter)
+            XCTAssertNil(model.viewScope.activeCollectionID)
             XCTAssertNil(model.activeManualCollection)
-            XCTAssertNil(model.activePerson)
+            XCTAssertNil(model.viewScope.activePerson)
             XCTAssertEqual(model.libraryPhotoCount, 29, "N reste celui de la bibliothèque")
         }
     }
@@ -257,7 +257,7 @@ final class PeriodModelTests: XCTestCase {
         XCTAssertTrue(model.periodTree.isCollapsed)
         model.periodTree.toggleCollapsed()
         XCTAssertFalse(model.periodTree.isCollapsed)
-        XCTAssertEqual(model.activePeriod, .month(year: 2024, month: 3), "la vue n'a pas changé")
+        XCTAssertEqual(model.viewScope.activePeriod, .month(year: 2024, month: 3), "la vue n'a pas changé")
         XCTAssertEqual(shown(model), before)
         XCTAssertEqual(model.selectedPhotoID, try photoID("2024/03/f3.jpg", in: model))
         XCTAssertEqual(model.gridFocusToken, token, "un simple dépliage ne déplace pas le focus")
@@ -277,7 +277,7 @@ final class PeriodModelTests: XCTestCase {
             model.selectedPhotoID = try photoID("2024/03/f1.jpg", in: model)
             let token = model.gridFocusToken
             exit.1(model)
-            XCTAssertNil(model.activePeriod, exit.0)
+            XCTAssertNil(model.viewScope.activePeriod, exit.0)
             XCTAssertEqual(shown(model), inLibraryOrder(PeriodLibraryFixtures.photoPaths), "\(exit.0) : la bibliothèque entière")
             XCTAssertEqual(model.selectedPhotoID, try photoID("2024/03/f1.jpg", in: model), "\(exit.0) : sélection conservée")
             XCTAssertGreaterThan(model.gridFocusToken, token, "\(exit.0) : le clavier revient à la grille")
@@ -293,7 +293,7 @@ final class PeriodModelTests: XCTestCase {
         model.applyKeywordFilter(pathKey: key, components: ["Architecture"])
         model.leaveCollection()
         model.leavePeriod()
-        XCTAssertNotNil(model.keywordFilter, "un simple filtre n'est pas touché par la sortie d'une période ni d'une collection")
+        XCTAssertNotNil(model.viewScope.keywordFilter, "un simple filtre n'est pas touché par la sortie d'une période ni d'une collection")
     }
 
     // MARK: - Changement de bibliothèque, aucune écriture
@@ -320,7 +320,7 @@ final class PeriodModelTests: XCTestCase {
 
         let otherID = try XCTUnwrap(model.libraries.first { $0.id != firstID }).id
         model.select(libraryID: otherID)
-        XCTAssertNil(model.activePeriod, "la période n'est pas conservée pour une autre bibliothèque")
+        XCTAssertNil(model.viewScope.activePeriod, "la période n'est pas conservée pour une autre bibliothèque")
         XCTAssertTrue(model.periodTree.expandedYears.isEmpty, "années repliées")
         XCTAssertFalse(model.periodTree.isCollapsed, "l'arbre de la nouvelle bibliothèque est montré")
         await waitUntil { model.photos.count == 2 }
@@ -328,7 +328,7 @@ final class PeriodModelTests: XCTestCase {
 
         model.select(libraryID: firstID)
         await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount }
-        XCTAssertNil(model.activePeriod, "ni au retour")
+        XCTAssertNil(model.viewScope.activePeriod, "ni au retour")
         XCTAssertEqual(model.displayedPhotoCount, 29)
     }
 
@@ -425,7 +425,7 @@ final class PeriodModelTests: XCTestCase {
         XCTAssertFalse(model.hasPeriodTree, "aucune année reconnue : aucun arbre")
         XCTAssertEqual(model.periodTree.index.outsideCount, 4)
         XCTAssertEqual(model.displayedPhotoCount, 4)
-        XCTAssertNil(model.activePeriod)
+        XCTAssertNil(model.viewScope.activePeriod)
     }
 
     func testALibraryChosenAtTheLevelOfAYearIsEntirelyOutsideTheStructure() async throws {

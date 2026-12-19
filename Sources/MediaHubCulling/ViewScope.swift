@@ -3,7 +3,7 @@ import CullingCore
 /// La vue de la bibliothèque affichée : **une seule à la fois**, jamais une combinaison.
 ///
 /// Une valeur de `ViewScope` est ce qu'on **donne** à `AppModel.replaceScope(with:)` pour changer de vue ; la vue
-/// active se relit dans les propriétés publiées (`keywordFilter`, `memberPhotoIDs`, `activePerson`,
+/// active se relit dans les propriétés publiées de `ViewScopeModel` (`keywordFilter`, `memberPhotoIDs`, `activePerson`,
 /// `activeCollectionID`…), que les observations tiennent à jour. Voir `specs/007-year-month-navigation/contracts/vue-exclusive.md`.
 enum ViewScope {
     /// Toute la bibliothèque.

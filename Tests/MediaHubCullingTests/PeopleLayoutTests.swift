@@ -202,12 +202,12 @@ final class PeopleLayoutTests: XCTestCase {
         let reference = try XCTUnwrap(measure())
         await waitUntil { self.model.peopleList.people.count == 41 + 5 - 1 || self.model.peopleList.people.count >= 45 }
         XCTAssertGreaterThanOrEqual(model.peopleList.people.count, 41)
-        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 8, "huit lignes avant le dépliant")
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 8, "huit lignes avant le dépliant")
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, repliées")
 
         let collapsedHeight = scrollContentHeights().sidebar
         model.togglePeopleList()
-        XCTAssertGreaterThanOrEqual(model.peopleList.visibleRows(keeping: model.activePerson).count, 41)
+        XCTAssertGreaterThanOrEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 41)
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, dépliées")
         XCTAssertGreaterThan(scrollContentHeights().sidebar, collapsedHeight + 33 * 20, "les 33 lignes de plus sont rendues, la barre latérale défile")
         model.togglePeopleList()
@@ -248,7 +248,7 @@ final class PeopleLayoutTests: XCTestCase {
         model.refresh()
         await waitUntil { self.model.activeRun == nil && self.model.displayedPhotos.isEmpty }
         let empty = await settle()
-        XCTAssertNotNil(model.activePerson)
+        XCTAssertNotNil(model.viewScope.activePerson)
         assertLayoutIsStable(empty, against: reference, "personne sans photo", checksGrid: false)
         model.leavePerson()
         assertLayoutIsStable(await settle(), against: reference, "personne sans photo quittée")

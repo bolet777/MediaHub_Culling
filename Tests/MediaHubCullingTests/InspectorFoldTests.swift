@@ -101,7 +101,7 @@ final class InspectorFoldTests: XCTestCase {
         XCTAssertEqual(try host.decisions(), decisions)
         XCTAssertEqual(try host.members(), members)
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_rating", at: host.databaseURL), notes)
-        XCTAssertNil(host.model.keywordFilter)
+        XCTAssertNil(host.model.viewScope.keywordFilter)
     }
 
     func testEmptyAndMultipleSelectionsKeepTheExistingBranches() async throws {

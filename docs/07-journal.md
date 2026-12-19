@@ -1269,3 +1269,57 @@ jour ; recherche 10 000 : 424 / 421, 30 000 : 1 175 / 1 174).
 l'inspecteur, la vue agrandie et la comparaison ; changer de photo puis
 revenir (le choix reste) ; changer de bibliothèque puis revenir (retour au
 JPEG) ; séparer puis regrouper.
+
+## C14 — portée de la vue (faite)
+
+**Ce qui a bougé.** `keywordFilter`, `activeCollectionID`, `memberPhotoIDs`,
+`activePerson`, `activePeriod`, `activeNoteFilter`, `ruleCriteria`, les
+photos du filtre et de la personne, les trois observations de portée,
+`currentScope` et `clearScopeState` → `ViewScopeModel` (138 lignes, observé,
+relais) : `current`, `clear()`, `replace(with:)`, des écritures nommées
+(`setActiveCollectionID`, `setFilteredPhotoIDs`, `setMemberPhotoIDs`,
+`setPersonPhotoIDs`, `setActivePersonDisplayName`) et
+`keep…Observation(_:)`. `AppModel` garde `replaceScope(with:)` (fermeture de
+la vue agrandie et de la comparaison, `pendingViewChange`, recalcul de la
+grille, focus), toutes les entrées et sorties, l'installation des
+observations (même ordre : la nouvelle est créée avant que l'ancienne soit
+relâchée, comme avec l'affectation d'avant), `shutDown` (même ordre de
+relâchement). Les comparaisons « rien n'a changé » des observations restent
+dans `AppModel`. Accès changés : 8 vues (`KeywordFilterBar`, `LibraryContent`,
+`LibrarySidebar`, `PeopleSection`, `PeriodTree`, `CollectionSidebar`,
+`ManualCollectionSection`, `NoteFilterSection`) et 33 fichiers de tests
+(accès aux membres déplacés seulement : +205 / −204 lignes, la ligne de plus
+est l'entrée du plafond). Trois commentaires de type qui disaient « reste
+dans `AppModel` » nomment maintenant `ViewScopeModel`. Plafond des textes :
+le nouveau fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 662 → 4 578 ; `ViewScopeModel` 138.
+**Membres non privés d'`AppModel`** : 478 → 472.
+
+**Caractérisation** : `ViewScopeCharacterizationTests` (2 tests, verts
+avant extraction, stables sur 3 passes ; nom vérifié libre) — période puis
+vue des notes qui se remplacent, même période sans effet, sortie sans vue sans
+effet, nombre exact de notifications de la fenêtre pour chaque changement
+(15, 13, 12, relevés sur le code d'avant) ; changement de bibliothèque qui
+efface la période, rien de restauré au retour.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation seule (aucun test existant ne le voyait) ;
+2. `replace(with:)` sans remise à zéro → `ScopeTransitionTests`,
+   `ScopeTransitionPeriodTests`, caractérisation ;
+3. orthographe de la personne ouverte non suivie →
+   `PeopleListCharacterizationTests` ;
+4. remise à zéro qui garde la vue des notes → `NoteFilterModelTests` (2),
+   caractérisation.
+
+**Passe complète** : verte, 2 737 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (grille) : étoile 81 102 méd 40, 12 374 méd 31 (référence du jour,
+C13 : 36-43 / 30-32) ; recherche 10 000 : 424 (421-424), 30 000 : 1 280
+(1 174-1 228 ; +4 % sur la plus haute, sous 10 %). Pas de régression.
+
+**Contrôles manuels.** Barre latérale : un mot-clé, une collection
+intelligente, une collection manuelle, une personne, une période, une vue des
+notes, chacun remplaçant le précédent ; la barre au-dessus de la grille et le
+bouton de sortie ; retirer une photo de la collection manuelle affichée ;
+changer de bibliothèque puis revenir (rien n'est restauré).

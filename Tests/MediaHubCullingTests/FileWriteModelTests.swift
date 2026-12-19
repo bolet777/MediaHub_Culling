@@ -916,7 +916,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertTrue(entered)
         await wait(model) { $0.ratings[firstPhotoID]?.value == 4 }
         model.applyNoteFilter(.atLeast(4))
-        XCTAssertEqual(model.activeNoteFilter, .atLeast(4))
+        XCTAssertEqual(model.viewScope.activeNoteFilter, .atLeast(4))
         XCTAssertTrue(model.displayedPhotos.contains { $0.id == firstPhotoID })
 
         model.select(libraryID: secondLibraryID)

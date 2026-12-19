@@ -75,7 +75,7 @@ final class ContentSearchToCollectionTests: XCTestCase {
         ))
         // La vue reste sur la recherche, la collection n'est pas ouverte d'office.
         XCTAssertTrue(host.model.isContentSearchActive)
-        XCTAssertNil(host.model.activeCollectionID)
+        XCTAssertNil(host.model.viewScope.activeCollectionID)
         XCTAssertEqual(displayedIDs, shown)
         XCTAssertEqual(host.model.selection, selectionBefore)
     }

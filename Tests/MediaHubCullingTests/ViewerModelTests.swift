@@ -301,7 +301,7 @@ final class ViewerModelTests: XCTestCase {
         press(Key.right)
         press(Key.right)
         XCTAssertEqual(model.selectedPhotoID, model.photos[11].id, "s'arrête à la dernière de la grille affichée")
-        XCTAssertEqual(model.activeCollectionID, collectionID, "ouvrir et naviguer ne changent pas la vue")
+        XCTAssertEqual(model.viewScope.activeCollectionID, collectionID, "ouvrir et naviguer ne changent pas la vue")
     }
 
     // MARK: Fermetures forcées
@@ -318,10 +318,10 @@ final class ViewerModelTests: XCTestCase {
 
         // Ouvrir ne change pas la vue (ViewScope inchangé).
         await openFromTheGrid(at: 1)
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         press(Key.escape)
         await waitUntil { !self.model.isViewerOpen && self.grid() != nil }
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, photoCount)
 
         // Entrer dans une collection.

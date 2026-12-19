@@ -272,7 +272,7 @@ final class KeywordGridTests: XCTestCase {
         model.applyKeywordFilter(pathKey: KeywordNormalization.key(of: ["Disparu"]), components: ["Disparu"])
         await waitUntil { self.grid.photos.isEmpty }
         XCTAssertEqual(grid.photos.count, 0)
-        XCTAssertNotNil(model.keywordFilter)
+        XCTAssertNotNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.libraryPhotoCount, KeywordFixtures.photoCount)
         model.clearKeywordFilter()
         await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
@@ -359,7 +359,7 @@ final class KeywordGridTests: XCTestCase {
         await filter()
         model.beginSavingCollection()
         model.submitCollectionDraft()
-        let id = model.activeCollectionID!
+        let id = model.viewScope.activeCollectionID!
         model.leaveCollection()
         await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
         return id
@@ -403,7 +403,7 @@ final class KeywordGridTests: XCTestCase {
         XCTAssertEqual(model.decisions, [filterIDs[0]: .keep])
         let hidden = Set(model.photos.map(\.id)).subtracting(filterIDs)
         XCTAssertTrue(hidden.allSatisfy { model.decisions[$0] == nil })
-        XCTAssertEqual(model.activeCollectionID, id, "décider ne quitte pas la collection")
+        XCTAssertEqual(model.viewScope.activeCollectionID, id, "décider ne quitte pas la collection")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la collection")
     }
 

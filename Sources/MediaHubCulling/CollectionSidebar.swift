@@ -106,7 +106,7 @@ struct CollectionSection: View {
                 ForEach(model.collectionLists.collections) { summary in
                     CollectionRowView(
                         summary: summary,
-                        isActive: summary.id == model.activeCollectionID,
+                        isActive: summary.id == model.viewScope.activeCollectionID,
                         provisional: model.areCollectionCountsProvisional,
                         dropChrome: model.photoDrag.chrome(smartID: summary.id),
                         select: { model.selectCollection(id: summary.id) },

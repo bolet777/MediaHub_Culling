@@ -106,9 +106,9 @@ final class CollectionListsCharacterizationTests: XCTestCase {
         XCTAssertEqual(model.displayedPhotos.map(\.id), [a.id])
 
         try catalog.deleteCollection(id: choice.id)
-        await waitUntil { model.collectionLists.manualCollections.isEmpty && model.activeCollectionID == nil }
-        XCTAssertNil(model.activeCollectionID, "on ne reste pas sur une portée sans collection")
-        XCTAssertNil(model.memberPhotoIDs)
+        await waitUntil { model.collectionLists.manualCollections.isEmpty && model.viewScope.activeCollectionID == nil }
+        XCTAssertNil(model.viewScope.activeCollectionID, "on ne reste pas sur une portée sans collection")
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertEqual(model.displayedPhotos.count, 2)
     }
 

@@ -106,12 +106,12 @@ final class ContentSearchCharacterizationTests: XCTestCase {
 
 private extension AppModel {
     var scopeDescriptionForTests: String {
-        if activeCollectionID != nil, memberPhotoIDs != nil { return "manual" }
-        if activeCollectionID != nil, ruleCriteria != nil { return "rule" }
-        if keywordFilter != nil { return "keyword" }
-        if activePerson != nil { return "person" }
-        if activePeriod != nil { return "period" }
-        if activeNoteFilter != nil { return "note" }
+        if viewScope.activeCollectionID != nil, viewScope.memberPhotoIDs != nil { return "manual" }
+        if viewScope.activeCollectionID != nil, viewScope.ruleCriteria != nil { return "rule" }
+        if viewScope.keywordFilter != nil { return "keyword" }
+        if viewScope.activePerson != nil { return "person" }
+        if viewScope.activePeriod != nil { return "period" }
+        if viewScope.activeNoteFilter != nil { return "note" }
         return "library"
     }
 }
