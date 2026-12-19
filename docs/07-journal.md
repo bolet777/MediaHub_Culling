@@ -449,3 +449,57 @@ calme que lors des passes précédentes).
 
 **Contrôles manuels.** Inspecteur d'une photo : les trois cartes, la gomme, la
 rangée d'étoiles et son état ; un groupe mêlé (aucune carte active).
+
+## B4 — textes de rapprochement et de recherche par contenu (faite)
+
+**Ce qui a bougé** (déplacement pur) : `RelocationNotice` et `RelocationText`
+(`RelocationSheet.swift`) → `RelocationText.swift` ; l'extension de textes des
+propositions (`RelocationProposalViews.swift`) → `RelocationText+Proposals.swift` ;
+`ContentSearchText.Analysis` et les deux fonctions de faible part qui le
+suivent → `ContentSearchText+Analysis.swift`, dans un
+`extension ContentSearchText { … }` (lignes identiques, même indentation ;
+seules l'ouverture et la fermeture de l'extension sont neuves). Aucune
+visibilité élargie : les fonctions privées (`number`, `summaryNotice`,
+`carryExplanation`, `humanRoundedETA`, `shortReason`) restent avec leurs
+seuls utilisateurs. Vérification : 1 049 lignes identiques (rapprochement) ;
+recherche : identiques hors les deux lignes de l'extension.
+
+**Tailles.** `RelocationSheet.swift` 521 → 338, `RelocationProposalViews.swift`
+607 → 373, `ContentSearchText.swift` 575 → 392 ; neufs : `RelocationText` 186,
+`RelocationText+Proposals` 236, `ContentSearchText+Analysis` 188.
+**Membres non privés d'`AppModel`** : 518 (inchangé).
+
+**Caractérisation ajoutée** : `RelocationTextCharacterizationTests` (3 tests,
+textes purs). Trois premiers sabotages de `RelocationText.swift` (nombre sans
+locale, avis sans les mises à part, nombre connu remplacé) passaient la suite
+existante : la lacune est antérieure au chantier, ces tests la ferment (verts
+avant et après le déplacement, le code étant identique).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. nombre sans locale → `RelocationTextCharacterizationTests` (non repéré avant ajout) ;
+2. avis muet pour les seules mises à part → idem (non repéré avant ajout) ;
+3. explication du report absente → `RelocationProposalModelTests.testAConfirmedEvidenceIsExplained…` ;
+4. seuil de faible part 20 % → 25 % → `ContentSearchTextTests.testActivityLabelsAreDistinct…`.
+
+**Passe complète** : 1re passe **1 échec**, 2e passe verte (2 712 réussis, 90
+sautés, 0 échec). Voir l'incident ci-dessous.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 30, 12 374 méd 27 ; plus long blocage 78 / 29 ;
+recherche 10 000 : 414, 30 000 : 1 213. Pas de régression.
+
+**Incident — test instable.**
+`ViewerLayoutTests.testOpeningTheViewerRemovesTheLibraryHeaderAndGivesThatSpaceToTheImage`,
+ligne 657 : « la grille reprend sa hauteur », `maxY` 722 au lieu de 745 (± 2)
+après la fermeture de la vue agrandie. La slice ne touche ni la grille, ni la
+vue agrandie, ni l'en-tête (textes seulement). La classe de tests ajoutée a
+rééquilibré les lots du profil `full` : ce test a tourné dans le lot s1
+(d'habitude s4 ou s5). **Non reproduit** : 7 exécutions isolées, 2 de la classe,
+18 exécutions parallèles de la classe (6 à la fois), 3 rejeux du lot s1 exact
+dans son ordre, une 2e passe complète. Hypothèse non prouvée : l'attente
+« retour à la grille » se termine dès que les marqueurs reviennent, la hauteur
+de la grille est lue avant un dernier passage de disposition. Cause non
+établie → arrêt prévu par la section 6, sans modifier le test.
+
+**Contrôles manuels.** Feuille « Rapprochements » (avis, propositions et
+explication d'un report), panneau d'analyse de contenu (état en cours,
+pause, faible part analysée).
