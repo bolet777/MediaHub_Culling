@@ -34,7 +34,7 @@ extension AppModel {
 
     var sortMenuChoices: [PresentationChoice] {
         SortMenuPresentation.items(
-            proximityActive: isProximitySearchActive, sessionSort: contentSearchSessionSort, sortDirection: presentation.sortDirection
+            proximityActive: isProximitySearchActive, sessionSort: contentSearchState.contentSearchSessionSort, sortDirection: presentation.sortDirection
         ).map { item in
             PresentationChoice(id: item.id, title: item.title, selected: item.selected) { self.chooseSort(item.id) }
         }
@@ -43,7 +43,7 @@ extension AppModel {
     /// Libellé d'accessibilité du bouton « Trier ».
     var sortMenuAccessibilityValue: String {
         SortMenuPresentation.accessibilityValue(
-            proximityActive: isProximitySearchActive, sessionSort: contentSearchSessionSort, sortDirection: presentation.sortDirection
+            proximityActive: isProximitySearchActive, sessionSort: contentSearchState.contentSearchSessionSort, sortDirection: presentation.sortDirection
         )
     }
 

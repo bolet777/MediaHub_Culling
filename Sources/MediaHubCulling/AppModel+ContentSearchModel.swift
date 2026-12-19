@@ -140,7 +140,7 @@ extension AppModel {
         case .importing:
             break
         }
-        contentSearchBlockingPanelDismissed = false
+        contentSearchState.reopenBlockingPanel()
         refreshContentSearchPanelPresentation()
         semanticAutoStartNoteModelReadinessChanged()
     }
@@ -207,19 +207,13 @@ extension AppModel {
     }
 
     func dismissContentSearchBlockingPanel() {
-        contentSearchBlockingPanelDismissed = true
+        contentSearchState.dismissBlockingPanel()
         refreshContentSearchPanelPresentation()
     }
 
     private func releaseContentSearchModelResources() {
         cancelSemanticModelImport()
-        if let idle = contentSearchTextEncoder as? IdleUnloadingTextEncoder {
-            idle.releaseResources()
-        } else if let core = contentSearchTextEncoder as? CoreMLSemanticTextEncoder {
-            core.releaseResources()
-        }
-        contentSearchTextEncoder = nil
-        contentSearchQueryTokenizer = nil
+        contentSearchState.releaseTextModel()
         contentSearchController?.removeActiveSearch()
     }
 
@@ -313,9 +307,9 @@ extension AppModel {
             do {
                 let textBundle = try SemanticTextBundle.load(from: root, pairedImageSpace: .msiglipImageFP16V2)
                 let tokenizer = try await MSigLIPTokenizer.load(from: textBundle)
-                self.contentSearchQueryTokenizer = PackageContentQueryTokenizer(tokenizer: tokenizer)
+                self.contentSearchState.setQueryTokenizer(PackageContentQueryTokenizer(tokenizer: tokenizer))
                 let encoder = try ContentSearchProduction.makeTextEncoder(bundleRoot: root)
-                self.contentSearchTextEncoder = encoder
+                self.contentSearchState.setTextEncoder(encoder)
                 self.reinstallProductionContentSearchController(
                     packageRoot: root,
                     textEncoder: encoder,

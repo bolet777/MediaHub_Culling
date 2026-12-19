@@ -94,10 +94,10 @@ final class ContentSearchAnalysisTests: XCTestCase {
         model.setFilterSearchMode(.content)
         model.applyContentSearchModelAvailability(.absent)
         model.beginContentSearchLibraryAnalysis()
-        XCTAssertEqual(model.contentSearchAnalysisStartBlockedMessage, ContentSearchText.Analysis.modelUnavailable)
+        XCTAssertEqual(model.contentSearchState.contentSearchAnalysisStartBlockedMessage, ContentSearchText.Analysis.modelUnavailable)
         model.applyContentSearchModelAvailability(.ready)
         model.beginContentSearchLibraryAnalysis()
-        XCTAssertNil(model.contentSearchAnalysisStartBlockedMessage)
+        XCTAssertNil(model.contentSearchState.contentSearchAnalysisStartBlockedMessage)
     }
 
     func testValidateDoesNotAutoStartIndexing() async throws {
@@ -133,7 +133,7 @@ final class ContentSearchAnalysisTests: XCTestCase {
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
         XCTAssertNotEqual(
-            model.contentSearchPanelPresentation,
+            model.contentSearchState.contentSearchPanelPresentation,
             .noModel,
             "le démarrage ne propose pas d'importer un modèle"
         )

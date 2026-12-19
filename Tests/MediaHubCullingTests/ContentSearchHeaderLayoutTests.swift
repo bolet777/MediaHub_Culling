@@ -17,17 +17,17 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         await host.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
         host.model.validateContentSearch(description: "chien")
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
-        try await host.waitUntil { host.model.contentSearchFrozenCorpusToken != nil }
+        try await host.waitUntil { host.model.contentSearchState.contentSearchFrozenCorpusToken != nil }
 
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 3, total: 100)))
-        let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
-        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
+        let frozen = try XCTUnwrap(host.model.contentSearchState.contentSearchFrozenCorpusToken)
+        host.model.contentSearchState.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 5,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
         ))
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchState.contentSearchRanking.latestCorpusToken!)
 
         let label = host.model.contentSearchHeaderAccessibilityLabel()
         XCTAssertFalse(label.isEmpty, label)
@@ -51,17 +51,17 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         host.model.setContentSearchDraftText("chien")
         host.model.submitFilterSearchField()
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
-        try await host.waitUntil { host.model.contentSearchFrozenCorpusToken != nil }
+        try await host.waitUntil { host.model.contentSearchState.contentSearchFrozenCorpusToken != nil }
 
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 3, total: 100)))
-        let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
-        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
+        let frozen = try XCTUnwrap(host.model.contentSearchState.contentSearchFrozenCorpusToken)
+        host.model.contentSearchState.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 5,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
         ))
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchState.contentSearchRanking.latestCorpusToken!)
         host.model.selectedPhotoID = nil
 
         let scene = ContentSearchHeaderLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))

@@ -87,7 +87,7 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
 
         attachSearch(to: model)
         if let budget = ProcessInfo.processInfo.environment["MEDIAHUB_MEASURE_SEARCH_BUDGET"].flatMap(Int.init) {
-            model.contentSearchRanking.synchronousEntryBudget = budget
+            model.contentSearchState.contentSearchRanking.synchronousEntryBudget = budget
         }
         let window = Self.hostWindow(model)
         defer { window.orderOut(nil) }
@@ -149,7 +149,7 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
             count, seedMs, Self.median(searchMs), Self.p90(searchMs), Self.median(searchStall),
             searchStall.max() ?? 0, Self.median(searchBusy)
         ))
-        let budget = model.contentSearchRanking.synchronousEntryBudget
+        let budget = model.contentSearchState.contentSearchRanking.synchronousEntryBudget
         for (label, samples) in [("recherche", toggles), ("sans recherche", plain)] {
             for (direction, name) in ["posé", "retiré"].enumerated() {
                 let sample = samples[direction]

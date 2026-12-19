@@ -124,7 +124,7 @@ struct LibraryContent: View {
             // superposition, il n'a pas besoin de cette place.
             FilterSearchRow(model: model)
                 .frame(height: 40, alignment: .top)
-            if let panel = model.contentSearchPanelPresentation {
+            if let panel = model.contentSearchState.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
             if !model.filterBar.filters.isEmpty || model.isProximitySearchActive {

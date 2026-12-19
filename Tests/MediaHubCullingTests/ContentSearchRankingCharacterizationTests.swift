@@ -31,7 +31,7 @@ final class ContentSearchRankingCharacterizationTests: XCTestCase {
         let host = try await RankingHost.make(photoCount: 6)
         defer { host.close() }
         try await host.searchWithThreeKept()
-        host.model.contentSearchRanking.synchronousEntryBudget = 2
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 2
         host.resetObservations()
 
         host.model.toggleDecisionFilter(.keep)
@@ -47,7 +47,7 @@ final class ContentSearchRankingCharacterizationTests: XCTestCase {
         let host = try await RankingHost.make(photoCount: 6)
         defer { host.close() }
         try await host.searchWithThreeKept()
-        host.model.contentSearchRanking.synchronousEntryBudget = 3
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 3
         host.resetObservations()
 
         host.model.toggleDecisionFilter(.keep)

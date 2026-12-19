@@ -62,7 +62,7 @@ final class FilterSessionFlowTests: XCTestCase {
     func testApplyingADraftDuringAProximitySearchKeepsTheProximitySortAndDoesNotWriteThePreference() async throws {
         try await startContentSearch()
         XCTAssertTrue(model.isProximitySearchActive)
-        XCTAssertEqual(model.contentSearchSessionSort, .proximity)
+        XCTAssertEqual(model.contentSearchState.contentSearchSessionSort, .proximity)
         let storedSort = preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey) as? String
         let direction = model.presentation.sortDirection
 
@@ -79,7 +79,7 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
         XCTAssertEqual(Set(model.filterChips), [.decision(.keep), .content])
         XCTAssertEqual(model.appliedFilterCount, 2)
-        XCTAssertEqual(model.contentSearchSessionSort, .proximity, "le tri de proximité reste")
+        XCTAssertEqual(model.contentSearchState.contentSearchSessionSort, .proximity, "le tri de proximité reste")
         XCTAssertEqual(model.presentation.sortDirection, direction)
         XCTAssertEqual(
             preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey) as? String, storedSort,
@@ -120,7 +120,7 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertEqual(model.filtersButtonFocusToken, button)
         XCTAssertTrue(model.filterBar.filters.decisions.isEmpty)
         model.setContentSearchProximitySort()
-        XCTAssertEqual(model.contentSearchSessionSort, .proximity)
+        XCTAssertEqual(model.contentSearchState.contentSearchSessionSort, .proximity)
     }
 
     func testClosingThePanelReturnsFocusToFiltersAndWritesNothing() async throws {

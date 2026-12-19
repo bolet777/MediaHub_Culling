@@ -134,8 +134,8 @@ final class ContentSearchNoWriteTests: XCTestCase {
         try await Host.waitUntil { !host.model.filterBar.filters.isEmpty }
         host.model.refreshContentSearchFromCorpus()
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
-        host.model.isContentSearchDetailsPresented = true
-        host.model.isContentSearchDetailsPresented = false
+        host.model.contentSearchState.isContentSearchDetailsPresented = true
+        host.model.contentSearchState.isContentSearchDetailsPresented = false
         host.model.removeContentSearchChip()
         try await Host.waitUntil { !host.model.isContentSearchActive }
         let after = try host.snapshot()

@@ -2002,3 +2002,77 @@ départ est mesurée quand les trois photos sont là **et** l'ouverture finie
 (`libraryRun.activeRun == nil`, `decisionState.pickSync == .idle`). Aucune
 assertion retirée ni assouplie, aucun délai relevé (8 s, inchangé). Classe
 lancée 3 fois : verte.
+
+## Plan C10 — état restant de la recherche par contenu (écrit avant la slice)
+
+**Type** : `ContentSearchModel` (`@MainActor final class`, `ObservableObject`,
+**observé** : en-tête de résultat, ligne d'état, panneau bloquant, champ de
+recherche), propriété `contentSearchState`.
+
+**Sort** (noms gardés) : `contentSearchSessionSort`,
+`contentSearchPanelPresentation`, `contentSearchAnalysisStartBlockedMessage`
+(`@Published private(set)`) ; `isContentSearchDetailsPresented`,
+`isContentSearchLimitsPresented` (`@Published var` : liés par les vues,
+`$model.…` en `popover`/`sheet`) ; la mécanique du panneau (génération,
+recalcul différé d'un tour, cadence 0,5 s), le panneau bloquant fermé, le
+jeton figé (génération de capture), la relève du jeton pendant l'analyse
+(tâche, cadence 1 s), le classement (`ContentSearchRanking`), l'encodeur et
+le découpeur de requête — tous privés ou `private(set)`, avec mutateurs.
+
+**Écart au plan, justifié** : le contrôleur (`ContentSearchController`)
+reste une référence d'`AppModel`. C'est déjà le type de la session de requête
+(état publié, classement, session) ; `AppModel` l'installe avec les services
+d'indexation, comme `SimilarPhotoSearchController` (C11). Le déplacer ne
+ferait que renommer 70 accès.
+
+**Reste dans `AppModel` et ses extensions** : le calcul de la présentation du
+panneau, la lecture du jeton dans le catalogue, l'installation du contrôleur,
+l'application du classement à la grille.
+
+**Tests** : caractérisation d'abord (tri de session, panneau bloquant fermé
+puis rouvert, message d'analyse refusée, jeton figé capturé et effacé, volets
+« détails » et « limites », comptes de `objectWillChange`). Bancs (grille,
+classement).
+
+## C10 — `ContentSearchModel` (chantier 30)
+
+**Fait.** Nouveau type `ContentSearchModel` (165 lignes, observé, relais
+`objectWillChange` vers `AppModel`), propriété `contentSearchState`. Sortis
+d'`AppModel` : tri de session, volets « détails » et « limites », panneau
+d'état et sa mécanique (génération, recalcul différé d'un tour, cadence
+0,5 s), panneau bloquant fermé, message d'analyse refusée, jeton figé (et sa
+génération de capture), relève du jeton (tâche, cadence 1 s), classement,
+encodeur et découpeur de requête. Tout est `private(set)` ou privé, sauf les
+deux volets (`@Published var` : les vues les lient en `popover`/`sheet`, via
+deux `Binding` du type, car `AppModel` le porte en constante).
+`AppModel.swift` : 4 064 → 4 046 lignes ; membres non privés : 434 → 421.
+Diff Sources ≈ 375 lignes (nouveau fichier compris).
+
+**Écart au plan** (écrit au plan C10) : le contrôleur de requête reste dans
+`AppModel`.
+
+**Tests.** `ContentSearchStateCharacterizationTests` (3 tests) écrits avant,
+verts sur l'ancien code (le troisième, ajouté après S6, validé ×2 sur l'ancien
+code par remisage). Comptes `objectWillChange` inchangés : [1, 1, 10],
+[2, 0, 1]. Dans les tests, seuls les accès ont changé ; deux écritures
+passent par un mutateur (`setTextEncoder`, `setQueryTokenizer`) et une par
+`testingSetPanelPresentation` (le test de mise en page pose chaque
+présentation du panneau). `ContentSearchModel.swift` ajouté au plafond de
+littéraux à 0 (aucun texte : fichier sans chaîne visible).
+
+**Sabotages** (6, tous rendus identiques, `cmp`) :
+- S1 relais absent → 5 échecs (chrome, caractérisation) ;
+- S3 effacement du jeton sans invalider la capture en cours → `ContentSearchRefreshTests` ;
+- S4 volet « détails » gardé en fin de session → caractérisation ;
+- S6 encodeur gardé à la restauration du modèle → non vu, test ajouté, puis attrapé ;
+- S2 (un ancien calcul du panneau publié) et S5 (cadence de 0,5 s ignorée) :
+  non vus, jugés inobservables sans horloge injectée (course d'un tour,
+  cadence) ; aucun changement de code pour les rendre observables.
+
+**Passe complète.** 1ʳᵉ : 1 échec, le plafond de littéraux (nouveau fichier
+non listé) ; 2ᵉ : voir ci-dessous. Avertissements : 73, identiques.
+Bancs (fenêtre affichée) : étoile 27 / 22 ms ; recherche 421 / 1 214 ms
+(base 400–420 / 1 190–1 280) : pas de régression.
+2ᵉ passe : 2 762 réussis, 90 sautés, 0 échec. Avertissements : 72 (le seul
+manquant, `KeywordRefreshTests` « discovered never used », vient d'un fichier
+de test non recompilé en build incrémental ; sans lien avec la slice).

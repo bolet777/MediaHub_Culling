@@ -164,8 +164,8 @@ struct ContentSearchDetailsPopover: View {
                 }
             }
             Button(ContentSearchText.Details.limitsLink) {
-                model.isContentSearchDetailsPresented = false
-                model.isContentSearchLimitsPresented = true
+                model.contentSearchState.isContentSearchDetailsPresented = false
+                model.contentSearchState.isContentSearchLimitsPresented = true
             }
             .buttonStyle(.plain)
             .font(.system(size: 12.5, weight: .medium))
@@ -173,7 +173,7 @@ struct ContentSearchDetailsPopover: View {
             .frame(minHeight: 28, alignment: .leading)
             .accessibilityLabel(ContentSearchText.limitsFieldAccessibility)
             Button(ContentSearchText.Details.analysisSettingsLink) {
-                model.isContentSearchDetailsPresented = false
+                model.contentSearchState.isContentSearchDetailsPresented = false
                 model.requestInspectorSettingsForContentSearchModel()
             }
             .buttonStyle(.plain)
@@ -181,12 +181,12 @@ struct ContentSearchDetailsPopover: View {
             .foregroundStyle(Theme.peach)
             .frame(minHeight: 28, alignment: .leading)
             .accessibilityLabel(ContentSearchText.Details.analysisSettingsLink)
-            Button(ContentSearchText.Panel.close) { model.isContentSearchDetailsPresented = false }
+            Button(ContentSearchText.Panel.close) { model.contentSearchState.isContentSearchDetailsPresented = false }
                 .buttonStyle(PeachButtonStyle())
         }
         .padding(16)
         .frame(width: 360, alignment: .leading)
-        .onExitCommand { model.isContentSearchDetailsPresented = false }
+        .onExitCommand { model.contentSearchState.isContentSearchDetailsPresented = false }
         .background(LayoutMarker(name: "content-search-details-popover", label: ContentSearchText.Details.popoverTitle))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(ContentSearchText.Details.popoverTitle)

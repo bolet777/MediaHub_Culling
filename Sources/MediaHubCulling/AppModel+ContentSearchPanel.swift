@@ -5,29 +5,11 @@ import Foundation
 extension AppModel {
     /// Recalcule le panneau d’état (index sémantique, vue courante) sans bloquer le rendu de l’en-tête.
     func refreshContentSearchPanelPresentation() {
-        guard filterBar.filterSearchMode == .content else {
-            contentSearchPanelRefreshGeneration += 1
-            if contentSearchPanelPresentation != nil { contentSearchPanelPresentation = nil }
-            return
-        }
-        if let immediate = computeContentSearchPanelPresentation(checkViewEligibility: false) {
-            contentSearchPanelRefreshGeneration += 1
-            contentSearchPanelPresentation = immediate
-            return
-        }
-        guard contentSearchPanelNeedsViewEligibilityCheck else {
-            contentSearchPanelRefreshGeneration += 1
-            contentSearchPanelPresentation = nil
-            return
-        }
-        contentSearchPanelPresentation = nil
-        contentSearchPanelRefreshGeneration += 1
-        let generation = contentSearchPanelRefreshGeneration
-        Task { @MainActor in
-            await Task.yield()
-            guard generation == contentSearchPanelRefreshGeneration else { return }
-            contentSearchPanelPresentation = computeContentSearchPanelPresentation(checkViewEligibility: true)
-        }
+        contentSearchState.refreshPanel(
+            contentMode: filterBar.filterSearchMode == .content,
+            needsViewEligibilityCheck: { contentSearchPanelNeedsViewEligibilityCheck },
+            compute: { self.computeContentSearchPanelPresentation(checkViewEligibility: $0) }
+        )
     }
 
     private var contentSearchPanelNeedsViewEligibilityCheck: Bool {
@@ -37,7 +19,7 @@ extension AppModel {
         if case .searching = contentSearch { return false }
         if semanticModel.contentSearchImportFailure?.isEmpty == false { return false }
         if selectedLibrary?.state != .online, !contentSearchLibraryHasAnyValidEmbedding { return false }
-        if contentSearchCorpusExceedsLimit, !contentSearchBlockingPanelDismissed { return false }
+        if contentSearchCorpusExceedsLimit, !contentSearchState.contentSearchBlockingPanelDismissed { return false }
         if semanticIndexingStatus.phase.isRunning, !contentSearchLibraryHasAnyValidEmbedding { return false }
         return contentSearchLibraryHasAnyValidEmbedding
     }
@@ -65,10 +47,10 @@ extension AppModel {
             break
         }
         if selectedLibrary?.state != .online, !contentSearchLibraryHasAnyValidEmbedding {
-            return contentSearchBlockingPanelDismissed ? nil : .offline
+            return contentSearchState.contentSearchBlockingPanelDismissed ? nil : .offline
         }
         if contentSearchCorpusExceedsLimit {
-            return contentSearchBlockingPanelDismissed ? nil : .tooLarge
+            return contentSearchState.contentSearchBlockingPanelDismissed ? nil : .tooLarge
         }
         if contentSearchDiscoveryRunning, semanticSession.isRunning {
             let found = contentSearchDiscoveryPhotosFound

@@ -107,7 +107,7 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         XCTAssertFalse(ContentSearchText.Panel.noModelBody.lowercased().contains("importer"))
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
-        XCTAssertNotEqual(model.contentSearchPanelPresentation, .noModel)
+        XCTAssertNotEqual(model.contentSearchState.contentSearchPanelPresentation, .noModel)
     }
 
     func testFirstIntegrityPassSurfacesVerifyingThenReady() async throws {
@@ -157,7 +157,7 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         XCTAssertTrue(ContentSearchL10n.semanticNotice(.embeddedDamaged).contains("Réinstallez"))
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
-        XCTAssertEqual(model.contentSearchPanelPresentation, .damaged)
+        XCTAssertEqual(model.contentSearchState.contentSearchPanelPresentation, .damaged)
     }
 
     func testReplaceThenRestoreActivatesEmbeddedSource() async throws {

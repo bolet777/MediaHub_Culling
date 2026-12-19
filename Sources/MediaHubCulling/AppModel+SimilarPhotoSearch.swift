@@ -64,13 +64,13 @@ extension AppModel {
 
         if isContentSearchActive {
             contentSearchController?.removeActiveSearch()
-            contentSearchSessionSort = nil
+            contentSearchState.setSessionSort(nil)
             contentSearchClearFrozenCorpusToken()
             contentSearchClearCorpusRuntimeState()
         }
         installSimilarPhotoSearchController()
-        isContentSearchDetailsPresented = false
-        contentSearchSessionSort = .proximity
+        contentSearchState.isContentSearchDetailsPresented = false
+        contentSearchState.setSessionSort(.proximity)
         similarPhotoSearchController?.start(
             reference: SimilarPhotoReferenceRequest(
                 entryIdentity: entryIdentity,
@@ -84,8 +84,8 @@ extension AppModel {
     func removeSimilarPhotoSearch() {
         similarPhotoSearchController?.removeActiveSearch()
         similarPhotoRankedScope = nil
-        isContentSearchDetailsPresented = false
-        contentSearchSessionSort = nil
+        contentSearchState.isContentSearchDetailsPresented = false
+        contentSearchState.setSessionSort(nil)
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
@@ -97,7 +97,7 @@ extension AppModel {
 
     func openAnalysisForSimilarPhotoReference() {
         setFilterSearchMode(.content)
-        isContentSearchDetailsPresented = true
+        contentSearchState.isContentSearchDetailsPresented = true
     }
 
     private func resolveSimilarPhotoReference(
@@ -165,7 +165,7 @@ extension AppModel {
         guard let token = try await currentContentSearchCorpusToken() else {
             throw CancellationError()
         }
-        let corpus = try await contentSearchRanking.corpusCache.corpus(
+        let corpus = try await contentSearchState.contentSearchRanking.corpusCache.corpus(
             catalog: catalog,
             libraryID: libraryID,
             space: space,
@@ -231,7 +231,7 @@ extension AppModel {
         let ranked = LibraryProjection.ranked(
             entries,
             order: controller.rankedEntries.map(\.entryIdentity),
-            pathSort: contentSearchSessionSort,
+            pathSort: contentSearchState.contentSearchSessionSort,
             photos: photos
         )
         result = ranked.entries

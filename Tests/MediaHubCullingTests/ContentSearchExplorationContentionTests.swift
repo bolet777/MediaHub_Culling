@@ -338,7 +338,7 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         try await SmallHost.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
         let ranks = RankCounter()
         host.attachSearch(counter: ranks)
-        host.model.contentSearchRanking.synchronousEntryBudget = 0
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 0
         host.model.validateContentSearch(description: "chien")
         try await SmallHost.waitUntil {
             if case .searching = host.model.contentSearch { return true }
@@ -380,7 +380,7 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         host.model.startSemanticIndexing()
         try await SmallHost.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
         host.attachSearch(counter: RankCounter())
-        host.model.contentSearchRanking.synchronousEntryBudget = 0
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 0
         host.model.validateContentSearch(description: "chien")
         try await SmallHost.waitUntil {
             if case .result = host.model.contentSearch { return true }

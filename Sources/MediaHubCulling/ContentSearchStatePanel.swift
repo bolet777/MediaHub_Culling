@@ -66,7 +66,7 @@ struct ContentSearchStatePanel: View {
                 parts.append(ContentSearchText.Legacy.needsReanalysis)
                 parts.append(ContentSearchText.Legacy.needsReanalysisExplanation)
             }
-            if let blocked = model.contentSearchAnalysisStartBlockedMessage { parts.append(blocked) }
+            if let blocked = model.contentSearchState.contentSearchAnalysisStartBlockedMessage { parts.append(blocked) }
             parts.append(ContentSearchText.Panel.analyzeBody)
             return parts
         case let .analysisWaitingForExploration(photosFound):
@@ -95,7 +95,7 @@ struct ContentSearchStatePanel: View {
                         .foregroundStyle(Theme.textSecondary)
                         .accessibilityLabel(ContentSearchText.Legacy.needsReanalysisExplanation)
                 }
-                if let blocked = model.contentSearchAnalysisStartBlockedMessage {
+                if let blocked = model.contentSearchState.contentSearchAnalysisStartBlockedMessage {
                     Text(blocked)
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)

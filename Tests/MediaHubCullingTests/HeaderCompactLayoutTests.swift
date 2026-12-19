@@ -55,7 +55,7 @@ final class HeaderCompactLayoutTests: XCTestCase {
                 + "clears=\(clears) contentClears=\(contentClears) "
                 + "banner=\(weak?.height ?? -1) period=\(periodFrame.height) "
                 + "search=\(searchFrame) chips=\(chipsFrame) filters=\(String(describing: filters)) weak=\(String(describing: weak)) "
-                + "panel=\(String(describing: host.model.contentSearchPanelPresentation))"
+                + "panel=\(String(describing: host.model.contentSearchState.contentSearchPanelPresentation))"
         )
         XCTAssertEqual(clears, 1, "un seul Tout effacer")
         XCTAssertEqual(contentClears, 0, "l'effacement de la recherche n'est plus sur la rangée nominale")

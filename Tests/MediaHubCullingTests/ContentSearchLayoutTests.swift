@@ -85,7 +85,7 @@ final class ContentSearchLayoutTests: XCTestCase {
             host.model.semanticModel.setImportFailure(failure)
             host.model.refreshContentSearchPanelPresentation()
             if let expected {
-                XCTAssertEqual(host.model.contentSearchPanelPresentation, expected)
+                XCTAssertEqual(host.model.contentSearchState.contentSearchPanelPresentation, expected)
             }
             let size = NSSize(width: 1020, height: 640)
             let window = NSWindow(
@@ -126,7 +126,7 @@ final class ContentSearchLayoutTests: XCTestCase {
         host.model.semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(.pairingMismatch))
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .importFailed(ContentSearchText.importRefusalMessage(.pairingMismatch))
         )
     }

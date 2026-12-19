@@ -30,7 +30,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.beginContentSearchLibraryAnalysis()
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "2 photos trouvées")
         )
 
@@ -38,7 +38,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.testingSetDiscoveryStatusForContentSearch(.running(found: 8))
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "8 photos trouvées")
         )
 
@@ -59,7 +59,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.beginContentSearchLibraryAnalysis()
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "1 photo trouvée")
         )
         await BackgroundWorkAdmission.shared.discoveryEnded()

@@ -140,7 +140,7 @@ final class ContentSearchModelTests: XCTestCase {
         try await Host.waitUntil { if case .result = host.model.contentSearch { return true }; return false }
         host.model.setContentSearchProximitySort()
         XCTAssertEqual(host.preferences.string(forKey: key), storedAfterDescending)
-        XCTAssertEqual(host.model.contentSearchSessionSort, .proximity)
+        XCTAssertEqual(host.model.contentSearchState.contentSearchSessionSort, .proximity)
         host.model.setSortDirection(.ascending)
         XCTAssertEqual(host.preferences.string(forKey: key), LibrarySortDirection.ascending.rawValue)
     }

@@ -122,10 +122,9 @@ final class AppModel: ObservableObject {
     /// Chantier C12 : barre de filtres combinables et champ de recherche (critères, textes, mode, focus).
     let filterBar = FilterBarModel()
     private var filterBarSink: AnyCancellable?
-    /// Tri de session pendant une recherche active ; `nil` hors recherche.
-    @Published var contentSearchSessionSort: ContentSearchSessionSortOrder?
-    @Published var isContentSearchDetailsPresented = false
-    @Published var isContentSearchLimitsPresented = false
+    /// Chantier C10 : état restant de la recherche par contenu (tri de session, volets, panneau, jeton figé, classement).
+    let contentSearchState = ContentSearchModel()
+    private var contentSearchStateModelSink: AnyCancellable?
     /// Incrémenté pour ouvrir la feuille Réglages de l'inspecteur (bandeau modèle 047).
     @Published var inspectorSettingsPresentRequest: UInt64 = 0
     #if DEBUG
@@ -213,21 +212,6 @@ final class AppModel: ObservableObject {
     /// Chantier C9 : état du modèle sémantique (disponibilité, source, import, maintenance, confirmations).
     let semanticModel = SemanticModelManager()
     private var semanticModelSink: AnyCancellable?
-    /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
-    @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
-    @Published var contentSearchAnalysisStartBlockedMessage: String?
-    var contentSearchPanelRefreshGeneration = 0
-    var contentSearchTextEncoder: (any SemanticTextEncoding)?
-    var contentSearchQueryTokenizer: (any ContentQueryTokenizing)?
-    var contentSearchBlockingPanelDismissed = false
-    /// Jeton du corpus au moment de la dernière validation ou « Actualiser » (résultat figé si l’analyse avance).
-    var contentSearchFrozenCorpusToken: SemanticIndex.CorpusInvalidationToken?
-    /// Cache du corpus, jeton, entrées classées et budget du classement immédiat (slice 094).
-    let contentSearchRanking = ContentSearchRanking()
-    var contentSearchCorpusTokenPollTask: Task<Void, Never>?
-    var contentSearchLastCorpusTokenPoll: CFAbsoluteTime = 0
-    private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
-    var contentSearchFrozenTokenCaptureGeneration: UInt64 = 0
 
     func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
         libraryRun.setDiscovery(status)
@@ -241,15 +225,14 @@ final class AppModel: ObservableObject {
         switch status.phase {
         case let .running(_, total), let .encoding(_, _, total):
             if total > 0 {
-                contentSearchAnalysisStartBlockedMessage = nil
+                contentSearchState.setAnalysisStartBlocked(nil)
             }
         case .idle:
             break
         }
         contentSearchNoteCorpusAfterIndexingProgress()
         let now = CFAbsoluteTimeGetCurrent()
-        if now - contentSearchPanelLastRefresh >= 0.5 {
-            contentSearchPanelLastRefresh = now
+        if contentSearchState.panelRefreshDue(at: now) {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -475,6 +458,7 @@ final class AppModel: ObservableObject {
         })
         libraryRunSink = libraryRun.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticModelSink = semanticModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        contentSearchStateModelSink = contentSearchState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1904,7 +1888,7 @@ final class AppModel: ObservableObject {
             similarPhotoSearchController?.removeActiveSearch()
             similarPhotoRankedScope = nil
         }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         validateContentSearch(description: trimmed)
         filterBar.setDraftText(trimmed)
         filterBar.unfocus()
@@ -1960,7 +1944,7 @@ final class AppModel: ObservableObject {
             similarPhotoSearchController?.removeActiveSearch()
             similarPhotoRankedScope = nil
         }
-        contentSearchSessionSort = nil
+        contentSearchState.setSessionSort(nil)
         discardFilters()
         recomputeDisplayedPhotos()
         requestGridFocus()
@@ -2022,8 +2006,8 @@ final class AppModel: ObservableObject {
         let sessionPath: ContentSearchSessionSortOrder =
             direction == .ascending ? .pathAscending : .pathDescending
         if isProximitySearchActive {
-            let orderChanged = contentSearchSessionSort != sessionPath
-            contentSearchSessionSort = sessionPath
+            let orderChanged = contentSearchState.contentSearchSessionSort != sessionPath
+            contentSearchState.setSessionSort(sessionPath)
             let persistChanged = presentation.adoptSortDirection(direction)
             if persistChanged {
                 presentation.revealPrimary()
@@ -2050,11 +2034,11 @@ final class AppModel: ObservableObject {
             requestGridFocus()
             return
         }
-        guard contentSearchSessionSort != .proximity else {
+        guard contentSearchState.contentSearchSessionSort != .proximity else {
             requestGridFocus()
             return
         }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
@@ -2186,10 +2170,9 @@ final class AppModel: ObservableObject {
     private func resetFilterBar() {
         discardFilters()
         filterBar.resetMode()
-        contentSearchSessionSort = nil
+        contentSearchState.setSessionSort(nil)
         filterBar.unfocus()
-        isContentSearchDetailsPresented = false
-        isContentSearchLimitsPresented = false
+        contentSearchState.closeDetailsAndLimits()
         refreshContentSearchPanelPresentation()
     }
 
@@ -3911,7 +3894,7 @@ final class AppModel: ObservableObject {
         }
         installContentSearchController()
         guard let controller = contentSearchController else { return }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         controller.validate(
             description: description, readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline
         )
@@ -3936,9 +3919,8 @@ final class AppModel: ObservableObject {
 
     func removeContentSearchChip() {
         contentSearchController?.removeActiveSearch()
-        contentSearchSessionSort = nil
-        isContentSearchDetailsPresented = false
-        isContentSearchLimitsPresented = false
+        contentSearchState.setSessionSort(nil)
+        contentSearchState.closeDetailsAndLimits()
         contentSearchClearFrozenCorpusToken()
         contentSearchClearCorpusRuntimeState()
         recomputeDisplayedPhotos()
@@ -3959,7 +3941,7 @@ final class AppModel: ObservableObject {
         contentSearchClearCorpusRuntimeState()
         contentSearchController?.libraryWillChange()
         similarPhotoSearchWillChangeLibrary()
-        contentSearchSessionSort = nil
+        contentSearchState.setSessionSort(nil)
     }
 
     func rankContentSearch(input: ContentSearchRankingInput) async throws -> ContentSearchRankingOutput {
@@ -3969,7 +3951,7 @@ final class AppModel: ObservableObject {
         ContentSearchDebugTrace.end("browseSnapshot", started: snapshotStart)
         guard let context = try contentSearchRankingContext() else { throw CancellationError() }
         guard let token = try await currentContentSearchCorpusToken() else { throw CancellationError() }
-        return try await contentSearchRanking.rank(
+        return try await contentSearchState.contentSearchRanking.rank(
             entries: snapshot.entries, vector: input.queryVector, context: context, token: token
         )
     }
@@ -4007,7 +3989,7 @@ final class AppModel: ObservableObject {
               controller.isActive else { return }
         if contentSearchCorpusIsStaleForFrozenResult() { return }
         guard catalog != nil, selectedLibraryID != nil else { return }
-        let outcome = contentSearchRanking.reconcile(
+        let outcome = contentSearchState.contentSearchRanking.reconcile(
             entries: entries,
             phase: ContentSearchRanking.Phase(controller.state),
             discoveryIsRunning: discoveryIsRunning,
@@ -4028,7 +4010,7 @@ final class AppModel: ObservableObject {
 
     func rankContentSearchSynchronously(entries: [BrowseEntry], vector: [Float]) throws -> ContentSearchRankingOutput {
         guard let context = try contentSearchRankingContext() else { throw CancellationError() }
-        return try contentSearchRanking.rankSynchronously(entries: entries, vector: vector, context: context)
+        return try contentSearchState.contentSearchRanking.rankSynchronously(entries: entries, vector: vector, context: context)
     }
 
     /// Même calcul que la grille, sans relire les couples (slice 063).
@@ -4054,7 +4036,7 @@ final class AppModel: ObservableObject {
         let visible = controller.displayWindow.visibleCount
         let order = controller.rankedEntries.prefix(visible).map(\.entryIdentity)
         let ranked = LibraryProjection.ranked(
-            entries, order: order, pathSort: contentSearchSessionSort, photos: photos
+            entries, order: order, pathSort: contentSearchState.contentSearchSessionSort, photos: photos
         )
         // Aucune entrée classée dans ce résultat : la grille non classée reste.
         guard !ranked.entries.isEmpty else { return }

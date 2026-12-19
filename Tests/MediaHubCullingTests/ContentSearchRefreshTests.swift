@@ -85,7 +85,7 @@ final class ContentSearchRefreshTests: XCTestCase {
             if case .result = host.model.contentSearch { return true }
             return false
         }
-        try await Host.waitUntil { host.model.contentSearchFrozenCorpusToken != nil }
+        try await Host.waitUntil { host.model.contentSearchState.contentSearchFrozenCorpusToken != nil }
         let rankedBefore = host.model.contentSearchController?.rankedEntries ?? []
         let selected = photos[1]
         host.model.applySelection(SelectionState(order: [selected.id], anchor: selected.id))
@@ -126,6 +126,6 @@ final class ContentSearchRefreshTests: XCTestCase {
         try await Host.waitUntil { host.model.photos.count == 1 }
         try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertFalse(host.model.isContentSearchActive)
-        XCTAssertNil(host.model.contentSearchFrozenCorpusToken)
+        XCTAssertNil(host.model.contentSearchState.contentSearchFrozenCorpusToken)
     }
 }

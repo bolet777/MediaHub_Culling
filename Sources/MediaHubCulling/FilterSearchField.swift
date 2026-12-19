@@ -59,7 +59,7 @@ struct FilterSearchField: View {
                         : L10n.text("FilterSearchField.decrireQueMontrePhotoPourRecherche")
                 )
             if model.filterBar.filterSearchMode == .content {
-                Button { model.isContentSearchLimitsPresented = true } label: {
+                Button { model.contentSearchState.isContentSearchLimitsPresented = true } label: {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
@@ -80,7 +80,7 @@ struct FilterSearchField: View {
                 .accessibilityLabel(L10n.text("FilterSearchField.effacerBrouillon"))
             }
         }
-        .sheet(isPresented: $model.isContentSearchLimitsPresented) {
+        .sheet(isPresented: model.contentSearchState.limitsPresentedBinding) {
             ContentSearchLimitsSheet()
         }
         .padding(.horizontal, 10)

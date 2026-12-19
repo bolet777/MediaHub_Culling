@@ -21,7 +21,7 @@ extension AppModel: SemanticSessionHost {
     }
 
     func semanticHostClearStartBlocked() {
-        contentSearchAnalysisStartBlockedMessage = nil
+        contentSearchState.setAnalysisStartBlocked(nil)
     }
 
     func semanticHostFolderSession(_ id: Int64) -> FolderSession? {
