@@ -1985,3 +1985,20 @@ de départ (`model.libraryRun.activeRun == nil` et
 **Reste à faire après la reprise** : C10 (état restant de la recherche par
 contenu, risque élevé, bancs) ; C7 (vue agrandie et comparaison, bancs) ;
 rapport final (§8).
+
+## Reprise (2026-12-19) — correctif du test instable (accord de l'auteur)
+
+L'auteur accepte le correctif proposé ci-dessus, puis la suite (C10, C7).
+
+**Cause prouvée.** Expérience temporaire (annulée, `cmp` identique) : la
+lecture des mots-clés de test (`IdleKeywordIndexer`) retardée de 300 ms.
+Avec l'ancienne attente, le test échoue exactement comme dans les passes
+complètes (745 au lieu de 722, ligne 657) ; avec la nouvelle, il passe.
+(À 500 ms, la lecture dure encore au retour à la grille : les deux mesures
+voient la ligne d'état et le test passe, ce qui explique la rareté.)
+
+**Correctif** (`ViewerLayoutTests`, une attente seulement) : la grille de
+départ est mesurée quand les trois photos sont là **et** l'ouverture finie
+(`libraryRun.activeRun == nil`, `decisionState.pickSync == .idle`). Aucune
+assertion retirée ni assouplie, aucun délai relevé (8 s, inchangé). Classe
+lancée 3 fois : verte.

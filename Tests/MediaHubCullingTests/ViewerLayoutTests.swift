@@ -502,7 +502,11 @@ final class ViewerLayoutTests: XCTestCase {
         }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil("les trois photos", timeout: 8) { model.photos.count == 3 }
+        // La ligne d'état (lecture des mots-clés, synchronisation des choix) n'apparaît que pendant l'ouverture :
+        // la grille de départ est mesurée après elle, sinon sa hauteur dépend de la vitesse de la lecture.
+        try await waitUntil("les trois photos, ouverture finie", timeout: 8) {
+            model.photos.count == 3 && model.libraryRun.activeRun == nil && model.decisionState.pickSync == .idle
+        }
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
