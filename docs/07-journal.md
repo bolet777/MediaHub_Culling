@@ -1254,10 +1254,11 @@ séparation qui suivent le couple enregistré.
 
 **Sabotages** (annulés, `cmp` identique) :
 1. relais retiré → caractérisation ;
-2. consultation non retenue → caractérisation, `CapturePairLifecycleTests` ;
+2. consultation non retenue → caractérisation,
+   `CapturePairConsultationTests`, `CapturePairLifecycleTests` ;
 3. `clear()` qui garde le choix → caractérisation ;
 4. couple recherché par le seul JPEG (un DNG membre ignoré) →
-   `CapturePairLifecycleTests`.
+   caractérisation (contexte du couple).
 
 **Passe complète** : verte, 2 735 réussis, 90 sautés, 0 échec (écran allumé).
 **Avertissements** : 73 (identiques).
