@@ -568,3 +568,65 @@ Pas de régression.
 sélection, retour de la vue agrandie (cellule visible, ancre gardée au
 redimensionnement). Vue agrandie : flèches, 100 %, miniature estompée d'une
 photo indisponible.
+
+## B6 — catalogue : rapprochement et `Catalog` découpés (faite)
+
+**Ce qui a bougé** (déplacement, sections entières) :
+- `CatalogRelocation.swift` : les types publics (`RelocationCause` …
+  `RelocationReconciliation`) → `CatalogRelocationTypes.swift` ; la section
+  « Défaire (règle R10) » → `CatalogRelocation+Undo.swift`. La migration v7
+  **n'est pas touchée** (reste en place, octet pour octet).
+- `CatalogRelocationProposals.swift` : les types publics
+  (`RelocationCandidateInfo` … `RelocationConfirmResult`) →
+  `CatalogRelocationProposalTypes.swift` ; les sections « Aperçu et
+  confirmation » et « Refus mémorisé » (qui partagent le contexte de
+  rattachement privé) → `CatalogRelocationConfirmation.swift`.
+- `Catalog.swift` : les sections « Bibliothèques » → `Catalog+Libraries.swift`
+  et « Photos » → `Catalog+Photos.swift`. Migrations, décisions et
+  observations restent en place.
+Les sections d'une classe ou d'une extension sont placées dans
+`extension Catalog { … }` : seules l'ouverture et la fermeture sont neuves.
+Aucune requête, aucun schéma, aucune migration ne change.
+
+**Visibilité élargie** (privé → interne à `CullingCore`, rien de public) :
+`Catalog.library(from:)`, `Catalog.photo(from:)` (lecture de lignes),
+`hasOpenDeparture`, `DataSnapshot`, `dataSnapshot(of:db:)`,
+`candidateInfo(_:path:db:)`, `candidateKey(…)`, `collectionNames(_:db:)`.
+`attachContext` et `AttachContext` restent privés (déplacés avec leurs seuls
+utilisateurs). Outil : `widen.sh` considérait à tort une compilation sans
+erreur « inaccessible » comme réussie ; un diagnostic de type de fermeture
+masquait deux membres. Corrigé (le script exige désormais une compilation
+sans aucune erreur).
+
+**Exception accordée par l'auteur : `ThumbnailDiskIndex.swift` (637 lignes)
+reste d'un bloc.** Une seule classe de cache disque, partagée entre fils,
+dont l'état (une quinzaine de propriétés) est protégé par un verrou et une
+file de maintenance privés. La découper en extensions exposerait cet état au
+module et rendrait l'invariant « tout accès sous le verrou » invérifiable à la
+lecture d'un seul fichier.
+
+**Tailles.** `CatalogRelocation.swift` 800 → 489 (+ `CatalogRelocationTypes`
+133, `CatalogRelocation+Undo` 184) ; `CatalogRelocationProposals.swift` 788 →
+245 (+ `CatalogRelocationProposalTypes` 180, `CatalogRelocationConfirmation`
+369) ; `Catalog.swift` 698 → 454 (+ `Catalog+Libraries` 130,
+`Catalog+Photos` 122).
+**Membres non privés d'`AppModel`** : 518 (inchangé).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. Défaire ne distingue plus le fichier changé → `RelocationDiscoveryTests.testUndoIsRefused…` ;
+2. deux décisions différentes sans choix exigé → 3 tests `RelocationProposalModelTests` ;
+3. retrait de bibliothèque sans effet → 3 tests `LibraryWithdrawalModelTests` ;
+4. ordre de lecture des photos inversé → 3 tests `LibraryPresentationModelTests`.
+
+**Passe complète** : verte, 2 712 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 37, 12 374 méd 29 ; recherche 10 000 : 415,
+30 000 : 1 160. Pas de régression.
+
+**Contrôles manuels.** Ajouter un dossier, retirer puis réajouter une
+bibliothèque ; feuille « Rapprochements » : confirmer, refuser, défaire.
+
+**Bilan du bloc B.** Fichiers au-dessus de 500 lignes : 17 → 4
+(`AppModel` 4 894, `HEICNoteWriter` 695 et `CatalogRatings` 597 attendent
+le bloc W ; `AppModel+ContentSearchModel` 550 attend C9) ; plus
+`ThumbnailDiskIndex` 637 en exception.
