@@ -62,10 +62,10 @@ final class RatingGroupTests: XCTestCase {
         await host.waitUntil { ids.allSatisfy { self.host.model.notes.ratings[$0]?.value == 2 } }
         try host.select([paths[0]])
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[ids[0]] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[ids[0]] == .keep }
         host.model.undoManager.undo()
         XCTAssertEqual(host.model.notes.ratings[ids[0]]?.value, 2)
         XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 2)
-        XCTAssertEqual(host.model.decisions[ids[0]], .keep)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .keep)
     }
 }

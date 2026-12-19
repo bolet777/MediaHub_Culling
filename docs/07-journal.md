@@ -1572,3 +1572,98 @@ d'écriture (avis, ligne « en attente ») ; accorder l'écriture puis noter
 (écriture, ligne vérifiée) ; « Réessayer l'écriture » ; note d'un groupe avec
 un fichier absent (bilan) ; désactiver les notes dans le menu Fichier (les
 écritures pas encore faites ne partent pas).
+
+## Plan W5 — décisions et étiquettes de choix (écrit avant la slice)
+
+**Type** : `DecisionModel` (`@MainActor final class`, `ObservableObject`),
+propriété `decisionState` d'`AppModel`, **observé** (relais vers
+`objectWillChange`, comme les sous-modèles précédents) : la grille, la
+comparaison, le panneau de décision et la barre d'état affichent
+`decisions`, `pickNotice`, `pickSync`, `pickAttention`, `decisionError`.
+
+**Sort** (noms gardés) : `decisions`, `pickSync`, `pickNotice`,
+`pickAttention`, `decisionError` (`@Published private(set)`),
+`decisionRevision` (`private(set)`), `pickVisible` et le cache des photos
+visibles, les deux observations du catalogue (décisions, attention des
+étiquettes). Mutateurs nommés : observer, oublier la synchronisation,
+oublier les décisions, avancer la révision, poser ou effacer l'erreur,
+relire l'avis de la photo, noter les photos visibles.
+
+**Reste dans `AppModel`** : `decide` et `decideGroup` (sélection, avance,
+groupe), `dismissDecisionError` (focus), `runPickSync` (portée de travail),
+`schedulePickWrites` et le `PickWriteCoordinator` (photos, bibliothèque,
+autorisation), `noteVisiblePhotos` (intention des vues, délègue), l'annulation
+de groupe (W6).
+
+**Tests** : caractérisation d'abord (décision publiée par l'observation et
+comptes de `objectWillChange`, filtre de décision recalculé, avis de la photo,
+révision, erreur posée puis effacée, changement de bibliothèque et retour,
+photos visibles). Accès renommés : `model.decisions`, `decisionError`,
+`pickNotice`… → `model.decisionState.…`.
+
+## W5 — décisions et étiquettes de choix (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `decisions`,
+`pickSync`, `pickNotice`, `pickAttention`, `decisionError`
+(`@Published private(set)`), `decisionRevision`, `pickVisible`, le cache des
+photos visibles et les deux observations du catalogue → `DecisionModel`
+(97 lignes, **observé** : relais `decisionStateSink`, ajouté après
+`notesSink`), propriété `decisionState`. Mutateurs : `observe` (décisions et
+attention ; `onDecisions` garde dans `AppModel` le recalcul de la grille sous
+filtre de décision et la relecture de l'avis), `resetPicks`,
+`dropDecisionObservation`, `clearDecisions`, `stopObserving`, `setPickSync`,
+`refreshPickNotice(catalog:photoID:)`, `setDecisionError`,
+`advanceRevision`, `noteVisiblePhotos`. Les 26 écritures de
+`decisionError` d'`AppModel` passent par `setDecisionError`, les trois
+`decisionRevision += 1` par `advanceRevision`. À la fermeture, les deux
+observations sont coupées ensemble, à la place de la première (deux
+affectations à `nil` sans effet entre elles). `AppModel` garde `decide`,
+`dismissDecisionError` (focus), `runPickSync`, `schedulePickWrites` et le
+`PickWriteCoordinator`, `noteVisiblePhotos` (intention des vues, délègue),
+`refreshPickNotice` (une ligne).
+Vues : 5 fichiers, accès seulement (`model.decisionState.…`).
+Accès changés dans 56 fichiers de tests (410 lignes, renommages purs ; le
+renommage trop large de `reopened.` dans `CullingCoreTests` et de `$0.` dans
+`FilterPanelSessionTests` a été repris par le compilateur et annulé).
+Plafond des textes : le nouveau fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 191 → 4 159 (le gros de la logique des
+décisions — gestes, groupe, annulation — reste pour W6) ; `DecisionModel` 97.
+**Membres non privés d'`AppModel`** : 462 → 456.
+
+**Caractérisation** : `DecisionStateCharacterizationTests` (5 tests ; nom
+vérifié libre). Quatre verts avant extraction, stables sur 3 passes : décision
+publiée par l'observation seulement (jamais copie optimiste), filtre de
+décision qui suit, avis « pas encore dans l'image », révision (+1 par
+décision, y compris identique), comptes de `objectWillChange` [4, 4, 2] ;
+erreur posée puis effacée par la personne et par la décision suivante [2, 4] ;
+changement de bibliothèque et retour ; photos visibles transmises sans
+prévenir la fenêtre [0, 0]. Le cinquième (relance de la bibliothèque : avis et
+décisions effacés tout de suite, décisions relues ensuite) ajouté après le
+sabotage 3, **vérifié vert sur le code d'avant** (`git stash`, test seul lancé
+deux fois, retiré, changements rendus).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais absent → caractérisation (2 tests), `DecisionPresentationTests`,
+   `InspectorDecisionTests` ;
+2. suite de l'observation non appelée (grille sous filtre non recalculée) →
+   caractérisation ;
+3. avis gardé au changement de bibliothèque → **non repéré, non observable** :
+   chaque remise à zéro vide aussi la sélection, dont le `didSet` relit l'avis
+   (vide sans photo) ; le test 5 le confirme ;
+4. révision figée → caractérisation ;
+5. photos visibles non transmises à la synchronisation → caractérisation.
+
+**Passe complète** : verte, 2 749 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (la grille affiche les décisions) : étoile 81 102 méd 42,
+12 374 méd 34 (plage du jour 36–43 / 29–32 : +6 % au plus sur la référence
+haute, sous le seuil de 10 %) ; recherche 10 000 : 422, 30 000 : 1 197. Pas
+de régression.
+
+**Contrôles manuels** (bibliothèque de test seulement). Décider au clavier
+(marque dans la grille, avance si l'option est active) ; filtre « Conservées »
+puis rejeter une photo (elle sort de la grille) ; avis « pas encore dans
+l'image » et bouton d'enregistrement ; message d'échec fermé par la croix ;
+barre d'état pendant la lecture des étiquettes ; changement de bibliothèque
+et retour (décisions relues).

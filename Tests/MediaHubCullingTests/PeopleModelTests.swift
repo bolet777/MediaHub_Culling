@@ -590,7 +590,7 @@ final class PeopleModelTests: XCTestCase {
         let ids = model.displayedPhotos.map(\.id)
         model.selectedPhotoID = ids[0]
         model.decide(.keep)
-        await waitUntil { model.decisions[ids[0]] == .keep }
+        await waitUntil { model.decisionState.decisions[ids[0]] == .keep }
         XCTAssertEqual(model.selectedPhotoID, ids[1], "l'avance suit la grille de la personne")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la vue")
         let before = try dump()
@@ -598,7 +598,7 @@ final class PeopleModelTests: XCTestCase {
         await waitUntil { model.activeRun == nil }
         await waitUntil { model.keywordIndexing == .idle }
         XCTAssertEqual(try dump(), before, "décisions, collections et photos octet pour octet")
-        XCTAssertEqual(model.decisions, [ids[0]: .keep])
+        XCTAssertEqual(model.decisionState.decisions, [ids[0]: .keep])
     }
 
     // MARK: - Mise à jour d'un catalogue de la 005
@@ -612,7 +612,7 @@ final class PeopleModelTests: XCTestCase {
         try select(path("P01"), in: first)
         first.addSelectedPhoto(toCollection: try XCTUnwrap(first.collectionLists.manualCollections.first).id)
         first.decide(.keep)
-        await waitUntil { first.decisions.count == 1 }
+        await waitUntil { first.decisionState.decisions.count == 1 }
         first.shutDown()
         models.removeAll()
         let before = try dump()

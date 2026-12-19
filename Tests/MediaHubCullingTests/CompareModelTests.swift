@@ -161,7 +161,7 @@ final class CompareModelTests: XCTestCase {
         press(Key.escape)
         XCTAssertNil(model.compareMark, "Échap annule la première photo marquée")
         XCTAssertEqual(model.selectedPhotoID, id(2), "et ne change ni la sélection ni la décision")
-        XCTAssertTrue(model.decisions.isEmpty)
+        XCTAssertTrue(model.decisionState.decisions.isEmpty)
     }
 
     func testMarkedPhotoIsClearedWhenItLeavesTheDisplayedGridOrTheScopeChanges() async throws {
@@ -451,13 +451,13 @@ final class CompareModelTests: XCTestCase {
         press(Key.tab)
         press(Key.p, "p")
         press(Key.tab)
-        await waitUntil { self.model.decisions.count == 2 }
-        XCTAssertEqual(model.decisions[id(6)], .reject, "X est allée à la photo active à ce moment : celle de droite")
-        XCTAssertEqual(model.decisions[id(2)], .keep, "P à celle de gauche, devenue active")
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
+        XCTAssertEqual(model.decisionState.decisions[id(6)], .reject, "X est allée à la photo active à ce moment : celle de droite")
+        XCTAssertEqual(model.decisionState.decisions[id(2)], .keep, "P à celle de gauche, devenue active")
         press(Key.u, "u")
-        await waitUntil { self.model.decisions[id(6)] == nil }
-        XCTAssertNil(model.decisions[id(6)], "U efface la décision de la photo active (de nouveau à droite)")
-        XCTAssertEqual(model.decisions[id(2)], .keep, "l'autre n'est pas touchée")
+        await waitUntil { self.model.decisionState.decisions[id(6)] == nil }
+        XCTAssertNil(model.decisionState.decisions[id(6)], "U efface la décision de la photo active (de nouveau à droite)")
+        XCTAssertEqual(model.decisionState.decisions[id(2)], .keep, "l'autre n'est pas touchée")
         XCTAssertTrue(model.isComparing, "décider ne ferme pas la comparaison")
     }
 
@@ -467,9 +467,9 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.model.comparison.active == .left }
         _ = window.makeFirstResponder(nil)
         model.decide(.maybe) // geste d'un bouton du panneau de droite
-        await waitUntil { self.model.decisions[self.id(2)] == .maybe && self.activeCanvas()?.hasFocus == true }
-        XCTAssertEqual(model.decisions[id(2)], .maybe)
-        XCTAssertNil(model.decisions[id(6)])
+        await waitUntil { self.model.decisionState.decisions[self.id(2)] == .maybe && self.activeCanvas()?.hasFocus == true }
+        XCTAssertEqual(model.decisionState.decisions[id(2)], .maybe)
+        XCTAssertNil(model.decisionState.decisions[id(6)])
         XCTAssertEqual(activeCanvas()?.hasFocus, true, "le clavier revient au volet actif")
     }
 
@@ -480,8 +480,8 @@ final class CompareModelTests: XCTestCase {
             at: support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName)
         )
         press(Key.x, "x")
-        await waitUntil { self.model.decisionError != nil }
-        XCTAssertNotNil(model.decisionError, "le message est celui de la grille")
+        await waitUntil { self.model.decisionState.decisionError != nil }
+        XCTAssertNotNil(model.decisionState.decisionError, "le message est celui de la grille")
         XCTAssertNil(model.notice, "sans alerte")
         XCTAssertTrue(model.isComparing)
         XCTAssertEqual(model.comparison.photoID(of: .left), id(2))
@@ -495,7 +495,7 @@ final class CompareModelTests: XCTestCase {
         press(Key.p, "p")
         press(Key.tab)
         press(Key.x, "x")
-        await waitUntil { self.model.decisions.count == 2 }
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
         XCTAssertEqual(model.comparison.photoID(of: .left), id(2), "aucune avance pendant la comparaison")
         XCTAssertEqual(model.comparison.photoID(of: .right), id(6))
         XCTAssertEqual(model.selectedPhotoID, id(2))
@@ -551,8 +551,8 @@ final class CompareModelTests: XCTestCase {
         press(Key.right)
         press(Key.p, "p")
         press(Key.escape)
-        await waitUntil { self.grid() != nil && self.model.decisions.count == 1 }
-        XCTAssertEqual(model.decisions.count, 1)
+        await waitUntil { self.grid() != nil && self.model.decisionState.decisions.count == 1 }
+        XCTAssertEqual(model.decisionState.decisions.count, 1)
         XCTAssertEqual(try library.snapshot(), before, "le dossier de photos est identique (chemins et contenus)")
     }
 }

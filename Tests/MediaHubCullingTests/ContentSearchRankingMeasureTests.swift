@@ -83,7 +83,7 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
             }
         )
         let kept = (count + 1 + 2) / 3
-        try await waitFor(seconds: 120) { model.decisions.count == kept }
+        try await waitFor(seconds: 120) { model.decisionState.decisions.count == kept }
 
         attachSearch(to: model)
         if let budget = ProcessInfo.processInfo.environment["MEDIAHUB_MEASURE_SEARCH_BUDGET"].flatMap(Int.init) {

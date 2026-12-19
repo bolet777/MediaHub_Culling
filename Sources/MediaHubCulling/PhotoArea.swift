@@ -29,7 +29,7 @@ struct PhotoArea: View {
                 rootURL: model.selectedRoot,
                 thumbnails: model.thumbnails,
                 focusToken: model.gridFocusToken,
-                decisions: model.decisions,
+                decisions: model.decisionState.decisions,
                 noteKeys: model.displayedRatingKeys,
                 selection: model.selection,
                 displayMode: model.presentation.displayMode,

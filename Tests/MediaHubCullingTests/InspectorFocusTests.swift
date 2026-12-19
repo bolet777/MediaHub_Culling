@@ -61,7 +61,7 @@ final class InspectorFocusTests: XCTestCase {
         host.model.inspectorFocus.activationIsPointer = { true }
         var token = host.model.gridFocusToken
         try await host.click("decision-choice-keep")
-        try await InspectorComparisonBench.wait("décision") { host.model.decisions[id] == .keep }
+        try await InspectorComparisonBench.wait("décision") { host.model.decisionState.decisions[id] == .keep }
         XCTAssertGreaterThan(host.model.gridFocusToken, token, "F3 : après un clic, la grille reprend le clavier")
 
         token = host.model.gridFocusToken
@@ -72,13 +72,13 @@ final class InspectorFocusTests: XCTestCase {
         host.model.inspectorFocus.activationIsPointer = { false }
         token = host.model.gridFocusToken
         try await host.click("decision-choice-maybe")
-        try await InspectorComparisonBench.wait("décision au clavier") { host.model.decisions[id] == .maybe }
+        try await InspectorComparisonBench.wait("décision au clavier") { host.model.decisionState.decisions[id] == .maybe }
         XCTAssertEqual(host.model.gridFocusToken, token, "F4 : le focus reste sur la commande")
         try await host.click("decision-rating-star-4")
         try await InspectorComparisonBench.wait("étoile au clavier") { host.model.notes.ratings[id]?.value == 4 }
         XCTAssertEqual(host.model.gridFocusToken, token, "F4 pour une étoile")
         try await host.click("decision-choice-clear")
-        try await InspectorComparisonBench.wait("gomme au clavier") { host.model.decisions[id] == nil }
+        try await InspectorComparisonBench.wait("gomme au clavier") { host.model.decisionState.decisions[id] == nil }
         XCTAssertEqual(host.model.gridFocusToken, token, "F4 pour la gomme")
     }
 

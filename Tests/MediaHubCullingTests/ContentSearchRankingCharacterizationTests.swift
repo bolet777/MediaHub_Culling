@@ -326,7 +326,7 @@ private final class RankingHost {
         let catalog = try XCTUnwrap(model.catalog)
         let sorted = model.photos.sorted { $0.relativePath < $1.relativePath }
         try catalog.setDecisions(sorted.prefix(count).map { DecisionChange(photoID: $0.id, decision: .keep) })
-        try await RankingHost.waitUntil(timeout: 30) { self.model.decisions.count == count }
+        try await RankingHost.waitUntil(timeout: 30) { self.model.decisionState.decisions.count == count }
     }
 
     func searchWithThreeKept() async throws {
@@ -336,7 +336,7 @@ private final class RankingHost {
             model.decide(.keep)
         }
         try await RankingHost.waitUntil {
-            self.model.decisions.values.filter { $0 == .keep }.count == 3
+            self.model.decisionState.decisions.values.filter { $0 == .keep }.count == 3
         }
         try await searchAll()
     }

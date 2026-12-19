@@ -66,8 +66,8 @@ final class PickWriteModelTests: XCTestCase {
         try await waitUntil {
             self.label(at: library.url("a.jpg")) == .none && self.label(at: library.url("b.jpg")) == .none
         }
-        XCTAssertNil(model.decisions[ids[0]])
-        XCTAssertNil(model.decisions[ids[1]])
+        XCTAssertNil(model.decisionState.decisions[ids[0]])
+        XCTAssertNil(model.decisionState.decisions[ids[1]])
     }
 
     /// Slice 076 : plusieurs décisions rapides sur une photo. Chaque geste avance l'époque et remplace le travail en
@@ -117,7 +117,7 @@ final class PickWriteModelTests: XCTestCase {
         model.decide(.reject)
         model.decide(.maybe)
         try await waitUntil { self.label(at: library.url("a.jpg")) == .review }
-        XCTAssertEqual(model.decisions[a], .maybe)
+        XCTAssertEqual(model.decisionState.decisions[a], .maybe)
         // La file se vide : aucun travail plus ancien ne repasse après la dernière décision.
         try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
         XCTAssertEqual(label(at: library.url("a.jpg")), .review)
@@ -176,7 +176,7 @@ final class PickWriteModelTests: XCTestCase {
         model.decide(.reject)
         try await waitUntil { self.label(at: library.url("a.jpg")) == .reject }
         try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
-        XCTAssertNil(model.pickNotice, "aucune modification externe annoncée")
+        XCTAssertNil(model.decisionState.pickNotice, "aucune modification externe annoncée")
     }
 
     /// Slice 092 : le fichier a été changé ailleurs avant l'écriture du geste suivant. Rien n'est écrit,
@@ -229,11 +229,11 @@ final class PickWriteModelTests: XCTestCase {
         ))
         try KeywordFixtures.write(elsewhere, to: "a.jpg", in: library)
         model.decide(.reject)
-        try await waitUntil { model.decisions[a] == .maybe }
+        try await waitUntil { model.decisionState.decisions[a] == .maybe }
         try await waitUntil { (try? model.catalog?.photosAwaitingPickWrite(inLibrary: listed.id))?.isEmpty == true }
         XCTAssertEqual(try Data(contentsOf: library.url("a.jpg")), elsewhere, "le fichier changé ailleurs n'est pas réécrit")
         XCTAssertEqual(try model.catalog?.pickStatus(forPhoto: a)?.relation, .synced)
-        XCTAssertNil(model.pickNotice, "aucun avis : la valeur du fichier est adoptée sans choix")
+        XCTAssertNil(model.decisionState.pickNotice, "aucun avis : la valeur du fichier est adoptée sans choix")
     }
 
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {

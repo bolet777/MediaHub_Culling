@@ -110,7 +110,7 @@ final class RelocationLimitsModelTests: XCTestCase {
         case .maybe: model.decide(.maybe)
         case .reject: model.decide(.reject)
         }
-        await waitUntil { self.model.decisions[id] == decision }
+        await waitUntil { self.model.decisionState.decisions[id] == decision }
         return id
     }
 

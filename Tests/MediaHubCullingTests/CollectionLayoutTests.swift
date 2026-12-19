@@ -260,7 +260,7 @@ final class CollectionLayoutTests: XCTestCase {
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let withBar = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
         model.beginSavingCollection()
         XCTAssertEqual(model.collectionDraft?.name, "Architecture", "nom proposé : le dernier composant")
         XCTAssertEqual(model.collectionDraft?.ruleText, "Mot-clé : Lieux › Architecture")
@@ -280,7 +280,7 @@ final class CollectionLayoutTests: XCTestCase {
         for letter in "pxrU" { typeKey(String(letter), into: sheet) }
         await waitUntil { self.model.collectionDraft?.name == "pxrU" }
         XCTAssertEqual(model.collectionDraft?.name, "pxrU", "la frappe va au champ de nom")
-        XCTAssertEqual(model.decisions, decisionsBefore, "aucune décision de tri n'a été déclenchée")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "aucune décision de tri n'a été déclenchée")
 
         // Le focus ne retourne pas à la grille tant que la feuille est ouverte.
         let token = model.gridFocusToken
@@ -292,7 +292,7 @@ final class CollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "feuille attachée : la garde refuse")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "feuille attachée : la garde refuse")
 
         model.cancelCollectionDraft()
         await waitUntil { self.window.attachedSheet == nil }
@@ -333,7 +333,7 @@ final class CollectionLayoutTests: XCTestCase {
         let id = try XCTUnwrap(model.viewScope.activeCollectionID)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let reference = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
 
         model.requestCollectionDeletion(id: id)
         XCTAssertEqual(model.pendingCollectionDeletion?.name, "Architecture")
@@ -345,7 +345,7 @@ final class CollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
 
         model.cancelCollectionDeletion()
         await waitUntil { self.window.attachedSheet == nil }

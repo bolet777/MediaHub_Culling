@@ -25,7 +25,7 @@ struct DecisionPanel: View {
                     noteMenu: { action in model.inspectorFocus.perform { model.performNoteMenuAction(action) } }
                 )
             )
-            if let notice = model.pickNotice {
+            if let notice = model.decisionState.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }
             if let notice = model.writeAccess.notice, notice.libraryID == model.selectedLibraryID {
@@ -118,7 +118,7 @@ struct DecisionErrorBanner: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let message = model.decisionError {
+        if let message = model.decisionState.decisionError {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.peach)

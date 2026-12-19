@@ -30,9 +30,9 @@ final class GroupActionModelTests: XCTestCase {
         host.model.setAdvanceAfterDecision(true)
         let advance = host.model.presentation.advanceAfterDecision
         host.model.decide(.reject)
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .reject } }
         XCTAssertEqual(host.model.selection, .single(ids[0]), "la sélection a bougé après la copie de la cible")
-        XCTAssertNil(host.model.decisions[outsider])
+        XCTAssertNil(host.model.decisionState.decisions[outsider])
         XCTAssertEqual(host.model.presentation.advanceAfterDecision, advance)
         XCTAssertEqual(host.model.groupResult?.text, "3 photos rejetées.")
         XCTAssertTrue(host.model.groupResult?.undoAvailable == true)
@@ -48,9 +48,9 @@ final class GroupActionModelTests: XCTestCase {
         }
         host.model.decide(.maybe)
         await host.waitUntil {
-            self.host.model.decisions[ids[0]] == .maybe && self.host.model.decisions[ids[2]] == .maybe
+            self.host.model.decisionState.decisions[ids[0]] == .maybe && self.host.model.decisionState.decisions[ids[2]] == .maybe
         }
-        XCTAssertNil(host.model.decisions[missing])
+        XCTAssertNil(host.model.decisionState.decisions[missing])
         XCTAssertEqual(host.model.groupResult?.text, "2 photos à revoir. 1 photo n'existe plus : ignorée.")
         let rows = try host.decisions()
         XCTAssertEqual(rows.map { $0[0] }.sorted(), [String(ids[0]), String(ids[2])].sorted())
@@ -63,7 +63,7 @@ final class GroupActionModelTests: XCTestCase {
             host.model.decide(.keep)
         }
         let ids = try paths.map { try host.id($0) }
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .keep } }
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .keep } }
         let before = try host.decisions()
         try TestCatalog.rawExecute("""
             CREATE TRIGGER abort_group BEFORE UPDATE ON cull_decision
@@ -72,8 +72,8 @@ final class GroupActionModelTests: XCTestCase {
             """, at: host.databaseURL)
         try host.select(paths)
         host.model.decide(.reject)
-        XCTAssertNotNil(host.model.decisionError)
-        XCTAssertTrue(host.model.decisionError?.contains("Aucune des 3 photos n'a été modifiée.") == true)
+        XCTAssertNotNil(host.model.decisionState.decisionError)
+        XCTAssertTrue(host.model.decisionState.decisionError?.contains("Aucune des 3 photos n'a été modifiée.") == true)
         XCTAssertNil(host.model.groupResult)
         XCTAssertEqual(try host.decisions(), before)
         XCTAssertEqual(host.model.selection.order, ids)
@@ -84,7 +84,7 @@ final class GroupActionModelTests: XCTestCase {
         let shown = host.model.displayedPhotos.map(\.id)
         host.model.selectedPhotoID = shown[0]
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[shown[0]] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[shown[0]] == .keep }
         XCTAssertEqual(host.model.selectedPhotoID, shown[1])
         XCTAssertEqual(host.model.selectionCount, 1)
         XCTAssertNil(host.model.groupResult)
@@ -100,13 +100,13 @@ final class GroupActionModelTests: XCTestCase {
         host.model.decide(.maybe)
         let seeded = try ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"].map { try host.id($0) }
         await host.waitUntil {
-            self.host.model.decisions[seeded[0]] == .keep && self.host.model.decisions[seeded[1]] == .keep
-                && self.host.model.decisions[seeded[2]] == .maybe
+            self.host.model.decisionState.decisions[seeded[0]] == .keep && self.host.model.decisionState.decisions[seeded[1]] == .keep
+                && self.host.model.decisionState.decisions[seeded[2]] == .maybe
         }
         let paths = ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg", "2024/04/d.jpg", "vrac/e.jpg", "vrac/f.jpg"]
         try host.select(paths)
         let ids = try paths.map { try host.id($0) }
-        let summary = GroupDecisionSummary.make(ids: ids, decisions: host.model.decisions)
+        let summary = GroupDecisionSummary.make(ids: ids, decisions: host.model.decisionState.decisions)
         XCTAssertFalse(summary.isUniform)
         XCTAssertEqual(
             GroupActionText.groupState(summary),
@@ -124,12 +124,12 @@ final class GroupActionModelTests: XCTestCase {
             host.model.decide(.reject)
         }
         let ids = try paths.map { try host.id($0) }
-        await host.waitUntil { self.host.model.decisions[keep] == .keep && ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
+        await host.waitUntil { self.host.model.decisionState.decisions[keep] == .keep && ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .reject } }
         let members = try host.members()
         try host.select(paths)
         host.model.decide(.clear)
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == nil } }
-        XCTAssertEqual(host.model.decisions[keep], .keep)
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == nil } }
+        XCTAssertEqual(host.model.decisionState.decisions[keep], .keep)
         XCTAssertEqual(try host.members(), members)
         XCTAssertEqual(host.model.groupResult?.text, "Décision retirée de 2 photos.")
     }

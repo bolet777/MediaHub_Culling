@@ -86,7 +86,7 @@ final class DecisionGridTests: XCTestCase {
         grid.apply(
             photos: model.photos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions
         )
     }
 
@@ -134,7 +134,7 @@ final class DecisionGridTests: XCTestCase {
         grid.collectionView.selectionIndexPaths = [IndexPath(item: index, section: 0)]
         grid.collectionView(grid.collectionView, didSelectItemsAt: [IndexPath(item: index, section: 0)])
         model.decide(action)
-        await waitUntil { self.model.decisions[id] == action.decision }
+        await waitUntil { self.model.decisionState.decisions[id] == action.decision }
         await settle()
     }
 
@@ -233,12 +233,12 @@ final class DecisionGridTests: XCTestCase {
         await settle()
         XCTAssertEqual(model.selectedPhotoID, model.photos[0].id)
         type("x")
-        await waitUntil { self.model.decisions.count == 1 }
+        await waitUntil { self.model.decisionState.decisions.count == 1 }
         await settle()
         XCTAssertEqual(cell(0)?.decisionIndicator?.symbol, "xmark")
         XCTAssertNil(cell(1)?.decisionIndicator)
         type("u")
-        await waitUntil { self.model.decisions.isEmpty }
+        await waitUntil { self.model.decisionState.decisions.isEmpty }
         await settle()
         XCTAssertNil(cell(0)?.decisionIndicator)
     }
@@ -251,7 +251,7 @@ final class DecisionGridTests: XCTestCase {
         // La photo lointaine est sélectionnée par le modèle (hors de la grille).
         model.selectedPhotoID = model.photos[far].id
         model.decide(.maybe)
-        await waitUntil { self.model.decisions.count == 1 }
+        await waitUntil { self.model.decisionState.decisions.count == 1 }
         await settle()
         XCTAssertTrue(visibleIndices.contains(far), "la photo sélectionnée par le modèle est amenée à l'écran")
         XCTAssertEqual(cell(far)?.decisionIndicator?.symbol, "clock")
@@ -273,7 +273,7 @@ final class DecisionGridTests: XCTestCase {
         for index in visibleIndices { XCTAssertNil(cell(index)?.decisionIndicator, "autre bibliothèque, photo \(index)") }
 
         model.select(libraryID: first)
-        await waitUntil { self.model.decisions.count == 2 }
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
         await settle()
         XCTAssertEqual(cell(0)?.decisionIndicator?.symbol, "checkmark")
         XCTAssertEqual(cell(3)?.decisionIndicator?.symbol, "xmark")
@@ -304,7 +304,7 @@ final class DecisionGridTests: XCTestCase {
 
         // Aucune relance de clic : un raccourci, puis une flèche, agissent aussitôt.
         type("x")
-        await waitUntil { self.model.decisions.count == 2 }
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
         await settle()
         XCTAssertEqual(cell(hidden)?.decisionIndicator?.symbol, "xmark")
         XCTAssertEqual(model.selectedPhotoID, model.photos[hidden + 1].id)
@@ -342,7 +342,7 @@ final class DecisionGridTests: XCTestCase {
 
         type("p")
         await settle()
-        XCTAssertNotNil(model.decisionError, "message visible")
+        XCTAssertNotNil(model.decisionState.decisionError, "message visible")
         XCTAssertNil(model.notice, "aucune alerte")
         XCTAssertNil(window.attachedSheet, "aucune feuille : les raccourcis ne sont pas suspendus")
         XCTAssertNil(NSApp.modalWindow)
@@ -356,9 +356,9 @@ final class DecisionGridTests: XCTestCase {
 
         try TestCatalog.rawExecute("DROP TRIGGER test_block", at: database)
         type("x")                                           // le raccourci agit de nouveau, sans autre geste
-        await waitUntil { self.model.decisions.count == 1 }
+        await waitUntil { self.model.decisionState.decisions.count == 1 }
         await settle()
-        XCTAssertNil(model.decisionError, "effacé par l'enregistrement réussi")
+        XCTAssertNil(model.decisionState.decisionError, "effacé par l'enregistrement réussi")
         XCTAssertEqual(cell(1)?.decisionIndicator?.symbol, "xmark")
         XCTAssertEqual(model.selectedPhotoID, model.photos[2].id, "l'avance reprend")
     }

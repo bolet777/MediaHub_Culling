@@ -284,7 +284,7 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) { $0.notes.fileWrites[pngID]?.failureReason == .formatRefused }
         XCTAssertTrue(model.selectedFileWriteCaption.contains("format-refuse.gif"))
         XCTAssertTrue(model.selectedFileWriteCaption.contains("pas encore pris en charge"))
-        XCTAssertNil(model.decisionError, "slice 071 : un format non écrit n'est pas un échec annoncé")
+        XCTAssertNil(model.decisionState.decisionError, "slice 071 : un format non écrit n'est pas un échec annoncé")
         XCTAssertEqual(model.noteCompactPresentation.status?.id, .note)
         XCTAssertEqual(try Data(contentsOf: png), pngBytes)
         XCTAssertEqual(model.notes.ratings[pngID]?.value, 3)
@@ -432,7 +432,7 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) { $0.noteWriting.fileWriteInFlight == false && $0.notes.ratings[id] == nil }
         XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
         XCTAssertNotEqual(model.notes.fileWrites[id]?.kind, .failed)
-        XCTAssertNil(model.decisionError)
+        XCTAssertNil(model.decisionState.decisionError)
         XCTAssertNotEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
     }
 
@@ -618,7 +618,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.notes.fileWrites[id]?.kind, .failed)
         XCTAssertEqual(model.notes.fileWrites[id]?.failureReason, .missing)
         XCTAssertEqual(model.notes.ratings[id]?.value, 4)
-        XCTAssertNil(model.decisionError)
+        XCTAssertNil(model.decisionState.decisionError)
         model.applySelection(SelectionState(order: [id], anchor: id))
         XCTAssertTrue(model.selectedFileWriteCaption.contains(FileWriteCopy.failed(.missing)))
     }

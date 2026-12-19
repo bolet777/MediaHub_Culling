@@ -199,6 +199,7 @@
     "Sources/MediaHubCulling/DecisionChoiceCard.swift": 0,
     "Sources/MediaHubCulling/DecisionChoiceStyle.swift": 0,
     "Sources/MediaHubCulling/DecisionCopy.swift": 0,
+    "Sources/MediaHubCulling/DecisionModel.swift": 0,
     "Sources/MediaHubCulling/DecisionRatingRow.swift": 0,
     "Sources/MediaHubCulling/FileWriteCopy.swift": 0,
     "Sources/MediaHubCulling/FilterBarModel.swift": 0,

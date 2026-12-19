@@ -131,7 +131,7 @@ private struct ComparisonPane: View {
     }
 
     private var decisionLabel: (symbol: String, text: String) {
-        let action = viewer.photoID.flatMap { model.decisions[$0]?.action } ?? .clear
+        let action = viewer.photoID.flatMap { model.decisionState.decisions[$0]?.action } ?? .clear
         return (action.symbol, action.label)
     }
 
@@ -169,7 +169,7 @@ private struct ComparisonPane: View {
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    DecisionMarkStyle.decisionText(viewer.photoID.flatMap { model.decisions[$0] })
+                    DecisionMarkStyle.decisionText(viewer.photoID.flatMap { model.decisionState.decisions[$0] })
                 )
             }
             HStack(spacing: 6) {

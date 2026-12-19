@@ -84,7 +84,7 @@ final class StarGridTests: XCTestCase {
         grid.layoutSubtreeIfNeeded()
         select(0)
         model.decide(.keep)
-        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        await waitUntil { self.model.decisionState.decisions[ids[0]] == .keep }
         render(keys: keys)
         grid.layoutSubtreeIfNeeded()
 
@@ -146,13 +146,13 @@ final class StarGridTests: XCTestCase {
         keys[ids[2]] = 5
         select(0)
         model.decide(.keep)
-        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        await waitUntil { self.model.decisionState.decisions[ids[0]] == .keep }
         select(1)
         model.decide(.maybe)
-        await waitUntil { self.model.decisions[ids[1]] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[ids[1]] == .maybe }
         select(2)
         model.decide(.reject)
-        await waitUntil { self.model.decisions[ids[2]] == .reject }
+        await waitUntil { self.model.decisionState.decisions[ids[2]] == .reject }
 
         for width in [CGFloat(190), 300, 760] {
             let view = NoteCellView(
@@ -303,7 +303,7 @@ final class StarGridTests: XCTestCase {
         grid.apply(
             photos: model.photos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions, noteKeys: keys
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions, noteKeys: keys
         )
     }
 

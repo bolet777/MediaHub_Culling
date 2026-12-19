@@ -106,7 +106,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: true)
         model.setCollectionDraftName("Tirage")
         model.submitCollectionDraft()
-        await waitUntil { model.decisions[photoID] == .keep && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" } }
+        await waitUntil { model.decisionState.decisions[photoID] == .keep && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" } }
 
         model.requestLibraryWithdrawal(id: libraryID)
         model.confirmLibraryWithdrawal()
@@ -115,7 +115,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
         await model.add(folder: folder.root)
         await waitUntil {
-            model.selectedLibraryID == libraryID && model.decisions[photoID] == .keep
+            model.selectedLibraryID == libraryID && model.decisionState.decisions[photoID] == .keep
                 && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" }
                 && model.activeRun == nil
         }
@@ -173,7 +173,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         let photoID = try XCTUnwrap(model.photos.first).id
         model.selectedPhotoID = photoID
         model.decide(.keep)
-        await waitUntil { model.decisions[photoID] == .keep }
+        await waitUntil { model.decisionState.decisions[photoID] == .keep }
         model.requestLibraryWithdrawal(id: libraryID)
         model.confirmLibraryWithdrawal()
         XCTAssertEqual(model.libraries, [])
@@ -196,7 +196,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: true)
         model.setCollectionDraftName("Tirage")
         model.submitCollectionDraft()
-        await waitUntil { model.collectionLists.manualCollections.count == 1 && model.decisions[photoID] == .keep }
+        await waitUntil { model.collectionLists.manualCollections.count == 1 && model.decisionState.decisions[photoID] == .keep }
         let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         model.selectManualCollection(id: manualID)
         XCTAssertEqual(model.viewScope.activeCollectionID, manualID)
@@ -208,7 +208,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertEqual(model.displayedPhotos.map(\.id), [photoID])
-        XCTAssertEqual(model.decisions[photoID], .keep)
+        XCTAssertEqual(model.decisionState.decisions[photoID], .keep)
         XCTAssertEqual(model.photos.map(\.id), [photoID])
 
         let smart = try model.catalog!.createSmartCollection(
@@ -222,7 +222,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotos.map(\.id), [photoID])
-        XCTAssertEqual(model.decisions[photoID], .keep)
+        XCTAssertEqual(model.decisionState.decisions[photoID], .keep)
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_collection", at: catalogFile), [["0"]])
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM src_asset", at: catalogFile), [["1"]])
         XCTAssertEqual(try TestCatalog.rawDecisionRows(at: catalogFile).map(\.flag), ["keep"])

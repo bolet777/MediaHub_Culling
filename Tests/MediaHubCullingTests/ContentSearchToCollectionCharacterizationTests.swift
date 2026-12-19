@@ -83,7 +83,7 @@ final class ContentSearchToCollectionCharacterizationTests: XCTestCase {
         try host.select(kept)
         host.model.decide(.keep)
         let keptIDs = Set(try kept.map { try host.id($0) })
-        await host.waitUntil { keptIDs.allSatisfy { self.host.model.decisions[$0] == .keep } }
+        await host.waitUntil { keptIDs.allSatisfy { self.host.model.decisionState.decisions[$0] == .keep } }
         host.model.toggleDecisionFilter(.keep)
         await host.waitUntil { Set(self.host.model.displayedPhotos.map(\.id)) == keptIDs }
 

@@ -226,7 +226,7 @@ final class ContentSearchModelTests: XCTestCase {
         let rejected = [sorted[2].id, sorted[3].id]
         model.applySelection(SelectionState(order: rejected, anchor: rejected[0]))
         model.decideGroup(.reject)
-        try await Host.waitUntil { rejected.allSatisfy { model.decisions[$0] == .reject } }
+        try await Host.waitUntil { rejected.allSatisfy { model.decisionState.decisions[$0] == .reject } }
 
         model.validateContentSearch(description: "filtre-selection")
         try await Host.waitUntil { if case .result = model.contentSearch { return true }; return false }

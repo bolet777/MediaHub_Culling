@@ -56,7 +56,7 @@ final class ContentSearchGridTests: XCTestCase {
             photos: host.model.displayedPhotos, libraryID: libraryID, rootURL: host.model.selectedRoot,
             thumbnails: host.model.thumbnails, selectedID: host.model.selectedPhotoID,
             selection: host.model.selection, focusToken: host.model.gridFocusToken,
-            decisions: host.model.decisions
+            decisions: host.model.decisionState.decisions
         )
     }
 
@@ -111,7 +111,7 @@ final class ContentSearchGridTests: XCTestCase {
         render()
         let id = try host.id(grid.photos[0].relativePath)
         type("x")
-        await waitUntil { self.host.model.decisions[id] == .reject }
+        await waitUntil { self.host.model.decisionState.decisions[id] == .reject }
     }
 
     func testAdvanceStopsAtLastRankedEntry() async throws {

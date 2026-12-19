@@ -302,7 +302,7 @@ final class CollectionModelTests: XCTestCase {
         let model = await readyModel()
         try select("gothique.tiff", in: model)
         model.decide(.keep)
-        await waitUntil { model.decisions.count == 1 }
+        await waitUntil { model.decisionState.decisions.count == 1 }
         apply(lieuxArchitecture, in: model)
         let photosBefore = names(model)
         let decisionsBefore = try dump(Self.untouchedTables)
@@ -546,8 +546,8 @@ final class CollectionModelTests: XCTestCase {
 
         model.decide(.keep)
         XCTAssertEqual(model.selectedPhotoID, shown[1].id, "l'avance suit la grille affichée : la collection")
-        await waitUntil { model.decisions[shown[0].id] == .keep }
-        XCTAssertEqual(model.decisions[shown[0].id], .keep)
+        await waitUntil { model.decisionState.decisions[shown[0].id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[shown[0].id], .keep)
         model.decide(.reject)
         XCTAssertEqual(model.selectedPhotoID, shown[2].id)
 
@@ -555,8 +555,8 @@ final class CollectionModelTests: XCTestCase {
         model.selectedPhotoID = shown[7].id
         model.decide(.maybe)
         XCTAssertEqual(model.selectedPhotoID, shown[7].id)
-        await waitUntil { model.decisions[shown[7].id] == .maybe }
-        XCTAssertEqual(model.decisions[shown[7].id], .maybe)
+        await waitUntil { model.decisionState.decisions[shown[7].id] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions[shown[7].id], .maybe)
         XCTAssertTrue(shown.allSatisfy { model.photos.map(\.id).contains($0.id) })
 
         // « Sans décision » n'avance pas.
@@ -590,7 +590,7 @@ final class CollectionModelTests: XCTestCase {
             model.decide(action)
         }
         model.selectedPhotoID = nil
-        await waitUntil { model.decisions.count == 3 }
+        await waitUntil { model.decisionState.decisions.count == 3 }
         save(lieuxArchitecture, in: model)
         XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 8)
         let decisions = try TestCatalog.rawDecisionRows(at: catalogFile)
@@ -611,7 +611,7 @@ final class CollectionModelTests: XCTestCase {
             "Collection : Architecture · 7 photos sur 29"
         )
         XCTAssertEqual(try TestCatalog.rawDecisionRows(at: catalogFile), decisions, "décisions identiques à l'octet près")
-        XCTAssertEqual(model.decisions.count, 3)
+        XCTAssertEqual(model.decisionState.decisions.count, 3)
 
         // La photo qui entre est bien dans la collection, celle qui sort n'y est plus.
         XCTAssertTrue(nameSet(model).contains("sans-mot-cle.jpg"))
@@ -849,18 +849,18 @@ final class CollectionModelTests: XCTestCase {
             model.decide(action)
         }
         model.selectedPhotoID = nil
-        await waitUntil { model.decisions.count == 3 }
+        await waitUntil { model.decisionState.decisions.count == 3 }
         let id = try XCTUnwrap(save(lieuxArchitecture, in: model))
         let inCollection = names(model)
         let tables = try dump(Self.untouchedTables)
         let folder = try library.snapshot()
-        let decisions = model.decisions
+        let decisions = model.decisionState.decisions
 
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
         XCTAssertEqual(try dump(Self.untouchedTables), tables, "cull_decision, src_asset et mots-clés : identiques à l'octet près")
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount, "les 29 photos sont là")
-        XCTAssertEqual(model.decisions, decisions)
+        XCTAssertEqual(model.decisionState.decisions, decisions)
         XCTAssertEqual(try library.snapshot(), folder, "empreinte du dossier identique")
 
         // La collection ne contenait rien d'autre que sa règle : le même filtre donne le même résultat.

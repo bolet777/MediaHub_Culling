@@ -29,7 +29,7 @@ final class FilterBarModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.decide(action)
-        await host.waitUntil { self.model.decisions[id] == expecting }
+        await host.waitUntil { self.model.decisionState.decisions[id] == expecting }
     }
 
     private func rate(_ path: String, _ stars: Int) async throws {
@@ -38,7 +38,7 @@ final class FilterBarModelTests: XCTestCase {
         model.rate(PhotoRating(stars))
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
         let decision = try model.catalog?.decision(forPhoto: id)
-        await host.waitUntil { self.model.notes.ratings[id]?.value == stars && self.model.decisions[id] == decision }
+        await host.waitUntil { self.model.notes.ratings[id]?.value == stars && self.model.decisionState.decisions[id] == decision }
         XCTAssertEqual(model.selectedPhotoID, id, "noter n'avance pas")
     }
 
@@ -63,7 +63,7 @@ final class FilterBarModelTests: XCTestCase {
         try await rate(a, 5)
         try await rate(b, 3)
         try await rate(c, 5)
-        XCTAssertEqual(model.decisions[try host.id(c)], .keep, "étoiler une photo À revoir la conserve")
+        XCTAssertEqual(model.decisionState.decisions[try host.id(c)], .keep, "étoiler une photo À revoir la conserve")
     }
 
     // MARK: - Combinaisons, compteurs, chips
@@ -166,13 +166,13 @@ final class FilterBarModelTests: XCTestCase {
         let aID = try host.id(a), bID = try host.id(b)
         model.decide(.keep)
         XCTAssertEqual(model.selectedPhotoID, bID, "l'avance se fait dans la grille filtrée, avant que a ne la quitte")
-        await host.waitUntil { self.model.decisions[aID] == .keep && !self.shown().contains(self.a) }
+        await host.waitUntil { self.model.decisionState.decisions[aID] == .keep && !self.shown().contains(self.a) }
         XCTAssertEqual(model.selectedPhotoID, bID)
         XCTAssertEqual(model.displayedPhotoCount, 7)
 
         model.setAdvanceAfterDecision(false)
         model.decide(.reject)
-        await host.waitUntil { self.model.decisions[bID] == .reject && !self.shown().contains(self.b) }
+        await host.waitUntil { self.model.decisionState.decisions[bID] == .reject && !self.shown().contains(self.b) }
         XCTAssertNil(model.selectedPhotoID, "sans avance, la photo décidée sort et la sélection devient vide")
         XCTAssertEqual(model.displayedPhotoCount, 6)
         XCTAssertEqual(try host.decisions().count, 2)

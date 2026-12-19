@@ -138,8 +138,8 @@ final class RelocationProposalModelTests: XCTestCase {
         case .maybe: model.decide(.maybe)
         case .reject: model.decide(.reject)
         }
-        await waitUntil { self.model.decisions[id] == decision }
-        XCTAssertEqual(model.decisions[id], decision)
+        await waitUntil { self.model.decisionState.decisions[id] == decision }
+        XCTAssertEqual(model.decisionState.decisions[id], decision)
         return id
     }
 
@@ -170,7 +170,7 @@ final class RelocationProposalModelTests: XCTestCase {
         XCTAssertEqual(group.departure.photoID, id)
         XCTAssertEqual(group.proposals.map(\.candidate.path), ["p/copy03.jpg"])
         XCTAssertEqual(relocation.relocationOverview.entries, [], "rien n'est appliqué sans confirmation")
-        XCTAssertNil(model.decisions[try photoID("p/copy03.jpg")], "la copie n'a reçu aucune décision")
+        XCTAssertNil(model.decisionState.decisions[try photoID("p/copy03.jpg")], "la copie n'a reçu aucune décision")
         XCTAssertNil(model.notice, "ni alerte ni fenêtre modale")
         XCTAssertTrue(RelocationText.proposalNotice(count: 1).contains("Aucune n'a été modifiée"))
     }
@@ -198,8 +198,8 @@ final class RelocationProposalModelTests: XCTestCase {
         await waitUntil { self.relocation.relocationOverview.entries.count == 1 }
         XCTAssertNil(relocation.relocationDraft)
         XCTAssertEqual(try photoID("p/copy03.jpg"), id)
-        await waitUntil { model.decisions[id] == .keep }
-        XCTAssertEqual(model.decisions[id], .keep)
+        await waitUntil { model.decisionState.decisions[id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[id], .keep)
         XCTAssertEqual(try library.snapshot(), snapshot, "aucun fichier déplacé ni modifié")
         await waitUntil { self.relocation.relocationProposals.isEmpty }
         XCTAssertEqual(relocation.relocationProposals, [])
@@ -214,7 +214,7 @@ final class RelocationProposalModelTests: XCTestCase {
         let copy = try photoID("p/copy03.jpg")
         model.selectedPhotoID = copy
         model.decide(.reject)
-        await waitUntil { model.decisions[copy] == .reject }
+        await waitUntil { model.decisionState.decisions[copy] == .reject }
         relocation.refreshRelocationProposals()
         await waitUntil { self.relocation.relocationProposals.first?.proposals.first?.candidate.decision == .reject }
         let group = try XCTUnwrap(relocation.relocationProposals.first)
@@ -229,7 +229,7 @@ final class RelocationProposalModelTests: XCTestCase {
         XCTAssertNotNil(relocation.relocationDraft, "sans choix, la confirmation ne fait rien")
         XCTAssertNil(relocation.relocationDraft?.refusal, "le geste est inerte : il n'atteint même pas le catalogue")
         XCTAssertEqual(relocation.relocationOverview.entries, [])
-        XCTAssertEqual(model.decisions[copy], .reject, "rien n'a été écrasé")
+        XCTAssertEqual(model.decisionState.decisions[copy], .reject, "rien n'a été écrasé")
 
         relocation.chooseRelocationDecision(.departure)
         draft = try XCTUnwrap(relocation.relocationDraft)
@@ -239,8 +239,8 @@ final class RelocationProposalModelTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.contains("mise de côté") && $0.contains("Défaire la restitue") }, "\(lines)")
         relocation.confirmRelocationDraft()
         await waitUntil { self.relocation.relocationOverview.entries.count == 1 }
-        await waitUntil { model.decisions[id] == .keep }
-        XCTAssertEqual(model.decisions[id], .keep)
+        await waitUntil { model.decisionState.decisions[id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[id], .keep)
         XCTAssertNil(relocation.relocationDraft)
     }
 
@@ -254,7 +254,7 @@ final class RelocationProposalModelTests: XCTestCase {
 
         model.selectedPhotoID = copy
         model.decide(.reject)
-        await waitUntil { model.decisions[copy] == .reject }
+        await waitUntil { model.decisionState.decisions[copy] == .reject }
         relocation.confirmRelocationDraft()
         let draft = try XCTUnwrap(relocation.relocationDraft)
         XCTAssertEqual(draft.refusal, .changedSinceShown)
@@ -290,7 +290,7 @@ final class RelocationProposalModelTests: XCTestCase {
         let copy = try photoID("p/copy03.jpg")
         model.selectedPhotoID = copy
         model.decide(.reject)
-        await waitUntil { model.decisions[copy] == .reject }
+        await waitUntil { model.decisionState.decisions[copy] == .reject }
         relocation.refreshRelocationProposals()
         await waitUntil { self.relocation.relocationProposals.first?.proposals.first?.candidate.decision == .reject }
         let group = try XCTUnwrap(relocation.relocationProposals.first)
@@ -300,7 +300,7 @@ final class RelocationProposalModelTests: XCTestCase {
 
         // Le fichier reçoit une autre décision, toujours différente : ce que l'utilisateur a vu n'est plus vrai.
         model.decide(.maybe)
-        await waitUntil { model.decisions[copy] == .maybe }
+        await waitUntil { model.decisionState.decisions[copy] == .maybe }
         relocation.confirmRelocationDraft()
         let draft = try XCTUnwrap(relocation.relocationDraft)
         XCTAssertEqual(draft.refusal, .changedSinceShown)
@@ -352,7 +352,7 @@ final class RelocationProposalModelTests: XCTestCase {
         XCTAssertEqual(relocation.relocationOverview.entries, [], "rien n'est écrit avant le geste")
         relocation.confirmRelocationDraft()
         await waitUntil { self.relocation.relocationOverview.entries.count == 1 }
-        await waitUntil { model.decisions[id] == .maybe }
+        await waitUntil { model.decisionState.decisions[id] == .maybe }
         XCTAssertEqual(try photoID("q/new-look.jpg"), id)
         XCTAssertTrue(RelocationText.explanation(of: try XCTUnwrap(relocation.relocationOverview.entries.first)).hasPrefix("Rattaché à la main par vous."))
 

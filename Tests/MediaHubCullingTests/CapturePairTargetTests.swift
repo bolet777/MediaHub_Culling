@@ -31,8 +31,8 @@ final class CapturePairTargetTests: XCTestCase {
         XCTAssertEqual(host.model.selection.order, [jpeg])
         XCTAssertEqual(host.model.actionTargetPhotoIDs(), [jpeg])
         host.model.decide(.keep)
-        await host.waitUntil { host.model.decisions[jpeg] == .keep }
-        XCTAssertNil(host.model.decisions[dng])
+        await host.waitUntil { host.model.decisionState.decisions[jpeg] == .keep }
+        XCTAssertNil(host.model.decisionState.decisions[dng])
     }
 
     func testAFilterThatKeepsOnlyTheDNGDoesNotKeepTheJPEGAsATarget() async throws {

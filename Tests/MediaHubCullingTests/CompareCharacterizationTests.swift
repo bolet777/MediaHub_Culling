@@ -93,8 +93,8 @@ final class CompareCharacterizationTests: XCTestCase {
     func testSortingKeysArrowsAndSpaceKeepTheirBehaviourInTheGrid() async {
         await focusedGrid(on: 2)
         press(35, "p")
-        await waitUntil { self.model.decisions.count == 1 }
-        XCTAssertEqual(model.decisions[model.photos[2].id], .keep)
+        await waitUntil { self.model.decisionState.decisions.count == 1 }
+        XCTAssertEqual(model.decisionState.decisions[model.photos[2].id], .keep)
         XCTAssertEqual(model.selectedPhotoID, model.photos[2].id, "l'option d'avance est désactivée par défaut : pas d'avance")
         XCTAssertFalse(model.presentation.advanceAfterDecision)
         press(124)

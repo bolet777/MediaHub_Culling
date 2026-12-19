@@ -87,7 +87,7 @@ final class KeywordGridTests: XCTestCase {
         grid.apply(
             photos: model.displayedPhotos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions
         )
     }
 
@@ -176,8 +176,8 @@ final class KeywordGridTests: XCTestCase {
         pressRight()
         let target = model.selectedPhotoID!
         type("p")
-        await waitUntil { self.model.decisions[target] == .keep }
-        XCTAssertEqual(model.decisions, [target: .keep])
+        await waitUntil { self.model.decisionState.decisions[target] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target: .keep])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         await settle()
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la grille filtrée")
@@ -193,8 +193,8 @@ final class KeywordGridTests: XCTestCase {
         type("p")
         await waitUntil { self.model.selectedPhotoID == displayed[1] }
         XCTAssertEqual(model.selectedPhotoID, displayed[1], "la photo suivante AFFICHÉE")
-        await waitUntil { self.model.decisions[displayed[0]] == .keep }
-        XCTAssertEqual(model.decisions[displayed[0]], .keep)
+        await waitUntil { self.model.decisionState.decisions[displayed[0]] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[displayed[0]], .keep)
 
         // Jusqu'à la dernière photo affichée.
         for position in 1..<(displayed.count - 1) {
@@ -204,11 +204,11 @@ final class KeywordGridTests: XCTestCase {
         }
         XCTAssertEqual(model.selectedPhotoID, displayed.last)
         type("r")
-        await waitUntil { self.model.decisions[displayed.last!] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[displayed.last!] == .maybe }
         XCTAssertEqual(model.selectedPhotoID, displayed.last, "fin de la grille filtrée : la sélection reste")
-        XCTAssertEqual(model.decisions[displayed.last!], .maybe)
+        XCTAssertEqual(model.decisionState.decisions[displayed.last!], .maybe)
         let hiddenIDs = Set(model.photos.map(\.id)).subtracting(displayed)
-        XCTAssertTrue(hiddenIDs.allSatisfy { model.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
+        XCTAssertTrue(hiddenIDs.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
     }
 
     // MARK: - Saisie dans la recherche : les touches sont du texte
@@ -236,7 +236,7 @@ final class KeywordGridTests: XCTestCase {
 
         for letter in ["p", "r", "x", "u"] { type(letter) }
         await settle()
-        XCTAssertEqual(model.decisions, [:], "aucune décision pendant la saisie")
+        XCTAssertEqual(model.decisionState.decisions, [:], "aucune décision pendant la saisie")
         XCTAssertEqual(field.currentEditor()?.string, "prxu", "la saisie est allée au champ")
         XCTAssertEqual(model.selectedPhotoID, selected)
 
@@ -247,8 +247,8 @@ final class KeywordGridTests: XCTestCase {
         await waitUntil { self.grid.hasFocus }
         XCTAssertTrue(grid.hasFocus)
         type("p")
-        await waitUntil { self.model.decisions[selected] == .keep }
-        XCTAssertEqual(model.decisions, [selected: .keep])
+        await waitUntil { self.model.decisionState.decisions[selected] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [selected: .keep])
     }
 
     func testChoosingAKeywordFromTheListHandsTheKeyboardBackToTheGrid() async {
@@ -305,8 +305,8 @@ final class KeywordGridTests: XCTestCase {
         // Le clavier agit aussitôt sur la photo sélectionnée.
         _ = grid.focusGrid()
         type("p")
-        await waitUntil { self.model.decisions[target.id] == .keep }
-        XCTAssertEqual(model.decisions, [target.id: .keep])
+        await waitUntil { self.model.decisionState.decisions[target.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target.id: .keep])
         XCTAssertEqual(model.selectedPhotoID, target.id)
     }
 
@@ -328,7 +328,7 @@ final class KeywordGridTests: XCTestCase {
         _ = grid.focusGrid()
         type("p")
         await settle()
-        XCTAssertEqual(model.decisions, [:])
+        XCTAssertEqual(model.decisionState.decisions, [:])
     }
 
     func testARefreshWithoutFilterKeepsTheScrollPositionOfTheGrid() async throws {
@@ -397,12 +397,12 @@ final class KeywordGridTests: XCTestCase {
         // Touche de décision : décide la photo sélectionnée et avance dans la collection.
         type("p")
         await waitUntil { self.model.selectedPhotoID == filterIDs[1] }
-        await waitUntil { self.model.decisions[filterIDs[0]] == .keep }
+        await waitUntil { self.model.decisionState.decisions[filterIDs[0]] == .keep }
         XCTAssertEqual(model.selectedPhotoID, filterIDs[1])
         XCTAssertEqual(model.selectedPhoto?.id, filterIDs[1], "l'aperçu suit l'avance")
-        XCTAssertEqual(model.decisions, [filterIDs[0]: .keep])
+        XCTAssertEqual(model.decisionState.decisions, [filterIDs[0]: .keep])
         let hidden = Set(model.photos.map(\.id)).subtracting(filterIDs)
-        XCTAssertTrue(hidden.allSatisfy { model.decisions[$0] == nil })
+        XCTAssertTrue(hidden.allSatisfy { model.decisionState.decisions[$0] == nil })
         XCTAssertEqual(model.viewScope.activeCollectionID, id, "décider ne quitte pas la collection")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la collection")
     }
@@ -421,7 +421,7 @@ final class KeywordGridTests: XCTestCase {
         _ = grid.focusGrid()
         type("p")
         await settle()
-        XCTAssertEqual(model.decisions, [:], "aucune photo masquée ne reçoit de décision")
+        XCTAssertEqual(model.decisionState.decisions, [:], "aucune photo masquée ne reçoit de décision")
 
         let visible = try XCTUnwrap(model.displayedPhotos.first { $0.relativePath == "gothique.tiff" })
         selectInGrid(visible.id)
@@ -448,14 +448,14 @@ final class KeywordGridTests: XCTestCase {
         XCTAssertEqual(grid.selectedID, target.id, "la grille garde la sélection")
         _ = grid.focusGrid()
         type("p")
-        await waitUntil { self.model.decisions[target.id] == .keep }
-        XCTAssertEqual(model.decisions, [target.id: .keep])
+        await waitUntil { self.model.decisionState.decisions[target.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target.id: .keep])
 
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
         await waitUntil { self.grid.photos.count == KeywordFixtures.photoCount }
         XCTAssertEqual(grid.photos.map(\.id), model.photos.map(\.id))
         XCTAssertEqual(grid.selectedID, target.id, "la sélection reste visible")
-        XCTAssertEqual(model.decisions, [target.id: .keep], "supprimer la collection ne touche pas aux décisions")
+        XCTAssertEqual(model.decisionState.decisions, [target.id: .keep], "supprimer la collection ne touche pas aux décisions")
     }
 }

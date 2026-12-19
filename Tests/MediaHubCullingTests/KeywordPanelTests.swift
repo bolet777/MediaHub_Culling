@@ -130,7 +130,7 @@ final class KeywordPanelTests: XCTestCase {
         model.decide(.keep)
         try select("b.jpg", in: model)
         model.decide(.reject)
-        await waitUntil { model.decisions.count == 2 }
+        await waitUntil { model.decisionState.decisions.count == 2 }
         let databaseURL = try XCTUnwrap(try Catalog(directory: catalogDirectory)).databaseURL
         let before = try TestCatalog.rawDecisionRows(at: databaseURL)
         XCTAssertEqual(before.count, 2)
@@ -141,7 +141,7 @@ final class KeywordPanelTests: XCTestCase {
         try await Task.sleep(nanoseconds: 200_000_000)
 
         XCTAssertEqual(try TestCatalog.rawDecisionRows(at: databaseURL), before, "`updated_at` compris")
-        XCTAssertEqual(model.decisions.count, 2)
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
     }
 
     // MARK: - La grille n'attend pas la lecture
@@ -262,7 +262,7 @@ final class KeywordPanelTests: XCTestCase {
         XCTAssertTrue(message.contains("décisions ne sont pas touchées"))
         XCTAssertEqual(model.keywordIndexing, .idle)
         XCTAssertEqual(model.photos.count, 3, "la liste de photos est intacte")
-        XCTAssertNil(model.decisionError, "ce n'est pas une erreur de décision")
+        XCTAssertNil(model.decisionState.decisionError, "ce n'est pas une erreur de décision")
 
         model.dismissKeywordError()
         XCTAssertNil(model.keywordError)

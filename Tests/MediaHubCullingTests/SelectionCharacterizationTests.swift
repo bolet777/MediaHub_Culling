@@ -22,7 +22,7 @@ final class SelectionCharacterizationTests: XCTestCase {
         let shown = host.model.displayedPhotos.map(\.id)
         host.model.selectedPhotoID = shown[2]
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[shown[2]] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[shown[2]] == .keep }
         XCTAssertEqual(host.model.selectedPhotoID, shown[3])
         XCTAssertEqual(host.model.selectionCount, 1)
         host.model.openViewer()

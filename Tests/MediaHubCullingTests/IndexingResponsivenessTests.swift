@@ -139,8 +139,8 @@ final class IndexingResponsivenessTests: XCTestCase {
         model.decide(.keep)
         model.selectedPhotoID = notYetRead
         model.decide(.reject)
-        XCTAssertNil(model.decisionError)
-        try await PerfModel.wait("décisions publiées", timeout: 10) { model.decisions[readOne] == .keep && model.decisions[notYetRead] == .reject }
+        XCTAssertNil(model.decisionState.decisionError)
+        try await PerfModel.wait("décisions publiées", timeout: 10) { model.decisionState.decisions[readOne] == .keep && model.decisionState.decisions[notYetRead] == .reject }
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[readOne], .keep)
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[notYetRead], .reject)
 
@@ -151,7 +151,7 @@ final class IndexingResponsivenessTests: XCTestCase {
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[notYetRead], .reject)
         XCTAssertEqual(model.keywordFreshness, .current)
         XCTAssertNil(model.keywordError)
-        XCTAssertNil(model.decisionError)
+        XCTAssertNil(model.decisionState.decisionError)
     }
 
     // MARK: T017 : changement de bibliothèque pendant la lecture
@@ -203,9 +203,9 @@ final class IndexingResponsivenessTests: XCTestCase {
         model.decide(.keep)
         model.applySelection(SelectionState(order: group, anchor: group[0]))
         model.decideGroup(.reject)
-        XCTAssertNil(model.decisionError, "aucune décision refusée pendant la découverte")
+        XCTAssertNil(model.decisionState.decisionError, "aucune décision refusée pendant la découverte")
         try await PerfModel.wait("décisions publiées", timeout: 10) {
-            model.decisions[single] == .keep && group.allSatisfy { model.decisions[$0] == .reject }
+            model.decisionState.decisions[single] == .keep && group.allSatisfy { model.decisionState.decisions[$0] == .reject }
         }
 
         gate.release()
@@ -214,7 +214,7 @@ final class IndexingResponsivenessTests: XCTestCase {
         XCTAssertEqual(stored[single], .keep)
         for id in group { XCTAssertEqual(stored[id], .reject) }
         XCTAssertEqual(stored.count, 4, "ni décision perdue, ni décision inventée")
-        XCTAssertNil(model.decisionError)
+        XCTAssertNil(model.decisionState.decisionError)
     }
 
     func testAFailingDecisionDuringIndexingKeepsTheNonModalMessageAndTheReadingGoesOn() async throws {
@@ -232,10 +232,10 @@ final class IndexingResponsivenessTests: XCTestCase {
 
         model.selectedPhotoID = model.photos[0].id
         model.decide(.keep)
-        let message = try XCTUnwrap(model.decisionError, "l'échec est signalé, sans alerte")
+        let message = try XCTUnwrap(model.decisionState.decisionError, "l'échec est signalé, sans alerte")
         XCTAssertTrue(message.hasPrefix("La décision n'a pas pu être enregistrée"), message)
         XCTAssertTrue(message.hasSuffix("La photo garde sa décision précédente."))
-        XCTAssertNil(model.decisions[model.photos[0].id], "rien n'est affiché qui ne soit au catalogue")
+        XCTAssertNil(model.decisionState.decisions[model.photos[0].id], "rien n'est affiché qui ne soit au catalogue")
 
         gate.release()
         try await PerfModel.wait("lecture terminée", timeout: 60) { model.activeRun == nil && model.keywordIndexing == .idle }
@@ -273,8 +273,8 @@ final class IndexingResponsivenessTests: XCTestCase {
         try await PerfModel.wait("encodeur bloqué", timeout: 15) { entered.encodeCallCount >= 1 }
         model.selectedPhotoID = model.photos[0].id
         model.decide(.keep)
-        XCTAssertNil(model.decisionError)
-        try await PerfModel.wait("décision publiée", timeout: 10) { model.decisions[model.photos[0].id] == .keep }
+        XCTAssertNil(model.decisionState.decisionError)
+        try await PerfModel.wait("décision publiée", timeout: 10) { model.decisionState.decisions[model.photos[0].id] == .keep }
         barrier.releaseBarrier()
     }
 }

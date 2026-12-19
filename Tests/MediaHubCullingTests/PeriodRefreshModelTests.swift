@@ -208,10 +208,10 @@ final class PeriodRefreshModelTests: XCTestCase {
         first.selectPeriod(.month(year: 2024, month: 3))
         first.selectedPhotoID = try XCTUnwrap(first.displayedPhotos.first).id
         first.decide(.keep)
-        await waitUntil { first.decisions.count == 1 }
+        await waitUntil { first.decisionState.decisions.count == 1 }
         first.periodTree.toggleYear(2023)
-        XCTAssertEqual(first.decisions.count, 1)
-        let decided = try XCTUnwrap(first.decisions.keys.first)
+        XCTAssertEqual(first.decisionState.decisions.count, 1)
+        let decided = try XCTUnwrap(first.decisionState.decisions.keys.first)
         first.shutDown()
 
         let second = makeModel()
@@ -223,8 +223,8 @@ final class PeriodRefreshModelTests: XCTestCase {
         XCTAssertTrue(second.periodTree.expandedYears.isEmpty, "années repliées")
         XCTAssertFalse(second.periodTree.isCollapsed)
         XCTAssertEqual(tree(second), PeriodLibraryFixtures.expectedYears)
-        await waitUntil { second.decisions[decided] == .keep }
-        XCTAssertEqual(second.decisions[decided], .keep, "les décisions sont là")
+        await waitUntil { second.decisionState.decisions[decided] == .keep }
+        XCTAssertEqual(second.decisionState.decisions[decided], .keep, "les décisions sont là")
     }
 }
 

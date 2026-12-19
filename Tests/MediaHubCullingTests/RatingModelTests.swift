@@ -38,17 +38,17 @@ final class RatingModelTests: XCTestCase {
         await host.waitUntil { self.host.model.notes.ratings[id] == nil }
         XCTAssertEqual(host.model.selectedPhotoID, id)
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
-        await host.waitUntil { self.host.model.decisions[id] == .keep }
-        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == .keep }
+        XCTAssertEqual(host.model.decisionState.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
         host.model.rate(PhotoRating(4))
         await host.waitUntil { self.host.model.notes.ratings[id]?.value == 4 }
         XCTAssertEqual(host.model.selectedPhotoID, id, "noter de nouveau n'avance pas")
         host.model.decide(.maybe)
         await host.waitUntil {
-            self.host.model.decisions[id] == .maybe && self.host.model.selectedPhotoID == nextID
+            self.host.model.decisionState.decisions[id] == .maybe && self.host.model.selectedPhotoID == nextID
         }
-        XCTAssertEqual(host.model.decisions[id], .maybe)
+        XCTAssertEqual(host.model.decisionState.decisions[id], .maybe)
         XCTAssertEqual(host.model.notes.ratings[id]?.value, 4)
     }
 
@@ -64,7 +64,7 @@ final class RatingModelTests: XCTestCase {
         try TestCatalog.rawExecute("DELETE FROM src_asset WHERE id = \(id)", at: host.databaseURL)
         host.model.rate(PhotoRating(5))
         XCTAssertEqual(
-            host.model.decisionError,
+            host.model.decisionState.decisionError,
             "Cette photo n'est plus dans la bibliothèque. Aucune note n'a été enregistrée."
         )
         XCTAssertEqual(host.model.selectedPhotoID, id)

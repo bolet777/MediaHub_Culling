@@ -123,7 +123,7 @@ struct GroupActionPanel: View {
             DecisionCommandBar(
                 state: DecisionPanelState.group(
                     ids: ids,
-                    decisions: model.decisions,
+                    decisions: model.decisionState.decisions,
                     ratingKeys: model.displayedRatingKeys,
                     coupleIdentity: singleCoupleIdentity,
                     writeReport: model.noteWriteReportForSelection

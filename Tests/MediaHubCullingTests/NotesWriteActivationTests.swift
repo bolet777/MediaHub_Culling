@@ -222,10 +222,10 @@ final class NotesWriteActivationTests: XCTestCase {
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.decisions[id] == .keep && $0.noteWriting.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.decisionState.decisions[id] == .keep && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0, "la conservation liée aux étoiles reste une décision locale")
         box.model.decide(.maybe)
-        await box.wait { $0.decisions[id] == .maybe && $0.noteWriting.fileWriteInFlight == false }
+        await box.wait { $0.decisionState.decisions[id] == .maybe && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
         XCTAssertNil(box.model.selectedLibrary?.decisionsWriteEnabled)
@@ -233,7 +233,7 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.rate(PhotoRating(2))
         box.model.decide(.maybe)
-        await box.wait { $0.notes.ratings[id]?.value == 2 && $0.decisions[id] == .maybe }
+        await box.wait { $0.notes.ratings[id]?.value == 2 && $0.decisionState.decisions[id] == .maybe }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
@@ -260,7 +260,7 @@ final class NotesWriteActivationTests: XCTestCase {
         again.rate(PhotoRating(5))
         again.decide(.reject)
         await box.wait(again) {
-            $0.notes.ratings[againID]?.value == 5 && $0.decisions[againID] == .reject && $0.noteWriting.fileWriteInFlight == false
+            $0.notes.ratings[againID]?.value == 5 && $0.decisionState.decisions[againID] == .reject && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -312,7 +312,7 @@ final class NotesWriteActivationTests: XCTestCase {
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: jpeg), original, "une note désactivée ne reprend pas")
         box.model.decide(.maybe)
-        await box.wait { $0.decisions[id] == .maybe }
+        await box.wait { $0.decisionState.decisions[id] == .maybe }
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.performDecisionsWriteMenu()
         await box.wait { self.containsPick($0, url: jpeg, label: "2") }
@@ -358,7 +358,7 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
         XCTAssertNotEqual(box.model.notes.fileWrites[id]?.kind, .failed, "aucun échec")
         XCTAssertNotEqual(box.model.notes.fileWrites[id]?.kind, .verified)
-        XCTAssertNil(box.model.decisionError, "aucun message")
+        XCTAssertNil(box.model.decisionState.decisionError, "aucun message")
         XCTAssertEqual(box.model.noteCompactPresentation.status?.id, .note)
         XCTAssertEqual(box.model.notes.ratingSync[id]?.relation, .synced)
     }
@@ -486,7 +486,7 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.decide(.keep)
         box.model.performDecisionsWriteMenu()
         XCTAssertEqual(box.model.selectedLibrary?.decisionsWriteEnabled, false)
-        await box.wait { $0.decisions[id] == .keep }
+        await box.wait { $0.decisionState.decisions[id] == .keep }
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: jpeg), original, "une décision désactivée ne reprend pas")

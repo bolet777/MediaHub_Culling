@@ -449,14 +449,14 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         let target = try photoID("2024/03/c1.jpg", in: model)   // aussi dans la collection manuelle
         model.selectedPhotoID = target
         model.decide(.keep)
-        await waitUntil { model.decisions[target] == .keep }
-        XCTAssertEqual(model.decisions[target], .keep)
+        await waitUntil { model.decisionState.decisions[target] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[target], .keep)
         model.selectManualCollection(id: rig.manualID)
-        XCTAssertEqual(model.decisions[target], .keep, "dans la collection manuelle : la même décision")
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "dans la collection manuelle : la même décision")
         model.selectPeriod(.year(2024))
-        XCTAssertEqual(model.decisions[target], .keep, "dans l'année : la même décision")
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "dans l'année : la même décision")
         model.leavePeriod()
-        XCTAssertEqual(model.decisions, [target: .keep], "et c'est la seule décision")
+        XCTAssertEqual(model.decisionState.decisions, [target: .keep], "et c'est la seule décision")
     }
 
     func testAMembershipChangedInAPeriodIsTheMembershipOfThePhotoEverywhere() async throws {

@@ -263,7 +263,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         await mount()
         model.selectedPhotoID = try XCTUnwrap(model.photos.first).id
         let reference = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
 
         model.beginCreatingManualCollection(addingSelectedPhoto: true)
         await waitUntil { self.window.attachedSheet != nil }
@@ -276,7 +276,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         for letter in "pxrU" { typeKey(String(letter), into: sheet) }
         await waitUntil { self.model.collectionDraft?.name == "pxrU" }
         XCTAssertEqual(model.collectionDraft?.name, "pxrU", "la frappe va au champ de nom")
-        XCTAssertEqual(model.decisions, decisionsBefore, "aucune décision de tri déclenchée")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "aucune décision de tri déclenchée")
 
         let token = model.gridFocusToken
         model.requestGridFocus()
@@ -285,7 +285,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "feuille attachée : la garde refuse")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "feuille attachée : la garde refuse")
 
         model.cancelCollectionDraft()
         await waitUntil { self.window.attachedSheet == nil }
@@ -315,7 +315,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         model.selectManualCollection(id: id)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let reference = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
 
         // Oubli : confirmation attachée, rien n'est supprimé avant.
         model.requestForgetMissingMembers()
@@ -326,7 +326,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
         model.cancelForgetMissingMembers()
         await waitUntil { self.window.attachedSheet == nil }
         XCTAssertEqual(model.collectionLists.manualCollections.first?.missingCount, 1, "annuler ne change rien")

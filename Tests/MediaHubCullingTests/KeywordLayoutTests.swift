@@ -330,7 +330,7 @@ final class KeywordLayoutTests: XCTestCase {
             at: catalogFile)
         model.selectedPhotoID = model.photos[0].id
         model.decide(.keep)
-        XCTAssertNotNil(model.decisionError)
+        XCTAssertNotNil(model.decisionState.decisionError)
         assertLayoutIsStable(await settle(), against: reference, "bannière d'erreur de décision (liste ouverte)")
 
         // Bannière de lecture des mots-clés : le filtre ne peut pas lire le catalogue.

@@ -202,8 +202,8 @@ final class KeywordRefreshModelTests: XCTestCase {
             model.decide(action)
         }
         model.selectedPhotoID = nil
-        await waitUntil { model.decisions.count == pairs.count }
-        XCTAssertEqual(model.decisions.count, pairs.count)
+        await waitUntil { model.decisionState.decisions.count == pairs.count }
+        XCTAssertEqual(model.decisionState.decisions.count, pairs.count)
     }
 
     private func finishedSettled(_ model: AppModel) async {
@@ -466,7 +466,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(runs.count, 3)
         XCTAssertNil(model.refreshReport, "le bilan de A n'est pas montré avec B")
         XCTAssertEqual(model.keywordFreshness, .current)
-        let before = (model.photos, model.decisions, model.displayedPhotos)
+        let before = (model.photos, model.decisionState.decisions, model.displayedPhotos)
 
         // La lecture de A, arrêtée par le changement de bibliothèque, se termine après coup, en échec.
         await gate.open()
@@ -479,7 +479,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(model.keywordIndexing, .idle, "la progression tardive de A n'a pas rallumé la lecture de B")
         XCTAssertNil(model.activeRun)
         XCTAssertEqual(model.photos, before.0)
-        XCTAssertEqual(model.decisions, before.1)
+        XCTAssertEqual(model.decisionState.decisions, before.1)
         XCTAssertEqual(model.displayedPhotos, before.2)
         XCTAssertTrue(model.canRefresh, "B peut être actualisée")
     }
@@ -623,8 +623,8 @@ final class KeywordRefreshModelTests: XCTestCase {
         // Pendant et après l'actualisation, une décision s'enregistre sur la photo sélectionnée.
         model.decide(.keep)
         let id = try XCTUnwrap(model.selectedPhotoID)
-        await waitUntil { model.decisions[id] == .keep }
-        XCTAssertEqual(model.decisions[id], .keep)
+        await waitUntil { model.decisionState.decisions[id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[id], .keep)
     }
 
     func testTheProgressTextIsOnlyForARequestedRefresh() {

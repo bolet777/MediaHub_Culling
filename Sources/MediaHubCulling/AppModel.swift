@@ -97,10 +97,9 @@ final class AppModel: ObservableObject {
     /// Mots-clés et personnes de la photo sélectionnée (chantier C1).
     let selectedPhotoInfo = SelectedPhotoInfoModel()
     private var selectedPhotoInfoSink: AnyCancellable?
-    /// Décisions des photos de la bibliothèque affichée, telles que le
-    /// catalogue les contient. Une photo absente du dictionnaire est « Sans
-    /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
-    @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
+    /// Chantier W5 : décisions, étiquettes de choix (avancement, avis, attention), révision et message d'échec.
+    let decisionState = DecisionModel()
+    private var decisionStateSink: AnyCancellable?
     /// Chantier W3 : les cinq sources de la note, les épingles d'un clic et l'index des notes de la grille.
     let notes = NoteStateModel()
     private var notesSink: AnyCancellable?
@@ -116,17 +115,10 @@ final class AppModel: ObservableObject {
     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
     private var settlingNotes = false
     private let fileWriteBackups: URL?
-    /// Décisions visibles dans la grille, pour lire d'abord leur fichier.
-    let pickVisible = PickVisibleIDs()
-    private var visiblePickCache: [Int64] = []
     /// File, époques et tâche des écritures de décision. Absent si le catalogue n'a pas pu s'ouvrir.
     private var pickWrites: PickWriteCoordinator?
     /// Écriture des mots-clés dans les fichiers. Absent si le catalogue n'a pas pu s'ouvrir.
     private var keywordWrites: KeywordWriteCoordinator?
-    private var pickAttentionSubscription: CatalogSubscription?
-    @Published private(set) var pickSync: PickSyncStatus = .idle
-    @Published private(set) var pickNotice: PickNotice?
-    @Published private(set) var pickAttention = PickAttention()
     /// Chantier C12 : barre de filtres combinables et champ de recherche (critères, textes, mode, focus).
     let filterBar = FilterBarModel()
     private var filterBarSink: AnyCancellable?
@@ -189,8 +181,6 @@ final class AppModel: ObservableObject {
     private var isApplyingSelection = false
     /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
     private var pendingViewChange = false
-    /// Augmente à chaque écriture de décision réussie. Une annulation plus ancienne est refusée.
-    private(set) var decisionRevision = 0
     /// Un seul niveau. Le menu le consulte sur la grille quand elle a le focus ; un champ a le sien.
     let undoManager: UndoManager = {
         let manager = UndoManager()
@@ -225,11 +215,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var fatalError: String?
     @Published var sessions: [Int64: FolderSession] = [:]
     @Published var notice: String?
-    /// Échec d'enregistrement d'une décision (FR-019). Affiché par une bannière
-    /// de la fenêtre, **non modale** : pas d'alerte, les raccourcis et les flèches
-    /// continuent d'agir. Effacé par la prochaine décision enregistrée, par un
-    /// changement de bibliothèque ou par la personne.
-    @Published private(set) var decisionError: String?
     /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
     @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
@@ -371,7 +356,6 @@ final class AppModel: ObservableObject {
     private var librarySubscription: CatalogSubscription?
     private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
-    private var decisionSubscription: CatalogSubscription?
     private var noteSourcesSubscription: CatalogSubscription?
     /// Invalide une vérification des photos affichées devenue périmée.
     private var displayedCheckToken = 0
@@ -507,7 +491,7 @@ final class AppModel: ObservableObject {
             catalog: { [weak self] in self?.catalog },
             target: { [weak self] photo, library in self?.directTarget(for: photo, library: library) },
             notesWritable: { [weak self] library in self?.notesWritable(library) ?? false },
-            showError: { [weak self] text in self?.decisionError = text },
+            showError: { [weak self] text in self?.decisionState.setDecisionError(text) },
             publishGroupBalance: { [weak self] ledger, retry in
                 guard let self else { return }
                 self.publishGroupBalance(ledger, keepUndo: self.groupResult?.undoAvailable ?? false, retry: retry)
@@ -522,6 +506,7 @@ final class AppModel: ObservableObject {
         viewScopeSink = viewScope.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         notesSink = notes.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        decisionStateSink = decisionState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -584,7 +569,7 @@ final class AppModel: ObservableObject {
 
     /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
     var selectedDecision: PhotoDecision? {
-        selectedPhotoID.flatMap { decisions[$0] }
+        selectedPhotoID.flatMap { decisionState.decisions[$0] }
     }
 
     /// Note de Culling de la photo sélectionnée. Distincte de la note affichée.
@@ -956,18 +941,15 @@ final class AppModel: ObservableObject {
         refreshReport = nil
         discovery = .idle
         keywordIndexing = .idle
-        pickSync = .idle
-        pickNotice = nil
-        pickAttention = PickAttention()
-        pickAttentionSubscription = nil
+        decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.dropDecisionObservation()
         noteSourcesSubscription = nil
         technical.stopObserving()
         if libraryID != selectedLibraryID { technical.abandon() }
-        decisionError = nil
+        decisionState.setDecisionError(nil)
         if libraryID != selectedLibraryID {
             pendingViewChange = true
             groupResult = nil
@@ -983,7 +965,7 @@ final class AppModel: ObservableObject {
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
-        decisions = [:]
+        decisionState.clearDecisions()
         notes.clear()
         technical.clearReadings()
         selectedLibraryID = libraryID
@@ -1025,18 +1007,14 @@ final class AppModel: ObservableObject {
                 self.leaveActiveScope()
             }
         }
-        // Les décisions se lisent sur les photos de la bibliothèque, quel que
-        // soit son état : une bibliothèque absente garde ses décisions lisibles.
-        decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.decisions = decisions
+        decisionState.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] in
+            guard let self else { return }
             // Slice 024 : un filtre de décision change ce que la grille montre. Sans lui, rien à recalculer.
             if self.displayDependsOnDecisions { self.recomputeDisplayedPhotos() }
             self.refreshPickNotice()
-        }
-        pickAttentionSubscription = catalog.observePickAttention(inLibrary: libraryID) { [weak self] attention in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.pickAttention = attention
         }
         // Slice 070 : les cinq sources de la note arrivent ensemble. Une écriture enregistrée
         // en une transaction (état et nouvelle lecture du fichier) n'est jamais vue à moitié.
@@ -1140,7 +1118,7 @@ final class AppModel: ObservableObject {
     private func projectionInput() -> LibraryProjection.Input {
         LibraryProjection.Input(
             photos: photos, scope: viewScope.current, periodIndex: periodTree.index,
-            filters: filterBar.filters, filterKeywordIDs: filterBar.filterKeywordIDs, decisions: decisions,
+            filters: filterBar.filters, filterKeywordIDs: filterBar.filterKeywordIDs, decisions: decisionState.decisions,
             displayedNote: { self.notes.displayedNote(for: $0) },
             capturePairs: capturePairBrowsing.pairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
@@ -2358,19 +2336,16 @@ final class AppModel: ObservableObject {
         refreshReport = nil
         discovery = .idle
         keywordIndexing = .idle
-        pickSync = .idle
-        pickNotice = nil
-        pickAttention = PickAttention()
-        pickAttentionSubscription = nil
+        decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
         keywordFreshness = .current
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.dropDecisionObservation()
         noteSourcesSubscription = nil
         technical.stopObserving()
         technical.abandon()
-        decisionError = nil
+        decisionState.setDecisionError(nil)
         pendingViewChange = true
         groupResult = nil
         expireGroupUndo()
@@ -2383,7 +2358,7 @@ final class AppModel: ObservableObject {
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
-        decisions = [:]
+        decisionState.clearDecisions()
         notes.clear()
         technical.clearReadings()
         selectedLibraryID = nil
@@ -2730,7 +2705,7 @@ final class AppModel: ObservableObject {
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecision(action.decision, forPhoto: photoID)
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             switch result {
             case .photoNotFound:
                 // La photo a disparu entre la sélection et l'action : rien n'est écrit.
@@ -2746,13 +2721,13 @@ final class AppModel: ObservableObject {
         } catch {
             // Ni alerte, ni avance, ni changement de l'état affiché : la photo
             // garde la décision que le catalogue contient.
-            decisionError = AppShellText.decisionSaveFailed(cause: error.localizedDescription)
+            decisionState.setDecisionError(AppShellText.decisionSaveFailed(cause: error.localizedDescription))
         }
     }
 
     /// Ferme le message d'erreur de décision.
     func dismissDecisionError() {
-        decisionError = nil
+        decisionState.setDecisionError(nil)
         requestGridFocus()
     }
 
@@ -2784,9 +2759,9 @@ final class AppModel: ObservableObject {
             }
             switch result {
             case .photoNotFound:
-                decisionError = AppShellText.notePhotoGone
+                decisionState.setDecisionError(AppShellText.notePhotoGone)
             case .changed, .unchanged:
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 noteSuccessfulDecisionWrite()
                 if let valeur {
                     noteWriting.schedule(photoID: photoID, valeur: valeur)
@@ -2796,7 +2771,7 @@ final class AppModel: ObservableObject {
                 showCommittedNote(photoID)
             }
         } catch {
-            decisionError = AppShellText.noteSaveFailed
+            decisionState.setDecisionError(AppShellText.noteSaveFailed)
         }
     }
 
@@ -2891,12 +2866,12 @@ final class AppModel: ObservableObject {
         case .ready:
             if let listed = try? catalog?.libraries() { libraries = listed }
             writeAccess.grantWorks(libraryID: current.id)
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             return libraries.first { $0.id == library.id }?.writeBookmark != nil
         case .declined:
             return false
         case let .refused(text):
-            decisionError = text
+            decisionState.setDecisionError(text)
             return false
         }
     }
@@ -2993,14 +2968,14 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.releaseRatings([photoID])
             if result.missing.contains(photoID), result.changed.isEmpty {
-                decisionError = AppShellText.notePhotoGone
+                decisionState.setDecisionError(AppShellText.notePhotoGone)
             } else {
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 noteSuccessfulDecisionWrite()
                 noteWriting.abandonUnstarted([photoID])
             }
         } catch {
-            decisionError = AppShellText.noteSaveFailed
+            decisionState.setDecisionError(AppShellText.noteSaveFailed)
         }
     }
 
@@ -3051,7 +3026,7 @@ final class AppModel: ObservableObject {
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.releaseRatings(ids)
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             noteWriting.abandonUnstarted(ids)
             if result.changed.isEmpty {
                 expireGroupUndo()
@@ -3064,7 +3039,7 @@ final class AppModel: ObservableObject {
                 undoAvailable: !result.changed.isEmpty
             )
         } catch {
-            decisionError = RatingText.groupError(count: ids.count)
+            decisionState.setDecisionError(RatingText.groupError(count: ids.count))
         }
     }
 
@@ -3094,7 +3069,7 @@ final class AppModel: ObservableObject {
                 }
                 result = try catalog.clearRatings(requests)
             }
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             noteWriting.abandonUnstarted(ids)
             let decisionIDs = Set(keptDecisions.map(\.photoID))
             let changedCount = result.changed.count + decisionIDs.subtracting(result.changed).count
@@ -3118,7 +3093,7 @@ final class AppModel: ObservableObject {
                 )
             }
         } catch {
-            decisionError = RatingText.groupError(count: ids.count)
+            decisionState.setDecisionError(RatingText.groupError(count: ids.count))
         }
     }
 
@@ -3557,7 +3532,7 @@ final class AppModel: ObservableObject {
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecisions(ids.map { DecisionChange(photoID: $0, decision: action.decision) })
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             if result.changed.isEmpty {
                 expireGroupUndo()
             } else {
@@ -3573,7 +3548,7 @@ final class AppModel: ObservableObject {
                 undoAvailable: !result.changed.isEmpty
             )
         } catch {
-            decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count)
+            decisionState.setDecisionError(GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count))
         }
     }
 
@@ -3707,7 +3682,7 @@ final class AppModel: ObservableObject {
 
     /// Restaure les décisions d'avant le groupe. Refuse sans écrire si une décision a été enregistrée depuis.
     func performGroupUndo() {
-        guard let pending = pendingGroupUndo, pending.revision == decisionRevision, let catalog else {
+        guard let pending = pendingGroupUndo, pending.revision == decisionState.decisionRevision, let catalog else {
             expireGroupUndo()
             return
         }
@@ -3716,9 +3691,9 @@ final class AppModel: ObservableObject {
             let changes = previous.map { DecisionChange(photoID: $0.photoID, decision: $0.decision) }
             do {
                 let result = try catalog.setDecisions(changes)
-                decisionRevision += 1
+                decisionState.advanceRevision()
                 pendingGroupUndo = nil
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 groupResult = GroupResult(
                     text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
                     undoAvailable: false
@@ -3726,28 +3701,28 @@ final class AppModel: ObservableObject {
                 schedulePickWrites(result.changed)
                 requestGridFocus()
             } catch {
-                decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
+                decisionState.setDecisionError(GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count))
             }
         case let .rating(_, previous, decisions, _):
             noteWriting.abandonUnstarted(previous.map(\.photoID))
             do {
                 let result = try catalog.restoreStarGesture(ratings: previous, decisions: decisions)
-                decisionRevision += 1
+                decisionState.advanceRevision()
                 pendingGroupUndo = nil
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 groupResult = GroupResult(
                     text: RatingText.restored(count: result.touchedCount, missing: result.ratings.missing.count),
                     undoAvailable: false
                 )
                 requestGridFocus()
             } catch {
-                decisionError = RatingText.groupError(count: previous.count + decisions.count)
+                decisionState.setDecisionError(RatingText.groupError(count: previous.count + decisions.count))
             }
         }
     }
 
     private func noteSuccessfulDecisionWrite() {
-        decisionRevision += 1
+        decisionState.advanceRevision()
         expireGroupUndo()
     }
 
@@ -3761,7 +3736,7 @@ final class AppModel: ObservableObject {
     }
 
     private func registerGroupUndo(action: DecisionAction, previous: [PreviousDecision]) {
-        pendingGroupUndo = .decision(revision: decisionRevision, previous: previous, action: action)
+        pendingGroupUndo = .decision(revision: decisionState.decisionRevision, previous: previous, action: action)
         undoManager.registerUndo(withTarget: self) { model in
             model.performGroupUndo()
         }
@@ -3772,7 +3747,7 @@ final class AppModel: ObservableObject {
         stars: PhotoRating?, previous: [PreviousRating], decisions: [PreviousDecision]
     ) {
         pendingGroupUndo = .rating(
-            revision: decisionRevision, previous: previous, decisions: decisions, stars: stars
+            revision: decisionState.decisionRevision, previous: previous, decisions: decisions, stars: stars
         )
         undoManager.registerUndo(withTarget: self) { model in
             model.performGroupUndo()
@@ -3789,7 +3764,7 @@ final class AppModel: ObservableObject {
         do {
             counts = try catalog.starKeepCatchUpCounts()
         } catch {
-            decisionError = StarKeepText.notSaved
+            decisionState.setDecisionError(StarKeepText.notSaved)
             return
         }
         let alert = StarKeepCatchUpAlert.prepared(counts: counts)
@@ -3807,10 +3782,10 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         do {
             let changed = try catalog.applyStarKeepCatchUp()
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             if changed > 0 { noteSuccessfulDecisionWrite() }
         } catch {
-            decisionError = StarKeepText.notSaved
+            decisionState.setDecisionError(StarKeepText.notSaved)
         }
     }
 
@@ -3829,7 +3804,7 @@ final class AppModel: ObservableObject {
             if let id = comparison.photoID(of: .right) { gatheredFocus.append(id) }
         }
         let focused = gatheredFocus
-        let ids = DisplayedFilePlan.identifiers(visible: visiblePickCache, focused: focused)
+        let ids = DisplayedFilePlan.identifiers(visible: decisionState.visiblePickCache, focused: focused)
         let wanted = Set(ids)
         let targets = photos.filter { wanted.contains($0.id) }
         guard !targets.isEmpty else { return }
@@ -3874,9 +3849,7 @@ final class AppModel: ObservableObject {
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
     func noteVisiblePhotos(_ ids: [Int64]) {
-        guard ids != visiblePickCache else { return }
-        visiblePickCache = ids
-        pickVisible.set(ids)
+        decisionState.noteVisiblePhotos(ids)
     }
 
     func writeSelectedPick() {
@@ -3888,20 +3861,20 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         await MainActor.run {
             guard libraryID == selectedLibraryID, self.scope === scope else { return }
-            pickSync = .running(done: 0, total: 0)
+            decisionState.setPickSync(.running(done: 0, total: 0))
         }
         let indexer = PickSyncIndexer(catalog: catalog)
-        let stats = await indexer.run(libraryID: libraryID, root: root, force: force, visible: { [pickVisible] in
+        let stats = await indexer.run(libraryID: libraryID, root: root, force: force, visible: { [pickVisible = decisionState.pickVisible] in
             pickVisible.get()
         }) { done, total in
             Task { @MainActor in
                 guard libraryID == self.selectedLibraryID, self.scope === scope else { return }
-                self.pickSync = .running(done: done, total: total)
+                self.decisionState.setPickSync(.running(done: done, total: total))
             }
         }
         await MainActor.run {
             guard libraryID == selectedLibraryID, self.scope === scope else { return }
-            pickSync = .idle
+            decisionState.setPickSync(.idle)
             refreshPickNotice()
             _ = stats
         }
@@ -3931,11 +3904,7 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshPickNotice() {
-        guard let catalog, let id = selectedPhotoID else {
-            pickNotice = nil
-            return
-        }
-        pickNotice = (try? catalog.pickStatus(forPhoto: id)).flatMap(PickNotice.make)
+        decisionState.refreshPickNotice(catalog: catalog, photoID: selectedPhotoID)
     }
 
     /// Avertit quand les deux photos de la comparaison n'ont pas été lues dans les mêmes conditions.
@@ -3973,9 +3942,8 @@ final class AppModel: ObservableObject {
         scope?.cancelAll()
         scope = nil
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.stopObserving()
         noteSourcesSubscription = nil
-        pickAttentionSubscription = nil
         technical.stopObserving()
         technical.abandon()
         relocationModel?.shutDown()

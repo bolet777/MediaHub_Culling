@@ -117,7 +117,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         await box.settle()
         XCTAssertNil(box.stored()?.writeBookmark)
         XCTAssertNil(box.stored()?.notesWriteEnabled)
-        XCTAssertEqual(box.model.decisionError, FileWriteCopy.grantMismatch(libraryName: box.library.root.lastPathComponent))
+        XCTAssertEqual(box.model.decisionState.decisionError, FileWriteCopy.grantMismatch(libraryName: box.library.root.lastPathComponent))
     }
 
     func testTheLibraryMenuActivatesOnlyNeverGrantedTypes() async throws {

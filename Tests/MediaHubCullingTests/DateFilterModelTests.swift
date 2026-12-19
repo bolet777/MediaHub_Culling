@@ -59,7 +59,7 @@ final class DateFilterModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.decide(action)
-        await host.waitUntil { self.model.decisions[id] == expecting }
+        await host.waitUntil { self.model.decisionState.decisions[id] == expecting }
     }
 
     private func applyDate(_ range: CaptureDayRange?) async {

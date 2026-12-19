@@ -449,7 +449,7 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertNil(model.selectedPhotoID, "à défaut de voisine, aucune")
         XCTAssertNotNil(model.activeManualCollection, "la collection vide reste affichée, jamais supprimée d'office")
         XCTAssertEqual(try dump(), before, "aucune décision n'est écrite, aucune photo touchée")
-        XCTAssertTrue(model.decisions.isEmpty)
+        XCTAssertTrue(model.decisionState.decisions.isEmpty)
     }
 
     func testRemovingFromTheBlockOfAnotherCollectionOrFromAnotherViewChangesNeitherSelectionNorView() async throws {
@@ -570,7 +570,7 @@ final class ManualCollectionModelTests: XCTestCase {
         let id = try XCTUnwrap(createManual("Existante", in: model))
         try select("sans-mot-cle.jpg", in: model)
         let selected = model.selectedPhotoID
-        let decisions = model.decisions
+        let decisions = model.decisionState.decisions
         let before = try dump(Self.untouched + ["cull_collection", "cull_member"])
 
         // Création + ajout : l'ajout échoue, la collection n'est pas laissée vide.
@@ -589,7 +589,7 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertEqual(summary(id, in: model)?.presentCount, 0)
         XCTAssertEqual(model.collectionLists.membershipCollectionIDs, [])
         XCTAssertEqual(model.selectedPhotoID, selected)
-        XCTAssertEqual(model.decisions, decisions)
+        XCTAssertEqual(model.decisionState.decisions, decisions)
         try TestCatalog.rawExecute("DROP TRIGGER test_block_member", at: catalogFile)
         XCTAssertEqual(try dump(Self.untouched + ["cull_collection", "cull_member"]), before, "rien n'a été écrit")
 
@@ -841,12 +841,12 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectedPhotoID = try photoID(paths[0], in: model)
 
         model.decide(.keep)
-        await waitUntil { model.decisions[try! self.photoID(paths[0], in: model)] == .keep }
+        await waitUntil { model.decisionState.decisions[try! self.photoID(paths[0], in: model)] == .keep }
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[1], in: model), "l'avance reste dans la collection affichée")
         model.decide(.reject)
-        await waitUntil { model.decisions[try! self.photoID(paths[1], in: model)] == .reject }
+        await waitUntil { model.decisionState.decisions[try! self.photoID(paths[1], in: model)] == .reject }
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[2], in: model))
-        XCTAssertEqual(model.decisions.count, 2)
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
         XCTAssertEqual(summary(id, in: model)?.presentCount, 3, "décider ne change aucune appartenance")
     }
 

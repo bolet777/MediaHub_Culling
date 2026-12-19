@@ -54,9 +54,9 @@ final class SelectionTransitionTests: XCTestCase {
         XCTAssertEqual(host.model.selectionCount, 3)
         XCTAssertTrue(host.model.isComparing)
         host.model.decide(.reject)
-        await host.waitUntil { self.host.model.decisions[right] == .reject }
-        XCTAssertNil(host.model.decisions[left])
-        XCTAssertNil(host.model.decisions[other])
+        await host.waitUntil { self.host.model.decisionState.decisions[right] == .reject }
+        XCTAssertNil(host.model.decisionState.decisions[left])
+        XCTAssertNil(host.model.decisionState.decisions[other])
         XCTAssertEqual(host.model.selectionCount, 3, "la décision de comparaison ne réduit pas l'ancienne sélection")
     }
 
@@ -66,8 +66,8 @@ final class SelectionTransitionTests: XCTestCase {
         XCTAssertEqual(host.model.selectionCount, 1)
         let primary = try XCTUnwrap(host.model.selectedPhotoID)
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[primary] == .keep }
-        XCTAssertNil(host.model.decisions[try host.id("vrac/e.jpg")])
+        await host.waitUntil { self.host.model.decisionState.decisions[primary] == .keep }
+        XCTAssertNil(host.model.decisionState.decisions[try host.id("vrac/e.jpg")])
         XCTAssertEqual(try host.decisions().count, 1)
     }
 
@@ -75,28 +75,28 @@ final class SelectionTransitionTests: XCTestCase {
         let ids = try ["2024/03/a.jpg", "2024/03/b.jpg", "vrac/e.jpg"].map { try host.id($0) }
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "vrac/e.jpg"])
         host.model.decide(.maybe)
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .maybe } }
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .maybe } }
         let message = host.model.groupResult
         host.model.selectPeriod(.month(year: 2024, month: 4))
         XCTAssertEqual(host.model.groupResult, message)
         XCTAssertTrue(host.model.undoManager.canUndo)
         host.model.undoManager.undo()
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == nil } }
-        XCTAssertNil(host.model.decisions[try host.id("2024/04/d.jpg")])
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == nil } }
+        XCTAssertNil(host.model.decisionState.decisions[try host.id("2024/04/d.jpg")])
     }
 
     func testHiddenPhotosAreNeverWritten() async throws {
         let hidden = try host.id("vrac/h.jpg")
         host.model.selectedPhotoID = hidden
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[hidden] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[hidden] == .keep }
         try host.select(["vrac/h.jpg", "2024/03/a.jpg", "2024/03/b.jpg"])
         host.model.selectPeriod(.month(year: 2024, month: 3))
         let visible = try host.id("2024/03/b.jpg")
         XCTAssertEqual(host.model.selection, .single(visible))
         host.model.decide(.reject)
-        await host.waitUntil { self.host.model.decisions[visible] == .reject }
-        XCTAssertEqual(host.model.decisions[hidden], .keep)
-        XCTAssertNil(host.model.decisions[try host.id("2024/03/a.jpg")])
+        await host.waitUntil { self.host.model.decisionState.decisions[visible] == .reject }
+        XCTAssertEqual(host.model.decisionState.decisions[hidden], .keep)
+        XCTAssertNil(host.model.decisionState.decisions[try host.id("2024/03/a.jpg")])
     }
 }

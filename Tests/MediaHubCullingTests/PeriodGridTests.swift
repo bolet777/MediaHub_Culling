@@ -82,7 +82,7 @@ final class PeriodGridTests: XCTestCase {
         grid.apply(
             photos: model.displayedPhotos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions
         )
     }
 
@@ -143,8 +143,8 @@ final class PeriodGridTests: XCTestCase {
         let first = model.selectedPhotoID
         XCTAssertEqual(first, model.displayedPhotos.first?.id, "les flèches agissent aussitôt")
         type("p")
-        await waitUntil { first.map { self.model.decisions[$0] == .keep } ?? false }
-        XCTAssertEqual(model.decisions.count, 1)
+        await waitUntil { first.map { self.model.decisionState.decisions[$0] == .keep } ?? false }
+        XCTAssertEqual(model.decisionState.decisions.count, 1)
 
         model.leavePeriod()
         await waitUntil { self.grid.photos.count == PeriodLibraryFixtures.photoCount && self.grid.hasFocus }
@@ -152,8 +152,8 @@ final class PeriodGridTests: XCTestCase {
         pressRight()
         XCTAssertNotNil(model.selectedPhotoID)
         type("x")
-        await waitUntil { self.model.decisions.count == 2 }
-        XCTAssertEqual(model.decisions.count, 2)
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
     }
 
     func testFoldingTheTreeDoesNotTakeTheKeyboardAwayFromTheGrid() async throws {
@@ -200,14 +200,14 @@ final class PeriodGridTests: XCTestCase {
         pressRight()
         let target = try XCTUnwrap(model.selectedPhotoID)
         type("p")
-        await waitUntil { self.model.decisions[target] == .keep }
+        await waitUntil { self.model.decisionState.decisions[target] == .keep }
         type("x")
-        await waitUntil { self.model.decisions[target] == .reject }
+        await waitUntil { self.model.decisionState.decisions[target] == .reject }
         type("u")
-        await waitUntil { self.model.decisions[target] == nil }
+        await waitUntil { self.model.decisionState.decisions[target] == nil }
         type("r")
-        await waitUntil { self.model.decisions[target] == .maybe }
-        XCTAssertEqual(model.decisions, [target: .maybe])
+        await waitUntil { self.model.decisionState.decisions[target] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la période")
         XCTAssertEqual(model.periodTree.index.count(of: march), 8, "la décision reste attachée à la photo, pas à la période")
@@ -218,13 +218,13 @@ final class PeriodGridTests: XCTestCase {
         pressRight()
         let target = try XCTUnwrap(model.selectedPhotoID)
         type("p")
-        await waitUntil { self.model.decisions[target] == .keep }
+        await waitUntil { self.model.decisionState.decisions[target] == .keep }
         await open(.year(2024), count: 11)
-        XCTAssertEqual(model.decisions[target], .keep, "la même photo, dans l'année : même décision")
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "la même photo, dans l'année : même décision")
         model.leavePeriod()
         await waitUntil { self.grid.photos.count == PeriodLibraryFixtures.photoCount }
-        XCTAssertEqual(model.decisions[target], .keep, "après la sortie : toujours décidée")
-        XCTAssertEqual(model.decisions.count, 1)
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "après la sortie : toujours décidée")
+        XCTAssertEqual(model.decisionState.decisions.count, 1)
     }
 
     func testAutomaticAdvanceFollowsThePeriodsGridAndStopsAtItsEnd() async throws {
@@ -244,9 +244,9 @@ final class PeriodGridTests: XCTestCase {
         await waitUntil { self.model.selectedPhotoID == members[2] }
         XCTAssertEqual(model.selectedPhotoID, members[2])
         type("r")
-        await waitUntil { self.model.decisions[members[2]] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[members[2]] == .maybe }
         XCTAssertEqual(model.selectedPhotoID, members[2], "fin de la période : la sélection reste")
         let outside = Set(model.photos.map(\.id)).subtracting(members)
-        XCTAssertTrue(outside.allSatisfy { model.decisions[$0] == nil }, "aucune photo hors de la période n'a reçu de décision")
+        XCTAssertTrue(outside.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo hors de la période n'a reçu de décision")
     }
 }

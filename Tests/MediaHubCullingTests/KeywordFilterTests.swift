@@ -407,14 +407,14 @@ final class KeywordFilterTests: XCTestCase {
         model.selectedPhotoID = target.id
 
         model.decide(.keep)
-        await waitUntil { model.decisions[target.id] == .keep }
-        XCTAssertEqual(model.decisions, [target.id: .keep], "une seule décision, sur la photo sélectionnée")
+        await waitUntil { model.decisionState.decisions[target.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target.id: .keep], "une seule décision, sur la photo sélectionnée")
         XCTAssertEqual(model.displayedPhotos, displayed, "la décision ne retire aucune photo")
         XCTAssertEqual(model.selectedPhotoID, target.id, "sans avance, la sélection reste en place")
 
         // Le filtre ne tient pas compte des décisions : retirer puis remettre le filtre.
         model.clearKeywordFilter()
-        XCTAssertEqual(model.decisions[target.id], .keep)
+        XCTAssertEqual(model.decisionState.decisions[target.id], .keep)
         apply(Self.lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotos, displayed)
     }
@@ -435,14 +435,14 @@ final class KeywordFilterTests: XCTestCase {
         model.decide(.keep)
         await waitUntil { model.selectedPhotoID == displayed[1].id }
         XCTAssertEqual(model.selectedPhotoID, displayed[1].id, "la photo suivante affichée, jamais une photo masquée")
-        await waitUntil { model.decisions[first.id] == .keep }
-        XCTAssertEqual(model.decisions[first.id], .keep)
+        await waitUntil { model.decisionState.decisions[first.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[first.id], .keep)
 
         model.decide(.reject)
         await waitUntil { model.selectedPhotoID == displayed[2].id }
         XCTAssertEqual(model.selectedPhotoID, displayed[2].id)
-        await waitUntil { model.decisions[displayed[1].id] == .reject }
-        XCTAssertEqual(model.decisions[displayed[1].id], .reject)
+        await waitUntil { model.decisionState.decisions[displayed[1].id] == .reject }
+        XCTAssertEqual(model.decisionState.decisions[displayed[1].id], .reject)
     }
 
     func testAtTheEndOfTheFilteredGridTheDecisionIsSavedAndTheSelectionStays() async throws {
@@ -454,8 +454,8 @@ final class KeywordFilterTests: XCTestCase {
         model.selectedPhotoID = last.id
 
         model.decide(.maybe)
-        await waitUntil { model.decisions[last.id] == .maybe }
-        XCTAssertEqual(model.decisions[last.id], .maybe)
+        await waitUntil { model.decisionState.decisions[last.id] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions[last.id], .maybe)
         XCTAssertEqual(model.selectedPhotoID, last.id, "dernière photo affichée : la sélection reste, rien d'autre n'est choisi")
     }
 
@@ -479,11 +479,11 @@ final class KeywordFilterTests: XCTestCase {
                 position += 1
                 await waitUntil { model.selectedPhotoID == displayed[position] }
             }
-            await waitUntil { model.decisions == expected }
-            XCTAssertEqual(model.decisions, expected, "décision \(step + 1)")
+            await waitUntil { model.decisionState.decisions == expected }
+            XCTAssertEqual(model.decisionState.decisions, expected, "décision \(step + 1)")
         }
         XCTAssertEqual(model.selectedPhotoID, displayed.last, "la sélection reste sur la dernière photo affichée")
-        XCTAssertTrue(hidden.allSatisfy { model.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
+        XCTAssertTrue(hidden.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
         XCTAssertEqual(model.displayedPhotos.map(\.id), displayed, "les décisions ne retirent rien de la grille filtrée")
     }
 
@@ -499,8 +499,8 @@ final class KeywordFilterTests: XCTestCase {
         let photo = model.displayedPhotos[3]
         model.selectedPhotoID = photo.id
         model.decide(.reject)
-        await waitUntil { model.decisions[photo.id] == .reject }
-        XCTAssertEqual(model.decisions[photo.id], .reject, "décision enregistrée pendant la lecture, sans attendre")
+        await waitUntil { model.decisionState.decisions[photo.id] == .reject }
+        XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "décision enregistrée pendant la lecture, sans attendre")
         XCTAssertNotEqual(model.keywordIndexing, .idle, "...et la lecture n'a pas fini pour autant")
 
         // Filtre posé pendant la lecture : la sélection et la décision déjà prises ne bougent pas.
@@ -508,7 +508,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertTrue(model.isFilterResultPartial)
         await gate.open()
         await waitUntil { model.keywordIndexing == .idle }
-        XCTAssertEqual(model.decisions[photo.id], .reject, "la fin de la lecture ne touche pas aux décisions")
+        XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "la fin de la lecture ne touche pas aux décisions")
         // Le changement de bibliothèque arrête la lecture : testLeavingALibraryStopsItsReading (KeywordPanelTests).
     }
 

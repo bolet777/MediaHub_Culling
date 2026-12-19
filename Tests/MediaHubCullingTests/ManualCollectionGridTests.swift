@@ -92,7 +92,7 @@ final class ManualCollectionGridTests: XCTestCase {
         grid.apply(
             photos: model.displayedPhotos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions
         )
     }
 
@@ -180,15 +180,15 @@ final class ManualCollectionGridTests: XCTestCase {
         pressRight()
         let target = model.selectedPhotoID!
         type("p")
-        await waitUntil { self.model.decisions[target] == .keep }
-        XCTAssertEqual(model.decisions, [target: .keep])
+        await waitUntil { self.model.decisionState.decisions[target] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target: .keep])
         type("x")
-        await waitUntil { self.model.decisions[target] == .reject }
+        await waitUntil { self.model.decisionState.decisions[target] == .reject }
         type("u")
-        await waitUntil { self.model.decisions[target] == nil }
+        await waitUntil { self.model.decisionState.decisions[target] == nil }
         type("r")
-        await waitUntil { self.model.decisions[target] == .maybe }
-        XCTAssertEqual(model.decisions, [target: .maybe])
+        await waitUntil { self.model.decisionState.decisions[target] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, memberPaths.count, "décider ne retire pas la photo de la collection")
         XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, memberPaths.count)
@@ -212,10 +212,10 @@ final class ManualCollectionGridTests: XCTestCase {
         }
         XCTAssertEqual(model.selectedPhotoID, members.last)
         type("r")
-        await waitUntil { self.model.decisions[members.last!] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[members.last!] == .maybe }
         XCTAssertEqual(model.selectedPhotoID, members.last, "fin de la collection : la sélection reste")
         let outside = Set(model.photos.map(\.id)).subtracting(members)
-        XCTAssertTrue(outside.allSatisfy { model.decisions[$0] == nil }, "aucune photo hors collection n'a reçu de décision")
+        XCTAssertTrue(outside.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo hors collection n'a reçu de décision")
     }
 
     // MARK: - Retrait de la photo courante, clavier rendu à la grille
@@ -234,7 +234,7 @@ final class ManualCollectionGridTests: XCTestCase {
         XCTAssertEqual(model.selectedPhotoID, members[2], "la suivante de la grille")
         XCTAssertEqual(grid.selectedID, members[2], "la grille montre la même sélection")
         XCTAssertEqual(model.selectedPhoto?.id, members[2], "l'aperçu suit")
-        XCTAssertTrue(model.decisions.isEmpty, "aucune décision n'est écrite")
+        XCTAssertTrue(model.decisionState.decisions.isEmpty, "aucune décision n'est écrite")
 
         // Le clavier est à la grille : les flèches et les lettres agissent aussitôt.
         await waitUntil { self.grid.hasFocus }
@@ -242,8 +242,8 @@ final class ManualCollectionGridTests: XCTestCase {
         pressRight()
         XCTAssertEqual(model.selectedPhotoID, members[3])
         type("p")
-        await waitUntil { self.model.decisions[members[3]] == .keep }
-        XCTAssertEqual(model.decisions, [members[3]: .keep])
+        await waitUntil { self.model.decisionState.decisions[members[3]] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [members[3]: .keep])
         XCTAssertEqual(model.selectedPhotoID, members[4], "l'avance automatique agit sur une VRAIE décision, pas sur le retrait")
     }
 
@@ -262,7 +262,7 @@ final class ManualCollectionGridTests: XCTestCase {
         XCTAssertNil(grid.selectedID)
         XCTAssertNil(model.selectedPhoto, "aucune voisine : aucune photo, l'aperçu est vide")
         XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 0, "la collection reste, à 0")
-        XCTAssertTrue(model.decisions.isEmpty)
+        XCTAssertTrue(model.decisionState.decisions.isEmpty)
     }
 
     // MARK: - Photo qui sort sans geste

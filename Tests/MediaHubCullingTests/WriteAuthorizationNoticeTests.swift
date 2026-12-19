@@ -24,7 +24,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
         XCTAssertEqual(box.model.writeAccess.notice?.text, WriteAuthorizationText.noteNotice)
         XCTAssertEqual(box.model.noteCompactPresentation.status?.detailText, WriteAuthorizationText.noteNotice)
-        XCTAssertNil(box.model.decisionError)
+        XCTAssertNil(box.model.decisionState.decisionError)
     }
 
     func testADecisionInANeverAuthorizedLibraryOpensNothingAndShowsTheDecisionNotice() async throws {
@@ -36,7 +36,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.decide(.maybe)
-        await box.wait { $0.decisions[id] == .maybe }
+        await box.wait { $0.decisionState.decisions[id] == .maybe }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -104,7 +104,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
-        XCTAssertNil(box.model.decisionError, "le signet perdu n'est pas présenté comme un échec")
+        XCTAssertNil(box.model.decisionState.decisionError, "le signet perdu n'est pas présenté comme un échec")
         XCTAssertNotEqual(box.model.noteCompactPresentation.status?.id, .writeFailed)
     }
 
@@ -123,7 +123,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertNil(box.stored()?.notesWriteEnabled)
 
         box.model.decide(.keep)
-        await box.wait { $0.decisions[id] == .keep }
+        await box.wait { $0.decisionState.decisions[id] == .keep }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertNil(box.model.writeAccess.notice, "décisions désactivées par leur menu : aucun avis")
@@ -146,7 +146,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         let again = try box.select("a.jpg")
         box.model.rate(PhotoRating(1))
         box.model.decide(.reject)
-        await box.wait { $0.notes.ratings[again]?.value == 1 && $0.decisions[again] == .reject }
+        await box.wait { $0.notes.ratings[again]?.value == 1 && $0.decisionState.decisions[again] == .reject }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertNil(box.model.writeAccess.notice, "signet invalide, types désactivés : aucun avis")

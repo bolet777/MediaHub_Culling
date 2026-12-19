@@ -58,7 +58,7 @@ final class NoteWriteSchedulingCharacterizationTests: XCTestCase {
         try FileManager.default.removeItem(at: host.library.url(path))
         model.rate(PhotoRating(3))
         XCTAssertEqual(
-            model.decisionError, FileWriteCopy.blocked(fileName: "a.jpg", reason: .missing, detail: nil),
+            model.decisionState.decisionError, FileWriteCopy.blocked(fileName: "a.jpg", reason: .missing, detail: nil),
             "l'absence du fichier est dite tout de suite"
         )
         await host.waitUntil { model.notes.fileWrites[a]?.kind == .failed }

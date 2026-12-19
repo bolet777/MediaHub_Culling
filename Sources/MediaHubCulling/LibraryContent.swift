@@ -176,8 +176,8 @@ struct LibraryContent: View {
         if discoveryRunning { return false }
         if library.state != .online && !model.photos.isEmpty { return true }
         if case .running = model.keywordIndexing, model.activeRun != .refresh { return true }
-        if case .running = model.pickSync { return true }
-        return model.pickAttention.writeFailures > 0
+        if case .running = model.decisionState.pickSync { return true }
+        return model.decisionState.pickAttention.writeFailures > 0
     }
 
     private var statusLine: some View {
@@ -195,10 +195,10 @@ struct LibraryContent: View {
                         .lineLimit(1)
                 }
             }
-            if case let .running(done, total) = model.pickSync {
+            if case let .running(done, total) = model.decisionState.pickSync {
                 Text(PickSyncText.progress(done: done, total: total)).lineLimit(1)
-            } else if model.pickAttention.writeFailures > 0 {
-                Text(PickSyncText.failures(model.pickAttention.writeFailures)).lineLimit(1)
+            } else if model.decisionState.pickAttention.writeFailures > 0 {
+                Text(PickSyncText.failures(model.decisionState.pickAttention.writeFailures)).lineLimit(1)
             }
         }
         .font(.system(size: 12.5))

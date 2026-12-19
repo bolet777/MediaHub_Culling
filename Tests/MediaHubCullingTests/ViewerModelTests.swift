@@ -375,17 +375,17 @@ final class ViewerModelTests: XCTestCase {
         press(Key.p, "p")
         press(Key.right)
         press(Key.r, "r")
-        await waitUntil { self.model.decisions.count == 3 }
-        XCTAssertEqual(model.decisions[first], .reject)
-        XCTAssertEqual(model.decisions[second], .keep)
-        XCTAssertEqual(model.decisions[third], .maybe)
+        await waitUntil { self.model.decisionState.decisions.count == 3 }
+        XCTAssertEqual(model.decisionState.decisions[first], .reject)
+        XCTAssertEqual(model.decisionState.decisions[second], .keep)
+        XCTAssertEqual(model.decisionState.decisions[third], .maybe)
         XCTAssertEqual(model.selectedPhotoID, third)
         XCTAssertEqual(model.viewer.photoID, third)
         XCTAssertTrue(model.isViewerOpen, "décider ne ferme pas la vue")
         press(Key.u, "u")
-        await waitUntil { self.model.decisions[third] == nil }
-        XCTAssertNil(model.decisions[third], "U efface la décision de la photo affichée")
-        XCTAssertEqual(model.decisions[first], .reject, "les autres ne bougent pas")
+        await waitUntil { self.model.decisionState.decisions[third] == nil }
+        XCTAssertNil(model.decisionState.decisions[third], "U efface la décision de la photo affichée")
+        XCTAssertEqual(model.decisionState.decisions[first], .reject, "les autres ne bougent pas")
     }
 
     func testAutomaticAdvanceFollowsTheExistingRuleFromTheViewer() async {
@@ -405,10 +405,10 @@ final class ViewerModelTests: XCTestCase {
         press(Key.r, "r")
         await waitUntil { self.selectedIndex() == 3 }
         XCTAssertEqual(selectedIndex(), 3)
-        await waitUntil { self.model.decisions.count == 3 }
-        XCTAssertEqual(model.decisions[model.photos[0].id], .keep)
-        XCTAssertEqual(model.decisions[model.photos[1].id], .reject, "X a été appliquée à la photo 1, affichée à ce moment")
-        XCTAssertEqual(model.decisions[model.photos[2].id], .maybe, "R à la photo 2")
+        await waitUntil { self.model.decisionState.decisions.count == 3 }
+        XCTAssertEqual(model.decisionState.decisions[model.photos[0].id], .keep)
+        XCTAssertEqual(model.decisionState.decisions[model.photos[1].id], .reject, "X a été appliquée à la photo 1, affichée à ce moment")
+        XCTAssertEqual(model.decisionState.decisions[model.photos[2].id], .maybe, "R à la photo 2")
     }
 
     func testNoAdvanceOnTheLastPhotoWhenTheOptionIsOffOrOnAFailedWrite() async throws {
@@ -436,7 +436,7 @@ final class ViewerModelTests: XCTestCase {
         press(Key.x, "x")
         await settle()
         XCTAssertEqual(selectedIndex(), 2, "pas d'avance sur un échec d'écriture")
-        XCTAssertNotNil(model.decisionError)
+        XCTAssertNotNil(model.decisionState.decisionError)
         XCTAssertNil(model.notice, "sans alerte")
         XCTAssertTrue(model.isViewerOpen)
     }
@@ -480,8 +480,8 @@ final class ViewerModelTests: XCTestCase {
         press(Key.p, "p")
         press(Key.left)
         press(Key.escape)
-        await waitUntil { self.grid() != nil && self.model.decisions.count == 1 }
-        XCTAssertEqual(model.decisions.count, 1)
+        await waitUntil { self.grid() != nil && self.model.decisionState.decisions.count == 1 }
+        XCTAssertEqual(model.decisionState.decisions.count, 1)
         XCTAssertEqual(try library.snapshot(), before, "le dossier de photos est identique (chemins et contenus)")
     }
 }
