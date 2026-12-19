@@ -38,7 +38,7 @@ final class FilterBarModelTests: XCTestCase {
         model.rate(PhotoRating(stars))
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
         let decision = try model.catalog?.decision(forPhoto: id)
-        await host.waitUntil { self.model.ratings[id]?.value == stars && self.model.decisions[id] == decision }
+        await host.waitUntil { self.model.notes.ratings[id]?.value == stars && self.model.decisions[id] == decision }
         XCTAssertEqual(model.selectedPhotoID, id, "noter n'avance pas")
     }
 

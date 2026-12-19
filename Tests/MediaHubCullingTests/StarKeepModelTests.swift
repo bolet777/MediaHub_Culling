@@ -19,12 +19,12 @@ final class StarKeepModelTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         host.model.setAdvanceAfterDecision(true)
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { self.host.model.decisions[id] == .keep && self.host.model.ratings[id]?.value == 2 }
+        await host.waitUntil { self.host.model.decisions[id] == .keep && self.host.model.notes.ratings[id]?.value == 2 }
         XCTAssertEqual(host.model.selectedPhotoID, id)
         XCTAssertTrue(host.model.presentation.advanceAfterDecision)
 
         host.model.rate(nil)
-        await host.waitUntil { self.host.model.ratings[id] == nil }
+        await host.waitUntil { self.host.model.notes.ratings[id] == nil }
         XCTAssertEqual(host.model.decisions[id], .keep)
         XCTAssertEqual(host.model.selectedPhotoID, id)
     }
@@ -60,7 +60,7 @@ final class StarKeepModelTests: XCTestCase {
         try host.select(paths)
         host.model.rate(PhotoRating(3))
         await host.waitUntil {
-            ids.allSatisfy { self.host.model.ratings[$0]?.value == 3 }
+            ids.allSatisfy { self.host.model.notes.ratings[$0]?.value == 3 }
                 && self.host.model.decisions[ids[0]] == .keep
                 && self.host.model.decisions[ids[1]] == .keep
         }
@@ -71,7 +71,7 @@ final class StarKeepModelTests: XCTestCase {
 
         host.model.undoManager.undo()
         await host.waitUntil {
-            ids.allSatisfy { self.host.model.ratings[$0] == nil }
+            ids.allSatisfy { self.host.model.notes.ratings[$0] == nil }
                 && self.host.model.decisions[ids[0]] == nil
                 && self.host.model.decisions[ids[1]] == .maybe
         }
@@ -85,7 +85,7 @@ final class StarKeepModelTests: XCTestCase {
         host.model.decide(.reject)
         await host.waitUntil { self.host.model.decisions[ids[0]] == .reject }
         host.model.undoManager.undo()
-        XCTAssertEqual(host.model.ratings[ids[1]]?.value, 3)
+        XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 3)
         XCTAssertEqual(host.model.decisions[ids[0]], .reject)
         XCTAssertEqual(host.model.decisions[ids[1]], .keep)
     }

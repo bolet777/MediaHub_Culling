@@ -34,7 +34,7 @@ final class AppModel: ObservableObject {
         // Slice 090 : l'index des notes ne dépend que des identifiants ; une photo relue (taille, date) ne l'invalide pas.
         didSet {
             if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) {
-                noteIndexValid = false
+                notes.invalidateIndex()
                 photoPositionsStorage = nil
             }
         }
@@ -101,22 +101,9 @@ final class AppModel: ObservableObject {
     /// catalogue les contient. Une photo absente du dictionnaire est « Sans
     /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
     @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
-    /// Notes posées dans Culling. L'absence de clé n'est pas un effacement : voir `ratingClears`.
-    @Published private(set) var ratings: [Int64: PhotoRating] = [:] { didSet { noteIndexValid = false } }
-    /// Effacements explicites, par identité de la note externe observée au geste.
-    @Published private(set) var ratingClears: [Int64: String] = [:] { didSet { noteIndexValid = false } }
-    /// Notes lues dans les images. Elles ne sont pas des intentions.
-    @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:] { didSet { noteIndexValid = false } }
-    /// Dernier accord de note. Un conflit y reste visible sans écraser la note locale.
-    @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]
-    /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
-    @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
-    /// Slice 089 : note d'un clic montrée avant la relecture de la bibliothèque.
-    private var noteDisplayPins = NoteDisplayPins()
-    /// Slice 090 : clés de la grille et décomptes du filtre par note, calculés une fois par changement.
-    /// Toute modification de `photos` ou d'une source de la note l'invalide ; un geste le remet à jour par photo.
-    private var noteIndex = NoteDisplayIndex()
-    private var noteIndexValid = false
+    /// Chantier W3 : les cinq sources de la note, les épingles d'un clic et l'index des notes de la grille.
+    let notes = NoteStateModel()
+    private var notesSink: AnyCancellable?
     /// Slice 090 : cible des gestes, lue plusieurs fois par dessin. Dépend de la sélection, des photos
     /// affichées et des entrées de la grille ; chacune l'invalide.
     private var actionTargetCache: [Int64]?
@@ -530,6 +517,7 @@ final class AppModel: ObservableObject {
         capturePairBrowsingSink = capturePairBrowsing.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         viewScopeSink = viewScope.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        notesSink = notes.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -597,23 +585,23 @@ final class AppModel: ObservableObject {
 
     /// Note de Culling de la photo sélectionnée. Distincte de la note affichée.
     var selectedRating: PhotoRating? {
-        selectedPhotoID.flatMap { ratings[$0] }
+        selectedPhotoID.flatMap { notes.ratings[$0] }
     }
 
     var selectedStarValue: PhotoRating? {
         guard let id = selectedPhotoID else { return nil }
-        if case let .stars(value, _, _, _) = displayedNote(for: id) { return PhotoRating(value) }
+        if case let .stars(value, _, _, _) = notes.displayedNote(for: id) { return PhotoRating(value) }
         return nil
     }
 
     var selectedNoteCaption: String {
         guard let id = selectedPhotoID else { return DecisionRatingCopy.state(nil) }
-        return NoteFilterText.caption(displayedNote(for: id))
+        return NoteFilterText.caption(notes.displayedNote(for: id))
     }
 
     var canReleaseSelectedNote: Bool {
         guard let id = selectedPhotoID else { return false }
-        return ratings[id] != nil || ratingClears[id] != nil
+        return notes.hasLocalNote(id)
     }
 
     var selectedPhotoWritingNow: Bool {
@@ -634,9 +622,9 @@ final class AppModel: ObservableObject {
         )
         guard actionTargetPhotoIDs().count < 2, let id = selectedPhotoID else { return none }
         let ext = selectedPhoto?.fileExtension.lowercased() ?? ""
-        let record = fileWrites[id]
+        let record = notes.fileWrites[id]
         return NoteCompactInput(
-            hasSelection: true, displayed: displayedNote(for: id), record: record,
+            hasSelection: true, displayed: notes.displayedNote(for: id), record: record,
             detailCaption: selectedFileWriteCaption, extensionEcrivable: RatingFileWrite.extensionEcrivable(ext),
             needsGrant: needsWriteGrant, notesWriteEnabled: selectedLibrary?.notesWriteEnabled == true,
             failure: record?.failureReason, canWrite: canWriteSelectedFile,
@@ -652,17 +640,17 @@ final class AppModel: ObservableObject {
 
     var selectedFileWriteCaption: String {
         guard let id = selectedPhotoID, selectionCount < 2 else { return "" }
-        let stars = ratings[id]?.value
-        let clear = ratingClears[id] != nil
+        let stars = notes.ratings[id]?.value
+        let clear = notes.ratingClears[id] != nil
         let photo = selectedPhoto
-        if let photo, let record = fileWrites[id], record.kind == .failed, let reason = record.failureReason {
+        if let photo, let record = notes.fileWrites[id], record.kind == .failed, let reason = record.failureReason {
             return FileWriteCopy.blocked(
                 fileName: URL(fileURLWithPath: photo.relativePath).lastPathComponent,
                 reason: reason, detail: writeDiagnostics[id]
             )
         }
         var text = FileWriteCopy.caption(
-            fileWrites[id], localStars: stars, localClear: clear,
+            notes.fileWrites[id], localStars: stars, localClear: clear,
             photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
         )
         if let photo {
@@ -670,10 +658,10 @@ final class AppModel: ObservableObject {
             if !RatingFileWrite.extensionEcrivable(ext) {
                 text += " " + FileWriteCopy.refusedFormat
             } else if needsWriteGrant,
-                      fileWrites[id] == nil || fileWrites[id]?.kind == .pending {
+                      notes.fileWrites[id] == nil || notes.fileWrites[id]?.kind == .pending {
                 text += " " + WriteAuthorizationText.noteNotice
             } else if selectedLibrary?.notesWriteEnabled != true,
-                      fileWrites[id] == nil || fileWrites[id]?.kind == .pending {
+                      notes.fileWrites[id] == nil || notes.fileWrites[id]?.kind == .pending {
                 text += " " + FileWriteCopy.notesLater
             }
         }
@@ -712,7 +700,7 @@ final class AppModel: ObservableObject {
     private func storedNoteMatchesCurrentFile(
         _ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget
     ) -> Bool {
-        guard let read = fileRatings[photoID], let readAt = read.readAt else { return false }
+        guard let read = notes.fileRatings[photoID], let readAt = read.readAt else { return false }
         let live = Double(target.mtimeNs) / 1_000_000_000
         guard readAt.timeIntervalSince1970 + 0.002 >= live else { return false }
         if read.imageFailed { return false }
@@ -727,7 +715,7 @@ final class AppModel: ObservableObject {
     }
 
     private func sameVerifiedUnchanged(_ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget) -> Bool {
-        guard let record = fileWrites[photoID], record.kind == .verified,
+        guard let record = notes.fileWrites[photoID], record.kind == .verified,
               let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
               size == target.size, nanos == target.mtimeNs
         else { return false }
@@ -743,7 +731,7 @@ final class AppModel: ObservableObject {
         guard selectionCount < 2, let id = selectedPhotoID else { return false }
         if noteWrites?.hasPendingWrite(id) == true { return true }
         if noteWrites?.isWriting(id) == true { return true }
-        guard let record = fileWrites[id] else { return false }
+        guard let record = notes.fileWrites[id] else { return false }
         return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
     }
 
@@ -769,7 +757,7 @@ final class AppModel: ObservableObject {
     }
 
     func canReleaseGroupNote(ids: [Int64]) -> Bool {
-        ids.contains { ratings[$0] != nil || ratingClears[$0] != nil }
+        ids.contains { notes.hasLocalNote($0) }
     }
 
     var displayedRatingKeys: [Int64: Int] { currentNoteIndex().keys }
@@ -777,29 +765,11 @@ final class AppModel: ObservableObject {
     var noteFilterCounts: (unrated: Int, atLeast: [Int: Int], review: Int) { currentNoteIndex().counts }
 
     private func currentNoteIndex() -> NoteDisplayIndex {
-        if !noteIndexValid {
-            noteIndex.rebuild(photos.map(\.id), note: displayedNote(for:))
-            noteIndexValid = true
-        }
-        return noteIndex
-    }
-
-    /// Met l'index à jour pour quelques photos, s'il était à jour avant le changement ; sinon il sera reconstruit.
-    private func refreshNoteIndex(_ ids: some Sequence<Int64>, wasValid: Bool) {
-        guard wasValid else { return }
-        for id in ids { noteIndex.update(id, to: displayedNote(for: id)) }
-        noteIndexValid = true
-    }
-
-    func displayedNote(for photoID: Int64) -> DisplayedNote {
-        let external = fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
-        return ExternalRatingRules.display(
-            stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: external
-        )
+        notes.currentIndex { photos.map(\.id) }
     }
 
     func displayedRatingKey(_ photoID: Int64) -> Int {
-        NoteDisplayIndex.key(for: displayedNote(for: photoID))
+        NoteDisplayIndex.key(for: notes.displayedNote(for: photoID))
     }
 
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
@@ -1052,11 +1022,7 @@ final class AppModel: ObservableObject {
         clearBrowseSession()
         photosLoaded = false
         decisions = [:]
-        ratings = [:]
-        ratingClears = [:]
-        fileRatings = [:]
-        ratingSync = [:]
-        fileWrites = [:]
+        notes.clear()
         technical.clearReadings()
         selectedLibraryID = libraryID
         relocationModel?.activate(libraryID: libraryID, canMutate: canRefresh)
@@ -1112,7 +1078,7 @@ final class AppModel: ObservableObject {
         }
         // Slice 070 : les cinq sources de la note arrivent ensemble. Une écriture enregistrée
         // en une transaction (état et nouvelle lecture du fichier) n'est jamais vue à moitié.
-        noteDisplayPins.removeAll()
+        notes.removeAllPins()
         noteSourcesSubscription = catalog.observeNoteSources(inLibrary: libraryID) { [weak self] sources in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.applyNoteSources(sources)
@@ -1213,7 +1179,7 @@ final class AppModel: ObservableObject {
         LibraryProjection.Input(
             photos: photos, scope: viewScope.current, periodIndex: periodTree.index,
             filters: filterBar.filters, filterKeywordIDs: filterBar.filterKeywordIDs, decisions: decisions,
-            displayedNote: { self.displayedNote(for: $0) },
+            displayedNote: { self.notes.displayedNote(for: $0) },
             capturePairs: capturePairBrowsing.pairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
         )
@@ -1428,7 +1394,7 @@ final class AppModel: ObservableObject {
     private func publishMemberWriteReport() {
         guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
         // Slice 071 : un bilan par fichier seulement si l'écriture du JPEG a échoué.
-        guard let record = fileWrites[jpeg], record.kind == .failed, record.failureReason != .formatRefused else {
+        guard let record = notes.fileWrites[jpeg], record.kind == .failed, record.failureReason != .formatRefused else {
             memberWriteReport = nil
             memberWriteReportCategory = nil
             return
@@ -2456,11 +2422,7 @@ final class AppModel: ObservableObject {
         clearBrowseSession()
         photosLoaded = false
         decisions = [:]
-        ratings = [:]
-        ratingClears = [:]
-        fileRatings = [:]
-        ratingSync = [:]
-        fileWrites = [:]
+        notes.clear()
         technical.clearReadings()
         selectedLibraryID = nil
         relocationModel?.updateCanMutate(false)
@@ -2850,9 +2812,9 @@ final class AppModel: ObservableObject {
                 result = try catalog.assignStars(stars, forPhoto: photoID).rating
                 valeur = ValeurEcrite(etoiles: stars.value)
             } else if ExternalRatingRules.recordsClear(
-                stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: externalNote(for: photoID)
+                stars: notes.ratings[photoID], clearIdentity: notes.ratingClears[photoID], external: notes.externalNote(for: photoID)
             ) {
-                result = try catalog.clearRating(forPhoto: photoID, identity: externalNote(for: photoID).identity)
+                result = try catalog.clearRating(forPhoto: photoID, identity: notes.externalNote(for: photoID).identity)
                 valeur = ValeurEcrite(etoiles: nil)
             } else {
                 result = try catalog.setRating(nil, forPhoto: photoID)
@@ -2880,18 +2842,7 @@ final class AppModel: ObservableObject {
     /// La relecture de toute la bibliothèque suit, en parallèle ; elle ne ramène pas l'ancienne note.
     private func showCommittedNote(_ photoID: Int64) {
         guard let catalog, let one = try? catalog.noteSources(forPhoto: photoID) else { return }
-        noteDisplayPins.pin(photoID, from: one, at: Date())
-        let indexWasValid = noteIndexValid
-        let notesChanged = ratings[photoID] != one.ratings[photoID]
-            || ratingClears[photoID] != one.clears[photoID]
-            || fileRatings[photoID] != one.fileRatings[photoID]
-        if ratings[photoID] != one.ratings[photoID] { ratings[photoID] = one.ratings[photoID] }
-        if ratingClears[photoID] != one.clears[photoID] { ratingClears[photoID] = one.clears[photoID] }
-        if fileRatings[photoID] != one.fileRatings[photoID] { fileRatings[photoID] = one.fileRatings[photoID] }
-        if ratingSync[photoID] != one.sync[photoID] { ratingSync[photoID] = one.sync[photoID] }
-        if fileWrites[photoID] != one.fileWrites[photoID] { fileWrites[photoID] = one.fileWrites[photoID] }
-        refreshNoteIndex([photoID], wasValid: indexWasValid)
-        if notesChanged { noteSourcesChanged() }
+        if notes.showCommitted(one, photoID: photoID) { noteSourcesChanged() }
     }
 
     func performNoteMenuAction(_ action: NoteMenuActionID) {
@@ -2955,7 +2906,7 @@ final class AppModel: ObservableObject {
             fileAt: root.appendingPathComponent(photo.relativePath), root: identity, at: Date()
         ) else { return nil }
         // Slice 072 : la note de l'image connue au geste.
-        let known = fileRatings[photo.id].flatMap { read -> String? in
+        let known = notes.fileRatings[photo.id].flatMap { read -> String? in
             let note = ExternalRatingRules.external(from: read)
             return note.failed || note.review != nil ? nil : note.token.code
         }
@@ -3182,7 +3133,7 @@ final class AppModel: ObservableObject {
     /// Reprend les notes déjà posées dans Culling. Ne redemande pas de les noter.
     /// Un fichier changé entre-temps, un format fermé ou une structure refusée n'est pas réécrit.
     private func resumePendingFileWrites(in libraryID: Int64, excluding: Int64? = nil) {
-        let waiting = fileWrites.filter { id, record in
+        let waiting = notes.fileWrites.filter { id, record in
             guard id != excluding else { return false }
             let retryable = record.kind == .pending
                 || deferredFileWrites.contains(id)
@@ -3202,7 +3153,7 @@ final class AppModel: ObservableObject {
         guard let library = selectedLibrary, notesWritable(library) else { return }
         let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
         for id in ids {
-            let record = fileWrites[id]
+            let record = notes.fileWrites[id]
             let waiting = deferredFileWrites.contains(id)
                 || record?.kind == .pending
                 || (record?.kind == .failed && FileWriteCopy.retries(record?.failureReason))
@@ -3213,7 +3164,7 @@ final class AppModel: ObservableObject {
 
     private func rememberUnwritten(_ photoID: Int64, valeur: ValeurEcrite) {
         deferredFileWrites.insert(photoID)
-        if fileWrites[photoID]?.kind == .verified { return }
+        if notes.fileWrites[photoID]?.kind == .verified { return }
         rememberPendingWrite(photoID, valeur: valeur)
     }
 
@@ -3289,8 +3240,8 @@ final class AppModel: ObservableObject {
     }
 
     private func valeurLocaleEcrite(for photoID: Int64) -> ValeurEcrite? {
-        if let stars = ratings[photoID] { return ValeurEcrite(etoiles: stars.value) }
-        if ratingClears[photoID] != nil { return ValeurEcrite(etoiles: nil) }
+        if let stars = notes.ratings[photoID] { return ValeurEcrite(etoiles: stars.value) }
+        if notes.ratingClears[photoID] != nil { return ValeurEcrite(etoiles: nil) }
         return nil
     }
 
@@ -3329,48 +3280,10 @@ final class AppModel: ObservableObject {
 
     /// Applique un instantané des cinq sources de la note, puis recalcule une seule fois.
     private func applyNoteSources(_ published: NoteSourcesSnapshot) {
-        var sources = published
-        if !noteDisplayPins.isEmpty { noteDisplayPins.protect(&sources, now: Date()) }
-        let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
-            || fileRatings != sources.fileRatings
-        let indexWasValid = noteIndexValid
-        let changedIDs = notesChanged && indexWasValid ? Self.changedNoteIDs(
-            ratings: (ratings, sources.ratings), clears: (ratingClears, sources.clears),
-            fileRatings: (fileRatings, sources.fileRatings), limit: 1_000
-        ) : nil
-        if ratings != sources.ratings { ratings = sources.ratings }
-        if ratingClears != sources.clears { ratingClears = sources.clears }
-        if fileRatings != sources.fileRatings { fileRatings = sources.fileRatings }
-        if let changedIDs { refreshNoteIndex(changedIDs, wasValid: indexWasValid) }
-        if ratingSync != sources.sync { ratingSync = sources.sync }
-        let writesChanged = fileWrites != sources.fileWrites
-        if writesChanged { fileWrites = sources.fileWrites }
+        let (notesChanged, writesChanged) = notes.apply(published)
         if notesChanged { noteSourcesChanged() }
         settleAgreedNotes()
         if writesChanged { publishMemberWriteReport() }
-    }
-
-    /// Photos dont une source de la note diffère entre deux instantanés. `nil` au-delà de `limit` :
-    /// l'index sera alors reconstruit en entier.
-    private static func changedNoteIDs(
-        ratings: ([Int64: PhotoRating], [Int64: PhotoRating]), clears: ([Int64: String], [Int64: String]),
-        fileRatings: ([Int64: FileRatingRead], [Int64: FileRatingRead]), limit: Int
-    ) -> Set<Int64>? {
-        var changed = Set<Int64>()
-        func collect<V: Equatable>(_ pair: ([Int64: V], [Int64: V])) -> Bool {
-            guard pair.0 != pair.1 else { return true }
-            for (id, value) in pair.1 where pair.0[id] != value {
-                changed.insert(id)
-                if changed.count > limit { return false }
-            }
-            for id in pair.0.keys where pair.1[id] == nil {
-                changed.insert(id)
-                if changed.count > limit { return false }
-            }
-            return true
-        }
-        guard collect(ratings), collect(clears), collect(fileRatings) else { return nil }
-        return changed
     }
 
     private func noteSourcesChanged() {
@@ -3382,27 +3295,13 @@ final class AppModel: ObservableObject {
     /// On le recalcule sans relire ni réécrire le fichier. Une note locale encore différente reste en attente.
     private func settleAgreedNotes() {
         guard let catalog, !settlingNotes else { return }
-        let ids = fileRatings.keys.filter(agreedButNotRecorded)
+        let ids = notes.agreedButNotRecordedIDs()
         guard !ids.isEmpty else { return }
         settlingNotes = true
         defer { settlingNotes = false }
         for id in ids {
             try? catalog.reconcileCurrentRating(forPhoto: id)
         }
-    }
-
-    private func agreedButNotRecorded(_ id: Int64) -> Bool {
-        guard ratingSync[id]?.relation == .needsWrite else { return false }
-        guard let read = fileRatings[id] else { return false }
-        let external = ExternalRatingRules.external(from: read)
-        if external.review != nil || external.failed { return false }
-        if let stars = ratings[id]?.value { return external.token == .stars(stars) }
-        if ratingClears[id] != nil { return external.token == .absent || external.token == .zero }
-        return false
-    }
-
-    private func externalNote(for photoID: Int64) -> ExternalNote {
-        fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
     }
 
     private func releaseGroup() {
@@ -3450,9 +3349,9 @@ final class AppModel: ObservableObject {
                 keptDecisions = assignment.decisions
             } else {
                 let requests = ids.compactMap { id -> (photoID: Int64, identity: String)? in
-                    let external = externalNote(for: id)
+                    let external = notes.externalNote(for: id)
                     guard ExternalRatingRules.recordsClear(
-                        stars: ratings[id], clearIdentity: ratingClears[id], external: external
+                        stars: notes.ratings[id], clearIdentity: notes.ratingClears[id], external: external
                     ) else { return nil }
                     return (id, external.identity)
                 }

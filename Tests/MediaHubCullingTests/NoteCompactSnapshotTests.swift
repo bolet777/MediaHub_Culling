@@ -78,7 +78,7 @@ final class NoteCompactSnapshotTests: XCTestCase {
   try writeFileRating(.stars(5), for: jpegID, in: model)
   let deadlineSync = Date().addingTimeInterval(5)
   while Date() < deadlineSync {
-    if model.displayedRatingKey(jpegID) != 2 || model.fileRatings[jpegID]?.imageToken == .stars(5) { break }
+    if model.displayedRatingKey(jpegID) != 2 || model.notes.fileRatings[jpegID]?.imageToken == .stars(5) { break }
     await Task.yield()
     try await Task.sleep(nanoseconds: 50_000_000)
   }

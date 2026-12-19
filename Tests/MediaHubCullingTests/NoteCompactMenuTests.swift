@@ -46,11 +46,11 @@ final class NoteCompactMenuTests: XCTestCase {
     model.rate(PhotoRating(3))
     let ratedDeadline = Date().addingTimeInterval(5)
     while Date() < ratedDeadline {
-      if model.ratings[id] == PhotoRating(3) { break }
+      if model.notes.ratings[id] == PhotoRating(3) { break }
       await Task.yield()
       try await Task.sleep(nanoseconds: 50_000_000)
     }
-    XCTAssertEqual(model.ratings[id], PhotoRating(3))
+    XCTAssertEqual(model.notes.ratings[id], PhotoRating(3))
 
     XCTAssertTrue(model.needsWriteGrant, "slice 091 : sans accord, l'avis de note")
     // Slice 071 : activation et dossier passent par le menu Fichier, pas par le menu de note.

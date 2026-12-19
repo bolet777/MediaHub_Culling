@@ -30,7 +30,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.ratings[jpegID]?.value == 4 }
+        await host.waitUntil { host.model.notes.ratings[jpegID]?.value == 4 }
         try await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertNil(host.model.memberWriteReport)
         XCTAssertEqual(try host.library.snapshot(), before)
@@ -52,7 +52,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.fileWrites[jpegID]?.kind == .verified }
+        await host.waitUntil { host.model.notes.fileWrites[jpegID]?.kind == .verified }
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertNil(host.model.memberWriteReport)
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
@@ -76,7 +76,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
         await host.waitUntil { host.model.memberWriteReport != nil }
-        XCTAssertEqual(host.model.fileWrites[jpegID]?.kind, .failed)
+        XCTAssertEqual(host.model.notes.fileWrites[jpegID]?.kind, .failed)
         XCTAssertNotNil(host.model.memberWriteReport)
     }
 

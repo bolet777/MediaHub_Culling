@@ -109,7 +109,7 @@ final class DateFilterCharacterizationTests: XCTestCase {
         try await decide(a, .keep, expecting: .keep)
         try host.select([a])
         model.rate(PhotoRating(5))
-        await host.waitUntil { self.model.ratings[(try? self.host.id(self.a)) ?? -1]?.value == 5 }
+        await host.waitUntil { self.model.notes.ratings[(try? self.host.id(self.a)) ?? -1]?.value == 5 }
 
         model.toggleFormatFilter(.png)
         model.toggleFormatFilter(.jpeg)

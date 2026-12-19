@@ -147,10 +147,10 @@ final class WriteAuthorizationCharacterizationTests: XCTestCase {
         let b = try XCTUnwrap(byName["b.jpg"])
         box.model.applySelection(SelectionState(order: [a], anchor: a))
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[a]?.value == 2 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[a]?.value == 2 && $0.fileWriteInFlight == false }
         box.model.applySelection(SelectionState(order: [b], anchor: b))
         box.model.rate(PhotoRating(5))
-        await box.wait { $0.ratings[b]?.value == 5 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[b]?.value == 5 && $0.fileWriteInFlight == false }
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: first), firstOriginal)
         XCTAssertEqual(try Data(contentsOf: second), secondOriginal)

@@ -21,10 +21,10 @@ final class NoteFilterModelTests: XCTestCase {
         let ratedID = try host.id(rated)
         let reviewID = try host.id(review)
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { self.host.model.ratings[ratedID]?.value == 4 }
+        await host.waitUntil { self.host.model.notes.ratings[ratedID]?.value == 4 }
         try writeRating(.rejected, for: reviewID)
         // Slice 089 : l'étoile ne sert plus de point d'attente ; la lecture du fichier arrive par l'observation.
-        await host.waitUntil { self.host.model.fileRatings[reviewID] != nil }
+        await host.waitUntil { self.host.model.notes.fileRatings[reviewID] != nil }
 
         host.model.applyNoteFilter(.atLeast(4))
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [ratedID])
@@ -32,7 +32,7 @@ final class NoteFilterModelTests: XCTestCase {
         XCTAssertFalse(host.model.displayedPhotos.contains { $0.id == reviewID })
 
         host.model.rate(nil)
-        await host.waitUntil { self.host.model.ratingClears[ratedID] == "absent" }
+        await host.waitUntil { self.host.model.notes.ratingClears[ratedID] == "absent" }
         XCTAssertTrue(host.model.displayedPhotos.isEmpty)
         XCTAssertNil(host.model.selectedPhotoID)
 
@@ -54,14 +54,14 @@ final class NoteFilterModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         try writeRating(.stars(5), for: id)
-        await host.waitUntil { self.host.model.fileRatings[id]?.imageToken == .stars(5) }
+        await host.waitUntil { self.host.model.notes.fileRatings[id]?.imageToken == .stars(5) }
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { self.host.model.ratings[id]?.value == 2 }
+        await host.waitUntil { self.host.model.notes.ratings[id]?.value == 2 }
         XCTAssertEqual(host.model.selectedStarValue, PhotoRating(2))
         let before = try host.library.snapshot()
         host.model.releaseNote()
-        await host.waitUntil { self.host.model.ratings[id] == nil && self.host.model.ratingClears[id] == nil }
-        XCTAssertEqual(host.model.displayedNote(for: id).starValue, 5)
+        await host.waitUntil { self.host.model.notes.ratings[id] == nil && self.host.model.notes.ratingClears[id] == nil }
+        XCTAssertEqual(host.model.notes.displayedNote(for: id).starValue, 5)
         XCTAssertEqual(try host.library.snapshot(), before)
         XCTAssertEqual(host.model.decisions[id], .keep, "reprendre la note du fichier ne retire pas la conservation créée par les étoiles")
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
@@ -75,7 +75,7 @@ final class NoteFilterModelTests: XCTestCase {
         let secondID = try host.id(second)
         host.model.rate(PhotoRating(5))
         await host.waitUntil {
-            self.host.model.ratings[firstID]?.value == 5 && self.host.model.ratings[secondID]?.value == 5
+            self.host.model.notes.ratings[firstID]?.value == 5 && self.host.model.notes.ratings[secondID]?.value == 5
         }
         host.model.openViewer()
         host.model.applyNoteFilter(.atLeast(5))
@@ -93,7 +93,7 @@ final class NoteFilterModelTests: XCTestCase {
 
         try host.select([first])
         host.model.rate(PhotoRating(1))
-        await host.waitUntil { self.host.model.ratings[firstID]?.value == 1 }
+        await host.waitUntil { self.host.model.notes.ratings[firstID]?.value == 1 }
         XCTAssertFalse(host.model.displayedPhotos.contains { $0.id == firstID })
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == secondID })
         XCTAssertNil(host.model.selectedPhotoID)
@@ -103,7 +103,7 @@ final class NoteFilterModelTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         let id = try host.id("2024/03/a.jpg")
         host.model.rate(PhotoRating(3))
-        await host.waitUntil { self.host.model.ratings[id]?.value == 3 }
+        await host.waitUntil { self.host.model.notes.ratings[id]?.value == 3 }
         host.model.applyNoteFilter(.atLeast(1))
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [id])
         let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
@@ -117,10 +117,10 @@ final class NoteFilterModelTests: XCTestCase {
         await again.start()?.value
         again.select(libraryID: libraryID)
         await host.waitUntil {
-            again.photos.count == SelectionTestHost.paths.count && again.ratings[id]?.value == 3
+            again.photos.count == SelectionTestHost.paths.count && again.notes.ratings[id]?.value == 3
         }
         XCTAssertNil(again.viewScope.activeNoteFilter)
-        XCTAssertEqual(again.ratings[id]?.value, 3)
+        XCTAssertEqual(again.notes.ratings[id]?.value, 3)
         again.shutDown()
     }
 

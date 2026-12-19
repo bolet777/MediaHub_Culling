@@ -29,27 +29,27 @@ final class RatingModelTests: XCTestCase {
         host.model.setAdvanceAfterDecision(true)
         for stars in 1 ... 5 {
             host.model.rate(PhotoRating(stars))
-            await host.waitUntil { self.host.model.ratings[id]?.value == stars }
+            await host.waitUntil { self.host.model.notes.ratings[id]?.value == stars }
             XCTAssertEqual(host.model.selectedPhotoID, id)
         }
         host.model.rate(PhotoRating(5))
         XCTAssertNil(host.model.groupResult)
         host.model.rate(nil)
-        await host.waitUntil { self.host.model.ratings[id] == nil }
+        await host.waitUntil { self.host.model.notes.ratings[id] == nil }
         XCTAssertEqual(host.model.selectedPhotoID, id)
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
         await host.waitUntil { self.host.model.decisions[id] == .keep }
         XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { self.host.model.ratings[id]?.value == 4 }
+        await host.waitUntil { self.host.model.notes.ratings[id]?.value == 4 }
         XCTAssertEqual(host.model.selectedPhotoID, id, "noter de nouveau n'avance pas")
         host.model.decide(.maybe)
         await host.waitUntil {
             self.host.model.decisions[id] == .maybe && self.host.model.selectedPhotoID == nextID
         }
         XCTAssertEqual(host.model.decisions[id], .maybe)
-        XCTAssertEqual(host.model.ratings[id]?.value, 4)
+        XCTAssertEqual(host.model.notes.ratings[id]?.value, 4)
     }
 
     func testTheSameRatingDoesNotRewriteAndAMissingPhotoWritesNothing() async throws {
@@ -57,7 +57,7 @@ final class RatingModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { self.host.model.ratings[id]?.value == 2 }
+        await host.waitUntil { self.host.model.notes.ratings[id]?.value == 2 }
         let before = try TestCatalog.rawQuery("SELECT * FROM cull_rating", at: host.databaseURL)
         host.model.rate(PhotoRating(2))
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT * FROM cull_rating", at: host.databaseURL), before)
@@ -79,10 +79,10 @@ final class RatingModelTests: XCTestCase {
         host.model.openViewer()
         XCTAssertTrue(host.model.isViewerOpen)
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { self.host.model.ratings[leftID]?.value == 4 }
+        await host.waitUntil { self.host.model.notes.ratings[leftID]?.value == 4 }
         host.model.closeViewer()
         XCTAssertEqual(host.model.selectedPhotoID, leftID)
-        XCTAssertEqual(host.model.ratings[leftID]?.value, 4)
+        XCTAssertEqual(host.model.notes.ratings[leftID]?.value, 4)
 
         let rightID = try host.id(right)
         host.model.markOrCompare()
@@ -92,9 +92,9 @@ final class RatingModelTests: XCTestCase {
         XCTAssertEqual(host.model.selectedPhotoID, rightID)
         for stars in 1 ... 5 {
             host.model.rate(PhotoRating(stars))
-            await host.waitUntil { self.host.model.ratings[rightID]?.value == stars }
+            await host.waitUntil { self.host.model.notes.ratings[rightID]?.value == stars }
             XCTAssertEqual(host.model.selectedPhotoID, rightID)
-            XCTAssertEqual(host.model.ratings[leftID]?.value, 4)
+            XCTAssertEqual(host.model.notes.ratings[leftID]?.value, 4)
         }
     }
 }

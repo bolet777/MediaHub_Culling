@@ -75,7 +75,7 @@ final class StarClickMeasureTests: XCTestCase {
             reads[photo.id] = FileRatingRead(imageToken: index % 600 == 0 ? .stars(3) : .absent, imageFailed: false)
         }
         try catalog.recordReadRatings(reads)
-        try await waitFor(seconds: 300) { model.fileRatings.count >= count }
+        try await waitFor(seconds: 300) { model.notes.fileRatings.count >= count }
 
         var keysMs: [Double] = [], countsMs: [Double] = []
         for _ in 0..<5 {
@@ -120,8 +120,8 @@ final class StarClickMeasureTests: XCTestCase {
             try await waitFor(seconds: 30, poll: 250_000) { model.selectedStarValue == target }
             shown.append(Self.ms(since: start))
             try await waitFor(seconds: 60, poll: 1_000_000) {
-                model.fileWriteInFlight == false && model.fileWrites[id]?.kind == .verified
-                    && model.fileWrites[id]?.stars == stars
+                model.fileWriteInFlight == false && model.notes.fileWrites[id]?.kind == .verified
+                    && model.notes.fileWrites[id]?.stars == stars
             }
             written.append(Self.ms(since: start))
             try await Task.sleep(nanoseconds: 300_000_000)

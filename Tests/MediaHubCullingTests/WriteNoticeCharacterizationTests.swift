@@ -15,7 +15,7 @@ final class WriteNoticeCharacterizationTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
 
@@ -41,7 +41,7 @@ final class WriteNoticeCharacterizationTests: XCTestCase {
         let first = try XCTUnwrap(box.model.selectedLibraryID)
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[id]?.value == 2 }
+        await box.wait { $0.notes.ratings[id]?.value == 2 }
         await box.settle()
         XCTAssertEqual(box.model.writeAccess.notice?.libraryID, first)
 
@@ -63,7 +63,7 @@ final class WriteNoticeCharacterizationTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertNotNil(box.model.writeAccess.notice)
         var changes = 0

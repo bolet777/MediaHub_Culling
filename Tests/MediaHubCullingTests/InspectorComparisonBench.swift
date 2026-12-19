@@ -116,13 +116,13 @@ final class InspectorComparisonBench {
         let photoID = try id(path)
         try await select([path])
         model.rate(PhotoRating(2))
-        try await Self.wait("note posée") { self.model.ratings[photoID]?.value == 2 }
+        try await Self.wait("note posée") { self.model.notes.ratings[photoID]?.value == 2 }
         try await Task.sleep(nanoseconds: 200_000_000)
         try model.catalog?.recordFileWrite(
             assetID: photoID, kind: .failed, failure: .locked, stars: 2, requestedClear: false,
             backupName: nil, writtenSHA256: nil, contentSHA256: nil, adoption: nil, imageToken: nil
         )
-        try await Self.wait("échec publié") { self.model.fileWrites[photoID]?.kind == .failed }
+        try await Self.wait("échec publié") { self.model.notes.fileWrites[photoID]?.kind == .failed }
         try await Task.sleep(nanoseconds: 300_000_000)
     }
 

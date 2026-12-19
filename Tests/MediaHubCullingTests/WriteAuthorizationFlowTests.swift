@@ -41,7 +41,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
 
@@ -68,7 +68,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.ratings[id]?.value == 4 }
+        await box.wait { $0.notes.ratings[id]?.value == 4 }
         box.windows.confirm = false
         box.windows.folder = box.library.root
         box.model.authorizeFromNotice()
@@ -90,7 +90,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.ratings[id]?.value == 4 }
+        await box.wait { $0.notes.ratings[id]?.value == 4 }
         box.windows.folder = nil
         box.model.authorizeFromNotice()
         await box.settle()
@@ -109,7 +109,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[id]?.value == 2 }
+        await box.wait { $0.notes.ratings[id]?.value == 2 }
         let other = try TemporaryLibrary(prefix: "culling-091-autre")
         defer { other.remove() }
         box.windows.folder = other.root
@@ -155,7 +155,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
         await box.relaunch()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.ratings[id]?.value == 4 }
+        await box.wait { $0.notes.ratings[id]?.value == 4 }
         await box.settle()
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
         XCTAssertTrue(box.model.writeAccess.menuOffersAuthorization(try XCTUnwrap(box.stored())))

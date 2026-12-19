@@ -71,12 +71,12 @@ final class NoteWriteMeasureTests: XCTestCase {
             model.rate(PhotoRating(stars))
             let end = Date().addingTimeInterval(60)
             while Date() < end {
-                if model.fileWriteInFlight == false, model.fileWrites[id]?.kind == .verified,
-                   model.fileWrites[id]?.stars == stars { break }
+                if model.fileWriteInFlight == false, model.notes.fileWrites[id]?.kind == .verified,
+                   model.notes.fileWrites[id]?.stars == stars { break }
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
             let seconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
-            XCTAssertEqual(model.fileWrites[id]?.kind, .verified, "écriture \(index + 1)")
+            XCTAssertEqual(model.notes.fileWrites[id]?.kind, .verified, "écriture \(index + 1)")
             XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(stars))
             if index > 0 { durations.append(seconds) }
         }

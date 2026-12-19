@@ -36,13 +36,13 @@ final class StarClickDisplayModelTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         let id = try host.id("2024/03/a.jpg")
         var shown: [Int?] = []
-        let watch = host.model.$ratings.sink { shown.append($0[id]?.value) }
+        let watch = host.model.notes.$ratings.sink { shown.append($0[id]?.value) }
         defer { watch.cancel() }
         for stars in [1, 2, 3, 4, 5] { host.model.rate(PhotoRating(stars)) }
         try await Task.sleep(nanoseconds: 600_000_000)
         let firstFive = try XCTUnwrap(shown.firstIndex(of: 5))
         XCTAssertEqual(Array(shown[firstFive...]).filter { $0 != 5 }, [], "vu : \(shown)")
-        XCTAssertEqual(host.model.ratings[id], PhotoRating(5))
+        XCTAssertEqual(host.model.notes.ratings[id], PhotoRating(5))
     }
 
     /// Slice 090 : clés de la grille et décomptes du filtre suivent le clic et la relecture, sans recalcul complet.
@@ -59,8 +59,8 @@ final class StarClickDisplayModelTests: XCTestCase {
         let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
         let other = try host.id("2024/03/b.jpg")
         try host.model.catalog?.setRating(PhotoRating(5), forPhoto: other)
-        await host.waitUntil { self.host.model.ratings[other]?.value == 5 }
-        let full = NoteFilterCounts.tally(host.model.photos.map { host.model.displayedNote(for: $0.id) })
+        await host.waitUntil { self.host.model.notes.ratings[other]?.value == 5 }
+        let full = NoteFilterCounts.tally(host.model.photos.map { host.model.notes.displayedNote(for: $0.id) })
         XCTAssertEqual(host.model.noteFilterCounts.atLeast, full.atLeast)
         XCTAssertEqual(host.model.noteFilterCounts.unrated, full.unrated)
         XCTAssertEqual(host.model.displayedRatingKeys[other], 5, "relecture appliquée photo par photo")
@@ -73,14 +73,14 @@ final class StarClickDisplayModelTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         let id = try host.id("2024/03/a.jpg")
         XCTAssertEqual(try host.model.catalog?.writeKeywordRead(fileRead(.absent), forPhoto: id), .written)
-        await host.waitUntil { self.host.model.fileRatings[id]?.imageToken == .absent }
+        await host.waitUntil { self.host.model.notes.fileRatings[id]?.imageToken == .absent }
         host.model.rate(PhotoRating(3))
-        await host.waitUntil { self.host.model.ratingSync[id]?.relation == .needsWrite }
-        XCTAssertEqual(host.model.ratingSync[id]?.relation, .needsWrite, "écriture non activée : la note reste à écrire")
+        await host.waitUntil { self.host.model.notes.ratingSync[id]?.relation == .needsWrite }
+        XCTAssertEqual(host.model.notes.ratingSync[id]?.relation, .needsWrite, "écriture non activée : la note reste à écrire")
         XCTAssertEqual(try host.model.catalog?.writeKeywordRead(fileRead(.stars(3)), forPhoto: id), .written)
-        await host.waitUntil { self.host.model.ratingSync[id]?.relation == .synced }
-        XCTAssertEqual(host.model.ratingSync[id]?.relation, .synced)
-        XCTAssertEqual(host.model.ratings[id], PhotoRating(3))
+        await host.waitUntil { self.host.model.notes.ratingSync[id]?.relation == .synced }
+        XCTAssertEqual(host.model.notes.ratingSync[id]?.relation, .synced)
+        XCTAssertEqual(host.model.notes.ratings[id], PhotoRating(3))
 
         // Accord resté faux (comme une ligne ancienne) : seule la vérification de l'application le refait,
         // à la relecture suivante, même si cette relecture vient d'une autre photo.
@@ -90,7 +90,7 @@ final class StarClickDisplayModelTests: XCTestCase {
         )
         let other = try host.id("2024/03/b.jpg")
         try host.model.catalog?.setRating(PhotoRating(1), forPhoto: other)
-        await host.waitUntil { self.host.model.ratings[other] == PhotoRating(1) }
+        await host.waitUntil { self.host.model.notes.ratings[other] == PhotoRating(1) }
         func storedRelation() throws -> String? {
             try TestCatalog.rawQuery(
                 "SELECT relation FROM cull_rating_sync WHERE asset_id = \(id)", at: host.databaseURL
@@ -99,7 +99,7 @@ final class StarClickDisplayModelTests: XCTestCase {
         let deadline = Date().addingTimeInterval(3)
         while try storedRelation() != "synced", Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertEqual(try storedRelation(), "synced", "l'accord est enregistré sans réécriture")
-        XCTAssertEqual(host.model.ratings[id], PhotoRating(3))
+        XCTAssertEqual(host.model.notes.ratings[id], PhotoRating(3))
     }
 
     private func fileRead(_ token: ExternalRatingToken) -> PhotoKeywordRead {
@@ -116,10 +116,10 @@ final class StarClickDisplayModelTests: XCTestCase {
         try host.select(["2024/03/b.jpg"])
         let second = try host.id("2024/03/b.jpg")
         host.model.rate(PhotoRating(1))
-        XCTAssertEqual(host.model.ratings[first], PhotoRating(3))
-        XCTAssertEqual(host.model.ratings[second], PhotoRating(1))
+        XCTAssertEqual(host.model.notes.ratings[first], PhotoRating(3))
+        XCTAssertEqual(host.model.notes.ratings[second], PhotoRating(1))
         try await Task.sleep(nanoseconds: 400_000_000)
-        XCTAssertEqual(host.model.ratings[first], PhotoRating(3))
-        XCTAssertEqual(host.model.ratings[second], PhotoRating(1))
+        XCTAssertEqual(host.model.notes.ratings[first], PhotoRating(3))
+        XCTAssertEqual(host.model.notes.ratings[second], PhotoRating(1))
     }
 }

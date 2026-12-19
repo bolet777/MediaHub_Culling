@@ -78,7 +78,7 @@ final class ContentSearchCharacterizationTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         host.model.decide(.keep)
         host.model.rate(PhotoRating(5))
-        await host.waitUntil { self.host.model.ratings[try! host.id("2024/03/a.jpg")]?.value == 5 }
+        await host.waitUntil { self.host.model.notes.ratings[try! host.id("2024/03/a.jpg")]?.value == 5 }
         host.model.toggleDecisionFilter(.keep)
         host.model.setStarFilter(.atLeast(4))
         let shown = Set(host.model.displayedPhotos.map(\.relativePath))

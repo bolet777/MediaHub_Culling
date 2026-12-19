@@ -17,7 +17,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -75,7 +75,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         await box.relaunch()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[id]?.value == 2 }
+        await box.wait { $0.notes.ratings[id]?.value == 2 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -99,7 +99,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         await box.relaunch()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(5))
-        await box.wait { $0.ratings[id]?.value == 5 }
+        await box.wait { $0.notes.ratings[id]?.value == 5 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -130,7 +130,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes, "les notes jamais accordées gardent leur avis")
 
@@ -146,7 +146,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         let again = try box.select("a.jpg")
         box.model.rate(PhotoRating(1))
         box.model.decide(.reject)
-        await box.wait { $0.ratings[again]?.value == 1 && $0.decisions[again] == .reject }
+        await box.wait { $0.notes.ratings[again]?.value == 1 && $0.decisions[again] == .reject }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertNil(box.model.writeAccess.notice, "signet invalide, types désactivés : aucun avis")

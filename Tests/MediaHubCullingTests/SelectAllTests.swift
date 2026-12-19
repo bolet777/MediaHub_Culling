@@ -223,7 +223,7 @@ final class SelectAllTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.rate(PhotoRating(stars))
-        await host.waitUntil { self.model.ratings[id]?.value == stars }
+        await host.waitUntil { self.model.notes.ratings[id]?.value == stars }
     }
 
     private func tagPerson(_ path: String, _ name: String) throws {

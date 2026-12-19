@@ -283,9 +283,9 @@ final class StarGridTests: XCTestCase {
         XCTAssertEqual(cell(0)?.noteBand, .stars(4))
 
         try writeRating(.stars(5), for: id)
-        await waitUntil { self.model.fileRatings[id]?.imageToken == .stars(5) }
+        await waitUntil { self.model.notes.fileRatings[id]?.imageToken == .stars(5) }
         model.releaseNote()
-        await waitUntil { self.model.ratings[id] == nil && self.model.displayedRatingKey(id) == 5 }
+        await waitUntil { self.model.notes.ratings[id] == nil && self.model.displayedRatingKey(id) == 5 }
         render(keys: model.displayedRatingKeys)
         XCTAssertEqual(cell(0)?.noteBand, .stars(5))
         XCTAssertEqual(cell(0)?.noteBand.accessibilityLabel, "5 étoiles")

@@ -41,14 +41,14 @@ final class CapturePairLifecycleTests: XCTestCase {
         let jpeg = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpeg
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 4 }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 4 }
 
         try host.library.addFile("IMG_1001.dng", contents: "pas un DNG d'appareil")
         host.model.refresh()
         await host.waitUntil { host.model.photos.count == 3 && host.model.activeRun == nil }
         let dng = try host.id("IMG_1001.dng")
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 4)
-        XCTAssertNil(host.model.ratings[dng])
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 4)
+        XCTAssertNil(host.model.notes.ratings[dng])
         XCTAssertEqual(host.model.displayedPhotos.count, 2)
 
         try FileManager.default.removeItem(at: host.library.url("IMG_1001.dng"))
@@ -56,7 +56,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         await host.waitUntil {
             host.model.activeRun == nil && !host.model.photos.contains { $0.relativePath == "IMG_1001.dng" }
         }
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 4)
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 4)
         let pairs = try XCTUnwrap(host.model.catalog).capturePairs(inLibrary: try libraryID(host))
         XCTAssertTrue(pairs.allSatisfy { $0.dngAssetID == nil })
     }

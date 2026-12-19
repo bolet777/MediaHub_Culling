@@ -1389,3 +1389,89 @@ collection (la vue reste) ; champ : saisie du nom (la grille suit, le focus
 reste au champ), Entrée et Échap, bascule Nom / Contenu (chaque mode garde son
 texte), effacement du champ ; changement de bibliothèque (mode Nom, champ
 vide).
+
+## Plan W3 — état des notes (écrit avant la slice)
+
+**Sort** vers `NoteStateModel` (observé, relais ; propriété `notes`) :
+`ratings`, `ratingClears`, `fileRatings` (chacune invalide l'index des notes,
+comme aujourd'hui), `ratingSync`, `fileWrites`, les épingles d'affichage
+(slice 089), l'index des notes et sa validité (slice 090). Méthodes :
+`clear()` (les cinq dictionnaires, même ordre), `removeAllPins()`,
+`invalidateIndex()` (pour `photos`), `showCommitted(_:photoID:)` (épingle,
+comparaison, affectations par clé, mise à jour de l'index ; rend « les notes
+ont changé »), `apply(_:)` (protection par les épingles, photos changées,
+affectations, mise à jour de l'index ; rend « notes changées » et
+« écritures changées »), `currentIndex(photoIDs:)` (les identifiants ne sont
+calculés que si l'index doit être reconstruit, comme aujourd'hui),
+`displayedNote(for:)`, `externalNote(for:)`, `hasLocalNote(_:)`,
+`agreedButNotRecordedIDs()`.
+**Reste** dans `AppModel` : l'observation des cinq sources, le recalcul de
+la grille quand l'affichage dépend des notes, l'accord des notes
+(`settleAgreedNotes`, qui écrit le catalogue), le geste de note et le
+groupe, tout le circuit d'écriture (W4), les présentations qui combinent la
+sélection, la bibliothèque et l'autorisation (`noteCompactInput`,
+`selectedFileWriteCaption`, `canWriteSelectedFile`…).
+**Risque** : le clic étoile et la grille (index de la slice 090). Bancs
+obligatoires, comparés à une référence du jour. Ordre des publications
+inchangé (mêmes affectations conditionnelles, même ordre).
+**Tests** : caractérisation d'abord (nombre de notifications d'un clic de
+note et d'une reprise de la note du fichier ; index et décomptes du filtre
+après un clic ; changement de bibliothèque qui vide les notes) ; accès des
+tests aux cinq dictionnaires renommés (`model.notes.ratings`…).
+
+## W3 — état des notes (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `ratings`,
+`ratingClears`, `fileRatings`, `ratingSync`, `fileWrites`, les épingles
+d'affichage et l'index des notes → `NoteStateModel` (152 lignes, observé,
+relais ; propriété `notes`), avec `showCommitted`, `apply` (et
+`changedNoteIDs`), `currentIndex(photoIDs:)`, `displayedNote(for:)`,
+`externalNote(for:)`, `hasLocalNote`, `agreedButNotRecordedIDs`, `clear`,
+`removeAllPins`, `invalidateIndex`. Les invalidations de l'index sont les
+mêmes (chacun des trois dictionnaires de note, et `photos` quand ses
+identifiants changent). La fermeture de `LibraryProjection.Input` lit
+`self.notes.displayedNote(for:)` à l'appel, comme avant. L'observation des
+cinq sources, le recalcul de la grille, l'accord des notes et le circuit
+d'écriture restent dans `AppModel`. Accès changés : 32 fichiers de tests
+(`model.notes.ratings`…, y compris `host.model.notes.$ratings` dans
+`StarClickDisplayModelTests` et les fermetures `box.wait { $0.notes… }` ;
++257 / −256, la ligne de plus est l'entrée du plafond) ; aucune vue (elles
+passaient déjà par les présentations d'`AppModel`). Plafond des textes : le
+nouveau fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 555 → 4 454 ; `NoteStateModel` 152.
+**Membres non privés d'`AppModel`** : 468 → 463.
+
+**Caractérisation** : `NoteStateCharacterizationTests` (3 tests ; nom
+vérifié libre). Les deux premiers verts avant extraction, stables sur 3
+passes : un clic montre la note tout de suite et tient l'index et les
+décomptes, la relecture ne ramène pas l'ancienne note, nombre exact de
+notifications (5, 5, 2, relevés sur le code d'avant) ; changement de
+bibliothèque qui vide les notes, relues au retour. Le troisième ajouté après
+les sabotages 3 et 5 (non repérés), **vérifié vert sur le code d'avant**
+(changements mis de côté par `git stash`, test seul compilé et lancé deux
+fois, puis retiré et changements rendus) : un effacement posé dans Culling se
+reprend (photo seule et groupe), une photo arrivée sans note entre dans
+l'index.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation ;
+2. épingles ignorées à la relecture → `StarClickDisplayModelTests` ;
+3. effacement local non compté comme note locale → d'abord **non repéré**,
+   puis caractérisation (test 3) ;
+4. changement de bibliothèque qui garde `fileWrites` → non repéré ;
+   transitoire : le premier instantané de la nouvelle bibliothèque remplace
+   les cinq sources (et `photos` est vide entre les deux). Noté ;
+5. index non invalidé quand les photos changent → d'abord **non repéré**,
+   puis caractérisation (test 3).
+
+**Passe complète** : verte, 2 742 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (clic étoile, grille) : étoile 81 102 méd 41, 12 374 méd 31
+(plage du jour 36-43 / 29-32) ; recherche 10 000 : 429, 30 000 : 1 232.
+Pas de régression.
+
+**Contrôles manuels.** Clic étoile rapide sur plusieurs photos (la note
+s'affiche tout de suite, jamais l'ancienne) ; filtre par note (décomptes) ;
+reprendre la note du fichier après un effacement ; notes d'un groupe ;
+changement de bibliothèque puis retour (les notes reviennent du catalogue).
