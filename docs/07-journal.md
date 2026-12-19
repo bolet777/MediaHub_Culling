@@ -2381,3 +2381,16 @@ coordination relie : bibliothèque affichée, photos, grille affichée, entrées
 sélection, sessions de dossiers, avis, quelques confirmations (retrait,
 suppression de collection : C3/C4/C5, décisions au journal) et les références
 aux sous-modèles et contrôleurs. Je n'extrais rien de plus.
+
+## Addendum au rapport final — après le bloc D
+
+- **Avancement** : `AppModel.swift` 4 034 → 3 995 lignes ; membres non privés
+  419 → 415 (départ : 5 009 lignes, 536 membres). 24 sous-types au total.
+- **Commits** : D1 `5c1d4c3`, D2 `9c5483c`.
+- **Passe complète** : 2 768 réussis, 90 sautés, 0 échec.
+- **Avertissements** : 73, identiques.
+- **Bancs** (D1) : étoile 28 / 21 ms, recherche 398 / 1 204 ms.
+- **Contrôles manuels** : la liste du rapport vaut toujours. Les points 1
+  (ouverture), 9 (changer de bibliothèque) et 10 (autorisation) couvrent D2 ;
+  le point 3 (écriture d'étoiles sur un couple) couvre D1.
+- **Reste à faire** : inchangé.
