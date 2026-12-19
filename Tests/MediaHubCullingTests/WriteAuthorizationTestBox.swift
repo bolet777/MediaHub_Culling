@@ -144,7 +144,7 @@ final class AuthorizationBox {
 
     /// Laisse passer une écriture qui ne devrait pas avoir lieu.
     func settle() async {
-        await wait { $0.fileWriteInFlight == false }
+        await wait { $0.noteWriting.fileWriteInFlight == false }
         try? await Task.sleep(nanoseconds: 120_000_000)
     }
 

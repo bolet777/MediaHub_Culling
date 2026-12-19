@@ -19,7 +19,7 @@ final class LibraryAddWriteChoiceTests: XCTestCase {
         XCTAssertEqual(stored.keywordsWriteEnabled, true)
         _ = try box.select("a.jpg")
         box.model.rate(PhotoRating(4))
-        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false }
+        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertNil(box.model.writeAccess.notice)
     }

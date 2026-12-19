@@ -47,7 +47,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
 
         box.windows.folder = box.library.root
         box.model.authorizeFromNotice()
-        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.fileWriteInFlight == false }
+        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.windows.alerts, 1, "un seul message, pas de seconde fenêtre d'activation")
         XCTAssertEqual(box.windows.folders, 1)
         XCTAssertEqual(box.windows.lastContext?.name, box.library.root.lastPathComponent)
@@ -162,7 +162,7 @@ final class WriteAuthorizationFlowTests: XCTestCase {
 
         box.windows.folder = box.library.root
         box.model.authorizeFromLibraryMenu(libraryID: libraryID)
-        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false }
+        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.windows.alerts, 1)
         XCTAssertEqual(box.windows.folders, 1)
         let stored = try XCTUnwrap(box.stored())

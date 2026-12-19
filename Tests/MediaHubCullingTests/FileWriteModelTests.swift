@@ -159,7 +159,7 @@ final class FileWriteModelTests: XCTestCase {
         host.model.rate(PhotoRating(4))
         await host.waitUntil { host.model.notes.ratings[id]?.value == 4 }
         host.model.releaseNote()
-        XCTAssertEqual(host.model.fileWriteLaunches, 0, "sans signet d'écriture, noter et reprendre n'écrivent pas")
+        XCTAssertEqual(host.model.noteWriting.fileWriteLaunches, 0, "sans signet d'écriture, noter et reprendre n'écrivent pas")
         let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
         try host.model.catalog?.updateWriteBookmark(Data([7]), forLibrary: libraryID)
         try host.model.catalog?.setNotesWriteEnabled(true, forLibrary: libraryID)
@@ -168,12 +168,12 @@ final class FileWriteModelTests: XCTestCase {
                 && host.model.selectedLibrary?.notesWriteEnabled == true
         }
         host.model.rate(PhotoRating(3))
-        await host.waitUntil { host.model.notes.ratings[id]?.value == 3 && host.model.fileWriteInFlight == false }
+        await host.waitUntil { host.model.notes.ratings[id]?.value == 3 && host.model.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(host.model.notes.ratings[id]?.value, 3)
-        XCTAssertEqual(host.model.fileWriteLaunches, 1)
-        let seen = host.model.fileWriteLaunches
+        XCTAssertEqual(host.model.noteWriting.fileWriteLaunches, 1)
+        let seen = host.model.noteWriting.fileWriteLaunches
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(host.model.fileWriteLaunches, seen, "un signet perdu ne relance pas l'écriture")
+        XCTAssertEqual(host.model.noteWriting.fileWriteLaunches, seen, "un signet perdu ne relance pas l'écriture")
         // Slice 091 : un signet qui ne s'ouvre pas n'est plus un échec. La note reste en attente dans Culling,
         // l'avis propose de réparer, et aucune autre écriture ne part sur ce signet.
         await host.waitUntil { host.model.notes.fileWrites[id]?.kind == .pending }
@@ -183,8 +183,8 @@ final class FileWriteModelTests: XCTestCase {
         try host.select(["2024/03/b.jpg"])
         let other = try host.id("2024/03/b.jpg")
         host.model.rate(PhotoRating(1))
-        await host.waitUntil { host.model.notes.ratings[other]?.value == 1 && host.model.fileWriteInFlight == false }
-        XCTAssertEqual(host.model.fileWriteLaunches, seen, "signet perdu : la note suivante n'est pas lancée")
+        await host.waitUntil { host.model.notes.ratings[other]?.value == 1 && host.model.noteWriting.fileWriteInFlight == false }
+        XCTAssertEqual(host.model.noteWriting.fileWriteLaunches, seen, "signet perdu : la note suivante n'est pas lancée")
         XCTAssertEqual(host.model.notes.fileWrites[id]?.kind, .pending)
         XCTAssertEqual(host.model.notes.ratings[id]?.value, 3)
         try host.select(["2024/03/a.jpg"])
@@ -223,8 +223,8 @@ final class FileWriteModelTests: XCTestCase {
         model.rate(PhotoRating(2))
         model.rate(PhotoRating(4))
         model.applySelection(SelectionState(order: [high.id], anchor: high.id))
-        await wait(model) { RatingFileWrite.relectureApplication(first) == .stars(4) && $0.fileWriteInFlight == false }
-        XCTAssertEqual(model.fileWriteLaunches, 1)
+        await wait(model) { RatingFileWrite.relectureApplication(first) == .stars(4) && $0.noteWriting.fileWriteInFlight == false }
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, 1)
         XCTAssertEqual(RatingFileWrite.relectureApplication(second), .absent)
         XCTAssertEqual(model.notes.ratings[low.id]?.value, 4)
         XCTAssertEqual(model.notes.fileWrites[low.id]?.kind, .verified)
@@ -243,18 +243,18 @@ final class FileWriteModelTests: XCTestCase {
         await wait(box.model) {
             RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.notes.fileRatings[id] != nil
         }
-        let launches = box.model.fileWriteLaunches
+        let launches = box.model.noteWriting.fileWriteLaunches
         box.model.releaseNote()
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
-        XCTAssertEqual(box.model.fileWriteLaunches, launches)
+        XCTAssertEqual(box.model.noteWriting.fileWriteLaunches, launches)
         XCTAssertNil(box.model.notes.ratings[id])
         box.model.rate(nil)
         await wait(box.model) {
             RatingFileWrite.relectureApplication(jpeg) == .absent
                 && $0.notes.ratingClears[id] != nil
                 && $0.notes.fileWrites[id]?.kind == .verified
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertNil(box.model.notes.ratings[id])
         XCTAssertEqual(box.model.notes.fileWrites[id]?.kind, .verified)
@@ -294,7 +294,7 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) {
             RatingFileWrite.relectureApplication(jpeg) == .stars(5)
                 && RatingFileWrite.relectureApplication(other) == .stars(5)
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(model.notes.ratings[jpegID]?.value, 5)
         XCTAssertEqual(model.notes.ratings[otherID]?.value, 5)
@@ -321,7 +321,7 @@ final class FileWriteModelTests: XCTestCase {
         model.rate(PhotoRating(3))
         await wait(model) {
             $0.notes.fileWrites[lockedID]?.kind == .failed && $0.notes.fileWrites[freeID]?.kind == .verified
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         try await Task.sleep(nanoseconds: 100_000_000)
         let text = model.groupResult?.text ?? ""
@@ -351,7 +351,7 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [supportedID], anchor: supportedID))
         model.rate(PhotoRating(4))
         await wait(model) {
-            RatingFileWrite.relectureApplication(supported) == .stars(4) && $0.notes.fileWrites[supportedID]?.kind == .verified && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(supported) == .stars(4) && $0.notes.fileWrites[supportedID]?.kind == .verified && $0.noteWriting.fileWriteInFlight == false
         }
         let written = try Data(contentsOf: supported)
         XCTAssertEqual(HEICWriteFixtures.pixels(written), pixels)
@@ -360,13 +360,13 @@ final class FileWriteModelTests: XCTestCase {
 
         model.rate(nil)
         await wait(model) {
-            RatingFileWrite.relectureApplication(supported) == .absent && $0.notes.fileWrites[supportedID]?.kind == .verified && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(supported) == .absent && $0.notes.fileWrites[supportedID]?.kind == .verified && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(HEICWriteFixtures.pixels(try Data(contentsOf: supported)), pixels)
 
         model.applySelection(SelectionState(order: [simpleID], anchor: simpleID))
         model.rate(PhotoRating(2))
-        await wait(model) { $0.notes.fileWrites[simpleID]?.kind == .failed && $0.fileWriteInFlight == false }
+        await wait(model) { $0.notes.fileWrites[simpleID]?.kind == .failed && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(model.notes.fileWrites[simpleID]?.failureReason, .structure)
         XCTAssertEqual(model.notes.ratings[simpleID]?.value, 2)
         XCTAssertEqual(try Data(contentsOf: simple), simpleBytes)
@@ -393,13 +393,13 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         XCTAssertTrue(model.selectedFileWriteCaption.contains(WriteAuthorizationText.noteNotice))
-        XCTAssertEqual(model.fileWriteLaunches, 0)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, 0)
 
         try await box.authorize()
         try model.catalog?.setRating(PhotoRating(4), forPhoto: id)
         await wait(model) { $0.notes.ratings[id]?.value == 4 }
         model.refresh()
-        await wait(model) { $0.activeRun == nil && $0.fileWriteInFlight == false }
+        await wait(model) { $0.activeRun == nil && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         XCTAssertEqual(model.notes.ratings[id]?.value, 4)
     }
@@ -429,7 +429,7 @@ final class FileWriteModelTests: XCTestCase {
         let frozen = try Data(contentsOf: jpeg)
         gate.release()
         _ = await holder.value
-        await wait(model) { $0.fileWriteInFlight == false && $0.notes.ratings[id] == nil }
+        await wait(model) { $0.noteWriting.fileWriteInFlight == false && $0.notes.ratings[id] == nil }
         XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
         XCTAssertNotEqual(model.notes.fileWrites[id]?.kind, .failed)
         XCTAssertNil(model.decisionError)
@@ -465,11 +465,11 @@ final class FileWriteModelTests: XCTestCase {
         gate.release()
         model.applySelection(SelectionState(order: [low.id], anchor: low.id))
         await wait(model) {
-            RatingFileWrite.relectureApplication(first) == .stars(4) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(first) == .stars(4) && $0.noteWriting.fileWriteInFlight == false
         }
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(model.notes.ratings[low.id]?.value, 4)
         XCTAssertEqual(RatingFileWrite.relectureApplication(second), .absent)
         XCTAssertEqual(DirectFileWriteProbe.shared.offMainAtWrite(), true)
@@ -504,7 +504,7 @@ final class FileWriteModelTests: XCTestCase {
         model.applySelection(SelectionState(order: [jpegID, otherID], anchor: jpegID))
         model.rate(PhotoRating(1))
         gate.release()
-        await wait(model) { $0.fileWriteInFlight == false && $0.notes.ratings[jpegID]?.value == 1 }
+        await wait(model) { $0.noteWriting.fileWriteInFlight == false && $0.notes.ratings[jpegID]?.value == 1 }
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
         XCTAssertEqual(RatingFileWrite.relectureApplication(other), .stars(1))
@@ -527,7 +527,7 @@ final class FileWriteModelTests: XCTestCase {
         let during = try Data(contentsOf: jpeg)
         model.releaseNote()
         releaseGate.release()
-        await wait(model) { $0.notes.ratings[jpegID] == nil && $0.fileWriteInFlight == false }
+        await wait(model) { $0.notes.ratings[jpegID] == nil && $0.noteWriting.fileWriteInFlight == false }
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(try Data(contentsOf: jpeg), during)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
@@ -547,11 +547,11 @@ final class FileWriteModelTests: XCTestCase {
         let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
-        await wait(model) { $0.notes.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        await wait(model) { $0.notes.ratings[id]?.value == 4 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(chosen.count, 0, "slice 091 : le geste n'ouvre pas le sélecteur")
         model.authorizeFromNotice()
         await wait(model) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(chosen.count, 1)
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
@@ -559,7 +559,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertNotEqual(model.selectedLibrary?.writeBookmark, Data())
         model.rate(PhotoRating(2))
         await wait(model) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(chosen.count, 1)
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
@@ -578,7 +578,7 @@ final class FileWriteModelTests: XCTestCase {
         let readBookmark = try XCTUnwrap(model.selectedLibrary?.bookmark)
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
-        await wait(model) { $0.notes.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        await wait(model) { $0.notes.ratings[id]?.value == 4 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(chosen.count, 0, "slice 091 : le geste n'ouvre pas le sélecteur")
         model.authorizeFromNotice()
         XCTAssertEqual(chosen.count, 1)
@@ -586,7 +586,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.selectedLibrary?.bookmark, readBookmark)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         XCTAssertEqual(model.notes.ratings[id]?.value, 4)
-        XCTAssertEqual(model.fileWriteLaunches, 0)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, 0)
     }
 
     func testAnUnreadableFileKeepsTheFailureOnThatPhoto() async throws {
@@ -604,16 +604,16 @@ final class FileWriteModelTests: XCTestCase {
         try FileManager.default.removeItem(at: jpeg)
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
-        await wait(model) { $0.notes.fileWrites[id]?.kind == .failed && $0.fileWriteInFlight == false }
+        await wait(model) { $0.notes.fileWrites[id]?.kind == .failed && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(model.notes.fileWrites[id]?.failureReason, .missing)
         XCTAssertEqual(model.notes.ratings[id]?.value, 4)
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         model.applySelection(SelectionState(order: [otherID], anchor: otherID))
         model.rate(PhotoRating(3))
         await wait(model) {
-            RatingFileWrite.relectureApplication(other) == .stars(3) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(other) == .stars(3) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(model.notes.fileWrites[id]?.kind, .failed)
         XCTAssertEqual(model.notes.fileWrites[id]?.failureReason, .missing)
@@ -644,17 +644,17 @@ final class FileWriteModelTests: XCTestCase {
                 && $0.notes.fileWrites[id]?.kind == .verified
                 && $0.notes.ratingSync[id]?.relation == .synced
                 && $0.notes.ratings[id]?.value == 2
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(model.notes.fileRatings[id]?.imageToken, .stars(2))
         XCTAssertFalse(noteDiffers(model, id))
         XCTAssertEqual(model.notes.ratingSync[id]?.relation, .synced)
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         let bytes = try Data(contentsOf: jpeg)
         model.writeSelectedFileRating()
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertFalse(model.fileWriteInFlight)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertFalse(model.noteWriting.fileWriteInFlight)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(try Data(contentsOf: jpeg), bytes)
         XCTAssertFalse(noteDiffers(model, id))
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
@@ -684,9 +684,9 @@ final class FileWriteModelTests: XCTestCase {
         model.writeSelectedFileRating()
         gate.release()
         await wait(model) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.noteWriting.fileWriteInFlight == false
         }
-        XCTAssertEqual(model.fileWriteLaunches, 1)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, 1)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(2))
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
     }
@@ -707,19 +707,19 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) {
             RatingFileWrite.relectureApplication(jpeg) == .stars(2)
                 && $0.notes.fileWrites[id]?.kind == .verified
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         try KeywordFixtures.jpeg(xmp: XMPFields(extra: "<xmp:Rating>1</xmp:Rating>"), shade: 0.9).write(to: jpeg)
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
         )
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         model.writeSelectedFileRating()
         await wait(model) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(2) && $0.noteWriting.fileWriteInFlight == false
         }
-        XCTAssertGreaterThan(model.fileWriteLaunches, launches)
+        XCTAssertGreaterThan(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(2))
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
         XCTAssertEqual(model.notes.fileRatings[id]?.imageToken, .stars(2))
@@ -750,7 +750,7 @@ final class FileWriteModelTests: XCTestCase {
             RatingFileWrite.relectureApplication(jpeg) == .stars(2)
                 && $0.notes.fileWrites[id]?.kind == .verified
                 && $0.notes.ratingSync[id]?.relation == .synced
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(try Data(contentsOf: sidecar), sidecarBytes)
         XCTAssertEqual(model.notes.displayedNote(for: id).starValue, 2)
@@ -775,7 +775,7 @@ final class FileWriteModelTests: XCTestCase {
         _ = try model.catalog?.setRating(PhotoRating(2), forPhoto: id)
         await wait(model) { $0.notes.ratings[id]?.value == 2 && $0.notes.ratingSync[id]?.relation == .needsWrite }
         XCTAssertTrue(noteDiffers(model, id))
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         try model.catalog?.recordReadRatings([
             id: FileRatingRead(imageToken: .stars(2), imageFailed: false),
         ])
@@ -785,7 +785,7 @@ final class FileWriteModelTests: XCTestCase {
                 && !self.noteDiffers($0, id)
         }
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(try Data(contentsOf: jpeg), bytes)
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
         XCTAssertFalse(noteDiffers(model, id))
@@ -814,16 +814,16 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(
             read.readAt?.timeIntervalSince1970 ?? 0, seen.timeIntervalSince1970, accuracy: 0.001
         )
-        let launches = model.fileWriteLaunches
+        let launches = model.noteWriting.fileWriteLaunches
         let original = try Data(contentsOf: jpeg)
         model.rate(PhotoRating(2))
         let rated = Date().addingTimeInterval(2)
-        while (model.notes.ratings[id]?.value != 2 || model.fileWriteInFlight), Date() < rated {
+        while (model.notes.ratings[id]?.value != 2 || model.noteWriting.fileWriteInFlight), Date() < rated {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
-        XCTAssertFalse(model.fileWriteInFlight)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertFalse(model.noteWriting.fileWriteInFlight)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         XCTAssertEqual(model.notes.ratingSync[id]?.relation, .synced)
         XCTAssertFalse(noteDiffers(model, id))
@@ -846,8 +846,8 @@ final class FileWriteModelTests: XCTestCase {
         }
         model.writeSelectedFileRating()
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertFalse(model.fileWriteInFlight)
-        XCTAssertEqual(model.fileWriteLaunches, launches)
+        XCTAssertFalse(model.noteWriting.fileWriteInFlight)
+        XCTAssertEqual(model.noteWriting.fileWriteLaunches, launches)
         XCTAssertEqual(try Data(contentsOf: jpeg), externalBytes)
         XCTAssertEqual(model.notes.ratings[id]?.value, 2)
         XCTAssertFalse(noteDiffers(model, id))
@@ -923,14 +923,14 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) {
             $0.selectedLibraryID == secondLibraryID && $0.photos.contains { $0.id == secondPhotoID }
         }
-        XCTAssertTrue(model.fileWriteInFlight)
+        XCTAssertTrue(model.noteWriting.fileWriteInFlight)
         XCTAssertEqual(try Data(contentsOf: secondJPEG), secondOriginal)
         XCTAssertNil(model.notes.ratings[secondPhotoID])
         XCTAssertNil(model.notes.fileWrites[secondPhotoID])
         XCTAssertEqual(model.libraries.first { $0.id == firstLibraryID }?.notesWriteEnabled, true)
 
         gate.release()
-        await wait(model) { $0.fileWriteInFlight == false }
+        await wait(model) { $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(RatingFileWrite.relectureApplication(firstJPEG), .stars(4))
         XCTAssertEqual(try Data(contentsOf: secondJPEG), secondOriginal)
         let records = try XCTUnwrap(model.catalog).fileWrites(inLibrary: firstLibraryID)

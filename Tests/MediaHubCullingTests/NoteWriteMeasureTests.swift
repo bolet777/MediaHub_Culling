@@ -71,7 +71,7 @@ final class NoteWriteMeasureTests: XCTestCase {
             model.rate(PhotoRating(stars))
             let end = Date().addingTimeInterval(60)
             while Date() < end {
-                if model.fileWriteInFlight == false, model.notes.fileWrites[id]?.kind == .verified,
+                if model.noteWriting.fileWriteInFlight == false, model.notes.fileWrites[id]?.kind == .verified,
                    model.notes.fileWrites[id]?.stars == stars { break }
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }

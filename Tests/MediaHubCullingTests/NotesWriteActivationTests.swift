@@ -36,7 +36,7 @@ final class NotesWriteActivationTests: XCTestCase {
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
@@ -68,13 +68,13 @@ final class NotesWriteActivationTests: XCTestCase {
         let againID = try XCTUnwrap(again.photos.first).id
         again.applySelection(SelectionState(order: [againID], anchor: againID))
         again.rate(PhotoRating(5))
-        await box.wait(again) { $0.notes.ratings[againID]?.value == 5 && $0.fileWriteInFlight == false }
+        await box.wait(again) { $0.notes.ratings[againID]?.value == 5 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(windows.count, 0, "rien ne s'ouvre au redémarrage")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         again.performNotesWriteMenu()
         await box.wait(again) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(5) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(5) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, true)
         XCTAssertEqual(windows.count, 0, "signet utilisable : le menu active sans fenêtre")
@@ -82,7 +82,7 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(again.selectedLibrary?.notesWriteEnabled, false)
         let written = try Data(contentsOf: jpeg)
         again.rate(PhotoRating(1))
-        await box.wait(again) { $0.notes.ratings[againID]?.value == 1 && $0.fileWriteInFlight == false }
+        await box.wait(again) { $0.notes.ratings[againID]?.value == 1 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(try Data(contentsOf: jpeg), written, "désactiver laisse la note déjà écrite")
         XCTAssertEqual(again.notes.ratings[againID]?.value, 1)
     }
@@ -100,7 +100,7 @@ final class NotesWriteActivationTests: XCTestCase {
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.notes.ratings[id]?.value == 3 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[id]?.value == 3 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(folders.count, 0)
         XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
@@ -139,7 +139,7 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.performNotesWriteMenu()
         box.model.rate(PhotoRating(4))
         await box.wait {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertFalse(box.model.selectedFileWriteCaption.contains("Le fichier a changé depuis cette écriture."))
         let catalog = try XCTUnwrap(box.model.catalog)
@@ -222,10 +222,10 @@ final class NotesWriteActivationTests: XCTestCase {
         let id = try XCTUnwrap(box.model.photos.first).id
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
-        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.decisions[id] == .keep && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.decisions[id] == .keep && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0, "la conservation liée aux étoiles reste une décision locale")
         box.model.decide(.maybe)
-        await box.wait { $0.decisions[id] == .maybe && $0.fileWriteInFlight == false }
+        await box.wait { $0.decisions[id] == .maybe && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertNil(box.model.selectedLibrary?.notesWriteEnabled)
         XCTAssertNil(box.model.selectedLibrary?.decisionsWriteEnabled)
@@ -260,7 +260,7 @@ final class NotesWriteActivationTests: XCTestCase {
         again.rate(PhotoRating(5))
         again.decide(.reject)
         await box.wait(again) {
-            $0.notes.ratings[againID]?.value == 5 && $0.decisions[againID] == .reject && $0.fileWriteInFlight == false
+            $0.notes.ratings[againID]?.value == 5 && $0.decisions[againID] == .reject && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(box.prompts, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
@@ -269,7 +269,7 @@ final class NotesWriteActivationTests: XCTestCase {
 
         again.performNotesWriteMenu()
         await box.wait(again) {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(5) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(5) && $0.noteWriting.fileWriteInFlight == false
         }
         let noted = try Data(contentsOf: jpeg)
         XCTAssertNil(noted.range(of: Data("digiKam:PickLabel".utf8)))
@@ -307,7 +307,7 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.performNotesWriteMenu()
         XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, false)
         gate.release()
-        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[id]?.value == 4 && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: jpeg), original, "une note désactivée ne reprend pas")
@@ -319,7 +319,7 @@ final class NotesWriteActivationTests: XCTestCase {
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         box.model.performNotesWriteMenu()
         await box.wait {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertTrue(self.containsPick(box.model, url: jpeg, label: "2"))
     }
@@ -353,7 +353,7 @@ final class NotesWriteActivationTests: XCTestCase {
         )
         let frozen = try Data(contentsOf: jpeg)
         gate.release()
-        await box.wait { $0.fileWriteInFlight == false && $0.notes.ratings[id]?.value == 1 }
+        await box.wait { $0.noteWriting.fileWriteInFlight == false && $0.notes.ratings[id]?.value == 1 }
         XCTAssertEqual(try Data(contentsOf: jpeg), frozen)
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(1))
         XCTAssertNotEqual(box.model.notes.fileWrites[id]?.kind, .failed, "aucun échec")
@@ -393,7 +393,7 @@ final class NotesWriteActivationTests: XCTestCase {
             [.modificationDate: Date().addingTimeInterval(30)], ofItemAtPath: jpeg.path
         )
         gate.release()
-        await box.wait { $0.fileWriteInFlight == false && $0.notes.fileWrites[id]?.kind == .verified }
+        await box.wait { $0.noteWriting.fileWriteInFlight == false && $0.notes.fileWrites[id]?.kind == .verified }
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(4))
         let bytes = try Data(contentsOf: jpeg)
         XCTAssertNotNil(bytes.range(of: Data("retouche-ailleurs".utf8)), "la retouche faite ailleurs est gardée")
@@ -418,7 +418,7 @@ final class NotesWriteActivationTests: XCTestCase {
             [.modificationDate: Date().addingTimeInterval(-30)], ofItemAtPath: jpeg.path
         )
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.fileWriteInFlight == false && $0.notes.fileWrites[id]?.kind == .verified }
+        await box.wait { $0.noteWriting.fileWriteInFlight == false && $0.notes.fileWrites[id]?.kind == .verified }
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(3))
         XCTAssertEqual(box.model.notes.ratings[id]?.value, 3)
     }
@@ -493,7 +493,7 @@ final class NotesWriteActivationTests: XCTestCase {
         box.model.performNotesWriteMenu()
         box.model.rate(PhotoRating(3))
         await box.wait {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertNil(try Data(contentsOf: jpeg).range(of: Data("digiKam:PickLabel".utf8)))
         box.model.performDecisionsWriteMenu()
@@ -502,7 +502,7 @@ final class NotesWriteActivationTests: XCTestCase {
     }
 
     private func containsPick(_ model: AppModel, url: URL, label: String) -> Bool {
-        guard model.fileWriteInFlight == false,
+        guard model.noteWriting.fileWriteInFlight == false,
               let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data("<digiKam:PickLabel>\(label)</digiKam:PickLabel>".utf8)) != nil
     }

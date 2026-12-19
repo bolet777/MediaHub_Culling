@@ -261,7 +261,7 @@ final class KeywordWriteActivationTests: XCTestCase {
     }
 
     private func contains(_ model: AppModel, url: URL, snippet: String) -> Bool {
-        guard model.fileWriteInFlight == false, let data = try? Data(contentsOf: url) else { return false }
+        guard model.noteWriting.fileWriteInFlight == false, let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data(snippet.utf8)) != nil
     }
 

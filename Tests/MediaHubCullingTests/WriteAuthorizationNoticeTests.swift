@@ -135,7 +135,7 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes, "les notes jamais accordées gardent leur avis")
 
         box.model.performNotesWriteMenu()
-        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.fileWriteInFlight == false }
+        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.noteWriting.fileWriteInFlight == false }
         box.model.performNotesWriteMenu()
         XCTAssertEqual(box.stored()?.notesWriteEnabled, false)
         let written = try Data(contentsOf: jpeg)

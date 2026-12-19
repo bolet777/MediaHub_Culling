@@ -111,20 +111,10 @@ final class AppModel: ObservableObject {
     private var photoPositionsStorage: [Int64: Int]?
     /// Slice 090 : position d'une entrée de la grille par identité, puis par membre (première entrée qui le contient).
     private var entryPositionsStorage: (byIdentity: [Int64: Int], byMember: [Int64: Int])?
-    /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
-    private var writeDiagnostics: [Int64: String] = [:]
-    private var groupWriteLedger: GroupWriteLedger?
-    /// Intention locale encore à recopier, y compris quand une écriture vérifiée précédente reste affichée.
-    private var deferredFileWrites: Set<Int64> = []
-    /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
-    /// Slice 090 : pas publié. Seul le menu de la note en dépend ; `applyNoteWriteActivity` ne prévient les vues
-    /// que si ce menu change.
-    private(set) var fileWriteInFlight = false
-    private(set) var fileWriteLaunches = 0
+    /// Chantier W4 : planification des écritures de note (coordinateur, registre d'un groupe, intentions différées).
+    let noteWriting = NoteWriteScheduling()
     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
     private var settlingNotes = false
-    /// File, époques et drainage des notes. Absent si le catalogue n'a pas pu s'ouvrir.
-    private var noteWrites: NoteWriteCoordinator?
     private let fileWriteBackups: URL?
     /// Décisions visibles dans la grille, pour lire d'abord leur fichier.
     let pickVisible = PickVisibleIDs()
@@ -443,7 +433,7 @@ final class AppModel: ObservableObject {
                 },
                 removeAnyway: { [weak self] in self?.applyRelocationSuspectFolderBypass() }
             )
-            noteWrites = NoteWriteCoordinator(
+            noteWriting.attach(NoteWriteCoordinator(
                 catalog: catalog,
                 access: access,
                 observer: { [weak self] in self?.fileObserver ?? SystemFileObserver() },
@@ -452,15 +442,15 @@ final class AppModel: ObservableObject {
                     self?.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
                 },
                 onOutcome: { [weak self] outcome, target, valeur in
-                    self?.applyDirectOutcome(outcome, target: target, valeur: valeur)
+                    self?.noteWriting.apply(outcome, target: target, valeur: valeur)
                 },
                 onActivity: { [weak self] activity in
                     self?.applyNoteWriteActivity(activity)
                 },
                 onNotesWithdrawn: { [weak self] assetID, valeur in
-                    self?.rememberUnwritten(assetID, valeur: valeur)
+                    self?.noteWriting.rememberUnwritten(assetID, valeur: valeur)
                 }
-            )
+            ))
             pickWrites = PickWriteCoordinator(
                 catalog: catalog,
                 access: access,
@@ -485,7 +475,7 @@ final class AppModel: ObservableObject {
             catalog = nil
             access = nil
             relocationModel = nil
-            noteWrites = nil
+            noteWriting.attach(nil)
             pickWrites = nil
             keywordWrites = nil
             fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
@@ -510,6 +500,20 @@ final class AppModel: ObservableObject {
             catalog: { [weak self] in self?.catalog },
             automaticEnabled: { [weak self] in self?.presentation.automaticTechnicalReading ?? false },
             viewerIsDecoding: { [weak self] id in self?.viewerIsDecoding(id) ?? false }
+        ))
+        noteWriting.connect(NoteWriteScheduling.Context(
+            photo: { [weak self] id in self?.photos.first(where: { $0.id == id }) },
+            library: { [weak self] id in self?.libraries.first(where: { $0.id == id }) },
+            catalog: { [weak self] in self?.catalog },
+            target: { [weak self] photo, library in self?.directTarget(for: photo, library: library) },
+            notesWritable: { [weak self] library in self?.notesWritable(library) ?? false },
+            showError: { [weak self] text in self?.decisionError = text },
+            publishGroupBalance: { [weak self] ledger, retry in
+                guard let self else { return }
+                self.publishGroupBalance(ledger, keepUndo: self.groupResult?.undoAvailable ?? false, retry: retry)
+            },
+            notes: notes,
+            writeAccess: writeAccess
         ))
         technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
@@ -606,12 +610,12 @@ final class AppModel: ObservableObject {
 
     var selectedPhotoWritingNow: Bool {
         guard let id = selectedPhotoID else { return false }
-        return noteWrites?.isWriting(id) ?? false
+        return noteWriting.isWriting(id)
     }
 
     var selectedPhotoWriteQueued: Bool {
         guard let id = selectedPhotoID else { return false }
-        return noteWrites?.hasPendingWrite(id) ?? false
+        return noteWriting.hasPendingWrite(id)
     }
 
     var noteCompactInput: NoteCompactInput {
@@ -646,7 +650,7 @@ final class AppModel: ObservableObject {
         if let photo, let record = notes.fileWrites[id], record.kind == .failed, let reason = record.failureReason {
             return FileWriteCopy.blocked(
                 fileName: URL(fileURLWithPath: photo.relativePath).lastPathComponent,
-                reason: reason, detail: writeDiagnostics[id]
+                reason: reason, detail: noteWriting.diagnostic(for: id)
             )
         }
         var text = FileWriteCopy.caption(
@@ -669,68 +673,26 @@ final class AppModel: ObservableObject {
     }
 
     var canWriteSelectedFile: Bool {
-        guard !fileWriteInFlight else { return false }
+        guard !noteWriting.fileWriteInFlight else { return false }
         guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
         guard library.writeBookmark != nil, library.notesWriteEnabled == true else { return false }
         let ext = photo.fileExtension.lowercased()
         guard RatingFileWrite.extensionEcrivable(ext) else { return false }
-        return valeurLocaleEcrite(for: photo.id) != nil
+        return noteWriting.localValue(for: photo.id) != nil
     }
 
     /// Faux quand cette valeur est déjà en cours, déjà en file, ou déjà vérifiée sur le fichier inchangé.
     func selectedWriteWouldReplaceFile() -> Bool {
-        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else {
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = noteWriting.localValue(for: photo.id) else {
             return false
         }
-        return writeWouldReplace(photo, valeur: valeur)
-    }
-
-    private func writeWouldReplace(_ photo: Photo, valeur: ValeurEcrite) -> Bool {
-        if sameWriteAlreadyQueued(photo.id, valeur) { return false }
-        guard let library = libraries.first(where: { $0.id == photo.libraryId }),
-              let target = directTarget(for: photo, library: library)
-        else { return true }
-        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target) { return false }
-        return !storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target)
-    }
-
-    /// La note déjà lue sur ce fichier est la valeur demandée. Un changement de taille
-    /// ou de date, à lui seul, ne justifie pas une écriture. Une lecture plus ancienne
-    /// que le fichier actuel ne compte pas : elle n'a pas vu la modification.
-    private func storedNoteMatchesCurrentFile(
-        _ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget
-    ) -> Bool {
-        guard let read = notes.fileRatings[photoID], let readAt = read.readAt else { return false }
-        let live = Double(target.mtimeNs) / 1_000_000_000
-        guard readAt.timeIntervalSince1970 + 0.002 >= live else { return false }
-        if read.imageFailed { return false }
-        switch (read.imageToken, valeur.etoiles) {
-        case (.absent, nil), (.zero, nil):
-            return true
-        case let (.stars(count), stars?):
-            return count == stars
-        default:
-            return false
-        }
-    }
-
-    private func sameVerifiedUnchanged(_ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget) -> Bool {
-        guard let record = notes.fileWrites[photoID], record.kind == .verified,
-              let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
-              size == target.size, nanos == target.mtimeNs
-        else { return false }
-        if valeur.etoiles == nil { return record.requestedClear || record.stars == nil }
-        return record.stars == valeur.etoiles && !record.requestedClear
-    }
-
-    private func sameWriteAlreadyQueued(_ photoID: Int64, _ valeur: ValeurEcrite) -> Bool {
-        noteWrites?.sameWriteAlreadyQueued(photoID, valeur) ?? false
+        return noteWriting.wouldReplace(photo, valeur: valeur)
     }
 
     var canRestoreSelectedFile: Bool {
         guard selectionCount < 2, let id = selectedPhotoID else { return false }
-        if noteWrites?.hasPendingWrite(id) == true { return true }
-        if noteWrites?.isWriting(id) == true { return true }
+        if noteWriting.hasPendingWrite(id) { return true }
+        if noteWriting.isWriting(id) { return true }
         guard let record = notes.fileWrites[id] else { return false }
         return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
     }
@@ -946,7 +908,7 @@ final class AppModel: ObservableObject {
         if let listed = try? catalog?.libraries() { libraries = listed }
         writeAccess.refresh(libraries: libraries, selectedLibraryID: selectedLibraryID)
         guard let updated = libraries.first(where: { $0.id == libraryID }) else { return }
-        if updated.notesWriteEnabled == true { resumePendingFileWrites(in: libraryID) }
+        if updated.notesWriteEnabled == true { noteWriting.resumePending(in: libraryID) }
         if updated.decisionsWriteEnabled == true { resumePendingPickWrites(in: libraryID) }
         if updated.keywordsWriteEnabled == true { Task { await self.keywordWrites?.resumePending(libraryID: libraryID) } }
     }
@@ -2827,9 +2789,9 @@ final class AppModel: ObservableObject {
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
                 if let valeur {
-                    scheduleDirectFileWrite(photoID: photoID, valeur: valeur)
+                    noteWriting.schedule(photoID: photoID, valeur: valeur)
                 } else {
-                    abandonUnstartedWrites([photoID])
+                    noteWriting.abandonUnstarted([photoID])
                 }
                 showCommittedNote(photoID)
             }
@@ -2857,44 +2819,8 @@ final class AppModel: ObservableObject {
 
     /// Reprend la note locale déjà enregistrée. Les étoiles d'un JPEG ou d'un HEIC autorisé passent par la file.
     func writeSelectedFileRating() {
-        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else { return }
-        scheduleDirectFileWrite(photoID: photo.id, valeur: valeur)
-    }
-
-    /// Pose l'intention figée. Le panneau accepté pour ce dossier poursuit cette intention.
-    /// Annulation ou autre dossier : la note locale reste, rien n'est mis en file.
-    @discardableResult
-    private func scheduleDirectFileWrite(photoID: Int64, valeur: ValeurEcrite) -> Bool {
-        guard let photo = photos.first(where: { $0.id == photoID }) else { return false }
-        let ext = photo.fileExtension.lowercased()
-        let title = URL(fileURLWithPath: photo.relativePath).lastPathComponent
-        guard photo.state == .present else {
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .missing, detail: nil, fileName: title)
-            return false
-        }
-        guard RatingFileWrite.extensionEcrivable(ext) else {
-            // Slice 071 : un format non écrit n'est pas un échec ; la note reste dans Culling, sans message.
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .formatRefused, detail: nil, fileName: title, announce: false)
-            return false
-        }
-        guard let library = libraries.first(where: { $0.id == photo.libraryId }) else { return false }
-        guard let target = directTarget(for: photo, library: library) else {
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .missing, detail: nil, fileName: title)
-            return false
-        }
-        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target)
-            || sameWriteAlreadyQueued(photo.id, valeur)
-            || storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target) {
-            deferredFileWrites.remove(photo.id)
-            return true
-        }
-        guard notesWritable(library) else {
-            rememberUnwritten(photo.id, valeur: valeur)
-            return false
-        }
-        deferredFileWrites.remove(photo.id)
-        noteWrites?.stageWrite(target, valeur: valeur)
-        return true
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = noteWriting.localValue(for: photo.id) else { return }
+        noteWriting.schedule(photoID: photo.id, valeur: valeur)
     }
 
     /// Identité légère au geste. Le condensat du fichier n'est pas calculé ici.
@@ -2919,97 +2845,9 @@ final class AppModel: ObservableObject {
         )
     }
 
-    /// Retire les écritures pas encore remplacées. Une écriture dont les octets
-    /// ont déjà été remplacés n'est pas défaite.
-    private func abandonUnstartedWrites(_ ids: [Int64]) {
-        noteWrites?.abandonUnstarted(ids)
-    }
-
-    private func recordDirectFailure(
-        assetID: Int64, valeur: ValeurEcrite?, reason: FileWriteFailure,
-        detail: String? = nil, fileName: String? = nil, announce: Bool = true
-    ) {
-        if let detail { writeDiagnostics[assetID] = detail }
-        if announce {
-            let name = fileName ?? photos.first { $0.id == assetID }.map {
-                URL(fileURLWithPath: $0.relativePath).lastPathComponent
-            } ?? AppShellText.defaultPhotoName
-            decisionError = FileWriteCopy.blocked(fileName: name, reason: reason, detail: detail ?? writeDiagnostics[assetID])
-        }
-        guard let catalog else { return }
-        try? catalog.recordFileWrite(
-            assetID: assetID, kind: .failed, failure: reason,
-            stars: valeur?.etoiles, requestedClear: valeur.map { $0.etoiles == nil } ?? false,
-            backupName: nil, writtenSHA256: nil, contentSHA256: nil,
-            adoption: nil, imageToken: nil
-        )
-    }
-
-    private func applyDirectOutcome(
-        _ outcome: DirectFileOutcome, target: DirectFileTarget, valeur: ValeurEcrite?
-    ) {
-        let grouped = groupWriteLedger != nil
-        switch outcome {
-        case .skipped:
-            break
-        case let .superseded(read):
-            // Slice 072 : la note posée ailleurs après le geste gagne, sans message. Sa lecture est
-            // enregistrée et devient la note de Culling.
-            try? catalog?.adoptFileRatings([target.assetID: read], at: read.readAt ?? Date())
-            if !grouped { decisionError = nil }
-        case let .refused(_, detail) where detail == DirectFileWriteExecution.unusableWriteGrant:
-            // Slice 091 : signet perdu. Pas un échec : la note reste en attente dans Culling, l'avis propose de réparer.
-            writeAccess.grantFailed(libraryID: target.libraryID)
-            if let valeur { rememberUnwritten(target.assetID, valeur: valeur) }
-            if let library = libraries.first(where: { $0.id == target.libraryID }) {
-                writeAccess.raise(.notes, library: library)
-            }
-        case let .refused(reason, detail):
-            absorbGroupOutcome(target, reason: reason)
-            recordDirectFailure(
-                assetID: target.assetID, valeur: valeur, reason: reason,
-                detail: visibleDiagnostic(detail, libraryID: target.libraryID), announce: !grouped
-            )
-        case let .completed(reason, _, detail, keptBackup):
-            let shown = visibleDiagnostic(detail, libraryID: target.libraryID)
-            if let reason {
-                absorbGroupOutcome(target, reason: reason)
-                if !grouped {
-                    decisionError = FileWriteCopy.blocked(
-                        fileName: URL(fileURLWithPath: target.relativePath).lastPathComponent,
-                        reason: reason, detail: shown, keptBackup: keptBackup
-                    )
-                }
-                if let shown { writeDiagnostics[target.assetID] = shown }
-            } else {
-                absorbGroupOutcome(target, reason: nil)
-                if !grouped { decisionError = nil }
-            }
-        }
-        if grouped {
-            groupWriteLedger?.pending -= 1
-            if groupWriteLedger?.pending ?? 1 <= 0 { publishGroupLedger() }
-        }
-    }
-
-    /// Un signet d'écriture qui ne s'ouvre plus fait réapparaître le choix de dossier. Le détail technique n'est pas ce marqueur.
-    private func visibleDiagnostic(_ detail: String?, libraryID: Int64) -> String? {
-        guard detail == DirectFileWriteExecution.unusableWriteGrant else {
-            return HEICNoteL10n.localizedDiagnostic(detail) ?? detail
-        }
-        writeAccess.grantFailed(libraryID: libraryID)
-        return nil
-    }
-
     private func applyNoteWriteActivity(_ activity: NoteWriteActivity) {
         let menuBefore = noteCompactPresentation.actions
-        switch activity {
-        case .started:
-            fileWriteLaunches += 1
-            fileWriteInFlight = true
-        case .idle:
-            fileWriteInFlight = false
-        }
+        noteWriting.recordActivity(activity)
         if noteCompactPresentation.actions != menuBefore { objectWillChange.send() }
     }
 
@@ -3034,7 +2872,7 @@ final class AppModel: ObservableObject {
         guard let library = selectedLibrary else { return }
         guard claimWriteBookmark(for: library) else { return }
         storeNotesChoice(true, libraryID: library.id)
-        resumePendingFileWrites(in: library.id)
+        noteWriting.resumePending(in: library.id)
     }
 
     /// Le signet d'écriture s'ouvre, ou le parcours de la slice 091 le reprend. « Pas maintenant » et Annuler s'arrêtent là.
@@ -3078,22 +2916,17 @@ final class AppModel: ObservableObject {
     func performNotesWriteMenu() {
         guard let library = selectedLibrary else { return }
         if library.notesWriteEnabled == true {
-            let ids = pendingNoteWriteIDs(in: library.id)
+            let ids = noteWriting.pendingWriteIDs(in: library.id)
             for id in ids {
-                if let valeur = valeurLocaleEcrite(for: id) { rememberUnwritten(id, valeur: valeur) }
+                if let valeur = noteWriting.localValue(for: id) { noteWriting.rememberUnwritten(id, valeur: valeur) }
             }
-            abandonUnstartedWrites(ids)
+            noteWriting.abandonUnstarted(ids)
             storeNotesChoice(false, libraryID: library.id)
             return
         }
         guard claimWriteBookmark(for: library) else { return }
         storeNotesChoice(true, libraryID: library.id)
-        resumePendingFileWrites(in: library.id)
-    }
-
-    /// Écritures de notes encore en file, et celle qui attend avant le remplacement.
-    private func pendingNoteWriteIDs(in libraryID: Int64) -> [Int64] {
-        noteWrites?.pendingWriteIDs(in: libraryID) ?? []
+        noteWriting.resumePending(in: library.id)
     }
 
     /// Commande du menu. Désactiver n'efface pas `digiKam:PickLabel` déjà écrit.
@@ -3130,101 +2963,11 @@ final class AppModel: ObservableObject {
         schedulePickWrites(ids)
     }
 
-    /// Reprend les notes déjà posées dans Culling. Ne redemande pas de les noter.
-    /// Un fichier changé entre-temps, un format fermé ou une structure refusée n'est pas réécrit.
-    private func resumePendingFileWrites(in libraryID: Int64, excluding: Int64? = nil) {
-        let waiting = notes.fileWrites.filter { id, record in
-            guard id != excluding else { return false }
-            let retryable = record.kind == .pending
-                || deferredFileWrites.contains(id)
-                || (record.kind == .failed && FileWriteCopy.retries(record.failureReason))
-            guard retryable else { return false }
-            guard let photo = photos.first(where: { $0.id == id }), photo.libraryId == libraryID else { return false }
-            return photo.state == .present && RatingFileWrite.extensionEcrivable(photo.fileExtension)
-        }
-        for id in waiting.keys {
-            guard let valeur = valeurLocaleEcrite(for: id) else { continue }
-            scheduleDirectFileWrite(photoID: id, valeur: valeur)
-        }
-    }
-
     /// Slice 091 : sans accord ou sans signet, l'avis remplace le sélecteur.
     func retryPendingFileWrites() {
         guard let library = selectedLibrary, notesWritable(library) else { return }
         let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
-        for id in ids {
-            let record = notes.fileWrites[id]
-            let waiting = deferredFileWrites.contains(id)
-                || record?.kind == .pending
-                || (record?.kind == .failed && FileWriteCopy.retries(record?.failureReason))
-            guard waiting, let valeur = valeurLocaleEcrite(for: id) else { continue }
-            scheduleDirectFileWrite(photoID: id, valeur: valeur)
-        }
-    }
-
-    private func rememberUnwritten(_ photoID: Int64, valeur: ValeurEcrite) {
-        deferredFileWrites.insert(photoID)
-        if notes.fileWrites[photoID]?.kind == .verified { return }
-        rememberPendingWrite(photoID, valeur: valeur)
-    }
-
-    private func rememberPendingWrite(_ photoID: Int64, valeur: ValeurEcrite) {
-        try? catalog?.recordFileWrite(
-            assetID: photoID, kind: .pending, failure: nil,
-            stars: valeur.etoiles, requestedClear: valeur.etoiles == nil,
-            backupName: nil, writtenSHA256: nil, contentSHA256: nil,
-            adoption: nil, imageToken: nil
-        )
-    }
-
-    private func scheduleGroupFileWrites(ids: [Int64], valeur: ValeurEcrite, library: Bibliotheque) {
-        var ledger = GroupWriteLedger()
-        var ready: [(Int64, ValeurEcrite)] = []
-        for id in ids {
-            guard let photo = photos.first(where: { $0.id == id }) else { continue }
-            let title = URL(fileURLWithPath: photo.relativePath).lastPathComponent
-            guard photo.state == .present else {
-                ledger.missing.append(title)
-                recordDirectFailure(assetID: id, valeur: valeur, reason: .missing, announce: false)
-                continue
-            }
-            guard RatingFileWrite.extensionEcrivable(photo.fileExtension) else {
-                ledger.unsupported.append(title)
-                recordDirectFailure(assetID: id, valeur: valeur, reason: .formatRefused, announce: false)
-                continue
-            }
-            ready.append((id, valeur))
-        }
-        guard !ready.isEmpty else {
-            publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false)
-            return
-        }
-        guard notesWritable(library) else {
-            // Slice 091 : l'accès manquant n'est pas un échec ; l'avis le dit, les notes restent dans Culling.
-            for (id, valeur) in ready { rememberUnwritten(id, valeur: valeur) }
-            publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false)
-            return
-        }
-        groupWriteLedger = ledger
-        var queued = 0
-        for (id, valeur) in ready where scheduleDirectFileWrite(photoID: id, valeur: valeur) {
-            queued += 1
-        }
-        groupWriteLedger?.pending = queued
-        if queued == 0 { publishGroupLedger() }
-    }
-
-    private func absorbGroupOutcome(_ target: DirectFileTarget, reason: FileWriteFailure?) {
-        guard groupWriteLedger != nil else { return }
-        let title = URL(fileURLWithPath: target.relativePath).lastPathComponent
-        if let reason { groupWriteLedger?.failed.append((title, reason)) }
-        else { groupWriteLedger?.written.append(title) }
-    }
-
-    private func publishGroupLedger() {
-        guard let ledger = groupWriteLedger else { return }
-        groupWriteLedger = nil
-        publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false, retry: ledger.failed.contains { FileWriteCopy.retries($0.1) })
+        noteWriting.retry(ids)
     }
 
     /// Slice 071 : rien sur les écritures réussies, non prises en charge ou gardées dans Culling.
@@ -3237,12 +2980,6 @@ final class AppModel: ObservableObject {
         let prefix = groupResult?.text ?? ""
         let text = prefix.isEmpty ? balance : "\(prefix) \(balance)"
         groupResult = GroupResult(text: text, undoAvailable: keepUndo, retryFileWrite: retry)
-    }
-
-    private func valeurLocaleEcrite(for photoID: Int64) -> ValeurEcrite? {
-        if let stars = notes.ratings[photoID] { return ValeurEcrite(etoiles: stars.value) }
-        if notes.ratingClears[photoID] != nil { return ValeurEcrite(etoiles: nil) }
-        return nil
     }
 
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
@@ -3260,7 +2997,7 @@ final class AppModel: ObservableObject {
             } else {
                 decisionError = nil
                 noteSuccessfulDecisionWrite()
-                abandonUnstartedWrites([photoID])
+                noteWriting.abandonUnstarted([photoID])
             }
         } catch {
             decisionError = AppShellText.noteSaveFailed
@@ -3315,7 +3052,7 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.releaseRatings(ids)
             decisionError = nil
-            abandonUnstartedWrites(ids)
+            noteWriting.abandonUnstarted(ids)
             if result.changed.isEmpty {
                 expireGroupUndo()
             } else {
@@ -3358,7 +3095,7 @@ final class AppModel: ObservableObject {
                 result = try catalog.clearRatings(requests)
             }
             decisionError = nil
-            abandonUnstartedWrites(ids)
+            noteWriting.abandonUnstarted(ids)
             let decisionIDs = Set(keptDecisions.map(\.photoID))
             let changedCount = result.changed.count + decisionIDs.subtracting(result.changed).count
             let alreadyCount = result.unchanged.filter { !decisionIDs.contains($0) }.count
@@ -3376,7 +3113,7 @@ final class AppModel: ObservableObject {
                 undoAvailable: !result.changed.isEmpty || !keptDecisions.isEmpty
             )
             if let library = selectedLibrary, let valeur = ValeurEcrite(etoiles: stars?.value) {
-                scheduleGroupFileWrites(
+                noteWriting.scheduleGroup(
                     ids: result.changed + result.unchanged, valeur: valeur, library: library
                 )
             }
@@ -3992,7 +3729,7 @@ final class AppModel: ObservableObject {
                 decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
             }
         case let .rating(_, previous, decisions, _):
-            abandonUnstartedWrites(previous.map(\.photoID))
+            noteWriting.abandonUnstarted(previous.map(\.photoID))
             do {
                 let result = try catalog.restoreStarGesture(ratings: previous, decisions: decisions)
                 decisionRevision += 1
@@ -4083,7 +3820,7 @@ final class AppModel: ObservableObject {
         guard let catalog, let libraryID = selectedLibraryID, let root = selectedRoot else { return }
         guard discovery == .idle else { return }
         if case .running = keywordIndexing { return }
-        guard !fileWriteInFlight else { return }
+        guard !noteWriting.fileWriteInFlight else { return }
         var gatheredFocus: [Int64] = []
         if let id = selectedPhotoID { gatheredFocus.append(id) }
         if isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
@@ -4224,7 +3961,7 @@ final class AppModel: ObservableObject {
     // MARK: - Fermeture
 
     func shutDown() {
-        noteWrites?.shutDown()
+        noteWriting.shutDown()
         pickWrites?.shutDown()
         expireGroupUndo()
         closeViewer()

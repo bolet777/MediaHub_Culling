@@ -221,6 +221,7 @@
     "Sources/MediaHubCulling/LibraryText.swift": 0,
     "Sources/MediaHubCulling/LocationFilterSource.swift": 0,
     "Sources/MediaHubCulling/NoteStateModel.swift": 0,
+    "Sources/MediaHubCulling/NoteWriteScheduling.swift": 0,
     "Sources/MediaHubCulling/PeopleListModel.swift": 0,
     "Sources/MediaHubCulling/PeriodTreeModel.swift": 0,
     "Sources/MediaHubCulling/PhotoArea.swift": 0,

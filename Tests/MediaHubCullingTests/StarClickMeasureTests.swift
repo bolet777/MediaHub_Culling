@@ -120,7 +120,7 @@ final class StarClickMeasureTests: XCTestCase {
             try await waitFor(seconds: 30, poll: 250_000) { model.selectedStarValue == target }
             shown.append(Self.ms(since: start))
             try await waitFor(seconds: 60, poll: 1_000_000) {
-                model.fileWriteInFlight == false && model.notes.fileWrites[id]?.kind == .verified
+                model.noteWriting.fileWriteInFlight == false && model.notes.fileWrites[id]?.kind == .verified
                     && model.notes.fileWrites[id]?.stars == stars
             }
             written.append(Self.ms(since: start))

@@ -1475,3 +1475,100 @@ Pas de régression.
 s'affiche tout de suite, jamais l'ancienne) ; filtre par note (décomptes) ;
 reprendre la note du fichier après un effacement ; notes d'un groupe ;
 changement de bibliothèque puis retour (les notes reviennent du catalogue).
+
+## Plan W4 — planification des écritures de note (écrit avant la slice)
+
+**Sort** vers `NoteWriteScheduling` (`final class`, **non observé** : aucune
+vue ne l'affiche ; le menu de la note reste prévenu par `AppModel`, comme
+aujourd'hui) : le `NoteWriteCoordinator` (inchangé, construit par `AppModel`
+puis confié), les diagnostics par photo, le registre d'un groupe, les
+intentions différées, `fileWriteInFlight` et `fileWriteLaunches`
+(`private(set)`). Méthodes : écriture directe (`schedule`), échec
+enregistré, issue d'une écriture (`apply(outcome:)`), diagnostic visible,
+activité, mémoire d'une note non écrite, reprise d'une bibliothèque et
+relance de la sélection, écritures d'un groupe et leur registre, valeur
+locale à écrire, « déjà fait » (vérifiée inchangée, déjà en file, note du
+fichier égale), « remplacerait le fichier », abandon, arrêt. Un `Context` de
+fermetures lit l'état d'`AppModel` à l'appel (photo, bibliothèque,
+catalogue, cible d'un fichier, notes accordées, message d'erreur, bilan du
+groupe) ; `notes` et `writeAccess` sont passés tels quels.
+**Reste** dans `AppModel` : les menus et l'autorisation (activer,
+désactiver, signet d'écriture, choix stockés), la cible d'un fichier
+(`directTarget` : sessions, observateur de fichiers), le bilan affiché d'un
+groupe (`publishGroupBalance`, W6), la prévention du menu de la note
+(`applyNoteWriteActivity` compare le menu avant et après), les présentations
+de la note sélectionnée.
+**Risque** : élevé (écritures dans les fichiers ; mais seulement dans des
+bibliothèques de test). Ordre des opérations inchangé dans chaque méthode.
+Bancs (clic étoile).
+**Tests** : caractérisation d'abord (note posée sans accord : intention en
+attente, aucun lancement ; groupe avec une photo absente : bilan et échec
+enregistré) ; accès des tests à `fileWriteInFlight` et `fileWriteLaunches`
+renommés (`model.noteWriting.…`).
+
+## W4 — planification des écritures de note (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : le
+`NoteWriteCoordinator` (construit par `AppModel` puis confié par
+`attach`), `writeDiagnostics`, le registre d'un groupe, les intentions
+différées, `fileWriteInFlight`, `fileWriteLaunches` et 17 fonctions →
+`NoteWriteScheduling` (341 lignes, **non observé**, `final class`) :
+`schedule` (écriture directe), `wouldReplace`, `abandonUnstarted`, `apply`
+(issue d'une écriture), `resumePending`, `retry`, `rememberUnwritten`,
+`scheduleGroup`, `localValue`, `pendingWriteIDs`, `recordActivity`,
+`isWriting`, `hasPendingWrite`, `diagnostic(for:)`, `shutDown` ; privées :
+échec enregistré, diagnostic visible, intention en attente, « déjà fait »
+(trois vérifications), registre du groupe. Le corps de chaque fonction est
+recopié tel quel ; seuls changent les accès à l'état d'`AppModel`, par un
+`Context` de fermetures lues à l'appel (photo, bibliothèque, catalogue,
+cible d'un fichier, notes accordées, message d'erreur, bilan du groupe), et
+`notes` / `writeAccess` passés tels quels. `AppModel` garde les menus et
+l'autorisation, `directTarget`, `notesWritable`, `publishGroupBalance`
+(W6), `applyNoteWriteActivity` (qui compare le menu de la note avant et
+après, puis prévient la fenêtre), les présentations de la note. Les lignes
+vides doubles laissées par la découpe ont été ramenées à l'état d'origine.
+Accès changés : 11 fichiers de tests (`model.noteWriting.fileWriteInFlight`,
+`…fileWriteLaunches`, y compris dans les fermetures `$0` ; +87 / −86, la
+ligne de plus est l'entrée du plafond). Plafond des textes : le nouveau
+fichier à 0.
+**Taille du diff** : environ 700 lignes de diff dans `Sources`, dont 272
+lignes de fonctions déplacées telles quelles (comptées deux fois) ; hors
+déplacement, environ 120 lignes changées (en-tête du type, `Context`,
+branchement, appels).
+
+**Tailles.** `AppModel.swift` 4 454 → 4 191 ; `NoteWriteScheduling` 341.
+**Membres non privés d'`AppModel`** : 463 → 462.
+
+**Caractérisation** : `NoteWriteSchedulingCharacterizationTests` (2 tests ;
+nom vérifié libre). Le premier vert avant extraction, stable sur 3 passes :
+sans accord, une note et un groupe restent en attente dans Culling, l'avis
+est posé, rien n'est lancé, la relance ne lance rien, « remplacerait le
+fichier » vaut vrai. Le second ajouté après le sabotage 5 (non repéré),
+**vérifié vert sur le code d'avant** (changements mis de côté par
+`git stash`, test seul lancé deux fois, puis retiré et changements rendus) :
+un fichier supprimé du disque (bibliothèque de test) est annoncé tout de
+suite et enregistré comme absent, la note reste dans Culling.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relance qui ignore les intentions différées → **non repéré** (lacune
+   antérieure : il faudrait une écriture vérifiée suivie d'une autre
+   intention restée différée ; notée pour la fin) ;
+2. note non écrite sans intention en attente → `FileWriteModelTests`,
+   `NotesWriteActivationTests`, `WriteAuthorization…`, caractérisation ;
+3. lancement non compté → `FileWriteModelTests` (4) ;
+4. registre d'un groupe jamais soldé → `FileWriteModelTests`
+   (`testAGroupFailureIsTheOnlyBalanceShown`) ;
+5. messages d'échec perdus (`showError` sans effet) → d'abord **non
+   repéré**, puis caractérisation (test 2).
+
+**Passe complète** : verte, 2 744 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (clic étoile, grille) : étoile 81 102 méd 40, 12 374 méd 29
+(plage du jour) ; recherche 10 000 : 415, 30 000 : 1 254. Pas de
+régression.
+
+**Contrôles manuels** (bibliothèque de test seulement). Notes sans accord
+d'écriture (avis, ligne « en attente ») ; accorder l'écriture puis noter
+(écriture, ligne vérifiée) ; « Réessayer l'écriture » ; note d'un groupe avec
+un fichier absent (bilan) ; désactiver les notes dans le menu Fichier (les
+écritures pas encore faites ne partent pas).
