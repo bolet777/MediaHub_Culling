@@ -33,7 +33,7 @@ final class RatingModelTests: XCTestCase {
             XCTAssertEqual(host.model.selectedPhotoID, id)
         }
         host.model.rate(PhotoRating(5))
-        XCTAssertNil(host.model.groupResult)
+        XCTAssertNil(host.model.groupActions.groupResult)
         host.model.rate(nil)
         await host.waitUntil { self.host.model.notes.ratings[id] == nil }
         XCTAssertEqual(host.model.selectedPhotoID, id)

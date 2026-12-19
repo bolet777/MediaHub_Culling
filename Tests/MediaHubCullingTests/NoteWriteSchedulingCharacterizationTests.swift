@@ -39,7 +39,7 @@ final class NoteWriteSchedulingCharacterizationTests: XCTestCase {
         await host.waitUntil { model.notes.fileWrites[b]?.kind == .pending && model.notes.fileWrites[c]?.kind == .pending }
         XCTAssertEqual(model.notes.fileWrites[b]?.stars, 2)
         XCTAssertEqual(model.notes.fileWrites[c]?.stars, 2)
-        XCTAssertEqual(model.groupResult?.retryFileWrite, false, "rien n'a échoué : pas de relance proposée")
+        XCTAssertEqual(model.groupActions.groupResult?.retryFileWrite, false, "rien n'a échoué : pas de relance proposée")
         XCTAssertEqual(model.noteWriting.fileWriteLaunches, 0)
 
         model.retryPendingFileWrites()

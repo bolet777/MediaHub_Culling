@@ -33,9 +33,9 @@ final class RatingGroupTests: XCTestCase {
         )
         host.model.rate(PhotoRating(3))
         await host.waitUntil { ids.allSatisfy { self.host.model.notes.ratings[$0]?.value == 3 } }
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, true)
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, true)
         XCTAssertEqual(host.model.selection.ids, Set(ids))
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil {
             self.host.model.notes.ratings[ids[0]]?.value == 4 && self.host.model.notes.ratings[ids[1]]?.value == 1
                 && self.host.model.notes.ratings[ids[2]] == nil
@@ -47,8 +47,8 @@ final class RatingGroupTests: XCTestCase {
         try host.select([paths[2]])
         host.model.rate(PhotoRating(5))
         await host.waitUntil { self.host.model.notes.ratings[ids[2]]?.value == 5 }
-        XCTAssertNotEqual(host.model.groupResult?.undoAvailable, true)
-        host.model.undoManager.undo()
+        XCTAssertNotEqual(host.model.groupActions.groupResult?.undoAvailable, true)
+        host.model.groupActions.undoManager.undo()
         XCTAssertEqual(host.model.notes.ratings[ids[0]]?.value, 3)
         XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 3)
         XCTAssertEqual(host.model.notes.ratings[ids[2]]?.value, 5)
@@ -63,7 +63,7 @@ final class RatingGroupTests: XCTestCase {
         try host.select([paths[0]])
         host.model.decide(.keep)
         await host.waitUntil { self.host.model.decisionState.decisions[ids[0]] == .keep }
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         XCTAssertEqual(host.model.notes.ratings[ids[0]]?.value, 2)
         XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 2)
         XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .keep)

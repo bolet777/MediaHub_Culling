@@ -70,7 +70,7 @@ final class ContentSearchToCollectionTests: XCTestCase {
         XCTAssertEqual(saved.collection.name, "chien sur la plage")
         XCTAssertEqual(saved.collection.sourceQuery, "chien sur la plage")
         XCTAssertEqual(try members(saved.id), Set(shown))
-        XCTAssertEqual(host.model.groupResult?.text, GroupActionText.addResult(
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, GroupActionText.addResult(
             name: "chien sur la plage", total: shown.count, added: shown.count, already: 0, missing: 0
         ))
         // La vue reste sur la recherche, la collection n'est pas ouverte d'office.
@@ -118,7 +118,7 @@ final class ContentSearchToCollectionTests: XCTestCase {
 
         let saved = try onlyManualCollection()
         XCTAssertEqual(try members(saved.id), Set(picked))
-        XCTAssertEqual(host.model.groupResult?.text, GroupActionText.addResult(
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, GroupActionText.addResult(
             name: "vue", total: 2, added: 2, already: 0, missing: 0
         ))
     }

@@ -64,13 +64,13 @@ final class PhotoDragSidebarTests: XCTestCase {
 
         let before = try members()
         XCTAssertFalse(surface.performDrop(at: smartPoint))
-        XCTAssertEqual(model.groupResult?.text, PhotoDragText.smartRefusal)
+        XCTAssertEqual(model.groupActions.groupResult?.text, PhotoDragText.smartRefusal)
         XCTAssertEqual(try members(), before)
 
         model.beginPhotoDrag(PhotoDrag.Payload(libraryID: model.selectedLibraryID!, photoIDs: [photo.id]))
         XCTAssertTrue(surface.performDrop(at: manualPoint))
         XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == manual.id }?.presentCount, 1)
-        XCTAssertEqual(model.groupResult?.text, "1 photo ajoutée à « Cible ».")
+        XCTAssertEqual(model.groupActions.groupResult?.text, "1 photo ajoutée à « Cible ».")
         XCTAssertNil(model.photoDrag.count)
         let afterHit = hit(manualPoint)
         XCTAssertFalse(afterHit is SidebarDragView, "sans glissement, la ligne reçoit de nouveau le clic")

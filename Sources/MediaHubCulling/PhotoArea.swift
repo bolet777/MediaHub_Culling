@@ -55,7 +55,7 @@ struct PhotoArea: View {
                 },
                 onPhotoDragBegan: { model.beginPhotoDrag($0) },
                 onPhotoDragFinished: { model.photoDrag.finish() },
-                undoManager: model.undoManager,
+                undoManager: model.groupActions.undoManager,
                 coupleIdentities: model.coupleIdentities,
                 onVisiblePhotos: { model.noteVisiblePhotos($0) },
                 findSimilarPhotosMenuTitle: {

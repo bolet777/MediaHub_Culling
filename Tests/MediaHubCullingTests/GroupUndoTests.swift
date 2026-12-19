@@ -31,14 +31,14 @@ final class GroupUndoTests: XCTestCase {
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"])
         host.model.decide(.reject)
         await host.waitUntil { [keep, none, maybe].allSatisfy { self.host.model.decisionState.decisions[$0] == .reject } }
-        XCTAssertEqual(host.model.undoManager.undoActionName, "Rejeter 3 photos")
-        host.model.undoManager.undo()
+        XCTAssertEqual(host.model.groupActions.undoManager.undoActionName, "Rejeter 3 photos")
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil {
             self.host.model.decisionState.decisions[keep] == .keep && self.host.model.decisionState.decisions[maybe] == .maybe
                 && self.host.model.decisionState.decisions[none] == nil
         }
-        XCTAssertFalse(host.model.undoManager.canUndo, "un seul niveau")
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, false)
+        XCTAssertFalse(host.model.groupActions.undoManager.canUndo, "un seul niveau")
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, false)
     }
 
     func testALaterDecisionExpiresUndoWithoutWritingTheOldStates() async throws {
@@ -51,8 +51,8 @@ final class GroupUndoTests: XCTestCase {
         host.model.selectedPhotoID = other
         host.model.decide(.keep)
         await host.waitUntil { self.host.model.decisionState.decisions[other] == .keep }
-        XCTAssertFalse(host.model.undoManager.canUndo)
-        host.model.undoManager.undo()
+        XCTAssertFalse(host.model.groupActions.undoManager.canUndo)
+        host.model.groupActions.undoManager.undo()
         XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .reject)
         XCTAssertEqual(host.model.decisionState.decisions[ids[1]], .reject)
         XCTAssertEqual(host.model.decisionState.decisions[other], .keep)
@@ -72,7 +72,7 @@ final class GroupUndoTests: XCTestCase {
         host.model.decide(.keep)
         await host.waitUntil { later.allSatisfy { self.host.model.decisionState.decisions[$0] == .keep } }
         try host.select(["vrac/f.jpg", "vrac/g.jpg"])
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil { later.allSatisfy { self.host.model.decisionState.decisions[$0] == nil } }
         XCTAssertNil(host.model.decisionState.decisions[try host.id("vrac/f.jpg")])
         XCTAssertEqual(host.model.decisionState.decisions[second], .reject)
@@ -85,9 +85,9 @@ final class GroupUndoTests: XCTestCase {
         let ids = try ["2024/03/a.jpg", "2024/03/b.jpg"].map { try host.id($0) }
         await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .reject } }
         host.model.dismissGroupResult()
-        XCTAssertNil(host.model.groupResult)
-        XCTAssertFalse(host.model.undoManager.canUndo)
-        host.model.undoManager.undo()
+        XCTAssertNil(host.model.groupActions.groupResult)
+        XCTAssertFalse(host.model.groupActions.undoManager.canUndo)
+        host.model.groupActions.undoManager.undo()
         XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .reject)
 
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
@@ -96,8 +96,8 @@ final class GroupUndoTests: XCTestCase {
         let library = try XCTUnwrap(host.model.selectedLibraryID)
         await host.model.add(folder: host.other.root)
         await host.waitUntil { self.host.model.selectedLibraryID != library }
-        XCTAssertNil(host.model.groupResult)
-        XCTAssertFalse(host.model.undoManager.canUndo)
+        XCTAssertNil(host.model.groupActions.groupResult)
+        XCTAssertFalse(host.model.groupActions.undoManager.canUndo)
     }
 
     func testTheGridUsesTheModelUndoManagerAndATextFieldDoesNot() async throws {
@@ -111,12 +111,12 @@ final class GroupUndoTests: XCTestCase {
         )
         defer { window.orderOut(nil) }
         let grid = PhotoGridView(frame: window.contentRect(forFrameRect: window.frame))
-        grid.collectionView.groupUndoManager = host.model.undoManager
+        grid.collectionView.groupUndoManager = host.model.groupActions.undoManager
         window.contentView = grid
         window.makeKeyAndOrderFront(nil)
         XCTAssertTrue(window.makeFirstResponder(grid.collectionView))
-        XCTAssertTrue(grid.collectionView.undoManager === host.model.undoManager)
-        XCTAssertFalse(window.undoManager === host.model.undoManager)
+        XCTAssertTrue(grid.collectionView.undoManager === host.model.groupActions.undoManager)
+        XCTAssertFalse(window.undoManager === host.model.groupActions.undoManager)
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 80, height: 22))
         window.contentView?.addSubview(field)
         XCTAssertTrue(window.makeFirstResponder(field))

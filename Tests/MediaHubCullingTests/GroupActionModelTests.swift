@@ -24,7 +24,7 @@ final class GroupActionModelTests: XCTestCase {
         let ids = try paths.map { try host.id($0) }
         let outsider = try host.id("2024/04/d.jpg")
         try host.select(paths)
-        host.model.beforeGroupWrite = { [host] in
+        host.model.groupActions.beforeGroupWrite = { [host] in
             host?.model.applySelection(.single(ids[0]))
         }
         host.model.setAdvanceAfterDecision(true)
@@ -34,8 +34,8 @@ final class GroupActionModelTests: XCTestCase {
         XCTAssertEqual(host.model.selection, .single(ids[0]), "la sélection a bougé après la copie de la cible")
         XCTAssertNil(host.model.decisionState.decisions[outsider])
         XCTAssertEqual(host.model.presentation.advanceAfterDecision, advance)
-        XCTAssertEqual(host.model.groupResult?.text, "3 photos rejetées.")
-        XCTAssertTrue(host.model.groupResult?.undoAvailable == true)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "3 photos rejetées.")
+        XCTAssertTrue(host.model.groupActions.groupResult?.undoAvailable == true)
     }
 
     func testAMissingPhotoIsReportedAndTheOthersAreWritten() async throws {
@@ -43,7 +43,7 @@ final class GroupActionModelTests: XCTestCase {
         let ids = try paths.map { try host.id($0) }
         try host.select(paths)
         let missing = ids[1]
-        host.model.beforeGroupWrite = {
+        host.model.groupActions.beforeGroupWrite = {
             try? TestCatalog.rawExecute("DELETE FROM src_asset WHERE id = \(missing)", at: self.host.databaseURL)
         }
         host.model.decide(.maybe)
@@ -51,7 +51,7 @@ final class GroupActionModelTests: XCTestCase {
             self.host.model.decisionState.decisions[ids[0]] == .maybe && self.host.model.decisionState.decisions[ids[2]] == .maybe
         }
         XCTAssertNil(host.model.decisionState.decisions[missing])
-        XCTAssertEqual(host.model.groupResult?.text, "2 photos à revoir. 1 photo n'existe plus : ignorée.")
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "2 photos à revoir. 1 photo n'existe plus : ignorée.")
         let rows = try host.decisions()
         XCTAssertEqual(rows.map { $0[0] }.sorted(), [String(ids[0]), String(ids[2])].sorted())
     }
@@ -74,7 +74,7 @@ final class GroupActionModelTests: XCTestCase {
         host.model.decide(.reject)
         XCTAssertNotNil(host.model.decisionState.decisionError)
         XCTAssertTrue(host.model.decisionState.decisionError?.contains("Aucune des 3 photos n'a été modifiée.") == true)
-        XCTAssertNil(host.model.groupResult)
+        XCTAssertNil(host.model.groupActions.groupResult)
         XCTAssertEqual(try host.decisions(), before)
         XCTAssertEqual(host.model.selection.order, ids)
     }
@@ -87,7 +87,7 @@ final class GroupActionModelTests: XCTestCase {
         await host.waitUntil { self.host.model.decisionState.decisions[shown[0]] == .keep }
         XCTAssertEqual(host.model.selectedPhotoID, shown[1])
         XCTAssertEqual(host.model.selectionCount, 1)
-        XCTAssertNil(host.model.groupResult)
+        XCTAssertNil(host.model.groupActions.groupResult)
     }
 
     func testMixedStateNamesTheCountsAndNoButtonIsUniform() async throws {
@@ -131,6 +131,6 @@ final class GroupActionModelTests: XCTestCase {
         await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == nil } }
         XCTAssertEqual(host.model.decisionState.decisions[keep], .keep)
         XCTAssertEqual(try host.members(), members)
-        XCTAssertEqual(host.model.groupResult?.text, "Décision retirée de 2 photos.")
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "Décision retirée de 2 photos.")
     }
 }

@@ -211,6 +211,7 @@
     "Sources/MediaHubCulling/FilterPanelView.swift": 0,
     "Sources/MediaHubCulling/FilterSearchField.swift": 0,
     "Sources/MediaHubCulling/FlowLayout.swift": 0,
+    "Sources/MediaHubCulling/GroupActionModel.swift": 0,
     "Sources/MediaHubCulling/InspectorFocusPolicy.swift": 0,
     "Sources/MediaHubCulling/KeywordListModel.swift": 0,
     "Sources/MediaHubCulling/KeywordPickerModel.swift": 0,

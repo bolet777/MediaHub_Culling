@@ -181,14 +181,9 @@ final class AppModel: ObservableObject {
     private var isApplyingSelection = false
     /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
     private var pendingViewChange = false
-    /// Un seul niveau. Le menu le consulte sur la grille quand elle a le focus ; un champ a le sien.
-    let undoManager: UndoManager = {
-        let manager = UndoManager()
-        manager.levelsOfUndo = 1
-        return manager
-    }()
-    /// Message non modal de la dernière action groupée.
-    @Published private(set) var groupResult: GroupResult?
+    /// Chantier W6 : message de la dernière action groupée et son annulation.
+    let groupActions = GroupActionModel()
+    private var groupActionsSink: AnyCancellable?
     /// Chantier C6 : glissement de photos en cours (photos figées, nombre, ligne survolée).
     let photoDrag = PhotoDragModel()
     private var photoDragSink: AnyCancellable?
@@ -204,9 +199,6 @@ final class AppModel: ObservableObject {
     /// Chantier C13 : couples enregistrés et fichier consulté par entrée.
     let capturePairBrowsing = CapturePairBrowsing()
     private var capturePairBrowsingSink: AnyCancellable?
-    /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
-    var beforeGroupWrite: (() -> Void)?
-    private var pendingGroupUndo: PendingGroupUndo?
 
     var selectedPhotoIDs: Set<Int64> { selection.ids }
     var selectionCount: Int { selection.count }
@@ -494,7 +486,9 @@ final class AppModel: ObservableObject {
             showError: { [weak self] text in self?.decisionState.setDecisionError(text) },
             publishGroupBalance: { [weak self] ledger, retry in
                 guard let self else { return }
-                self.publishGroupBalance(ledger, keepUndo: self.groupResult?.undoAvailable ?? false, retry: retry)
+                self.groupActions.publishBalance(
+                    ledger, keepUndo: self.groupActions.groupResult?.undoAvailable ?? false, retry: retry
+                )
             },
             notes: notes,
             writeAccess: writeAccess
@@ -507,6 +501,8 @@ final class AppModel: ObservableObject {
         filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         notesSink = notes.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         decisionStateSink = decisionState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        groupActions.connect(performUndo: { [weak self] in self?.performGroupUndo() })
+        groupActionsSink = groupActions.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -952,8 +948,8 @@ final class AppModel: ObservableObject {
         decisionState.setDecisionError(nil)
         if libraryID != selectedLibraryID {
             pendingViewChange = true
-            groupResult = nil
-            expireGroupUndo()
+            groupActions.show(nil)
+            groupActions.expireUndo()
         }
         limitsSubscription = nil
         peopleList.stopObserving()
@@ -1641,13 +1637,13 @@ final class AppModel: ObservableObject {
                 collectionDraft = nil
                 refreshCollectionsNow()
                 refreshMembershipNow()
-                groupResult = GroupResult(
+                groupActions.show(GroupResult(
                     text: GroupActionText.addResult(
                         name: created.name, total: ids.count, added: result.added.count,
                         already: result.alreadyMember.count, missing: result.missing.count
                     ),
                     undoAvailable: false
-                )
+                ))
             case let .rename(id):
                 try catalog.renameCollection(id: id, to: draft.name)
                 collectionDraft = nil
@@ -2347,8 +2343,8 @@ final class AppModel: ObservableObject {
         technical.abandon()
         decisionState.setDecisionError(nil)
         pendingViewChange = true
-        groupResult = nil
-        expireGroupUndo()
+        groupActions.show(nil)
+        groupActions.expireUndo()
         limitsSubscription = nil
         periodTree.resetFolding()
         compareMark = nil
@@ -2945,18 +2941,6 @@ final class AppModel: ObservableObject {
         noteWriting.retry(ids)
     }
 
-    /// Slice 071 : rien sur les écritures réussies, non prises en charge ou gardées dans Culling.
-    /// Un bilan seulement pour des échecs ou des fichiers absents.
-    private func publishGroupBalance(_ ledger: GroupWriteLedger, keepUndo: Bool, retry: Bool = false) {
-        guard !ledger.failed.isEmpty || !ledger.missing.isEmpty else { return }
-        let balance = FileWriteCopy.groupBalance(
-            written: [], failed: ledger.failed, unsupported: [], missing: ledger.missing
-        )
-        let prefix = groupResult?.text ?? ""
-        let text = prefix.isEmpty ? balance : "\(prefix) \(balance)"
-        groupResult = GroupResult(text: text, undoAvailable: keepUndo, retryFileWrite: retry)
-    }
-
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
     func releaseNote() {
         if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
@@ -3021,7 +3005,7 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
@@ -3029,15 +3013,15 @@ final class AppModel: ObservableObject {
             decisionState.setDecisionError(nil)
             noteWriting.abandonUnstarted(ids)
             if result.changed.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: nil, previous: result.previous, decisions: [])
+                groupActions.registerRatingUndo(stars: nil, previous: result.previous, decisions: [], revision: decisionState.decisionRevision)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: AppShellText.releaseRatingGroupResult(changed: result.changed.count),
                 undoAvailable: !result.changed.isEmpty
-            )
+            ))
         } catch {
             decisionState.setDecisionError(RatingText.groupError(count: ids.count))
         }
@@ -3049,7 +3033,7 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
@@ -3075,18 +3059,18 @@ final class AppModel: ObservableObject {
             let changedCount = result.changed.count + decisionIDs.subtracting(result.changed).count
             let alreadyCount = result.unchanged.filter { !decisionIDs.contains($0) }.count
             if result.changed.isEmpty, keptDecisions.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: stars, previous: result.previous, decisions: keptDecisions)
+                groupActions.registerRatingUndo(stars: stars, previous: result.previous, decisions: keptDecisions, revision: decisionState.decisionRevision)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: RatingText.groupResult(
                     stars: stars, total: ids.count, changed: changedCount,
                     already: alreadyCount, missing: result.missing.count
                 ),
                 undoAvailable: !result.changed.isEmpty || !keptDecisions.isEmpty
-            )
+            ))
             if let library = selectedLibrary, let valeur = ValeurEcrite(etoiles: stars?.value) {
                 noteWriting.scheduleGroup(
                     ids: result.changed + result.unchanged, valeur: valeur, library: library
@@ -3527,26 +3511,26 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         disarmCoupleWriteReport()
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecisions(ids.map { DecisionChange(photoID: $0, decision: action.decision) })
             decisionState.setDecisionError(nil)
             if result.changed.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupUndo(action: action, previous: result.previous)
+                groupActions.registerUndo(action: action, previous: result.previous, revision: decisionState.decisionRevision)
                 schedulePickWrites(result.changed)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.decisionResult(
                     action: action, total: ids.count, changed: result.changed.count,
                     already: result.unchanged.count, missing: result.missing.count
                 ),
                 undoAvailable: !result.changed.isEmpty
-            )
+            ))
         } catch {
             decisionState.setDecisionError(GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count))
         }
@@ -3588,7 +3572,7 @@ final class AppModel: ObservableObject {
               summary.collection.kind == .manual,
               summary.collection.libraryID == payload.libraryID
         else {
-            groupResult = GroupResult(text: PhotoDragText.incompatibleRefusal, undoAvailable: false)
+            groupActions.show(GroupResult(text: PhotoDragText.incompatibleRefusal, undoAvailable: false))
             photoDrag.finish()
             return false
         }
@@ -3598,33 +3582,33 @@ final class AppModel: ObservableObject {
             photoDrag.finish()
             requestGridFocus()
         }
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()
             refreshMembershipNow()
             if viewScope.memberPhotoIDs != nil, viewScope.activeCollectionID == collectionID { refreshMemberScopeNow() }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
                 ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
-            )
+            ))
             return true
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: CollectionText.message(for: error)),
                 undoAvailable: false
-            )
+            ))
             return false
         } catch {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: error.localizedDescription),
                 undoAvailable: false
-            )
+            ))
             return false
         }
     }
@@ -3637,7 +3621,7 @@ final class AppModel: ObservableObject {
         case .smart: text = PhotoDragText.smartRefusal
         case .manual, .none: text = PhotoDragText.incompatibleRefusal
         }
-        groupResult = GroupResult(text: text, undoAvailable: false)
+        groupActions.show(GroupResult(text: text, undoAvailable: false))
         photoDrag.finish()
     }
 
@@ -3647,43 +3631,43 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         let name = collectionLists.manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
                 ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
-            )
+            ))
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: CollectionText.message(for: error)),
                 undoAvailable: false
-            )
+            ))
         } catch {
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: error.localizedDescription),
                 undoAvailable: false
-            )
+            ))
         }
     }
 
     func dismissGroupResult() {
-        groupResult = nil
-        expireGroupUndo()
+        groupActions.show(nil)
+        groupActions.expireUndo()
         requestGridFocus()
     }
 
     /// Restaure les décisions d'avant le groupe. Refuse sans écrire si une décision a été enregistrée depuis.
     func performGroupUndo() {
-        guard let pending = pendingGroupUndo, pending.revision == decisionState.decisionRevision, let catalog else {
-            expireGroupUndo()
+        guard let pending = groupActions.pendingUndo(atRevision: decisionState.decisionRevision), let catalog else {
+            groupActions.expireUndo()
             return
         }
         switch pending {
@@ -3692,12 +3676,12 @@ final class AppModel: ObservableObject {
             do {
                 let result = try catalog.setDecisions(changes)
                 decisionState.advanceRevision()
-                pendingGroupUndo = nil
+                groupActions.forgetPendingUndo()
                 decisionState.setDecisionError(nil)
-                groupResult = GroupResult(
+                groupActions.show(GroupResult(
                     text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
                     undoAvailable: false
-                )
+                ))
                 schedulePickWrites(result.changed)
                 requestGridFocus()
             } catch {
@@ -3708,12 +3692,12 @@ final class AppModel: ObservableObject {
             do {
                 let result = try catalog.restoreStarGesture(ratings: previous, decisions: decisions)
                 decisionState.advanceRevision()
-                pendingGroupUndo = nil
+                groupActions.forgetPendingUndo()
                 decisionState.setDecisionError(nil)
-                groupResult = GroupResult(
+                groupActions.show(GroupResult(
                     text: RatingText.restored(count: result.touchedCount, missing: result.ratings.missing.count),
                     undoAvailable: false
-                )
+                ))
                 requestGridFocus()
             } catch {
                 decisionState.setDecisionError(RatingText.groupError(count: previous.count + decisions.count))
@@ -3723,37 +3707,7 @@ final class AppModel: ObservableObject {
 
     private func noteSuccessfulDecisionWrite() {
         decisionState.advanceRevision()
-        expireGroupUndo()
-    }
-
-    private func expireGroupUndo() {
-        pendingGroupUndo = nil
-        undoManager.removeAllActions()
-        if var result = groupResult, result.undoAvailable {
-            result.undoAvailable = false
-            groupResult = result
-        }
-    }
-
-    private func registerGroupUndo(action: DecisionAction, previous: [PreviousDecision]) {
-        pendingGroupUndo = .decision(revision: decisionState.decisionRevision, previous: previous, action: action)
-        undoManager.registerUndo(withTarget: self) { model in
-            model.performGroupUndo()
-        }
-        undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
-    }
-
-    private func registerGroupRatingUndo(
-        stars: PhotoRating?, previous: [PreviousRating], decisions: [PreviousDecision]
-    ) {
-        pendingGroupUndo = .rating(
-            revision: decisionState.decisionRevision, previous: previous, decisions: decisions, stars: stars
-        )
-        undoManager.registerUndo(withTarget: self) { model in
-            model.performGroupUndo()
-        }
-        let count = Set(previous.map(\.photoID)).union(decisions.map(\.photoID)).count
-        undoManager.setActionName(RatingText.undoActionName(stars: stars, count: count))
+        groupActions.expireUndo()
     }
 
     /// Rattrapage explicite. Le décompte est montré avant toute écriture.
@@ -3932,7 +3886,7 @@ final class AppModel: ObservableObject {
     func shutDown() {
         noteWriting.shutDown()
         pickWrites?.shutDown()
-        expireGroupUndo()
+        groupActions.expireUndo()
         closeViewer()
         closeComparison()
         compareMark = nil

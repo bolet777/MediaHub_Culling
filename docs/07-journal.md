@@ -1667,3 +1667,95 @@ puis rejeter une photo (elle sort de la grille) ; avis « pas encore dans
 l'image » et bouton d'enregistrement ; message d'échec fermé par la croix ;
 barre d'état pendant la lecture des étiquettes ; changement de bibliothèque
 et retour (décisions relues).
+
+## Plan W6 — actions groupées et annulation (écrit avant la slice)
+
+**Type** : `GroupActionModel` (`@MainActor final class`, `ObservableObject`),
+propriété `groupActions` d'`AppModel`, **observé** (relais) : le bandeau du
+résultat affiche `groupResult`, la grille reçoit le gestionnaire
+d'annulation.
+
+**Sort** : `groupResult` (`@Published private(set)`), l'annulation en
+attente (`pendingGroupUndo`, privée), le gestionnaire d'annulation à un
+niveau (`undoManager`), le point d'accroche des tests `beforeGroupWrite`, le
+bilan d'écriture ajouté au message (corps de `publishGroupBalance`),
+l'expiration de l'annulation (corps de `expireGroupUndo`), l'inscription des
+deux annulations (décision, note). L'annulation appelle `AppModel` par une
+fermeture posée une fois dans l'`init`.
+
+**Reste dans `AppModel`** : les gestes (`decideGroup`, `rateGroup`,
+`releaseGroup`, ajout à une collection, glisser) et `performGroupUndo`
+(catalogue, écritures d'étiquette et de note, focus), qui lit l'annulation en
+attente par sa révision ; `dismissGroupResult` (focus) ; le message posé par
+chaque geste passe par un mutateur nommé.
+
+**Tests** : caractérisation d'abord (résultat d'une décision groupée et
+comptes de `objectWillChange`, annulation par le gestionnaire, annulation
+refusée après une décision isolée, fermeture du bandeau, note groupée et son
+annulation, point d'accroche appelé une fois par geste). Accès renommés :
+`model.groupResult`, `undoManager`, `beforeGroupWrite` →
+`model.groupActions.…`.
+
+## W6 — actions groupées et annulation (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `groupResult`
+(`@Published private(set)`), `undoManager` (un niveau), `beforeGroupWrite`
+(point d'accroche des tests), l'annulation en attente (privée) et quatre
+fonctions → `GroupActionModel` (83 lignes, **observé** : relais
+`groupActionsSink`, ajouté après `decisionStateSink`), propriété
+`groupActions`. Corps recopiés : `publishBalance` (ex-`publishGroupBalance`),
+`expireUndo` (ex-`expireGroupUndo`), `registerUndo` et `registerRatingUndo`
+(ex-`registerGroupUndo`, `registerGroupRatingUndo` ; la révision est passée
+par l'appelant, lue au même moment qu'avant). Nouveaux accès nommés : `show`
+(les 17 affectations du message), `pendingUndo(atRevision:)`,
+`forgetPendingUndo`, `connect(performUndo:)`.
+**Seul écart de forme** : la cible de l'inscription dans le gestionnaire
+d'annulation est maintenant `GroupActionModel` (au lieu d'`AppModel`) ; le
+bloc appelle la restauration d'`AppModel` posée une fois dans l'`init`
+(fermeture `[weak self]`). Aucun code n'appelle `removeAllActions(withTarget:)` ;
+le menu Édition passe par le même gestionnaire (`GroupUndoTests`, dont
+`testANewSelectionDoesNotChangeTheUndoTarget`, restent verts).
+`AppModel` garde les gestes groupés, `performGroupUndo`, `dismissGroupResult`.
+Vues : 2 fichiers, accès seulement. Tests : 83 lignes d'accès renommées
+(`model.groupActions.…`), plafond des textes : le nouveau fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 159 → 4 113 ; `GroupActionModel` 83.
+**Membres non privés d'`AppModel`** : 456 → 454.
+
+**Caractérisation** : `GroupActionCharacterizationTests` (4 tests ; nom
+vérifié libre). Trois verts avant extraction, stables sur 3 passes : décision
+groupée, point d'accroche appelé une fois, annulation par le gestionnaire,
+bandeau fermé, comptes [7, 5, 2] ; décision isolée qui fait expirer
+l'annulation (message gardé sans annulation, restauration refusée) [5] ; note
+groupée annulée puis groupe sans changement, sans annulation [6, 5]. Le
+quatrième ajouté après le sabotage 5 (non repéré), **vérifié vert sur le code
+d'avant** (`git stash`, test seul lancé deux fois, retiré, changements
+rendus) : échec d'écriture d'un groupe (fichier verrouillé d'une
+bibliothèque temporaire) ajouté après le message du geste, annulation gardée,
+relance proposée. Il a sa propre boîte (catalogue et dossiers temporaires),
+le helper de `FileWriteModelTests` étant privé.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais absent → caractérisation (3 tests) ;
+2. restauration non branchée → caractérisation, `GroupUndoTests` (3),
+   `RatingGroupTests` ;
+3. révision ignorée → **non repéré, non observable** : chaque décision
+   enregistrée fait déjà expirer l'annulation en attente, la révision n'est
+   qu'une garde ;
+4. gestionnaire non vidé à l'expiration → caractérisation, `GroupUndoTests`
+   (2) ;
+5. bilan sans le message du geste → d'abord **non repéré**, puis
+   caractérisation (test 4).
+
+**Passe complète** : verte, 2 753 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 29, 12 374 méd 22 (machine revenue à sa
+vitesse de la veille) ; recherche 10 000 : 401, 30 000 : 1 207. Pas de
+régression.
+
+**Contrôles manuels** (bibliothèque de test seulement). Décision sur trois
+photos, bandeau, « Annuler » du bandeau puis ⌘Z depuis la grille ; nouvelle
+décision isolée (le bandeau perd « Annuler ») ; note groupée puis ⌘Z ; ⌘Z dans
+un champ de texte (annule la saisie, pas le groupe) ; fermer le bandeau.
+
+**Bloc W terminé** (W1 à W8).

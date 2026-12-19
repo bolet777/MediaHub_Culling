@@ -76,11 +76,11 @@ final class SelectionTransitionTests: XCTestCase {
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "vrac/e.jpg"])
         host.model.decide(.maybe)
         await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .maybe } }
-        let message = host.model.groupResult
+        let message = host.model.groupActions.groupResult
         host.model.selectPeriod(.month(year: 2024, month: 4))
-        XCTAssertEqual(host.model.groupResult, message)
-        XCTAssertTrue(host.model.undoManager.canUndo)
-        host.model.undoManager.undo()
+        XCTAssertEqual(host.model.groupActions.groupResult, message)
+        XCTAssertTrue(host.model.groupActions.undoManager.canUndo)
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == nil } }
         XCTAssertNil(host.model.decisionState.decisions[try host.id("2024/04/d.jpg")])
     }

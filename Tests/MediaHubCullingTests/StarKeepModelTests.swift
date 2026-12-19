@@ -66,10 +66,10 @@ final class StarKeepModelTests: XCTestCase {
         }
         XCTAssertEqual(host.model.decisionState.decisions[ids[2]], .keep)
         XCTAssertEqual(host.model.decisionState.decisions[ids[3]], .reject)
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, true)
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, true)
         XCTAssertEqual(host.model.selectedPhotoID, ids[3])
 
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil {
             ids.allSatisfy { self.host.model.notes.ratings[$0] == nil }
                 && self.host.model.decisionState.decisions[ids[0]] == nil
@@ -84,7 +84,7 @@ final class StarKeepModelTests: XCTestCase {
         try host.select([paths[0]])
         host.model.decide(.reject)
         await host.waitUntil { self.host.model.decisionState.decisions[ids[0]] == .reject }
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 3)
         XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .reject)
         XCTAssertEqual(host.model.decisionState.decisions[ids[1]], .keep)

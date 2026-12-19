@@ -62,7 +62,7 @@ final class PickWriteModelTests: XCTestCase {
             XCTAssertNil(data.range(of: Data("<xmp:Rating>3</xmp:Rating>".utf8)))
             XCTAssertEqual(PickJPEG.scan(rated), PickJPEG.scan(data))
         }
-        model.undoManager.undo()
+        model.groupActions.undoManager.undo()
         try await waitUntil {
             self.label(at: library.url("a.jpg")) == .none && self.label(at: library.url("b.jpg")) == .none
         }

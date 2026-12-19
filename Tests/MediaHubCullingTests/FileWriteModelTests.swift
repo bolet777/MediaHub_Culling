@@ -299,7 +299,7 @@ final class FileWriteModelTests: XCTestCase {
         XCTAssertEqual(model.notes.ratings[jpegID]?.value, 5)
         XCTAssertEqual(model.notes.ratings[otherID]?.value, 5)
         // Slice 071 : une écriture de groupe réussie n'ajoute aucun bilan au bandeau.
-        XCTAssertFalse(model.groupResult?.text.contains("écrite") ?? false, model.groupResult?.text ?? "")
+        XCTAssertFalse(model.groupActions.groupResult?.text.contains("écrite") ?? false, model.groupActions.groupResult?.text ?? "")
     }
 
     /// Slice 071 : un échec d'écriture dans un groupe garde son bilan ; une écriture réussie n'en ajoute pas.
@@ -324,7 +324,7 @@ final class FileWriteModelTests: XCTestCase {
                 && $0.noteWriting.fileWriteInFlight == false
         }
         try await Task.sleep(nanoseconds: 100_000_000)
-        let text = model.groupResult?.text ?? ""
+        let text = model.groupActions.groupResult?.text ?? ""
         XCTAssertTrue(text.contains("verrou.jpg"), text)
         XCTAssertTrue(text.contains("1 échec"), text)
         XCTAssertFalse(text.contains("libre.jpg"), "une écriture réussie n'est pas nommée : \(text)")

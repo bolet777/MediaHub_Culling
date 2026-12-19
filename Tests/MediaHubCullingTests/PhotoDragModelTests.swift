@@ -26,8 +26,8 @@ final class PhotoDragModelTests: XCTestCase {
         let one = try offer(dragging: "2024/03/a.jpg", selected: ["2024/03/a.jpg"])
         host.model.beginPhotoDrag(one)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.groupResult?.text, "1 photo ajoutée à « Tirage ».")
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, false)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "1 photo ajoutée à « Tirage ».")
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, false)
         XCTAssertNil(host.model.photoDrag.count)
 
         let several = try offer(
@@ -38,7 +38,7 @@ final class PhotoDragModelTests: XCTestCase {
         host.model.beginPhotoDrag(several)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
         XCTAssertEqual(host.model.selection, selection, "le dépôt ne change pas la sélection")
-        XCTAssertEqual(host.model.groupResult?.text, "3 photos ajoutées à « Tirage ».")
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "3 photos ajoutées à « Tirage ».")
         XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 4)
         host.model.selectManualCollection(id: id)
         await host.waitUntil { self.host.model.displayedPhotos.count == 4 }
@@ -96,7 +96,7 @@ final class PhotoDragModelTests: XCTestCase {
         let offer = try offer(dragging: "vrac/e.jpg", selected: ["vrac/e.jpg", "vrac/f.jpg"])
         host.model.beginPhotoDrag(offer)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.groupResult?.text, "Rien à ajouter : les 2 photos sont déjà dans « Déjà ».")
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "Rien à ajouter : les 2 photos sont déjà dans « Déjà ».")
         XCTAssertEqual(try host.members(), before, "date et chemin inchangés")
     }
 
@@ -126,18 +126,18 @@ final class PhotoDragModelTests: XCTestCase {
         let offer = try offer(dragging: "2024/03/b.jpg", selected: ["2024/03/b.jpg", "2024/03/c.jpg"])
         host.model.beginPhotoDrag(offer)
         host.model.refusePhotoDrop(.smart(smart.id))
-        XCTAssertEqual(host.model.groupResult?.text, PhotoDragText.smartRefusal)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, PhotoDragText.smartRefusal)
         XCTAssertNil(host.model.photoDrag.count)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
         XCTAssertFalse(host.model.dropDraggedPhotos(on: smart.id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
         host.model.refusePhotoDrop(.none)
-        XCTAssertEqual(host.model.groupResult?.text, PhotoDragText.incompatibleRefusal)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, PhotoDragText.incompatibleRefusal)
         XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == manual }?.presentCount, 1)
     }
 
@@ -148,11 +148,11 @@ final class PhotoDragModelTests: XCTestCase {
         host.model.beginPhotoDrag(offer)
         host.model.photoDrag.finish()
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertNil(host.model.groupResult)
+        XCTAssertNil(host.model.groupActions.groupResult)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
-        host.model.beforeGroupWrite = {
+        host.model.groupActions.beforeGroupWrite = {
             try? TestCatalog.rawExecute(
                 "CREATE TRIGGER test_block_drag BEFORE INSERT ON cull_member BEGIN SELECT RAISE(ABORT, 'écriture refusée'); END",
                 at: self.host.databaseURL
@@ -162,7 +162,7 @@ final class PhotoDragModelTests: XCTestCase {
             try? TestCatalog.rawExecute("DROP TRIGGER IF EXISTS test_block_drag", at: self.host.databaseURL)
         }
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before)
         XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 1)
     }
@@ -179,7 +179,7 @@ final class PhotoDragModelTests: XCTestCase {
         let before = try host.members()
         host.model.beginPhotoDrag(PhotoDrag.Payload(libraryID: libraryID, photoIDs: [local, foreign]))
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before, "l'échec annule aussi la photo de cette bibliothèque")
         XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 0)
     }
