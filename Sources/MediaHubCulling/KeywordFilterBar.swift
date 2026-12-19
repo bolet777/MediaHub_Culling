@@ -126,7 +126,7 @@ struct KeywordFilterBar: View {
             if let manual = model.activeManualCollection, manual.missingCount > 0 {
                 MissingMembersNotice(model: model, summary: manual)
             }
-            if model.viewScope.keywordFilter != nil || model.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
+            if model.viewScope.keywordFilter != nil || model.filterBar.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
                let incomplete = KeywordFilterText.incomplete(model.keywordReadLimits) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle")
@@ -171,7 +171,7 @@ struct KeywordFilterBar: View {
                 Self.announce(PeopleText.leftAnnouncement(total: model.libraryPhotoCount))
             }
         }
-        .onChange(of: model.filters) { _, new in
+        .onChange(of: model.filterBar.filters) { _, new in
             Self.announce(FilterBarText.announcement(
                 filters: new, shown: model.displayedPhotoCount, total: model.libraryPhotoCount
             ))
@@ -189,7 +189,7 @@ struct KeywordFilterBar: View {
     private var hasContent: Bool {
         if hasScopeBar { return true }
         if let manual = model.activeManualCollection, manual.missingCount > 0 { return true }
-        if model.viewScope.keywordFilter != nil || model.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
+        if model.viewScope.keywordFilter != nil || model.filterBar.filters.keyword != nil || model.viewScope.ruleCriteria?.keyword != nil,
            KeywordFilterText.incomplete(model.keywordReadLimits) != nil { return true }
         return false
     }

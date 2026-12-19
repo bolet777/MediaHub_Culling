@@ -1323,3 +1323,69 @@ intelligente, une collection manuelle, une personne, une période, une vue des
 notes, chacun remplaçant le précédent ; la barre au-dessus de la grille et le
 bouton de sortie ; retirer une photo de la collection manuelle affichée ;
 changer de bibliothèque puis revenir (rien n'est restauré).
+
+## C12 — barre de filtres combinables (faite)
+
+**Ce qui a bougé.** `filters`, `filterSearchText`, `filterSearchMode`,
+`contentSearchDraftText`, `isFilterSearchFocused`, les photos du critère de
+mot-clé et leur observation → `FilterBarModel` (104 lignes, observé,
+relais). Les gardes du champ y sont aussi : `takeSearchText` (mode Nom, texte
+changé), `takeDraftText` (mode Contenu, texte changé), `switchMode`, `focus`
+(rendent `false` quand rien ne change) ; écritures nommées `setFilters`,
+`setKeyword`, `setKeywordIDs`, `keepKeywordObservation`,
+`dropKeywordObservation`, `discard`, `clearSearchText`, `setDraftText`,
+`resetMode`, `unfocus`. `AppModel` garde `updateFilters` (comparaison,
+recalcul, focus), le critère de mot-clé (résolution dans le catalogue,
+erreur), le panneau « Filtres », « Tout effacer », l'envoi de la recherche
+par contenu et `resetFilterBar` (même ordre d'écriture : mode et brouillon,
+tri de session, focus). Les photos du mot-clé sont posées **avant** la
+création de l'observation, comme avant. Accès changés : 6 vues
+(`FilterSearchField`, `KeywordFilterBar`, `FilterChips`, `FilterNearbyChip`,
+`FilterPanelView`, `LibraryContent`), 3 extensions d'`AppModel` et 16
+fichiers de tests (accès aux membres déplacés seulement : +109 / −108, la
+ligne de plus est l'entrée du plafond). Plafond des textes : le nouveau
+fichier à 0.
+**Hors slice** : `captureDayStats` et les sources de date et de lieu restent
+dans leurs extensions (`AppModel+CaptureDayFilter`, `AppModel+NearbyFilter`)
+et leurs types (`CaptureDayFilterSource`, `LocationFilterSource`) : elles
+lisent les critères sans les tenir ; les déplacer aurait doublé la slice
+pour aucun gain de responsabilité.
+
+**Tailles.** `AppModel.swift` 4 578 → 4 555 ; `FilterBarModel` 104.
+**Membres non privés d'`AppModel`** : 472 → 468.
+
+**Caractérisation** : `FilterBarCharacterizationTests` (2 tests, verts
+avant extraction, stables sur 3 passes ; nom vérifié libre) — chaque geste de
+la barre et du champ avec son nombre exact de notifications (5, 1, 5, 2, 1,
+1, 2, 8, relevés sur le code d'avant), gestes sans effet (même texte, même
+focus, texte refusé dans l'autre mode), chaque mode garde son texte,
+« Tout effacer » garde le mode ; changement de bibliothèque qui remet mode,
+brouillons, focus et critères à zéro, rien de restauré au retour.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation seule ;
+2. texte Nom accepté en mode Contenu → caractérisation seule ;
+3. remise à zéro qui garde le texte → `FilterBarModelTests` (2),
+   caractérisation (2) ;
+4. changement de bibliothèque qui garde le brouillon Contenu →
+   caractérisation seule ;
+5. critère de mot-clé retiré sans arrêter l'observation → **non repéré** ;
+   sans effet visible : l'observation restante ne fait rien tant que le
+   critère n'est plus le sien (garde `keywordPathKey == pathKey`), et la
+   suivante la remplace. Noté, pas une lacune de comportement.
+
+**Passe complète** : verte, 2 739 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (grille, recherche) : étoile 81 102 méd 42, 12 374 méd 29 (plage du
+jour) ; recherche 10 000 : 421, 30 000 : 1 283. Le 30 000 étant à 1 280 dès
+C14, contre 1 174 sur C13 ce matin, A/B alterné C13 (worktree jetable, retiré
+après) / arbre C12 : 30 000 → C13 1 341 puis 1 216, C12 1 227 puis 1 226 ;
+10 000 → C13 448 / 417, C12 451 / 433. Même niveau : variation de la
+machine, pas de régression.
+
+**Contrôles manuels.** Barre : décisions, étoiles, formats, mot-clé de la
+liste en critère, chips retirées une à une, « Tout effacer » dans une
+collection (la vue reste) ; champ : saisie du nom (la grille suit, le focus
+reste au champ), Entrée et Échap, bascule Nom / Contenu (chaque mode garde son
+texte), effacement du champ ; changement de bibliothèque (mode Nom, champ
+vide).

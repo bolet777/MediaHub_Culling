@@ -141,7 +141,7 @@ final class SimilarPhotoSearchModeTests: XCTestCase {
         model.clearAllFilters()
 
         XCTAssertFalse(model.isSimilarPhotoSearchActive)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.selectedLibraryID, libraryID)
         XCTAssertEqual(model.displayedPhotos.count, 2)
     }

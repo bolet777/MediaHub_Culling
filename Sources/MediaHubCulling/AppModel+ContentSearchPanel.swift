@@ -5,7 +5,7 @@ import Foundation
 extension AppModel {
     /// Recalcule le panneau d’état (index sémantique, vue courante) sans bloquer le rendu de l’en-tête.
     func refreshContentSearchPanelPresentation() {
-        guard filterSearchMode == .content else {
+        guard filterBar.filterSearchMode == .content else {
             contentSearchPanelRefreshGeneration += 1
             if contentSearchPanelPresentation != nil { contentSearchPanelPresentation = nil }
             return
@@ -45,7 +45,7 @@ extension AppModel {
     private func computeContentSearchPanelPresentation(
         checkViewEligibility: Bool
     ) -> ContentSearchPanelPresentation? {
-        guard filterSearchMode == .content else { return nil }
+        guard filterBar.filterSearchMode == .content else { return nil }
         if isContentSearchActive { return nil }
         if case .preparing = contentSearch { return nil }
         if case .searching = contentSearch { return nil }

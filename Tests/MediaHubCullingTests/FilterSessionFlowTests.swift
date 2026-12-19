@@ -70,13 +70,13 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertTrue(model.isFilterPanelOpen)
         let panelToken = model.filterPanelFocusToken
         model.toggleDraftDecision(.keep)
-        XCTAssertTrue(model.filters.decisions.isEmpty, "le brouillon ne filtre pas")
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty, "le brouillon ne filtre pas")
         XCTAssertEqual(model.filterChips, [.content])
 
         let grid = model.gridFocusToken
         XCTAssertTrue(model.applyFilterDraft())
         XCTAssertFalse(model.isFilterPanelOpen)
-        XCTAssertEqual(model.filters.decisions, [.keep])
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
         XCTAssertEqual(Set(model.filterChips), [.decision(.keep), .content])
         XCTAssertEqual(model.appliedFilterCount, 2)
         XCTAssertEqual(model.contentSearchSessionSort, .proximity, "le tri de proximité reste")
@@ -101,7 +101,7 @@ final class FilterSessionFlowTests: XCTestCase {
 
         model.removeFilterChip(.decision(.keep))
         XCTAssertFalse(model.filterPanel.isPresent, "le reste du brouillon est abandonné")
-        XCTAssertTrue(model.filters.decisions.isEmpty, "l'effet immédiat est écrit, le brouillon ne l'est pas")
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty, "l'effet immédiat est écrit, le brouillon ne l'est pas")
         XCTAssertTrue(model.isContentSearchActive)
         XCTAssertGreaterThan(model.gridFocusToken, grid)
         XCTAssertEqual(model.filtersButtonFocusToken, button)
@@ -118,7 +118,7 @@ final class FilterSessionFlowTests: XCTestCase {
         model.togglePresentationMenu(.sort)
         XCTAssertFalse(model.filterPanel.isPresent)
         XCTAssertEqual(model.filtersButtonFocusToken, button)
-        XCTAssertTrue(model.filters.decisions.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty)
         model.setContentSearchProximitySort()
         XCTAssertEqual(model.contentSearchSessionSort, .proximity)
     }
@@ -130,7 +130,7 @@ final class FilterSessionFlowTests: XCTestCase {
         let button = model.filtersButtonFocusToken
         model.abandonFilterDraft()
         XCTAssertFalse(model.filterPanel.isPresent)
-        XCTAssertTrue(model.filters.decisions.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty)
         XCTAssertEqual(model.filtersButtonFocusToken, button + 1)
         XCTAssertEqual(model.filterChips, [.content])
     }
@@ -153,7 +153,7 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertNil(model.collectionDraft)
         XCTAssertTrue(model.isFilterPanelOpen)
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.keep, .reject])
-        XCTAssertEqual(model.filters.decisions, [.keep], "rien d'appliqué")
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep], "rien d'appliqué")
         XCTAssertEqual(model.filterPanelFocusToken, token + 1, "le panneau reprend le clavier")
     }
 

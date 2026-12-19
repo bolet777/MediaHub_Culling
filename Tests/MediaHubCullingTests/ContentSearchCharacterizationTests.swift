@@ -32,7 +32,7 @@ final class ContentSearchCharacterizationTests: XCTestCase {
         GridFingerprint(
             scope: model.scopeDescriptionForTests,
             sortDirection: model.presentation.sortDirection,
-            filtersEmpty: model.filters.isEmpty,
+            filtersEmpty: model.filterBar.filters.isEmpty,
             resultFileCount: model.displayedPhotoCount,
             entryIdentities: model.browseEntries.map(\.identity),
             displayedPaths: model.displayedPhotos.map(\.relativePath),

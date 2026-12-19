@@ -150,15 +150,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var pickSync: PickSyncStatus = .idle
     @Published private(set) var pickNotice: PickNotice?
     @Published private(set) var pickAttention = PickAttention()
-    /// Filtres combinables de la barre (slice 024) : **indépendants de la vue**, ils s'appliquent dans la vue
-    /// courante (bibliothèque, collection, personne, période…). Non restaurés au relancement.
-    @Published private(set) var filters = FilterCriteria()
-    /// Texte tapé dans le champ de recherche, tel quel ; `filters.name` en est la forme normalisée.
-    @Published private(set) var filterSearchText = ""
-    /// Mode du champ : nom (filtre immédiat) ou contenu (validation à l'Entrée). Non persisté.
-    @Published private(set) var filterSearchMode: ContentSearchFieldMode = .name
-    /// Brouillon du mode Contenu : ne lance pas de recherche à la frappe.
-    @Published private(set) var contentSearchDraftText = ""
+    /// Chantier C12 : barre de filtres combinables et champ de recherche (critères, textes, mode, focus).
+    let filterBar = FilterBarModel()
+    private var filterBarSink: AnyCancellable?
     /// Tri de session pendant une recherche active ; `nil` hors recherche.
     @Published var contentSearchSessionSort: ContentSearchSessionSortOrder?
     @Published var isContentSearchDetailsPresented = false
@@ -168,8 +162,6 @@ final class AppModel: ObservableObject {
     #if DEBUG
     /// Tests : rejoue l'ancien `DisclosureGroup` inline dans l'en-tête (régression Limites).
     #endif
-    /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
-    @Published private(set) var isFilterSearchFocused = false
     /// Slice 065 : session du panneau « Filtres » (slice 026) et ses jetons de focus, dans un sous-modèle observé.
     /// Les critères appliqués restent `filters` ; le brouillon ne les touche qu'à « Appliquer ».
     let filterPanelModel = FilterPanelModel()
@@ -304,7 +296,7 @@ final class AppModel: ObservableObject {
 
     func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
         discovery = status
-        if filterSearchMode == .content, semanticSession.isRunning {
+        if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -407,9 +399,6 @@ final class AppModel: ObservableObject {
     /// Invalide une vérification des photos affichées devenue périmée.
     private var displayedCheckToken = 0
     private var limitsSubscription: CatalogSubscription?
-    /// Photos qui portent le mot-clé du filtre de la barre (slice 024), tenues à jour par une observation.
-    private var filterKeywordIDs: Set<Int64> = []
-    private var filterKeywordSubscription: CatalogSubscription?
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
     private var started = false
     private var observers: [NSObjectProtocol] = []
@@ -540,6 +529,7 @@ final class AppModel: ObservableObject {
         keywordPickerSink = keywordPicker.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         capturePairBrowsingSink = capturePairBrowsing.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         viewScopeSink = viewScope.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -574,7 +564,7 @@ final class AppModel: ObservableObject {
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     /// Slice 026 : et tant que le panneau « Filtres » est ouvert ou que le dialogue d'enregistrement est affiché.
     func requestGridFocus() {
-        guard !keywordList.isOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
+        guard !keywordList.isOpen, !filterBar.isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
               pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil,
               !filterPanelModel.isOpen, !filterPanelModel.isShowingPrompt else { return }
         gridFocusToken &+= 1
@@ -1212,7 +1202,7 @@ final class AppModel: ObservableObject {
         pendingViewChange = false
         applySelection(next)
         syncComparisonAfterGridChange()
-        if filterSearchMode == .content, !isContentSearchActive {
+        if filterBar.filterSearchMode == .content, !isContentSearchActive {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -1222,7 +1212,7 @@ final class AppModel: ObservableObject {
     private func projectionInput() -> LibraryProjection.Input {
         LibraryProjection.Input(
             photos: photos, scope: viewScope.current, periodIndex: periodTree.index,
-            filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
+            filters: filterBar.filters, filterKeywordIDs: filterBar.filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
             capturePairs: capturePairBrowsing.pairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
@@ -1234,7 +1224,7 @@ final class AppModel: ObservableObject {
     /// Un critère de date est posé : filtre appliqué, brouillon du panneau, sous-partie « Date » visible, ou règle de
     /// la collection affichée.
     private var needsCaptureDays: Bool {
-        if filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil { return true }
+        if filterBar.filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil { return true }
         guard filterPanelModel.isPresent else { return false }
         if captureDaysRequestedByPanel { return true }
         return filterPanelModel.draft.map { $0.captureFrom != nil || $0.captureTo != nil } ?? false
@@ -1253,7 +1243,7 @@ final class AppModel: ObservableObject {
     /// recalcule la grille.
     func syncLocationObservation() {
         locationSource.update(
-            active: filters.nearby != nil, catalog: catalog, libraryID: selectedLibraryID
+            active: filterBar.filters.nearby != nil, catalog: catalog, libraryID: selectedLibraryID
         ) { [weak self] in self?.recomputeDisplayedPhotos() }
         if !locationSource.isObserving, locationStats != nil { locationStats = nil }
     }
@@ -1304,7 +1294,7 @@ final class AppModel: ObservableObject {
             filesInResult: resultFileCount,
             libraryFiles: photos.count,
             couplePresent: browseEntries.contains { $0.kind == .couple },
-            filtersEmpty: filters.isEmpty
+            filtersEmpty: filterBar.filters.isEmpty
         )
     }
 
@@ -1453,12 +1443,12 @@ final class AppModel: ObservableObject {
 
     /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
     private var displayDependsOnDecisions: Bool {
-        !filters.decisions.isEmpty || !(viewScope.ruleCriteria?.decisions.isEmpty ?? true)
+        !filterBar.filters.decisions.isEmpty || !(viewScope.ruleCriteria?.decisions.isEmpty ?? true)
     }
 
     /// Un critère d'étoiles est posé : la note affichée change ce que la grille montre.
     private var displayDependsOnNotes: Bool {
-        viewScope.activeNoteFilter != nil || filters.stars != nil || viewScope.ruleCriteria?.stars != nil
+        viewScope.activeNoteFilter != nil || filterBar.filters.stars != nil || viewScope.ruleCriteria?.stars != nil
     }
 
     /// Photos de la grille et photos de la bibliothèque : « n photos sur N ».
@@ -1468,11 +1458,11 @@ final class AppModel: ObservableObject {
     /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
     var isFilterResultPartial: Bool {
         // Slice 081 : une date dépend aussi de la lecture (jours pas encore lus, ou pas encore chargés).
-        let dated = filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil
+        let dated = filterBar.filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil
         if dated, captureDaySource.snapshot == nil { return true }
         // Slice 087 : le lieu aussi (positions pas encore chargées).
-        if filters.nearby != nil, locationSource.snapshot == nil { return true }
-        guard viewScope.keywordFilter != nil || viewScope.activePerson != nil || filters.keyword != nil
+        if filterBar.filters.nearby != nil, locationSource.snapshot == nil { return true }
+        guard viewScope.keywordFilter != nil || viewScope.activePerson != nil || filterBar.filters.keyword != nil
             || viewScope.ruleCriteria?.keyword != nil || dated else { return false }
         if case .running = discovery { return true }
         if case .running = keywordIndexing { return true }
@@ -1633,7 +1623,7 @@ final class AppModel: ObservableObject {
     private var combinationCandidate: FilterCriteria? {
         guard catalog != nil, selectedLibraryID != nil, viewScope.activeCollectionID == nil, viewScope.memberPhotoIDs == nil,
               viewScope.activePerson == nil, viewScope.activePeriod == nil, viewScope.activeNoteFilter == nil, viewScope.ruleCriteria == nil else { return nil }
-        var criteria = filters
+        var criteria = filterBar.filters
         if let scoped = viewScope.keywordFilter {
             if let own = criteria.keyword, KeywordNormalization.key(of: own) != scoped.pathKey { return nil }
             criteria.keyword = scoped.components
@@ -1653,7 +1643,7 @@ final class AppModel: ObservableObject {
 
     var smartCollectionSaveHelp: String {
         if isContentSearchActive { return ContentSearchText.smartCollectionBlocked }
-        if filters.nearby != nil { return NearbyFilterText.smartCollectionBlocked }
+        if filterBar.filters.nearby != nil { return NearbyFilterText.smartCollectionBlocked }
         return CollectionText.createHelp
     }
 
@@ -1860,13 +1850,13 @@ final class AppModel: ObservableObject {
 
     /// Chips des critères actifs, dans l'ordre fixe de la barre.
     var filterChips: [FilterChip] {
-        var chips: [FilterChip] = DecisionChoice.allCases.filter(filters.decisions.contains).map { .decision($0) }
-        if filters.stars != nil { chips.append(.stars) }
-        if filters.keyword != nil { chips.append(.keyword) }
-        if !filters.name.isEmpty { chips.append(.name) }
-        chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
-        if filters.captureDays != nil { chips.append(.captureDays) }
-        if filters.nearby != nil { chips.append(.nearby) }
+        var chips: [FilterChip] = DecisionChoice.allCases.filter(filterBar.filters.decisions.contains).map { .decision($0) }
+        if filterBar.filters.stars != nil { chips.append(.stars) }
+        if filterBar.filters.keyword != nil { chips.append(.keyword) }
+        if !filterBar.filters.name.isEmpty { chips.append(.name) }
+        chips += FileFormat.allCases.filter(filterBar.filters.formats.contains).map { .format($0) }
+        if filterBar.filters.captureDays != nil { chips.append(.captureDays) }
+        if filterBar.filters.nearby != nil { chips.append(.nearby) }
         if contentSearchController?.isActive == true { chips.append(.content) }
         if isSimilarPhotoSearchActive { chips.append(.similarPhoto) }
         return chips
@@ -1924,21 +1914,20 @@ final class AppModel: ObservableObject {
     /// Les formats présents dans la bibliothèque, dans l'ordre fixe : « Plus de filtres » n'offre que ce qui existe.
     var availableFormats: [FileFormat] {
         let present = Set(photos.compactMap { FileFormat(extension: $0.fileExtension) })
-        return FileFormat.allCases.filter { present.contains($0) || filters.formats.contains($0) }
+        return FileFormat.allCases.filter { present.contains($0) || filterBar.filters.formats.contains($0) }
     }
 
     /// Remplace les filtres sans toucher au catalogue. Un filtre inchangé ne recalcule rien. `requestFocus` est faux
     /// pendant la saisie : la grille ne reprend jamais le focus au champ de recherche.
     private func updateFilters(requestFocus: Bool = true, _ change: (inout FilterCriteria) -> Void) {
         guard selectedLibraryID != nil else { return }
-        var next = filters
+        var next = filterBar.filters
         change(&next)
-        guard next != filters else { return }
+        guard next != filterBar.filters else { return }
         if next.keyword == nil {
-            filterKeywordSubscription = nil
-            filterKeywordIDs = []
+            filterBar.dropKeywordObservation()
         }
-        filters = next
+        filterBar.setFilters(next)
         recomputeDisplayedPhotos()
         if requestFocus { requestGridFocus() }
     }
@@ -1963,10 +1952,10 @@ final class AppModel: ObservableObject {
     /// Un mot-clé de la liste devient un critère de la barre (et non une vue) : il se combine avec les autres.
     func setKeywordCriterion(pathKey: String, components: [String]) {
         guard selectedLibraryID != nil else { return }
-        if filters.keywordPathKey == pathKey { closeKeywordList(); return }
+        if filterBar.filters.keywordPathKey == pathKey { closeKeywordList(); return }
         guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return }
         observeFilterKeyword(pathKey: pathKey, ids: ids)
-        filters.keyword = components
+        filterBar.setKeyword(components)
         recomputeDisplayedPhotos()
         closeKeywordList()
     }
@@ -1986,22 +1975,19 @@ final class AppModel: ObservableObject {
     /// Installe les photos du mot-clé et leur observation : le résultat reste exact pendant la lecture.
     private func observeFilterKeyword(pathKey: String, ids: Set<Int64>) {
         guard let catalog, let libraryID = selectedLibraryID else { return }
-        filterKeywordIDs = ids
-        filterKeywordSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
-            guard let self, self.selectedLibraryID == libraryID, self.filters.keywordPathKey == pathKey else { return }
+        filterBar.setKeywordIDs(ids)
+        filterBar.keepKeywordObservation(catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.filterBar.filters.keywordPathKey == pathKey else { return }
             let updated = Set(ids)
-            guard updated != self.filterKeywordIDs else { return }
-            self.filterKeywordIDs = updated
+            guard updated != self.filterBar.filterKeywordIDs else { return }
+            self.filterBar.setKeywordIDs(updated)
             self.recomputeDisplayedPhotos()
-        }
+        })
     }
 
     /// Texte du champ en mode Nom. La grille suit à chaque frappe ; le focus reste au champ.
     func setFilterSearchText(_ text: String) {
-        guard filterSearchMode == .name else { return }
-        // Le champ réécrit parfois le même texte (perte ou prise de focus) : ce n'est pas une saisie.
-        guard text != filterSearchText else { return }
-        filterSearchText = text
+        guard filterBar.takeSearchText(text) else { return }
         let normalized = FilterCriteria.normalizedName(text)
         updateFilters(requestFocus: false) { $0.name = normalized }
         // Slice 026 : la recherche est hors du panneau. Son effet est déjà écrit ; la session prend fin.
@@ -2009,33 +1995,30 @@ final class AppModel: ObservableObject {
     }
 
     func setContentSearchDraftText(_ text: String) {
-        guard filterSearchMode == .content else { return }
-        guard text != contentSearchDraftText else { return }
-        contentSearchDraftText = text
+        guard filterBar.takeDraftText(text) else { return }
         endFilterPanelSession()
     }
 
     func setFilterSearchMode(_ mode: ContentSearchFieldMode) {
-        guard mode != filterSearchMode else { return }
-        filterSearchMode = mode
+        guard filterBar.switchMode(mode) else { return }
         endFilterPanelSession()
         refreshContentSearchPanelPresentation()
     }
 
     func clearActiveSearchFieldDraft() {
-        switch filterSearchMode {
+        switch filterBar.filterSearchMode {
         case .name:
-            guard !filterSearchText.isEmpty else { return }
+            guard !filterBar.filterSearchText.isEmpty else { return }
             removeFilterChip(.name)
         case .content:
-            guard !contentSearchDraftText.isEmpty else { return }
-            contentSearchDraftText = ""
+            guard !filterBar.contentSearchDraftText.isEmpty else { return }
+            filterBar.setDraftText("")
         }
     }
 
     /// Entrée dans le champ de recherche : valide en mode Contenu, rend le clavier en mode Nom.
     func submitFilterSearchField() {
-        switch filterSearchMode {
+        switch filterBar.filterSearchMode {
         case .name:
             leaveFilterSearch()
         case .content:
@@ -2044,7 +2027,7 @@ final class AppModel: ObservableObject {
     }
 
     private func submitContentSearchFromField() {
-        let trimmed = contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = filterBar.contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if isSimilarPhotoSearchActive {
             similarPhotoSearchController?.removeActiveSearch()
@@ -2052,14 +2035,13 @@ final class AppModel: ObservableObject {
         }
         contentSearchSessionSort = .proximity
         validateContentSearch(description: trimmed)
-        contentSearchDraftText = trimmed
-        isFilterSearchFocused = false
+        filterBar.setDraftText(trimmed)
+        filterBar.unfocus()
         requestGridFocus()
     }
 
     func setFilterSearchFocused(_ focused: Bool) {
-        guard isFilterSearchFocused != focused else { return }
-        isFilterSearchFocused = focused
+        guard filterBar.focus(focused) else { return }
         // Entrer dans le champ est un geste hors du panneau : le brouillon des autres critères est abandonné. Une session
         // tenue (dialogue, feuille de nom, vue agrandie) ne l'est pas : le focus que le système rend au premier champ
         // pendant qu'une surface se ferme n'est pas un geste de la personne.
@@ -2068,7 +2050,7 @@ final class AppModel: ObservableObject {
 
     /// Entrée (mode Nom) ou Échap : le critère ou la recherche reste, le clavier revient à la grille.
     func leaveFilterSearch() {
-        isFilterSearchFocused = false
+        filterBar.unfocus()
         requestGridFocus()
     }
 
@@ -2078,7 +2060,7 @@ final class AppModel: ObservableObject {
         case .stars: updateFilters { $0.stars = nil }
         case .keyword: updateFilters { $0.keyword = nil }
         case .name:
-            filterSearchText = ""
+            filterBar.clearSearchText()
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
         case .captureDays: updateFilters { $0.captureDays = nil }
@@ -2101,7 +2083,7 @@ final class AppModel: ObservableObject {
     func clearAllFilters() {
         let hadContentSearch = contentSearchController?.isActive == true
         let hadSimilarPhotoSearch = isSimilarPhotoSearchActive
-        guard !filters.isEmpty || !filterSearchText.isEmpty || hadContentSearch || hadSimilarPhotoSearch else { return }
+        guard !filterBar.filters.isEmpty || !filterBar.filterSearchText.isEmpty || hadContentSearch || hadSimilarPhotoSearch else { return }
         if hadContentSearch { contentSearchController?.removeActiveSearch() }
         if hadSimilarPhotoSearch {
             similarPhotoSearchController?.removeActiveSearch()
@@ -2129,8 +2111,8 @@ final class AppModel: ObservableObject {
     func openFilterPanel() {
         presentation.closeMenu()
         guard selectedLibraryID != nil, !isViewerOpen, !isComparing,
-              filterPanelModel.open(from: filters) else { return }
-        if isFilterSearchFocused { isFilterSearchFocused = false }
+              filterPanelModel.open(from: filterBar.filters) else { return }
+        if filterBar.isFilterSearchFocused { filterBar.unfocus() }
     }
 
     /// Le bouton « Filtres » : ouvre le panneau, ou l'abandonne (second clic).
@@ -2252,24 +2234,23 @@ final class AppModel: ObservableObject {
         guard filterPanelModel.isOpen || filterPanelModel.isShowingPrompt, let draft = filterPanelModel.draft else {
             return false
         }
-        let next = draft.replacingFields(of: filters)
+        let next = draft.replacingFields(of: filterBar.filters)
         var keywordIDs: Set<Int64>?
-        if next != filters, let pathKey = next.keywordPathKey, pathKey != filters.keywordPathKey {
+        if next != filterBar.filters, let pathKey = next.keywordPathKey, pathKey != filterBar.filters.keywordPathKey {
             // Résolution **avant** toute écriture : un échec n'en laisse aucune à moitié.
             guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return false }
             keywordIDs = ids
         }
-        var criteria = filters
+        var criteria = filterBar.filters
         let changed = filterPanelModel.apply(to: &criteria)
         keywordList.release()
         if changed {
             if criteria.keyword == nil {
-                filterKeywordSubscription = nil
-                filterKeywordIDs = []
+                filterBar.dropKeywordObservation()
             } else if let pathKey = criteria.keywordPathKey, let keywordIDs {
                 observeFilterKeyword(pathKey: pathKey, ids: keywordIDs)
             }
-            filters = criteria
+            filterBar.setFilters(criteria)
             recomputeDisplayedPhotos()
         } else {
             syncCaptureDayObservation()
@@ -2298,7 +2279,7 @@ final class AppModel: ObservableObject {
     /// Brouillon différent : le dialogue à trois choix, sans rien appliquer ni abandonner.
     func requestSavingSmartCollection() {
         guard canSaveCollection, collectionDraft == nil else { return }
-        switch filterPanelModel.requestSave(applied: filters) {
+        switch filterPanelModel.requestSave(applied: filterBar.filters) {
         case .openSheet?: beginSavingCollection()
         case .askWhichCriteria?, nil: break
         }
@@ -2326,20 +2307,16 @@ final class AppModel: ObservableObject {
 
     /// Remet les filtres à zéro sans recalculer la grille (l'appelant le fait).
     private func discardFilters() {
-        filterKeywordSubscription = nil
-        filterKeywordIDs = []
-        filterSearchText = ""
-        filters = FilterCriteria()
+        filterBar.discard()
         endFilterPanelSession()
     }
 
     /// Changement de bibliothèque : les filtres ne valent que pour celle qui est affichée.
     private func resetFilterBar() {
         discardFilters()
-        filterSearchMode = .name
-        contentSearchDraftText = ""
+        filterBar.resetMode()
         contentSearchSessionSort = nil
-        isFilterSearchFocused = false
+        filterBar.unfocus()
         isContentSearchDetailsPresented = false
         isContentSearchLimitsPresented = false
         refreshContentSearchPanelPresentation()
@@ -3877,7 +3854,7 @@ final class AppModel: ObservableObject {
     private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
         discovery = .running(found: found)
-        if filterSearchMode == .content, semanticSession.isRunning {
+        if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }

@@ -171,7 +171,7 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.togglePresentationMenu(.sort)
         XCTAssertFalse(host.model.isFilterPanelOpen)
         XCTAssertEqual(host.model.filtersButtonFocusToken, token)
-        XCTAssertTrue(host.model.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
+        XCTAssertTrue(host.model.filterBar.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
         XCTAssertEqual(host.model.presentation.openMenu, .sort)
         XCTAssertEqual(paths, SelectionTestHost.paths)
 

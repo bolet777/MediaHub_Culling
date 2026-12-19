@@ -131,7 +131,7 @@ final class ContentSearchNoWriteTests: XCTestCase {
         host.model.validateContentSearch(description: "paysage")
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
         host.model.toggleDecisionFilter(.keep)
-        try await Host.waitUntil { !host.model.filters.isEmpty }
+        try await Host.waitUntil { !host.model.filterBar.filters.isEmpty }
         host.model.refreshContentSearchFromCorpus()
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
         host.model.isContentSearchDetailsPresented = true

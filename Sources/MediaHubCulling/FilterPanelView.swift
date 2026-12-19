@@ -135,7 +135,7 @@ struct FilterPanelView: View {
         self.maxHeight = maxHeight
     }
 
-    private var draft: FilterDraft { panel.draft ?? FilterDraft(model.filters) }
+    private var draft: FilterDraft { panel.draft ?? FilterDraft(model.filterBar.filters) }
 
     /// Formats proposés : ceux de la vue, plus ceux que le brouillon porte déjà (pour pouvoir les retirer).
     private var formats: [FileFormat] {

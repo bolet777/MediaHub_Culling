@@ -127,7 +127,7 @@ struct LibraryContent: View {
             if let panel = model.contentSearchPanelPresentation {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
-            if !model.filters.isEmpty || model.isProximitySearchActive {
+            if !model.filterBar.filters.isEmpty || model.isProximitySearchActive {
                 FilterChips(model: model)
             }
             if model.isContentSearchActive {
@@ -258,7 +258,7 @@ struct LibraryContent: View {
             } else {
                 Spacer()
             }
-        } else if model.displayedPhotos.isEmpty, !model.filters.isEmpty {
+        } else if model.displayedPhotos.isEmpty, !model.filterBar.filters.isEmpty {
             // Slice 024 : les filtres de la barre ne laissent rien. La barre reste (chips et « Tout effacer ») ;
             // aucun second bouton ici : il ferait grandir la hauteur minimale de la colonne.
             // Compact : la barre peut porter plusieurs rangées de chips, la hauteur minimale de la fenêtre ne bouge pas.

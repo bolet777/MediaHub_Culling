@@ -113,13 +113,13 @@ final class NearbyFilterCharacterizationTests: XCTestCase {
             model.select(libraryID: second)
         }
         await host.waitUntil { self.model.selectedLibraryID != first && self.model.activeRun == nil }
-        XCTAssertTrue(model.filters.isEmpty, "les filtres ne valent que pour la bibliothèque affichée")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "les filtres ne valent que pour la bibliothèque affichée")
         XCTAssertEqual(model.filterChips, [])
         XCTAssertNil(model.captureDayStats)
 
         model.select(libraryID: first)
         await host.waitUntil { self.model.selectedLibraryID == first && self.model.activeRun == nil }
-        XCTAssertTrue(model.filters.isEmpty, "jamais restaurés au retour")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "jamais restaurés au retour")
         XCTAssertEqual(model.displayedPhotos.count, SelectionTestHost.paths.count)
     }
 
@@ -127,13 +127,13 @@ final class NearbyFilterCharacterizationTests: XCTestCase {
 
     func testCT3_ApplyingThePanelKeepsTheFileNameCriterion() async throws {
         model.setFilterSearchText("a.jpg")
-        XCTAssertEqual(model.filters.name, "a.jpg")
+        XCTAssertEqual(model.filterBar.filters.name, "a.jpg")
         model.openFilterPanel()
         model.setDraftCaptureFrom(day("2024-07-27"))
         model.applyFilterDraft()
         await host.waitUntil { self.model.captureDayStats != nil }
-        XCTAssertEqual(model.filters.name, "a.jpg", "le nom n'est pas dans le brouillon : « Appliquer » le garde")
-        XCTAssertEqual(model.filters.captureDays, CaptureDayRange(day: day("2024-07-27")))
+        XCTAssertEqual(model.filterBar.filters.name, "a.jpg", "le nom n'est pas dans le brouillon : « Appliquer » le garde")
+        XCTAssertEqual(model.filterBar.filters.captureDays, CaptureDayRange(day: day("2024-07-27")))
         XCTAssertEqual(shown(), [a])
         XCTAssertEqual(model.filterChips, [.name, .captureDays])
     }
@@ -158,7 +158,7 @@ final class NearbyFilterCharacterizationTests: XCTestCase {
             XCTAssertNotNil(model.combinationToSave, label)
             XCTAssertTrue(model.canSaveCollection, label)
             model.clearAllFilters()
-            await host.waitUntil { self.model.filters.isEmpty }
+            await host.waitUntil { self.model.filterBar.filters.isEmpty }
             XCTAssertFalse(model.canSaveCollection, "\(label) retiré")
         }
     }

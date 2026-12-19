@@ -69,8 +69,8 @@ struct FilterChips: View {
             title = SimilarPhotoSearchText.chipTitle(fileName: name)
             accessibility = SimilarPhotoSearchText.chipAccessibilityLabel(fileName: name)
         default:
-            title = FilterBarText.chipTitle(chip, filters: model.filters)
-            accessibility = FilterBarText.chipLabel(chip, filters: model.filters)
+            title = FilterBarText.chipTitle(chip, filters: model.filterBar.filters)
+            accessibility = FilterBarText.chipLabel(chip, filters: model.filterBar.filters)
         }
         // Slice 081 : l'aide de la chip de date dit combien de photos sans date sont exclues.
         let help = chip == .captureDays

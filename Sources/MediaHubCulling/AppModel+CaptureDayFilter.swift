@@ -32,7 +32,7 @@ extension AppModel {
     /// « 312 photos sans date de prise de vue, exclues (dont 58 852 pas encore lues) » : seulement quand la date de la
     /// barre est posée et que des photos de la vue n'ont pas de jour.
     var captureDayExclusionText: String? {
-        guard filters.captureDays != nil, let stats = captureDayStats else { return nil }
+        guard filterBar.filters.captureDays != nil, let stats = captureDayStats else { return nil }
         return FilterDateText.exclusion(
             undated: stats.undated, unread: stats.unread, folderPartial: stats.folderPartial
         )

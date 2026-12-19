@@ -73,7 +73,7 @@ final class DateFilterModelTests: XCTestCase {
         await applyDate(range("2024-07-28", "2024-08-09"))
         XCTAssertEqual(shown(), [b, c], "27/07 et 10/08 exclues, bornes incluses, deux dossiers")
         XCTAssertEqual(model.filterChips, [.captureDays])
-        XCTAssertEqual(FilterBarText.chipTitle(.captureDays, filters: model.filters), "28 juil.\u{2009}–\u{2009}9 août 2024")
+        XCTAssertEqual(FilterBarText.chipTitle(.captureDays, filters: model.filterBar.filters), "28 juil.\u{2009}–\u{2009}9 août 2024")
     }
 
     func testUS1_TheDateCombinesWithTheOtherCriteriaAndActsInsideTheScope() async throws {
@@ -94,19 +94,19 @@ final class DateFilterModelTests: XCTestCase {
     func testUS2_OneBoundIsThatDayWhicheverBound() async throws {
         model.openFilterPanel()
         model.setDraftCaptureFrom(day("2024-03-17"))
-        XCTAssertTrue(model.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
         model.applyFilterDraft()
         await host.waitUntil { self.model.captureDayStats != nil }
-        XCTAssertEqual(model.filters.captureDays, CaptureDayRange(day: day("2024-03-17")))
+        XCTAssertEqual(model.filterBar.filters.captureDays, CaptureDayRange(day: day("2024-03-17")))
         XCTAssertEqual(shown(), [f])
-        XCTAssertEqual(FilterBarText.chipTitle(.captureDays, filters: model.filters), "17 mars 2024")
+        XCTAssertEqual(FilterBarText.chipTitle(.captureDays, filters: model.filterBar.filters), "17 mars 2024")
 
         model.openFilterPanel()
         model.setDraftCaptureFrom(nil)
         model.setDraftCaptureTo(day("2024-08-09"))
         model.applyFilterDraft()
         await host.waitUntil { self.shown() == [self.c] }
-        XCTAssertEqual(model.filters.captureDays, CaptureDayRange(day: day("2024-08-09")), "« au » seul : ce jour-là")
+        XCTAssertEqual(model.filterBar.filters.captureDays, CaptureDayRange(day: day("2024-08-09")), "« au » seul : ce jour-là")
     }
 
     func testUS2_InvertedBoundsAreSwappedSilently() async throws {
@@ -115,7 +115,7 @@ final class DateFilterModelTests: XCTestCase {
         model.setDraftCaptureTo(day("2024-07-28"))
         model.applyFilterDraft()
         await host.waitUntil { self.shown() == [self.b, self.c] }
-        XCTAssertEqual(model.filters.captureDays, range("2024-07-28", "2024-08-09"))
+        XCTAssertEqual(model.filterBar.filters.captureDays, range("2024-07-28", "2024-08-09"))
     }
 
     // MARK: - US3 et T-Count
@@ -164,7 +164,7 @@ final class DateFilterModelTests: XCTestCase {
         let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(summary.photoCount, 2)
         XCTAssertEqual(model.viewScope.activeCollectionID, summary.id)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(shown(), [b, c])
         XCTAssertEqual(summary.collection.rule, .combined(FilterCriteria(captureDays: range("2024-07-28", "2024-08-09"))))
         XCTAssertEqual(try storedRuleVersions(), [3])
@@ -197,8 +197,8 @@ final class DateFilterModelTests: XCTestCase {
         await applyDate(range("2024-07-28", "2024-08-09"))
         XCTAssertEqual(shown(), [b])
         model.removeFilterChip(.captureDays)
-        XCTAssertNil(model.filters.captureDays)
-        XCTAssertEqual(model.filters.decisions, [.keep], "les autres critères restent")
+        XCTAssertNil(model.filterBar.filters.captureDays)
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep], "les autres critères restent")
         XCTAssertEqual(shown(), [b])
 
         await applyDate(range("2024-07-28", "2024-08-09"))
@@ -206,7 +206,7 @@ final class DateFilterModelTests: XCTestCase {
         model.setDraftCaptureFrom(nil)
         model.setDraftCaptureTo(nil)
         model.applyFilterDraft()
-        XCTAssertNil(model.filters.captureDays)
+        XCTAssertNil(model.filterBar.filters.captureDays)
         XCTAssertEqual(model.filterChips, [.decision(.keep)])
     }
 

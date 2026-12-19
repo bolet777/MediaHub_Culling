@@ -112,7 +112,7 @@ final class SelectAllTests: XCTestCase {
         model.openFilterPanel()
         model.toggleDraftDecision(.reject)
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.reject])
-        XCTAssertTrue(model.filters.isEmpty, "le brouillon n'est pas appliqué")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "le brouillon n'est pas appliqué")
         XCTAssertEqual(model.displayedPhotos.map(\.id), displayed)
         XCTAssertEqual(model.selection, selection)
         model.selectAllDisplayed()

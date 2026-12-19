@@ -11,10 +11,10 @@ struct FilterSearchField: View {
     private var fieldText: Binding<String> {
         Binding(
             get: {
-                model.filterSearchMode == .name ? model.filterSearchText : model.contentSearchDraftText
+                model.filterBar.filterSearchMode == .name ? model.filterBar.filterSearchText : model.filterBar.contentSearchDraftText
             },
             set: { new in
-                if model.filterSearchMode == .name {
+                if model.filterBar.filterSearchMode == .name {
                     model.setFilterSearchText(new)
                 } else {
                     model.setContentSearchDraftText(new)
@@ -24,17 +24,17 @@ struct FilterSearchField: View {
     }
 
     private var showsClear: Bool {
-        model.filterSearchMode == .name ? !model.filterSearchText.isEmpty : !model.contentSearchDraftText.isEmpty
+        model.filterBar.filterSearchMode == .name ? !model.filterBar.filterSearchText.isEmpty : !model.filterBar.contentSearchDraftText.isEmpty
     }
 
     private var placeholder: String {
-        model.filterSearchMode == .name
+        model.filterBar.filterSearchMode == .name
             ? ContentSearchText.Mode.namePlaceholder
             : ContentSearchText.Mode.contentPlaceholder
     }
 
     private var fieldActive: Bool {
-        model.filterSearchMode == .name ? !model.filters.name.isEmpty : model.isContentSearchActive
+        model.filterBar.filterSearchMode == .name ? !model.filterBar.filters.name.isEmpty : model.isContentSearchActive
     }
 
     var body: some View {
@@ -54,11 +54,11 @@ struct FilterSearchField: View {
                 .onSubmit { model.submitFilterSearchField() }
                 .onExitCommand { model.leaveFilterSearch() }
                 .accessibilityLabel(
-                    model.filterSearchMode == .name
+                    model.filterBar.filterSearchMode == .name
                         ? L10n.text("FilterSearchField.rechercherFichierParSonNom")
                         : L10n.text("FilterSearchField.decrireQueMontrePhotoPourRecherche")
                 )
-            if model.filterSearchMode == .content {
+            if model.filterBar.filterSearchMode == .content {
                 Button { model.isContentSearchLimitsPresented = true } label: {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11.5))
@@ -94,7 +94,7 @@ struct FilterSearchField: View {
         )
         .background(LayoutMarker(name: "filter-search-field", value: fieldActive ? L10n.text("FilterSearchField.actif") : ""))
         .onChange(of: focused) { _, new in model.setFilterSearchFocused(new) }
-        .onChange(of: model.isFilterSearchFocused) { _, new in if !new, focused { focused = false } }
+        .onChange(of: model.filterBar.isFilterSearchFocused) { _, new in if !new, focused { focused = false } }
         .onDisappear { model.setFilterSearchFocused(false) }
     }
 
@@ -114,7 +114,7 @@ struct FilterSearchField: View {
     }
 
     private func modeButton(title: String, mode: ContentSearchFieldMode, marker: String) -> some View {
-        let active = model.filterSearchMode == mode
+        let active = model.filterBar.filterSearchMode == mode
         return Button { model.setFilterSearchMode(mode) } label: {
             Text(title)
                 .font(.system(size: 11, weight: active ? .bold : .regular))

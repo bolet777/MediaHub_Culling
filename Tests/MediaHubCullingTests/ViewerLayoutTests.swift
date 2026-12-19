@@ -681,7 +681,7 @@ final class ViewerLayoutTests: XCTestCase {
         XCTAssertFalse(model.isFilterPanelOpen)
         XCTAssertTrue(model.keywordList.isOpen, "la liste reste ouverte dans le modèle")
         XCTAssertEqual(model.filterPanel.draft, draftBefore)
-        XCTAssertTrue(model.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
         XCTAssertNil(identified("library-header", in: host))
         XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5, "le panneau masqué n'exige pas une fenêtre plus haute")
         model.closeViewer()

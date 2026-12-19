@@ -60,7 +60,7 @@ final class ContentSearchChromeTests: XCTestCase {
 
         let clicked = scene.click("search-mode-content")
         XCTAssertTrue(clicked.hit, clicked.description)
-        await host.waitUntil { host.model.filterSearchMode == .content }
+        await host.waitUntil { host.model.filterBar.filterSearchMode == .content }
         try await scene.settle()
         XCTAssertNotNil(host.model.contentSearchPanelPresentation, "le panneau d'état doit s'afficher")
         try scene.assertStable(before: before, label: "après le clic sur Contenu, panneau \(String(describing: host.model.contentSearchPanelPresentation))")

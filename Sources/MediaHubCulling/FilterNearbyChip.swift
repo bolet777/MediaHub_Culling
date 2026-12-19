@@ -47,7 +47,7 @@ struct NearbyFilterChip: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let area = model.filters.nearby {
+        if let area = model.filterBar.filters.nearby {
             let title = NearbyFilterText.chipTitle(area)
             HStack(spacing: 7) {
                 Menu {
