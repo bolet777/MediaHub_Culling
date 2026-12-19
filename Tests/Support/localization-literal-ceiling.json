@@ -99,8 +99,10 @@
     "Sources/CullingMedia/GridUpdatePlan.swift": 0,
     "Sources/CullingMedia/GroupDecisionSummary.swift": 0,
     "Sources/CullingMedia/GroupRatingSummary.swift": 0,
+    "Sources/CullingMedia/HEICExifNote.swift": 0,
     "Sources/CullingMedia/HEICNoteContainer.swift": 0,
     "Sources/CullingMedia/HEICNotePreservation.swift": 0,
+    "Sources/CullingMedia/HEICNoteWriter+Verification.swift": 0,
     "Sources/CullingMedia/HEICNoteWriter.swift": 0,
     "Sources/CullingMedia/HEICNoteXMP.swift": 0,
     "Sources/CullingMedia/ImageDecoder.swift": 0,
@@ -343,6 +345,8 @@
       "justification": "Détails HEICNoteRefusal.detail et diagnostics d'écriture HEIC : jamais affichés bruts (research.md §3 ; l'app passe par HEICNoteL10n.localizedDiagnostic sur les clés catalogue).",
       "files": [
         "Sources/CullingMedia/HEICNoteWriter.swift",
+        "Sources/CullingMedia/HEICExifNote.swift",
+        "Sources/CullingMedia/HEICNoteWriter+Verification.swift",
         "Sources/CullingMedia/HEICNoteXMP.swift",
         "Sources/CullingMedia/HEICNoteContainer.swift"
       ]

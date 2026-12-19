@@ -879,3 +879,35 @@ ajoutés **à la même exemption**, pour la même raison (le texte déplacé ne
 change pas de nature), sans en créer de nouvelle. Contrôles : tests HEIC,
 notes et écritures (`HEIC*`, `Rating*`, `NoteWrite*`, `FileWrite*`), deux
 sabotages au moins, passe complète, bancs de l'étoile (écriture de la note).
+
+## W7 — `HEICNoteWriter.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement pur, plan ci-dessus) : `HEICExifNote` →
+`HEICExifNote.swift` ; la section « Vérification » (`verify`, `sameSemantics`)
+→ `HEICNoteWriter+Verification.swift` dans `extension HEICNoteWriter`.
+Admission et écriture restent dans `HEICNoteWriter.swift`, octet pour octet.
+Aucune visibilité élargie. Comparaison : identique hors l'ouverture de
+l'extension.
+**Exemption** : les deux fichiers neufs sont ajoutés à
+`heic_internal_diagnostics` (diagnostics d'écriture HEIC jamais affichés
+bruts) : c'est le même texte, déplacé ; aucune exemption neuve. Plafond `0`
+pour chacun.
+
+**Tailles.** `HEICNoteWriter.swift` 695 → 411 ; `HEICExifNote` 165,
+`HEICNoteWriter+Verification` 127.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. `RatingPercent` 50 lu comme 2 étoiles → `HEICGainMapFamilyTests.testPercentConversions…` ;
+2. autocontrôle qui compte un écart hors zone même nul → 3 tests `HEICFileWriteProtectionTests` ;
+3. autocontrôle qui dit toujours les propriétés changées → les mêmes 3 tests.
+Non repérés (lacune antérieure, notée) : un autocontrôle **aveugle** (écart
+hors zone ou longueur ignorés). Les tests ne lui soumettent que des écritures
+correctes ; aucun ne lui présente une sortie corrompue.
+
+**Passe complète** : verte, 2 725 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Banc de l'étoile** : 81 102 méd 29, écrite 372 ; 12 374 méd 21, écrite 138.
+Pas de régression.
+
+**Contrôles manuels** (bibliothèque de test, écriture activée) : noter une
+photo HEIC, la relire dans l'inspecteur ; retirer la note.
