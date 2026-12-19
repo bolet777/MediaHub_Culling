@@ -245,7 +245,6 @@ public extension PeopleLibraryFixtures {
     /// (`KeywordFixtures.requireDemoFolder`). Toute garde est vérifiée avant la première écriture. Ne supprime
     /// jamais rien.
     static func refreshForDemo(_ library: TemporaryLibrary) throws {
-        let manager = FileManager.default
         func refuse(_ reason: String) -> TemporaryLibraryError {
             TemporaryLibraryError.notAFixtureFolder("\(library.root.path) : \(reason)")
         }
