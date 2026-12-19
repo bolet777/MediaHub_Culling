@@ -177,7 +177,7 @@ extension AppModel {
             technicalJob?.phase = .cancelled
         }
         if automaticSuppressedID != primary { automaticSuppressedID = nil }
-        guard automaticTechnicalReading else { return }
+        guard presentation.automaticTechnicalReading else { return }
         if technicalJob?.phase == .running, !technicalJobIsAutomatic { return }
         if technicalJobIsAutomatic, technicalJob?.phase == .running, technicalJob?.assetIDs.first == primary {
             return
@@ -200,7 +200,7 @@ extension AppModel {
 
     private func startScheduledAutomaticReading() {
         guard automaticDelayElapsed, let id = automaticWaitID, id == selectedPhotoID else { return }
-        guard automaticTechnicalReading else { return }
+        guard presentation.automaticTechnicalReading else { return }
         if technicalTask != nil || technicalJob?.phase == .running { return }
         guard let photo = photos.first(where: { $0.id == id }), let root = selectedRoot else { return }
         guard automaticDisposition(of: photo) == .schedule else {

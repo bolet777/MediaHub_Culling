@@ -10,10 +10,10 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         let host = try SelectionTestHost()
         defer { host.close() }
         await host.open()
-        XCTAssertTrue(host.model.automaticTechnicalReading)
+        XCTAssertTrue(host.model.presentation.automaticTechnicalReading)
         let decisions = try host.decisions()
         host.model.setAutomaticTechnicalReading(false)
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
         let prefs = UserDefaults(suiteName: host.preferencesName)!
         let again = AppModel(
             catalogDirectory: host.support.appendingPathComponent("catalog-remembered"),
@@ -21,7 +21,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: prefs,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
         )
-        XCTAssertFalse(again.automaticTechnicalReading)
+        XCTAssertFalse(again.presentation.automaticTechnicalReading)
         again.setAutomaticTechnicalReading(true)
         XCTAssertTrue(UserDefaults(suiteName: host.preferencesName)!.bool(forKey: TechnicalAutomaticRules.preferenceKey))
         again.shutDown()

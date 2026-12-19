@@ -96,7 +96,7 @@ final class CompareCharacterizationTests: XCTestCase {
         await waitUntil { self.model.decisions.count == 1 }
         XCTAssertEqual(model.decisions[model.photos[2].id], .keep)
         XCTAssertEqual(model.selectedPhotoID, model.photos[2].id, "l'option d'avance est désactivée par défaut : pas d'avance")
-        XCTAssertFalse(model.advanceAfterDecision)
+        XCTAssertFalse(model.presentation.advanceAfterDecision)
         press(124)
         XCTAssertEqual(model.selectedPhotoID, model.photos[3].id, "→ avance d'une photo")
         press(49, " ")
@@ -128,6 +128,6 @@ final class CompareCharacterizationTests: XCTestCase {
         press(35, "p")
         await waitUntil { self.model.selectedPhotoID == self.model.photos[5].id }
         XCTAssertEqual(model.selectedPhotoID, model.photos[5].id)
-        XCTAssertTrue(model.advanceAfterDecision)
+        XCTAssertTrue(model.presentation.advanceAfterDecision)
     }
 }

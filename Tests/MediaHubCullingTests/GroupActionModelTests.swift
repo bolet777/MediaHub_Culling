@@ -28,12 +28,12 @@ final class GroupActionModelTests: XCTestCase {
             host?.model.applySelection(.single(ids[0]))
         }
         host.model.setAdvanceAfterDecision(true)
-        let advance = host.model.advanceAfterDecision
+        let advance = host.model.presentation.advanceAfterDecision
         host.model.decide(.reject)
         await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
         XCTAssertEqual(host.model.selection, .single(ids[0]), "la sélection a bougé après la copie de la cible")
         XCTAssertNil(host.model.decisions[outsider])
-        XCTAssertEqual(host.model.advanceAfterDecision, advance)
+        XCTAssertEqual(host.model.presentation.advanceAfterDecision, advance)
         XCTAssertEqual(host.model.groupResult?.text, "3 photos rejetées.")
         XCTAssertTrue(host.model.groupResult?.undoAvailable == true)
     }

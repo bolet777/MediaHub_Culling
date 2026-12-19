@@ -370,29 +370,12 @@ final class AppModel: ObservableObject {
     var fileObserver: any FileObserving = SystemFileObserver()
     /// Geste « Retirer quand même » : la prochaine découverte n'applique pas l'heuristique du dossier suspect.
     private var bypassSuspectGuardOnce = false
-    /// Option « Passer à la photo suivante après une décision » (FR-017).
-    /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
-    /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
-    @Published private(set) var advanceAfterDecision: Bool
-    /// Calcul automatique de la photo principale. Actif tant que la personne ne l'a pas coupé.
-    @Published private(set) var automaticTechnicalReading: Bool
-    /// Sens du résultat affiché. Préférence d'application, pas une donnée de photo.
-    @Published private(set) var sortDirection: LibrarySortDirection
-    /// Vignettes ou liste. La même préférence pour toutes les bibliothèques.
-    @Published private(set) var displayMode: LibraryDisplayMode
-    /// Noms sous les vignettes (grille). Préférence d'application ; absent = affiché.
-    @Published private(set) var showThumbnailFileNames: Bool
-    /// Inverse du menu « Cacher l'inspecteur sans sélection » : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
-    @Published private(set) var keepInspectorVisible: Bool
+    /// Chantier C2 : sens, mode, noms, inspecteur, avance, calcul automatique et menu Trier/Affichage.
+    let presentation: LibraryPresentationModel
+    private var presentationSink: AnyCancellable?
     /// Colonne inspecteur affichée : toujours si la préférence est cochée, sinon seulement avec une sélection.
-    var showsInspector: Bool { keepInspectorVisible || selectionCount > 0 }
-    /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
-    @Published private(set) var presentationRevealToken = 0
-    /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
-    @Published private(set) var openPresentationMenu: LibraryPresentationMenu?
+    var showsInspector: Bool { presentation.keepInspectorVisible || selectionCount > 0 }
 
-    /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
-    static let advancePreferenceKey = "advanceAfterDecision"
     /// Bibliothèque affichée au dernier choix. Une préférence d'interface, pas une donnée de tri :
     /// les collections restent dans le catalogue, rattachées à leur bibliothèque. Au relancement, ouvrir
     /// la première de la liste les masquait sans les effacer.
@@ -505,22 +488,7 @@ final class AppModel: ObservableObject {
         SemanticIndexErasure.installCoordinationIfNeeded()
         self.preferences = preferences
         semanticSession = SemanticSearchSession(preferences: preferences)
-        // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
-        advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
-        automaticTechnicalReading = TechnicalAutomaticRules.preference(
-            stored: preferences.object(forKey: TechnicalAutomaticRules.preferenceKey),
-            boolValue: preferences.bool(forKey: TechnicalAutomaticRules.preferenceKey)
-        )
-        let presentation = LibraryPresentationPreference.read(
-            sortStored: preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey),
-            modeStored: preferences.object(forKey: LibraryPresentationPreference.displayDefaultsKey),
-            thumbnailNamesStored: preferences.object(forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey),
-            inspectorStored: preferences.object(forKey: LibraryPresentationPreference.inspectorDefaultsKey)
-        )
-        sortDirection = presentation.sortDirection
-        displayMode = presentation.displayMode
-        showThumbnailFileNames = presentation.showsThumbnailFileNames
-        keepInspectorVisible = presentation.keepInspectorVisible
+        presentation = LibraryPresentationModel(preferences: preferences)
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -598,6 +566,7 @@ final class AppModel: ObservableObject {
         peopleListSink = peopleList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         periodTreeSink = periodTree.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         selectedPhotoInfoSink = selectedPhotoInfo.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        presentationSink = presentation.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1352,7 +1321,7 @@ final class AppModel: ObservableObject {
             photos: photos, scope: currentScope, periodIndex: periodTree.index,
             filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
             displayedNote: { self.displayedNote(for: $0) },
-            capturePairs: capturePairs, sortDirection: sortDirection,
+            capturePairs: capturePairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
         )
     }
@@ -2346,7 +2315,7 @@ final class AppModel: ObservableObject {
     /// Ouvre le panneau : le brouillon est une copie des critères appliqués. Sans effet sans bibliothèque, pendant une
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
-        openPresentationMenu = nil
+        presentation.closeMenu()
         guard selectedLibraryID != nil, !isViewerOpen, !isComparing,
               filterPanelModel.open(from: filters) else { return }
         if isFilterSearchFocused { isFilterSearchFocused = false }
@@ -2367,34 +2336,32 @@ final class AppModel: ObservableObject {
 
     /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
     func togglePresentationMenu(_ menu: LibraryPresentationMenu) {
-        if openPresentationMenu == menu {
+        if presentation.openMenu == menu {
             closePresentationMenu()
             return
         }
         if filterPanelModel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
-        openPresentationMenu = menu
+        presentation.open(menu)
     }
 
     /// Échap ou clic à l'extérieur : le menu se ferme, le choix ne change pas, le clavier revient à la grille.
     func closePresentationMenu() {
-        guard openPresentationMenu != nil else { return }
-        openPresentationMenu = nil
+        guard presentation.openMenu != nil else { return }
+        presentation.closeMenu()
         requestGridFocus()
     }
 
     /// Choisit le sens de chemin. Pendant une recherche par contenu, reclasse les mêmes entrées affichées.
     func setSortDirection(_ direction: LibrarySortDirection) {
-        openPresentationMenu = nil
+        presentation.closeMenu()
         let sessionPath: ContentSearchSessionSortOrder =
             direction == .ascending ? .pathAscending : .pathDescending
         if isProximitySearchActive {
             let orderChanged = contentSearchSessionSort != sessionPath
             contentSearchSessionSort = sessionPath
-            let persistChanged = direction != sortDirection
+            let persistChanged = presentation.adoptSortDirection(direction)
             if persistChanged {
-                sortDirection = direction
-                preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
-                presentationRevealToken &+= 1
+                presentation.revealPrimary()
             }
             if orderChanged || persistChanged {
                 recomputeDisplayedPhotos()
@@ -2402,20 +2369,18 @@ final class AppModel: ObservableObject {
             requestGridFocus()
             return
         }
-        guard direction != sortDirection else {
+        guard presentation.adoptSortDirection(direction) else {
             requestGridFocus()
             return
         }
-        sortDirection = direction
-        preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
         recomputeDisplayedPhotos()
-        presentationRevealToken &+= 1
+        presentation.revealPrimary()
         requestGridFocus()
     }
 
     /// Premier choix du menu « Trier » pendant une recherche active. N'écrit pas `librarySortDirection`.
     func setContentSearchProximitySort() {
-        openPresentationMenu = nil
+        presentation.closeMenu()
         guard isProximitySearchActive else {
             requestGridFocus()
             return
@@ -2431,29 +2396,12 @@ final class AppModel: ObservableObject {
 
     /// Choisit vignettes ou liste. Le mode déjà actif ne révèle pas une autre photo.
     func setDisplayMode(_ mode: LibraryDisplayMode) {
-        openPresentationMenu = nil
-        guard mode != displayMode else {
+        presentation.closeMenu()
+        guard presentation.adoptDisplayMode(mode) else {
             requestGridFocus()
             return
         }
-        displayMode = mode
-        preferences.set(mode.rawValue, forKey: LibraryPresentationPreference.displayDefaultsKey)
-        presentationRevealToken &+= 1
         requestGridFocus()
-    }
-
-    /// Masque ou affiche les noms sous les vignettes. La liste et l'accessibilité des cellules gardent le nom.
-    func setShowThumbnailFileNames(_ visible: Bool) {
-        guard visible != showThumbnailFileNames else { return }
-        showThumbnailFileNames = visible
-        preferences.set(visible, forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey)
-    }
-
-    /// Menu « Cacher l'inspecteur sans sélection » (inverse de cette valeur) : décoché = colonne toujours visible ; coché = colonne masquée sans sélection.
-    func setKeepInspectorVisible(_ visible: Bool) {
-        guard visible != keepInspectorVisible else { return }
-        keepInspectorVisible = visible
-        preferences.set(visible, forKey: LibraryPresentationPreference.inspectorDefaultsKey)
     }
 
     /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.
@@ -3087,10 +3035,10 @@ final class AppModel: ObservableObject {
             case .changed:
                 noteSuccessfulDecisionWrite()
                 schedulePickWrites([photoID])
-                if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
             case .unchanged:
                 noteSuccessfulDecisionWrite()
-                if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
             }
         } catch {
             // Ni alerte, ni avance, ni changement de l'état affiché : la photo
@@ -3996,16 +3944,14 @@ final class AppModel: ObservableObject {
     /// un clic sur l'interrupteur ne doit pas priver les raccourcis de leur focus. Une activation au clavier depuis
     /// l'inspecteur (`inspectorFocus.performSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
     func setAdvanceAfterDecision(_ value: Bool) {
-        advanceAfterDecision = value
-        preferences.set(value, forKey: Self.advancePreferenceKey)
+        presentation.setAdvanceAfterDecision(value)
         if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
     /// Coupe ou reprend le calcul à la sélection. Les lectures déjà enregistrées restent.
     /// Une demande explicite en cours n'est pas annulée.
     func setAutomaticTechnicalReading(_ enabled: Bool) {
-        automaticTechnicalReading = enabled
-        preferences.set(enabled, forKey: TechnicalAutomaticRules.preferenceKey)
+        presentation.setAutomaticTechnicalReading(enabled)
         if enabled {
             automaticSuppressedID = nil
             scheduleAutomaticReading()

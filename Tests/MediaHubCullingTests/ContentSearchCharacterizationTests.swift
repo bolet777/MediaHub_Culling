@@ -31,7 +31,7 @@ final class ContentSearchCharacterizationTests: XCTestCase {
     private func fingerprint(_ model: AppModel) -> GridFingerprint {
         GridFingerprint(
             scope: model.scopeDescriptionForTests,
-            sortDirection: model.sortDirection,
+            sortDirection: model.presentation.sortDirection,
             filtersEmpty: model.filters.isEmpty,
             resultFileCount: model.displayedPhotoCount,
             entryIdentities: model.browseEntries.map(\.identity),

@@ -25,21 +25,21 @@ final class LibraryPresentationOptionsTests: XCTestCase {
         await host.open()
         defer { host.close() }
 
-        XCTAssertTrue(host.model.showThumbnailFileNames)
-        XCTAssertTrue(host.model.keepInspectorVisible)
+        XCTAssertTrue(host.model.presentation.showThumbnailFileNames)
+        XCTAssertTrue(host.model.presentation.keepInspectorVisible)
 
-        host.model.setShowThumbnailFileNames(false)
-        host.model.setKeepInspectorVisible(false)
+        host.model.presentation.setShowThumbnailFileNames(false)
+        host.model.presentation.setKeepInspectorVisible(false)
         await host.reopen()
-        XCTAssertFalse(host.model.showThumbnailFileNames)
-        XCTAssertFalse(host.model.keepInspectorVisible)
+        XCTAssertFalse(host.model.presentation.showThumbnailFileNames)
+        XCTAssertFalse(host.model.presentation.keepInspectorVisible)
     }
 
     func testKeepInspectorVisibleShowsThePaneEvenWithoutASelection() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
-        XCTAssertTrue(host.model.keepInspectorVisible)
+        XCTAssertTrue(host.model.presentation.keepInspectorVisible)
         XCTAssertNil(host.model.selectedPhotoID)
     }
 
@@ -51,14 +51,14 @@ final class LibraryPresentationOptionsTests: XCTestCase {
         try host.select(["vrac/h.jpg"])
         let primary = try host.id("vrac/h.jpg")
 
-        host.model.setKeepInspectorVisible(false)
+        host.model.presentation.setKeepInspectorVisible(false)
         XCTAssertEqual(host.model.selectedPhotoID, primary)
         XCTAssertTrue(host.model.showsInspector, "décoché : une sélection garde l'inspecteur")
 
         host.model.applySelection(.empty)
         XCTAssertFalse(host.model.showsInspector, "décoché : sans sélection, l'inspecteur se cache")
 
-        host.model.setKeepInspectorVisible(true)
+        host.model.presentation.setKeepInspectorVisible(true)
         XCTAssertTrue(host.model.showsInspector, "coché : affiché sans sélection")
     }
 

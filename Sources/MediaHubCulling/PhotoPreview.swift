@@ -398,7 +398,7 @@ struct TechnicalAutomaticToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(
-            get: { model.automaticTechnicalReading },
+            get: { model.presentation.automaticTechnicalReading },
             set: { value in model.inspectorFocus.performSetting { model.setAutomaticTechnicalReading(value) } }
         )) {
             Text(TechnicalL10n.automaticToggle)
@@ -412,7 +412,7 @@ struct TechnicalAutomaticToggle: View {
         .background(LayoutMarker(
             name: "technical-reading-automatic",
             label: TechnicalL10n.automaticToggle,
-            value: model.automaticTechnicalReading ? "oui" : "non"
+            value: model.presentation.automaticTechnicalReading ? "oui" : "non"
         ))
         .accessibilityIdentifier("technical-reading-automatic")
     }

@@ -374,8 +374,8 @@ final class DecisionSelectionTests: XCTestCase {
 
     func testAdvanceIsOffByDefaultAndDecidingKeepsTheSelection() async {
         let model = await openedModel()
-        XCTAssertFalse(model.advanceAfterDecision, "désactivée par défaut")
-        XCTAssertNil(preferences.object(forKey: AppModel.advancePreferenceKey), "rien n'est écrit sans geste")
+        XCTAssertFalse(model.presentation.advanceAfterDecision, "désactivée par défaut")
+        XCTAssertNil(preferences.object(forKey: LibraryPresentationModel.advancePreferenceKey), "rien n'est écrit sans geste")
         select(4, in: model)
         for action in [DecisionAction.keep, .maybe, .reject, .clear] {
             await decide(action, in: model)
@@ -611,16 +611,16 @@ final class DecisionSelectionTests: XCTestCase {
 
     func testTheOptionIsRememberedByANewModelAndNeverEnabledWithoutAGesture() async {
         let first = await makeModel()
-        XCTAssertFalse(first.advanceAfterDecision)
+        XCTAssertFalse(first.presentation.advanceAfterDecision)
         first.setAdvanceAfterDecision(true)
-        XCTAssertTrue(first.advanceAfterDecision)
+        XCTAssertTrue(first.presentation.advanceAfterDecision)
 
         let second = await relaunch(first)
-        XCTAssertTrue(second.advanceAfterDecision, "l'état laissé par la personne est retrouvé")
+        XCTAssertTrue(second.presentation.advanceAfterDecision, "l'état laissé par la personne est retrouvé")
         second.setAdvanceAfterDecision(false)
 
         let third = await relaunch(second)
-        XCTAssertFalse(third.advanceAfterDecision)
+        XCTAssertFalse(third.presentation.advanceAfterDecision)
 
         // Une autre suite de préférences, jamais touchée : désactivée.
         let other = AppModel(
@@ -630,7 +630,7 @@ final class DecisionSelectionTests: XCTestCase {
         )
         models.append(other)
         defer { UserDefaults().removePersistentDomain(forName: preferencesName + "-other") }
-        XCTAssertFalse(other.advanceAfterDecision)
+        XCTAssertFalse(other.presentation.advanceAfterDecision)
     }
 
     func testChangingTheOptionHandsTheKeyboardBackToTheGrid() async {

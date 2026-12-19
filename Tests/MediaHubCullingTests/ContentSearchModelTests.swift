@@ -208,9 +208,9 @@ final class ContentSearchModelTests: XCTestCase {
         host.model.setSortDirection(.descending)
         host.model.validateContentSearch(description: "tri")
         try await Host.waitUntil { if case .result = host.model.contentSearch { return true }; return false }
-        XCTAssertEqual(host.model.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
         host.model.removeContentSearchChip()
-        XCTAssertEqual(host.model.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
     }
 
     /// Slice 063 : filtre appliqué + recherche par contenu + sélection, caractérisés avant l'extraction.

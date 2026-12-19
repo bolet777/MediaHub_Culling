@@ -45,20 +45,20 @@ struct FilterSearchRow: View {
             )
             HeaderMenuButton(
                 model: model, title: L10n.text("FilterSearchRow.affichage"),
-                systemImage: model.displayMode == .list ? "list.bullet" : "square.grid.2x2",
+                systemImage: model.presentation.displayMode == .list ? "list.bullet" : "square.grid.2x2",
                 marker: "display-button", menu: .display, optionMarker: "display-option",
-                value: model.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes"),
+                value: model.presentation.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes"),
                 choices: [
-                    PresentationChoice(id: .thumbnails, title: L10n.text("FilterSearchRow.vignettes"), selected: model.displayMode == .thumbnails) {
+                    PresentationChoice(id: .thumbnails, title: L10n.text("FilterSearchRow.vignettes"), selected: model.presentation.displayMode == .thumbnails) {
                         model.setDisplayMode(.thumbnails)
                     },
-                    PresentationChoice(id: .list, title: L10n.text("FilterSearchRow.liste"), selected: model.displayMode == .list) {
+                    PresentationChoice(id: .list, title: L10n.text("FilterSearchRow.liste"), selected: model.presentation.displayMode == .list) {
                         model.setDisplayMode(.list)
                     },
                 ]
             )
         }
-        .zIndex(model.openPresentationMenu == nil ? 0 : 2)
+        .zIndex(model.presentation.openMenu == nil ? 0 : 2)
     }
 }
 
@@ -84,7 +84,7 @@ struct HeaderMenuButton: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let open = model.openPresentationMenu == menu
+        let open = model.presentation.openMenu == menu
         Button { model.togglePresentationMenu(menu) } label: {
             HStack(spacing: 6) {
                 Image(systemName: systemImage)

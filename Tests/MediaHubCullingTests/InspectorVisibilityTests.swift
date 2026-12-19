@@ -55,7 +55,7 @@ final class InspectorVisibilityTests: XCTestCase {
         try await click(marker("inspector-toggle-technical", in: view))
         XCTAssertEqual(value("inspector-row-technical", in: view), "ouvert")
         host.model.setAutomaticTechnicalReading(false)
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
 
         let held = host.model.selection
         host.model.applySelectionGesture(.emptyArea(commandOrShiftHeld: true))
@@ -66,14 +66,14 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertNil(host.model.selectedPhotoID)
         XCTAssertEqual(host.model.selectionCount, 0)
         try await assertColumnEmpty("désélection complète")
-        XCTAssertFalse(host.model.automaticTechnicalReading, "la case mémorisée ne revient pas à sa valeur d'origine")
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading, "la case mémorisée ne revient pas à sa valeur d'origine")
         let afterClear = try await settledGridWidth()
         XCTAssertEqual(afterClear, narrow, accuracy: 2)
 
         try host.select(["2024/03/a.jpg"])
         try await assertColumnShown("retour", width: 340)
         XCTAssertEqual(value("inspector-row-technical", in: view), "ouvert", "la section dépliée est conservée")
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
         revealInspectorEnd()
         // Spec 040 : la case « Calculer à la sélection » vit dans la feuille Réglages ; c'est le pied de
         // l'inspecteur qui revient avec la colonne, et la valeur mémorisée reste décochée.
@@ -81,7 +81,7 @@ final class InspectorVisibilityTests: XCTestCase {
             self.flush()
             return self.marker("inspector-settings", in: self.view) != nil
         }
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
         let back = try await settledGridWidth()
         XCTAssertEqual(back, narrow, accuracy: 2)
 
@@ -124,7 +124,7 @@ final class InspectorVisibilityTests: XCTestCase {
         XCTAssertNil(host.model.selectedPhotoID)
         try await assertColumnEmpty("retour à la première bibliothèque")
 
-        host.model.setKeepInspectorVisible(false)
+        host.model.presentation.setKeepInspectorVisible(false)
         assertColumnHidden("préférence : ne pas garder l'inspecteur")
         try host.select(["2024/03/a.jpg"])
         try await assertColumnShown("préférence décochée : la sélection affiche l'inspecteur", width: 340)
@@ -133,7 +133,7 @@ final class InspectorVisibilityTests: XCTestCase {
         try await assertColumnPresent("préférence décochée : la multi-sélection affiche l'inspecteur")
         host.model.applySelection(.empty)
         assertColumnHidden("préférence décochée : sans sélection, l'inspecteur se cache")
-        host.model.setKeepInspectorVisible(true)
+        host.model.presentation.setKeepInspectorVisible(true)
         try await assertColumnEmpty("préférence réactivée sans sélection")
         try host.select(["2024/03/a.jpg"])
         try await assertColumnShown("préférence réactivée", width: 340)
@@ -154,7 +154,7 @@ final class InspectorVisibilityTests: XCTestCase {
         }
         let shown = texts(in: view).joined(separator: "\n")
         XCTAssertFalse(shown.contains("Aucune photo sélectionnée"), shown)
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
         XCTAssertEqual(value("inspector-row-technical", in: view), "ouvert")
     }
 
@@ -176,7 +176,7 @@ final class InspectorVisibilityTests: XCTestCase {
 
         host.model.setDisplayMode(.list)
         _ = try await settledGridWidth()
-        XCTAssertEqual(host.model.displayMode, .list)
+        XCTAssertEqual(host.model.presentation.displayMode, .list)
         XCTAssertEqual(host.model.selection, selection, "la liste ne change pas la sélection")
         try await assertColumnShown("liste", width: 340)
         let listed = try await settledGridWidth()
@@ -219,7 +219,7 @@ final class InspectorVisibilityTests: XCTestCase {
     ) async throws {
         try await waitUntil("\(context) : colonne vide sans sélection") {
             self.flush()
-            guard self.host.model.keepInspectorVisible else { return false }
+            guard self.host.model.presentation.keepInspectorVisible else { return false }
             return self.columnFrame() != nil && self.marker("inspector-empty-selection", in: self.view) != nil
         }
         let column = try XCTUnwrap(columnFrame(), context, file: file, line: line)
@@ -230,7 +230,7 @@ final class InspectorVisibilityTests: XCTestCase {
 
     private func assertColumnHidden(_ context: String, file: StaticString = #filePath, line: UInt = #line) {
         view.layoutSubtreeIfNeeded()
-        XCTAssertFalse(host.model.keepInspectorVisible, "\(context) : la colonne vide attend `keepInspectorVisible`", file: file, line: line)
+        XCTAssertFalse(host.model.presentation.keepInspectorVisible, "\(context) : la colonne vide attend `keepInspectorVisible`", file: file, line: line)
         XCTAssertEqual(host.model.selectionCount, 0, "\(context) : une sélection garde l'inspecteur", file: file, line: line)
         XCTAssertNil(marker("inspector-row-technical", in: view), context, file: file, line: line)
         XCTAssertNil(marker("inspector-empty-selection", in: view), context, file: file, line: line)

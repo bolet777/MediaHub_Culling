@@ -372,12 +372,12 @@ final class FilterBarLayoutTests: XCTestCase {
         XCTAssertEqual(sortOptions.map { $0.accessibilityLabel() ?? "" }, ["Croissant", "Décroissant"])
         XCTAssertEqual(sortOptions.first?.accessibilityValue() as? String, "choisi")
         let before = host.model.displayedPhotos.map(\.id)
-        let token = host.model.presentationRevealToken
+        let token = host.model.presentation.revealToken
         host.model.closePresentationMenu()
         try await settle(view)
-        XCTAssertNil(host.model.openPresentationMenu)
+        XCTAssertNil(host.model.presentation.openMenu)
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), before)
-        XCTAssertEqual(host.model.presentationRevealToken, token)
+        XCTAssertEqual(host.model.presentation.revealToken, token)
         XCTAssertTrue(markers("sort-option", in: view).isEmpty)
 
         host.model.togglePresentationMenu(.display)
@@ -399,7 +399,7 @@ final class FilterBarLayoutTests: XCTestCase {
         host.model.openFilterPanel()
         try await settle(view)
         XCTAssertNil(marker("density-button", in: view))
-        XCTAssertNil(host.model.openPresentationMenu)
+        XCTAssertNil(host.model.presentation.openMenu)
         mounted.window.orderOut(nil)
 
         let sources = URL(fileURLWithPath: #filePath)

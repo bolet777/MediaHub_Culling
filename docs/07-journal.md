@@ -670,3 +670,51 @@ relais vers les vues.
 **Contrôles manuels.** Inspecteur : passer vite d'une photo à l'autre, les
 mots-clés et personnes affichés sont toujours ceux de la photo choisie ;
 ajouter un mot-clé à la photo sélectionnée, il apparaît.
+
+## C2 — présentation de la bibliothèque (faite)
+
+**Ce qui a bougé.** `advanceAfterDecision`, `automaticTechnicalReading`,
+`sortDirection`, `displayMode`, `showThumbnailFileNames`,
+`keepInspectorVisible`, `presentationRevealToken` (→ `revealToken`),
+`openPresentationMenu` (→ `openMenu`), la clé `advancePreferenceKey`, la
+lecture des préférences de l'`init` et les deux réglages sans coordination
+(`setShowThumbnailFileNames`, `setKeepInspectorVisible`) quittent `AppModel`
+pour `LibraryPresentationModel` (`@MainActor final class`, observé, relais).
+Le modèle adopte et mémorise : `adoptSortDirection` (rend `false` sans rien
+écrire si le sens est déjà le bon), `adoptDisplayMode` (écrit puis révèle),
+`revealPrimary`, `open`/`closeMenu`, `setAdvanceAfterDecision`,
+`setAutomaticTechnicalReading`. `AppModel` garde ce qui coordonne : 
+`setSortDirection` (recherche par contenu, recalcul de la grille, l'ordre
+« écrire, recalculer, révéler » est conservé), `setDisplayMode`,
+`togglePresentationMenu` (abandon du brouillon de filtres),
+`closePresentationMenu` (clavier), `setAdvanceAfterDecision` (focus de
+l'inspecteur), `setAutomaticTechnicalReading` (lecture technique), et la façade
+`showsInspector` (préférence + sélection). Les préférences sont lues au même
+moment de l'`init` qu'avant.
+Accès changés : vues (`DecisionPanel`, `FilterBar`, `LibraryContent`,
+`MediaHubCullingApp`, `PhotoArea`, `PhotoPreview`), extensions
+(`AppModel+FilterHeader`, `TechnicalReadingSession`) et 14 fichiers de tests
+(`model.presentation.x`, `LibraryPresentationModel.advancePreferenceKey`).
+
+**Tailles.** `AppModel.swift` 4 865 → 4 811 ; `LibraryPresentationModel` 117.
+**Membres non privés d'`AppModel`** : 519 → 509.
+
+**Caractérisation** : `LibraryPresentationCharacterizationTests` (4 tests,
+verts avant extraction) — six préférences écrites puis relues par un nouveau
+modèle, jeton seulement sur un vrai changement et menu fermé par un choix,
+menu qui bascule et rend le clavier seulement s'il était ouvert, relais.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. mode non mémorisé → 3 tests (caractérisation, `LibraryPresentationModelTests`) ;
+2. jeton incrémenté sur le mode déjà actif → caractérisation ;
+3. relais retiré → `InspectorVisibilityTests.testTheColumnFollows…` et caractérisation ;
+4. avance lue « vraie » par défaut → 3 tests `DecisionSelectionTests`.
+
+**Passe complète** : verte, 2 719 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (grille) : étoile 81 102 méd 29, 12 374 méd 21 ; recherche 10 000 :
+410, 30 000 : 1 200. Pas de régression.
+
+**Contrôles manuels.** Menus Trier et Affichage (ouvrir, choisir, Échap) ;
+vignettes ↔ liste ; noms sous les vignettes ; « Cacher l'inspecteur sans
+sélection » ; préférences retrouvées après relance.

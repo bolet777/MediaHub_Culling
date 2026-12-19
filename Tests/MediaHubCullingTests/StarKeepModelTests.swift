@@ -21,7 +21,7 @@ final class StarKeepModelTests: XCTestCase {
         host.model.rate(PhotoRating(2))
         await host.waitUntil { self.host.model.decisions[id] == .keep && self.host.model.ratings[id]?.value == 2 }
         XCTAssertEqual(host.model.selectedPhotoID, id)
-        XCTAssertTrue(host.model.advanceAfterDecision)
+        XCTAssertTrue(host.model.presentation.advanceAfterDecision)
 
         host.model.rate(nil)
         await host.waitUntil { self.host.model.ratings[id] == nil }

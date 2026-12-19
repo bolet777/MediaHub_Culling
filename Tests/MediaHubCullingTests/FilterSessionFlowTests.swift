@@ -64,7 +64,7 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertTrue(model.isProximitySearchActive)
         XCTAssertEqual(model.contentSearchSessionSort, .proximity)
         let storedSort = preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey) as? String
-        let direction = model.sortDirection
+        let direction = model.presentation.sortDirection
 
         model.openFilterPanel()
         XCTAssertTrue(model.isFilterPanelOpen)
@@ -80,7 +80,7 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertEqual(Set(model.filterChips), [.decision(.keep), .content])
         XCTAssertEqual(model.appliedFilterCount, 2)
         XCTAssertEqual(model.contentSearchSessionSort, .proximity, "le tri de proximité reste")
-        XCTAssertEqual(model.sortDirection, direction)
+        XCTAssertEqual(model.presentation.sortDirection, direction)
         XCTAssertEqual(
             preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey) as? String, storedSort,
             "appliquer un brouillon n'écrit pas la préférence de tri"

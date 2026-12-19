@@ -68,7 +68,7 @@ struct DecisionAdvanceToggle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(isOn: Binding(
-                get: { model.advanceAfterDecision },
+                get: { model.presentation.advanceAfterDecision },
                 set: { value in model.inspectorFocus.performSetting { model.setAdvanceAfterDecision(value) } }
             )) {
                 Text(Self.title)
@@ -84,7 +84,7 @@ struct DecisionAdvanceToggle: View {
             .help(advanceHelp)
             .accessibilityLabel(Self.title)
             .accessibilityValue(
-                model.advanceAfterDecision
+                model.presentation.advanceAfterDecision
                     ? L10n.text("DecisionPanel.toggleValue.on")
                     : L10n.text("DecisionPanel.toggleValue.off")
             )
@@ -97,7 +97,7 @@ struct DecisionAdvanceToggle: View {
         }
         .background(LayoutMarker(
             name: DecisionCommandID.advance, label: Self.title,
-            value: model.advanceAfterDecision
+            value: model.presentation.advanceAfterDecision
                 ? L10n.text("DecisionPanel.toggleValue.on")
                 : L10n.text("DecisionPanel.toggleValue.off"),
             enabled: !inhibited

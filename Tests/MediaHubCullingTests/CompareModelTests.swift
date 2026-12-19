@@ -499,12 +499,12 @@ final class CompareModelTests: XCTestCase {
         XCTAssertEqual(model.comparison.photoID(of: .left), id(2), "aucune avance pendant la comparaison")
         XCTAssertEqual(model.comparison.photoID(of: .right), id(6))
         XCTAssertEqual(model.selectedPhotoID, id(2))
-        XCTAssertTrue(model.advanceAfterDecision, "la valeur de l'option n'est pas modifiée")
+        XCTAssertTrue(model.presentation.advanceAfterDecision, "la valeur de l'option n'est pas modifiée")
         press(Key.escape)
         await waitUntil {
             !self.model.isComparing && self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID
         }
-        XCTAssertTrue(model.advanceAfterDecision, "l'option est restaurée au retour à la grille")
+        XCTAssertTrue(model.presentation.advanceAfterDecision, "l'option est restaurée au retour à la grille")
         press(Key.p, "p")
         await waitUntil { self.model.selectedPhotoID == self.id(3) }
         XCTAssertEqual(model.selectedPhotoID, id(3), "au retour, l'option avance de nouveau")

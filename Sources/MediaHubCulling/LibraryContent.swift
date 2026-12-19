@@ -57,7 +57,7 @@ struct LibraryContent: View {
             // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
             // Le filtre, la liste et la sélection restent dans le modèle.
             if !model.isViewerOpen, !model.isComparing {
-                header.zIndex(model.openPresentationMenu == nil ? 0 : 1)
+                header.zIndex(model.presentation.openMenu == nil ? 0 : 1)
             }
             if library.state != .online { banner }
             if let relocationModel = model.relocationModel {
