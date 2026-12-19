@@ -365,3 +365,50 @@ les 6 fichiers neufs.
 **Contrôles manuels.** En-tête : pastilles et « Tout effacer », panneau
 « Filtres » (ouvrir, Appliquer, Fermer), mode Contenu et son en-tête de
 résultat.
+
+## B2 — `LibraryWindow.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement pur) : `LibraryText` → `LibraryText.swift` ;
+`SidebarView`, `SidebarRow`, `TreeLabel` → `LibrarySidebar.swift` ;
+`SemanticAnalysisGlobalIndicatorLine` et `LibraryContent` →
+`LibraryContent.swift` ; `PhotoArea` et `ContentSearchGridFooter` →
+`PhotoArea.swift` ; `WelcomeView`, `ContentSearchGridStatus`, `MessageView` →
+`LibraryMessageViews.swift` ; `LayoutMarker` → `LayoutMarker.swift`. Restent
+dans `LibraryWindow.swift` : la fenêtre et la présentation de la feuille de
+rapprochement (`RelocationSheetPresenter` et l'extension privée
+`relocationSheet`, utilisées seulement par la fenêtre).
+**Visibilité élargie** (privé → interne au module, utilisés par la fenêtre
+depuis un autre fichier) : `SidebarView`, `LibraryContent`, `WelcomeView`. Ce
+sont les trois seules lignes différentes (comparaison triée hors imports).
+
+**Tailles.** `LibraryWindow.swift` 904 → 123 ; neufs : `LibraryText` 28,
+`LibrarySidebar` 215, `LibraryContent` 330, `PhotoArea` 102,
+`LibraryMessageViews` 82, `LayoutMarker` 36.
+**Membres non privés d'`AppModel`** : 518 (inchangé).
+
+**Outil.** `swift test --skip-build --filter …` n'exécutait plus aucun test
+(« No matching test cases ») après les bancs release ; les exécutions ciblées
+passent désormais par `xcrun xctest -XCTest <classes>` sur les bundles debug,
+comme `Scripts/test.sh`. Les exécutions ciblées et sabotages d'A1 à B1 avaient
+bien échoué là où attendu : ils avaient tourné.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. marqueur `header-counter` de l'en-tête → `ViewerLayoutTests.testOpeningTheViewerRemovesTheLibraryHeader…` ;
+2. la ligne de bibliothèque n'annonce plus « sélectionnée » →
+   `SidebarPresentationLayoutTests.testEmptySectionsSeparatorsMinimumWidthAndChevronTargets` ;
+3. la comparaison n'est jamais montrée au centre → 3 tests
+   (`CompareLayoutTests`, `CompareModelTests`) ;
+4. **non repérés** (lacunes notées, sans effet sur la slice) : le marqueur
+   `sidebar-name` de la ligne de bibliothèque (les tests trouvent le même nom
+   sur les lignes de collection) et le `hitTest` de `LayoutMarker` qui
+   laisserait passer les clics (aucun test ne clique à travers un marqueur).
+
+**Passe complète** : verte, 2 709 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 38, 12 374 méd 30 ; plus long blocage 79 / 32 ;
+recherche 10 000 : 429, 30 000 : 1 264 ; filtre retiré 30 000, résultat 1 325
+(plafond 1 401). Pas de régression.
+
+**Contrôles manuels.** Fenêtre vide (accueil, « Choisir un dossier »), barre
+latérale (bibliothèque sélectionnée, chevron de l'arbre), vue agrandie puis
+comparaison au centre.
