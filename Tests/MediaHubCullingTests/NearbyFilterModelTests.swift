@@ -266,7 +266,7 @@ final class NearbyFilterModelTests: XCTestCase {
         model.requestSavingSmartCollection()
         model.beginSavingCollection()
         XCTAssertNil(model.collectionDraft, "aucune feuille, aucune collection")
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
 
         model.removeFilterChip(.nearby)
         XCTAssertTrue(model.canSaveCollection, "lieu retiré : la décision s'enregistre comme avant")

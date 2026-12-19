@@ -718,3 +718,61 @@ menu qui bascule et rend le clavier seulement s'il était ouvert, relais.
 **Contrôles manuels.** Menus Trier et Affichage (ouvrir, choisir, Échap) ;
 vignettes ↔ liste ; noms sous les vignettes ; « Cacher l'inspecteur sans
 sélection » ; préférences retrouvées après relance.
+
+## C3 (avec la part « listes » de C4) — listes de collections (faite)
+
+**Écart au plan, justifié.** C3 et C4 partagent les mêmes listes : relecture
+immédiate commune (`refreshCollectionsNow` relit les deux), remise à zéro
+commune, recherche d'une collection par identifiant dans les deux tables. Un
+seul type les porte. Les feuilles (`collectionDraft`, création/renommage et
+leur validation, `pendingCollectionDeletion`, `pendingMissingForgetID`)
+restent dans `AppModel` : leur validation touche la portée, le panneau de
+filtres, le bilan de groupe et l'erreur affichée (coordination). C4 ne garde
+donc que l'ajout et le retrait de membres, qui écrivent le catalogue et la
+portée : ils restent aussi dans `AppModel` (coordination).
+
+**Ce qui a bougé.** `collections`, `manualCollections`,
+`membershipCollectionIDs`, les abonnements (`collectionSubscription`,
+`manualCollectionSubscription`, `membershipSubscription`) et
+`membershipPhotoID` → `CollectionListsModel` (`@MainActor final class`,
+observé, relais). Méthodes : `observe(catalog:libraryID:isDisplayed:onManual:)`
+(la sortie d'une collection active supprimée ailleurs reste dans `AppModel`,
+appelée par `onManual` après adoption de la liste, comme avant),
+`refreshNow`, `followMembership` (lecture immédiate puis observation, gardes
+inchangées), `refreshMembershipNow`, `knownCollection`,
+`selectedPhotoCollections`, `reset`, `stopObserving`. Accès changés : 3 vues
+(`CollectionMembershipPanel`, `CollectionSidebar`, `ManualCollectionSection`)
+et les tests (`model.collectionLists.x`).
+Incident d'outil : la substitution « nom nu → `collectionLists.nom` » avait
+aussi touché 5 commentaires (« collections ») ; rétablis avant compilation.
+Vérifié que les substitutions de C1 et C2 n'avaient touché aucun commentaire.
+
+**Tailles.** `AppModel.swift` 4 811 → 4 779 ; `CollectionListsModel` 112.
+**Membres non privés d'`AppModel`** : 509 → 507.
+
+**Caractérisation** : `CollectionListsCharacterizationTests` (4 tests, verts
+avant extraction) — les deux listes suivent le catalogue, appartenances jamais
+celles de la photo précédente (lues tout de suite puis suivies), collection
+affichée supprimée ailleurs → retour à la bibliothèque, relais.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. suppression ailleurs ignorée → caractérisation ;
+2. appartenances non lues tout de suite → caractérisation, `ManualCollectionModelTests` ;
+3. relais retiré → caractérisation ;
+4. relecture immédiate sans les manuelles → 3 tests `ManualCollectionGridTests`.
+
+**Passe complète** : verte, 2 723 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 27, 12 374 méd 21 ; recherche 10 000 : 415,
+30 000 : 1 207. Pas de régression.
+
+**Contrôles manuels.** Barre latérale : créer, renommer, supprimer une
+collection intelligente et une manuelle ; inspecteur : « Collections » de la
+photo sélectionnée en changeant vite de photo ; supprimer la collection
+affichée.
+
+**C5 (retrait d'une bibliothèque) : non faite, décision.** Tout y est
+coordination de la bibliothèque active (sessions, session sémantique, vue
+agrandie, choix de la voisine) ; seul `pendingLibraryWithdrawal` sortirait,
+pour un gain de quelques lignes et une indirection de plus. Elle reste dans
+`AppModel`, dont c'est le rôle (§3 : « bibliothèque active »).

@@ -330,7 +330,7 @@ final class PeopleModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("À imprimer")
         model.submitCollectionDraft()
-        let manual = try XCTUnwrap(model.manualCollections.first).id
+        let manual = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         for index in [0, 3] {
             model.selectedPhotoID = model.photos[index].id
             model.addSelectedPhoto(toCollection: manual)
@@ -340,7 +340,7 @@ final class PeopleModelTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Camille mot-clé")
         model.submitCollectionDraft()
-        let smart = try XCTUnwrap(model.collections.first).id
+        let smart = try XCTUnwrap(model.collectionLists.collections.first).id
         model.leaveCollection()
         XCTAssertEqual(scopes(), [])
 
@@ -610,7 +610,7 @@ final class PeopleModelTests: XCTestCase {
         first.setCollectionDraftName("À imprimer")
         first.submitCollectionDraft()
         try select(path("P01"), in: first)
-        first.addSelectedPhoto(toCollection: try XCTUnwrap(first.manualCollections.first).id)
+        first.addSelectedPhoto(toCollection: try XCTUnwrap(first.collectionLists.manualCollections.first).id)
         first.decide(.keep)
         await waitUntil { first.decisions.count == 1 }
         first.shutDown()

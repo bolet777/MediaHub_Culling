@@ -100,10 +100,10 @@ struct CollectionSection: View {
         VStack(alignment: .leading, spacing: 2) {
             SidebarSectionHeader(title: CollectionText.sectionTitle) { EmptyView() }
 
-            if model.collections.isEmpty {
+            if model.collectionLists.collections.isEmpty {
                 SidebarEmptyLine(text: CollectionText.emptyState, marker: "sidebar-empty-smart")
             } else {
-                ForEach(model.collections) { summary in
+                ForEach(model.collectionLists.collections) { summary in
                     CollectionRowView(
                         summary: summary,
                         isActive: summary.id == model.activeCollectionID,

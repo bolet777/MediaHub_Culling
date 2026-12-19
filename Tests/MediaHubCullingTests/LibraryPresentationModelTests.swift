@@ -70,7 +70,7 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.beginSavingCollection()
         host.model.setCollectionDraftName("Formats")
         host.model.submitCollectionDraft()
-        let smart = try XCTUnwrap(host.model.collections.first { $0.collection.name == "Formats" })
+        let smart = try XCTUnwrap(host.model.collectionLists.collections.first { $0.collection.name == "Formats" })
         host.model.selectCollection(id: smart.id)
         XCTAssertEqual(paths, Array(SelectionTestHost.paths.reversed()))
 
@@ -196,7 +196,7 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Lot")
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.last?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.last?.id)
         for name in names {
             host.model.selectedPhotoID = try host.id(name)
             host.model.addSelectedPhoto(toCollection: id)

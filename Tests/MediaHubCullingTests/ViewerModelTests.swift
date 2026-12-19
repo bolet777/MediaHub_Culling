@@ -282,7 +282,7 @@ final class ViewerModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Sélection")
         model.submitCollectionDraft()
-        let collectionID = try XCTUnwrap(model.manualCollections.first).id
+        let collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         let members = [2, 7, 11]
         for index in members {
             model.selectedPhotoID = model.photos[index].id
@@ -310,7 +310,7 @@ final class ViewerModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Sélection")
         model.submitCollectionDraft()
-        let collectionID = try XCTUnwrap(model.manualCollections.first).id
+        let collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         model.selectedPhotoID = model.photos[1].id
         model.addSelectedPhoto(toCollection: collectionID)
         model.selectedPhotoID = nil

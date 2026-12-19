@@ -145,7 +145,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName(name)
         model.submitCollectionDraft()
-        return model.manualCollections.first { $0.collection.name == name }?.id
+        return model.collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
     private func typeKey(_ characters: String, into target: NSWindow, to responder: NSResponder? = nil) {
@@ -167,7 +167,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         for index in 0..<40 {
             create("\(index) \(index.isMultiple(of: 2) ? String(longName) : "Court")".prefix(80).description)
         }
-        XCTAssertEqual(model.manualCollections.count, 41)
+        XCTAssertEqual(model.collectionLists.manualCollections.count, 41)
         assertLayoutIsStable(await settle(), against: reference, "41 collections manuelles aux noms très longs")
     }
 
@@ -232,7 +232,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         }
         model.selectManualCollection(id: id)
         model.select(libraryID: try XCTUnwrap(model.selectedLibraryID), restart: true)
-        await waitUntil { self.model.manualCollections.first?.missingCount == 3 }
+        await waitUntil { self.model.collectionLists.manualCollections.first?.missingCount == 3 }
         model.selectManualCollection(id: id)
         let inCollection = await settle()
         XCTAssertEqual(model.activeManualCollection?.missingCount, 3)
@@ -289,7 +289,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
 
         model.cancelCollectionDraft()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertTrue(model.manualCollections.isEmpty, "annuler ne crée rien")
+        XCTAssertTrue(model.collectionLists.manualCollections.isEmpty, "annuler ne crée rien")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier est rendu à la grille à la fermeture")
         // La feuille modale peut laisser la grille à ±1 pt tant que AppKit n'a pas fini le layout ;
         // on attend la géométrie de référence exacte avant l'assertion finale (pas de tolérance sur l'égalité).
@@ -311,7 +311,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
             INSERT INTO cull_member (collection_id, asset_id, added_at, rel_path) VALUES (\(id), 900001, 1, 'Lieux/IMG_0042.jpg')
             """, at: catalogFile)
         model.select(libraryID: try XCTUnwrap(model.selectedLibraryID), restart: true)
-        await waitUntil { self.model.manualCollections.first?.missingCount == 1 }
+        await waitUntil { self.model.collectionLists.manualCollections.first?.missingCount == 1 }
         model.selectManualCollection(id: id)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let reference = await settle()
@@ -321,7 +321,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         model.requestForgetMissingMembers()
         await waitUntil { self.window.attachedSheet != nil }
         XCTAssertNotNil(window.attachedSheet, "la confirmation d'oubli est attachée à la fenêtre")
-        XCTAssertEqual(model.manualCollections.first?.missingCount, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.missingCount, 1)
         assertLayoutIsStable(await settle(), against: reference, "confirmation d'oubli ouverte")
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
@@ -329,14 +329,14 @@ final class ManualCollectionLayoutTests: XCTestCase {
         XCTAssertEqual(model.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
         model.cancelForgetMissingMembers()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertEqual(model.manualCollections.first?.missingCount, 1, "annuler ne change rien")
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.missingCount, 1, "annuler ne change rien")
         assertLayoutIsStable(await settle(), against: reference, "après annulation de l'oubli")
 
         model.requestForgetMissingMembers()
         model.confirmForgetMissingMembers()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertEqual(model.manualCollections.first?.missingCount, 0)
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.missingCount, 0)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 1)
         assertLayoutIsStable(await settle(), against: reference, "après oubli", checksGrid: false)
 
         // Suppression de la collection affichée : confirmation puis retour de la bibliothèque.
@@ -345,7 +345,7 @@ final class ManualCollectionLayoutTests: XCTestCase {
         XCTAssertNotNil(window.attachedSheet)
         model.confirmCollectionDeletion()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertTrue(model.manualCollections.isEmpty)
+        XCTAssertTrue(model.collectionLists.manualCollections.isEmpty)
         XCTAssertNil(model.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
         assertLayoutIsStable(await settle(), against: reference, "après suppression", checksGrid: false)

@@ -159,7 +159,7 @@ final class CollectionModelTests: XCTestCase {
     }
 
     private func count(of name: String, in model: AppModel) -> Int? {
-        model.collections.first { $0.collection.name == name }?.photoCount
+        model.collectionLists.collections.first { $0.collection.name == name }?.photoCount
     }
 
     private func dump(_ tables: [String]) throws -> [String: [[String]]] {
@@ -220,8 +220,8 @@ final class CollectionModelTests: XCTestCase {
         model.submitCollectionDraft()   // « Créer » avec le nom proposé : 2 gestes
 
         XCTAssertNil(model.collectionDraft, "la feuille se ferme")
-        let row = try XCTUnwrap(model.collections.first)
-        XCTAssertEqual(model.collections.count, 1)
+        let row = try XCTUnwrap(model.collectionLists.collections.first)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
         XCTAssertEqual(row.collection.name, "Architecture")
         XCTAssertEqual(row.collection.kind, .smart)
         XCTAssertEqual(CoreModelL10n.collectionRuleDisplayText(row.collection.rule), "Mot-clé : Lieux › Architecture")
@@ -252,7 +252,7 @@ final class CollectionModelTests: XCTestCase {
             model.submitCollectionDraft()
             XCTAssertEqual(model.collectionDraft?.message, message, "« \(name) »")
             XCTAssertNotNil(model.collectionDraft, "la feuille reste ouverte")
-            XCTAssertEqual(model.collections, [])
+            XCTAssertEqual(model.collectionLists.collections, [])
             XCTAssertNil(model.activeCollectionID)
         }
         XCTAssertEqual(nameSet(model), try expectedLieuxArchitecture(), "le filtre reste tel quel")
@@ -268,7 +268,7 @@ final class CollectionModelTests: XCTestCase {
         model.setCollectionDraftName("ARCHITECTURE")
         model.submitCollectionDraft()
         XCTAssertEqual(model.collectionDraft?.message, CollectionText.nameTaken)
-        XCTAssertEqual(model.collections.count, 1)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
         XCTAssertNotNil(model.collectionDraft)
         XCTAssertNil(model.activeCollectionID)
         XCTAssertTrue(model.canSaveCollection, "le filtre est toujours un simple filtre")
@@ -277,7 +277,7 @@ final class CollectionModelTests: XCTestCase {
         model.setCollectionDraftName("Bâtiments")
         XCTAssertNil(model.collectionDraft?.message)
         model.submitCollectionDraft()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture", "Bâtiments"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture", "Bâtiments"])
     }
 
     func testCancellingTheSheetCreatesNothingAndKeepsTheFilter() async throws {
@@ -291,7 +291,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertEqual(model.gridFocusToken, token, "le focus ne retourne pas à la grille pendant la feuille")
         model.cancelCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
         XCTAssertEqual(model.keywordFilter, lieuxArchitecture)
         XCTAssertEqual(model.selectedPhotoID, selected)
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier est rendu à la grille")
@@ -316,7 +316,7 @@ final class CollectionModelTests: XCTestCase {
         let message = try XCTUnwrap(model.keywordError)
         XCTAssertTrue(message.hasPrefix("La collection n'a pas pu être enregistrée"), message)
         XCTAssertNil(model.notice, "jamais une alerte modale")
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
         XCTAssertNil(model.activeCollectionID)
         XCTAssertEqual(names(model), photosBefore, "la grille est inchangée")
         XCTAssertEqual(model.keywordFilter, lieuxArchitecture)
@@ -328,7 +328,7 @@ final class CollectionModelTests: XCTestCase {
         model.dismissKeywordError()
         model.beginSavingCollection()
         model.submitCollectionDraft()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture"])
     }
 
     // MARK: - Afficher une collection
@@ -342,12 +342,12 @@ final class CollectionModelTests: XCTestCase {
         model.leaveCollection()
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
 
-        let id = try XCTUnwrap(model.collections.first).id
+        let id = try XCTUnwrap(model.collectionLists.collections.first).id
         let token = model.gridFocusToken
         model.selectCollection(id: id)
         XCTAssertEqual(names(model), filterPhotos, "mêmes photos, même ordre")
         XCTAssertEqual(model.displayedPhotoCount, filterCount)
-        XCTAssertEqual(model.collections.first?.photoCount, filterCount, "le nombre de la barre latérale est celui de la grille")
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, filterCount, "le nombre de la barre latérale est celui de la grille")
         XCTAssertEqual(model.activeCollectionID, id)
         XCTAssertEqual(model.keywordFilter, lieuxArchitecture, "la collection applique le filtre de sa règle")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier est rendu à la grille")
@@ -360,7 +360,7 @@ final class CollectionModelTests: XCTestCase {
             save(filter, as: name, in: model)
             let viaFilter = names(model)
             model.leaveCollection()
-            model.selectCollection(id: try XCTUnwrap(model.collections.first { $0.collection.name == name }).id)
+            model.selectCollection(id: try XCTUnwrap(model.collectionLists.collections.first { $0.collection.name == name }).id)
             XCTAssertEqual(names(model), viaFilter, name)
             XCTAssertEqual(count(of: name, in: model), viaFilter.count, name)
         }
@@ -384,7 +384,7 @@ final class CollectionModelTests: XCTestCase {
             XCTAssertNil(model.keywordFilter)
             XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
             XCTAssertEqual(model.selectedPhotoID, selected, "la sélection est conservée : sa photo y est")
-            XCTAssertEqual(model.collections.count, 1, "la collection n'est pas modifiée")
+            XCTAssertEqual(model.collectionLists.collections.count, 1, "la collection n'est pas modifiée")
         }
     }
 
@@ -403,21 +403,21 @@ final class CollectionModelTests: XCTestCase {
     func testChoosingAnotherKeywordInTheListMakesAnOrdinaryFilterAndLeavesTheCollectionUntouched() async throws {
         let model = await readyModel()
         save(lieuxArchitecture, in: model)
-        let before = model.collections
+        let before = model.collectionLists.collections
 
         apply(architecture, in: model)
         XCTAssertNil(model.activeCollectionID, "plus de collection active")
         XCTAssertEqual(model.keywordFilter, architecture)
         XCTAssertEqual(model.displayedPhotoCount, 6)
         XCTAssertTrue(model.canSaveCollection, "c'est un filtre ordinaire : il peut être enregistré à son tour")
-        XCTAssertEqual(model.collections, before, "la collection n'est pas modifiée")
+        XCTAssertEqual(model.collectionLists.collections, before, "la collection n'est pas modifiée")
 
         // Même le mot-clé de la collection, choisi dans la liste, est un filtre ordinaire.
         model.selectCollection(id: try XCTUnwrap(before.first).id)
         XCTAssertEqual(model.activeCollectionID, before.first?.id)
         apply(lieuxArchitecture, in: model)
         XCTAssertNil(model.activeCollectionID)
-        XCTAssertEqual(model.collections, before)
+        XCTAssertEqual(model.collectionLists.collections, before)
     }
 
     func testChangingLibraryHidesTheOthersCollectionsDropsTheActiveOneAndClosesTheSheet() async throws {
@@ -431,8 +431,8 @@ final class CollectionModelTests: XCTestCase {
         await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.activeRun == nil }
 
         save(lieuxArchitecture, in: model)
-        await waitUntil { model.collections.count == 1 }
-        XCTAssertEqual(model.collections.count, 1)
+        await waitUntil { model.collectionLists.collections.count == 1 }
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
 
         // Feuille ouverte au moment du changement : fermée, rien créé.
         model.leaveCollection()
@@ -440,24 +440,24 @@ final class CollectionModelTests: XCTestCase {
         model.beginSavingCollection()
         XCTAssertNotNil(model.collectionDraft)
         save(lieuxArchitecture, in: model)   // collection active dans la première
-        model.selectCollection(id: try XCTUnwrap(model.collections.first).id)
-        model.requestCollectionDeletion(id: try XCTUnwrap(model.collections.first).id)
+        model.selectCollection(id: try XCTUnwrap(model.collectionLists.collections.first).id)
+        model.requestCollectionDeletion(id: try XCTUnwrap(model.collectionLists.collections.first).id)
         XCTAssertNotNil(model.pendingCollectionDeletion)
 
         model.select(libraryID: secondID)
-        XCTAssertEqual(model.collections, [], "les collections de l'autre bibliothèque ne sont pas montrées")
+        XCTAssertEqual(model.collectionLists.collections, [], "les collections de l'autre bibliothèque ne sont pas montrées")
         XCTAssertNil(model.activeCollectionID)
         XCTAssertNil(model.collectionDraft)
         XCTAssertNil(model.pendingCollectionDeletion)
         XCTAssertNil(model.keywordFilter)
         await waitUntil { model.photos.count == 2 }
-        XCTAssertEqual(model.collections, [], "même après l'arrivée des photos")
+        XCTAssertEqual(model.collectionLists.collections, [], "même après l'arrivée des photos")
         XCTAssertFalse(model.canSaveCollection)
 
         // Retour : la collection revient avec la première bibliothèque, sans être active.
         model.select(libraryID: firstID)
-        await waitUntil { model.collections.count == 1 }
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture"])
+        await waitUntil { model.collectionLists.collections.count == 1 }
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture"])
         XCTAssertNil(model.activeCollectionID, "jamais conservée pour une autre bibliothèque, ni au retour")
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
@@ -467,11 +467,11 @@ final class CollectionModelTests: XCTestCase {
         save(lieuxArchitecture, in: model)
         await model.add(folder: second.root)   // z2 porte aussi « Lieux › Architecture »
         await waitUntil { model.photos.count == 2 && model.activeRun == nil }
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
         apply(lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotoCount, 1)
         save(lieuxArchitecture, in: model)
-        XCTAssertEqual(model.collections.map(\.photoCount), [1], "une collection de la seconde bibliothèque ne compte que ses photos")
+        XCTAssertEqual(model.collectionLists.collections.map(\.photoCount), [1], "une collection de la seconde bibliothèque ne compte que ses photos")
     }
 
     // MARK: - Persistance
@@ -481,8 +481,8 @@ final class CollectionModelTests: XCTestCase {
         let first = await readyModel(reads: firstReads)
         save(lieuxArchitecture, in: first)
         save(architecture, as: "Architecture seule", in: first)
-        await waitUntil { first.collections.count == 2 }
-        let expected = first.collections
+        await waitUntil { first.collectionLists.collections.count == 2 }
+        let expected = first.collectionLists.collections
         XCTAssertEqual(expected.map(\.photoCount), [8, 6])
         let metaBefore = try TestCatalog.rawQuery("SELECT asset_id, read_at FROM src_meta ORDER BY asset_id", at: catalogFile)
         XCTAssertEqual(metaBefore.count, KeywordFixtures.photoCount)
@@ -492,18 +492,18 @@ final class CollectionModelTests: XCTestCase {
         let reads = Reads()
         let relaunched = makeModel(reads: reads)
         await relaunched.start()?.value
-        await waitUntil { relaunched.collections.count == 2 }
-        XCTAssertEqual(relaunched.collections, expected, "mêmes collections, mêmes règles, mêmes nombres")
+        await waitUntil { relaunched.collectionLists.collections.count == 2 }
+        XCTAssertEqual(relaunched.collectionLists.collections, expected, "mêmes collections, mêmes règles, mêmes nombres")
         XCTAssertNil(relaunched.activeCollectionID, "aucun filtre actif au relancement")
         XCTAssertNil(relaunched.keywordFilter)
         await waitUntil { relaunched.activeRun == nil && relaunched.photos.count == KeywordFixtures.photoCount }
         XCTAssertEqual(reads.all, [0], "0 fichier relu au relancement")
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT asset_id, read_at FROM src_meta ORDER BY asset_id", at: catalogFile), metaBefore,
                        "aucune photo relue : `read_at` de chacune est inchangé")
-        XCTAssertEqual(relaunched.collections, expected)
+        XCTAssertEqual(relaunched.collectionLists.collections, expected)
 
         // Une collection du catalogue s'affiche en un clic dans le nouveau modèle.
-        relaunched.selectCollection(id: try XCTUnwrap(relaunched.collections.first).id)
+        relaunched.selectCollection(id: try XCTUnwrap(relaunched.collectionLists.collections.first).id)
         XCTAssertEqual(relaunched.displayedPhotoCount, 8)
     }
 
@@ -534,7 +534,7 @@ final class CollectionModelTests: XCTestCase {
         model.leaveCollection()
         // Une photo hors collection est sélectionnée, puis on entre dans la collection : sélection vidée.
         try select("sans-mot-cle.jpg", in: model)
-        model.selectCollection(id: try XCTUnwrap(model.collections.first).id)
+        model.selectCollection(id: try XCTUnwrap(model.collectionLists.collections.first).id)
         XCTAssertNil(model.selectedPhotoID, "la photo n'est pas dans la collection : sélection vidée, sans en choisir une autre")
         XCTAssertNil(model.selectedPhoto)
 
@@ -563,7 +563,7 @@ final class CollectionModelTests: XCTestCase {
         model.selectedPhotoID = shown[3].id
         model.decide(.clear)
         XCTAssertEqual(model.selectedPhotoID, shown[3].id)
-        XCTAssertEqual(model.activeCollectionID, model.collections.first?.id, "décider ne quitte pas la collection")
+        XCTAssertEqual(model.activeCollectionID, model.collectionLists.collections.first?.id, "décider ne quitte pas la collection")
     }
 
     func testTheCountersTheFilterMentionAndTheIncompleteWarningAreThoseOfTheFilter() async throws {
@@ -592,20 +592,20 @@ final class CollectionModelTests: XCTestCase {
         model.selectedPhotoID = nil
         await waitUntil { model.decisions.count == 3 }
         save(lieuxArchitecture, in: model)
-        XCTAssertEqual(model.collections.first?.photoCount, 8)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 8)
         let decisions = try TestCatalog.rawDecisionRows(at: catalogFile)
 
         try KeywordFixtures.mutateForRefresh(library)
         model.refresh()
         await waitUntil { model.activeRun == nil }
-        await waitUntil { model.collections.first?.photoCount == 7 && model.displayedPhotoCount == 7 }
+        await waitUntil { model.collectionLists.collections.first?.photoCount == 7 && model.displayedPhotoCount == 7 }
 
-        XCTAssertEqual(model.collections.first?.photoCount, 7, "8 → 7, sans autre geste")
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 7, "8 → 7, sans autre geste")
         XCTAssertEqual(names(model), [
             "gothique.tiff", "reunion-commune.jpg", "architecture-ambigue.jpg", "sidecar-sans-mot-cle.jpg",
             "deux-sidecars.jpg", "branche-a.jpg", "sans-mot-cle.jpg",
         ].sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }, "deux sortent, une entre")
-        XCTAssertEqual(model.activeCollectionID, model.collections.first?.id, "la collection reste active")
+        XCTAssertEqual(model.activeCollectionID, model.collectionLists.collections.first?.id, "la collection reste active")
         XCTAssertEqual(
             CollectionText.bar(name: "Architecture", shown: model.displayedPhotoCount, total: model.libraryPhotoCount, partial: false),
             "Collection : Architecture · 7 photos sur 29"
@@ -630,7 +630,7 @@ final class CollectionModelTests: XCTestCase {
         await waitUntil { model.displayedPhotoCount == 7 }
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, aperçu vidé, aucune autre photo choisie")
         XCTAssertNil(model.selectedPhoto)
-        XCTAssertEqual(model.activeCollectionID, model.collections.first?.id)
+        XCTAssertEqual(model.activeCollectionID, model.collectionLists.collections.first?.id)
     }
 
     func testCountsAreProvisionalWhileReadingThenDefinitive() async throws {
@@ -638,7 +638,7 @@ final class CollectionModelTests: XCTestCase {
         let model = await readyModel(reads: reads)
         save(lieuxArchitecture, in: model)
         XCTAssertFalse(model.areCollectionCountsProvisional)
-        let row = try XCTUnwrap(model.collections.first)
+        let row = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(CollectionText.count(row.photoCount, provisional: model.areCollectionCountsProvisional), "8")
 
         let gate = Gate()
@@ -655,28 +655,28 @@ final class CollectionModelTests: XCTestCase {
         reads.hold(nil)
         await waitUntil { model.activeRun == nil }
         XCTAssertFalse(model.areCollectionCountsProvisional, "définitif")
-        XCTAssertEqual(CollectionText.count(model.collections.first?.photoCount, provisional: false), "8")
+        XCTAssertEqual(CollectionText.count(model.collectionLists.collections.first?.photoCount, provisional: false), "8")
     }
 
     func testACollectionWhoseKeywordDisappearsStaysAtZeroAndSaysSoInsteadOfBeingDeleted() async throws {
         let model = await readyModel()
         save(stylesArchitecture, as: "Styles", in: model)
-        XCTAssertEqual(model.collections.first?.photoCount, 2)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 2)
         try KeywordFixtures.mutateForRefresh(library)   // plus aucune photo ne porte « Styles › Architecture »
         model.refresh()
         await waitUntil { model.activeRun == nil }
         await waitUntil { model.displayedPhotoCount == 0 }
 
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Styles"], "rien ne se supprime en silence")
-        XCTAssertEqual(model.collections.first?.photoCount, 0)
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Styles"], "rien ne se supprime en silence")
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 0)
         XCTAssertEqual(CollectionText.count(0, provisional: false), "0")
-        XCTAssertEqual(model.activeCollectionID, model.collections.first?.id, "la collection reste active")
+        XCTAssertEqual(model.activeCollectionID, model.collectionLists.collections.first?.id, "la collection reste active")
         XCTAssertEqual(model.displayedPhotos, [])
         XCTAssertEqual(KeywordFilterText.noResult, "Aucune photo ne porte plus ce mot-clé.")
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_collection", at: catalogFile), [["1"]])
         model.leaveCollection()
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
-        XCTAssertEqual(model.collections.count, 1)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
     }
 
     func testDescendantsCountLikeTheFilterAndAParentRuleContainsItsChildren() async throws {
@@ -699,9 +699,9 @@ final class CollectionModelTests: XCTestCase {
             VALUES (\(libraryID), 'Future', 'future', 'smart', 2, '\(text)', 5)
             """, at: catalogFile)
         model.select(libraryID: libraryID, restart: true)   // l'observation relit le catalogue
-        await waitUntil { model.collections.count == 1 }
+        await waitUntil { model.collectionLists.collections.count == 1 }
 
-        let row = try XCTUnwrap(model.collections.first)
+        let row = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(row.collection.rule, .unrecognized)
         XCTAssertNil(row.photoCount, "pas de nombre : jamais évaluée")
         XCTAssertNil(CollectionText.count(row.photoCount, provisional: false))
@@ -719,12 +719,12 @@ final class CollectionModelTests: XCTestCase {
         model.beginRenamingCollection(id: row.id)
         model.setCollectionDraftName("Future renommée")
         model.submitCollectionDraft()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Future renommée"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Future renommée"])
         XCTAssertEqual(try TestCatalog.rawQuery(rule, at: catalogFile), stored, "renommer ne réécrit pas la règle")
 
         model.requestCollectionDeletion(id: row.id)
         model.confirmCollectionDeletion()
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_collection", at: catalogFile), [["0"]])
     }
 
@@ -735,13 +735,13 @@ final class CollectionModelTests: XCTestCase {
 
         let relaunched = makeModel(idle: true, folders: AbsentFolderAccess())
         await relaunched.start()?.value
-        await waitUntil { relaunched.selectedLibrary?.state == .missing && relaunched.collections.count == 1 }
+        await waitUntil { relaunched.selectedLibrary?.state == .missing && relaunched.collectionLists.collections.count == 1 }
         XCTAssertEqual(relaunched.selectedLibrary?.state, .missing)
-        XCTAssertEqual(relaunched.collections.map(\.collection.name), ["Architecture"])
-        XCTAssertEqual(relaunched.collections.first?.photoCount, 8, "le nombre vient du catalogue")
+        XCTAssertEqual(relaunched.collectionLists.collections.map(\.collection.name), ["Architecture"])
+        XCTAssertEqual(relaunched.collectionLists.collections.first?.photoCount, 8, "le nombre vient du catalogue")
         XCTAssertNil(relaunched.keywordError)
         XCTAssertNil(relaunched.notice)
-        relaunched.selectCollection(id: try XCTUnwrap(relaunched.collections.first).id)
+        relaunched.selectCollection(id: try XCTUnwrap(relaunched.collectionLists.collections.first).id)
         XCTAssertEqual(relaunched.displayedPhotoCount, 8, "les photos connues restent listées, indisponibles")
     }
 
@@ -751,7 +751,7 @@ final class CollectionModelTests: XCTestCase {
         let model = await readyModel()
         let id = try XCTUnwrap(save(lieuxArchitecture, in: model))
         let photosBefore = names(model)
-        let ruleBefore = try XCTUnwrap(model.collections.first).collection.rule
+        let ruleBefore = try XCTUnwrap(model.collectionLists.collections.first).collection.rule
         let tables = try dump(Self.untouchedTables)
 
         model.beginRenamingCollection(id: id)
@@ -760,9 +760,9 @@ final class CollectionModelTests: XCTestCase {
         model.setCollectionDraftName("  Architectures  ")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architectures"])
-        XCTAssertEqual(model.collections.first?.collection.rule, ruleBefore)
-        XCTAssertEqual(model.collections.first?.photoCount, 8)
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architectures"])
+        XCTAssertEqual(model.collectionLists.collections.first?.collection.rule, ruleBefore)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 8)
         XCTAssertEqual(names(model), photosBefore, "les photos de la collection active ne changent pas")
         XCTAssertEqual(model.activeCollectionID, id)
         XCTAssertEqual(try dump(Self.untouchedTables), tables)
@@ -770,9 +770,9 @@ final class CollectionModelTests: XCTestCase {
         model.shutDown()
         let relaunched = makeModel(idle: true)
         await relaunched.start()?.value
-        await waitUntil { relaunched.collections.count == 1 }
-        XCTAssertEqual(relaunched.collections.map(\.collection.name), ["Architectures"], "le nouveau nom survit au relancement")
-        XCTAssertEqual(relaunched.collections.first?.collection.rule, ruleBefore)
+        await waitUntil { relaunched.collectionLists.collections.count == 1 }
+        XCTAssertEqual(relaunched.collectionLists.collections.map(\.collection.name), ["Architectures"], "le nouveau nom survit au relancement")
+        XCTAssertEqual(relaunched.collectionLists.collections.first?.collection.rule, ruleBefore)
     }
 
     func testRenamingRefusesAnEmptyOrTakenNameKeepsTheOldNameAndAllowsTheCaseOfItsOwn() async throws {
@@ -788,16 +788,16 @@ final class CollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertEqual(model.collectionDraft?.message, CollectionText.nameTaken, "casse ignorée")
         XCTAssertNotNil(model.collectionDraft, "la feuille reste ouverte")
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture", "Autre"], "l'ancien nom reste")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture", "Autre"], "l'ancien nom reste")
 
         model.setCollectionDraftName("ARCHITECTURE")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft, "ne changer que la casse de son propre nom est permis")
-        XCTAssertEqual(model.collections.map(\.collection.name), ["ARCHITECTURE", "Autre"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["ARCHITECTURE", "Autre"])
 
         model.beginRenamingCollection(id: first)
         model.cancelCollectionDraft()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["ARCHITECTURE", "Autre"], "annuler ne change rien")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["ARCHITECTURE", "Autre"], "annuler ne change rien")
     }
 
     // MARK: - Supprimer (story 3)
@@ -809,7 +809,7 @@ final class CollectionModelTests: XCTestCase {
 
         model.requestCollectionDeletion(id: id)
         XCTAssertEqual(model.pendingCollectionDeletion?.name, "Architecture")
-        XCTAssertEqual(model.collections.count, 1, "rien n'est supprimé avant la confirmation")
+        XCTAssertEqual(model.collectionLists.collections.count, 1, "rien n'est supprimé avant la confirmation")
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_collection", at: catalogFile), [["1"]])
         XCTAssertEqual(CollectionText.deletionTitle("Architecture"), "Supprimer la collection « Architecture » ?")
         XCTAssertEqual(CollectionText.deletionMessage, "Les photos, leurs décisions et leurs mots-clés ne sont pas touchés.")
@@ -819,13 +819,13 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertEqual(model.gridFocusToken, token, "pas de focus rendu à la grille pendant la confirmation")
         model.cancelCollectionDeletion()
         XCTAssertNil(model.pendingCollectionDeletion)
-        XCTAssertEqual(model.collections.count, 1, "annuler ne change rien")
+        XCTAssertEqual(model.collectionLists.collections.count, 1, "annuler ne change rien")
         XCTAssertGreaterThan(model.gridFocusToken, token)
 
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
         XCTAssertNil(model.pendingCollectionDeletion)
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT COUNT(*) FROM cull_collection", at: catalogFile), [["0"]])
     }
 
@@ -882,7 +882,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertNil(model.collectionDraft)
         XCTAssertTrue(try XCTUnwrap(model.keywordError).hasPrefix("La collection n'a pas pu être renommée"))
         XCTAssertNil(model.notice, "jamais une alerte modale")
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture"], "le nom n'a pas changé")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture"], "le nom n'a pas changé")
         XCTAssertEqual(try dump(["cull_collection"]), before)
         try TestCatalog.rawExecute("DROP TRIGGER test_block_update", at: catalogFile)
         model.dismissKeywordError()
@@ -894,7 +894,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertNil(model.pendingCollectionDeletion)
         XCTAssertTrue(try XCTUnwrap(model.keywordError).contains("n'a pas pu être supprimée"))
         XCTAssertTrue(try XCTUnwrap(model.keywordError).contains("Elle est conservée"))
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture"])
         XCTAssertEqual(model.activeCollectionID, id, "la collection active reste active")
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertEqual(try dump(["cull_collection"]), before)
@@ -908,7 +908,7 @@ final class CollectionModelTests: XCTestCase {
         try TestCatalog.rawExecute("DELETE FROM cull_collection", at: catalogFile)   // supprimée ailleurs entre-temps
         model.confirmCollectionDeletion()
         XCTAssertNil(model.keywordError)
-        XCTAssertEqual(model.collections, [])
+        XCTAssertEqual(model.collectionLists.collections, [])
     }
 }
 

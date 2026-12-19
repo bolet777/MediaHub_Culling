@@ -436,7 +436,7 @@ final class FilterBarModelTests: XCTestCase {
         model.cancelCollectionDraft()
         XCTAssertEqual(model.filters.stars, .atLeast(4), "annuler la feuille ne défait pas l'application")
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
 
         // Succès : la session se termine, le brouillon ne recrée pas les pastilles.
         model.openFilterPanel()
@@ -449,7 +449,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertTrue(model.filters.isEmpty)
         XCTAssertEqual(model.filterChips, [])
-        XCTAssertEqual(model.collections.count, 1)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
     }
 
     /// Un échec du mot-clé pendant « Appliquer puis enregistrer » n'ouvre aucune feuille et n'écrit rien.
@@ -465,7 +465,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertNil(model.collectionDraft, "aucune feuille")
         XCTAssertNil(model.filters.keyword, "aucun champ écrit")
         XCTAssertEqual(model.filters.decisions, [.keep])
-        XCTAssertTrue(model.collections.isEmpty, "aucune collection créée")
+        XCTAssertTrue(model.collectionLists.collections.isEmpty, "aucune collection créée")
         XCTAssertEqual(model.filterPanel.phase, .open, "le panneau revient avec son brouillon")
         XCTAssertEqual(model.filterPanel.draft?.keyword, architecture)
         XCTAssertFalse(model.isFilterSavePromptPresented)
@@ -551,11 +551,11 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("   ")
         model.submitCollectionDraft()
         XCTAssertNotNil(model.collectionDraft, "nom vide : la feuille reste ouverte, rien n'est créé")
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
         model.setCollectionDraftName("Archi à garder")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        let collection = try XCTUnwrap(model.collections.first)
+        let collection = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(collection.collection.name, "Archi à garder")
         XCTAssertEqual(collection.photoCount, 1)
         XCTAssertEqual(model.activeCollectionID, collection.id, "la collection est la vue")
@@ -566,7 +566,7 @@ final class FilterBarModelTests: XCTestCase {
         try await decide(b, .keep, expecting: .keep)
         try await rate(b, 4)
         await host.waitUntil { self.shown() == [self.a, self.b] }
-        await host.waitUntil { self.model.collections.first?.photoCount == 2 }
+        await host.waitUntil { self.model.collectionLists.collections.first?.photoCount == 2 }
 
         // Les filtres de la barre s'ajoutent dans la collection ; « Tout effacer » ne la quitte pas.
         model.setFilterSearchText("b.jpg")
@@ -587,9 +587,9 @@ final class FilterBarModelTests: XCTestCase {
         )
         await again.start()?.value
         again.select(libraryID: libraryID)
-        await host.waitUntil { again.photos.count == SelectionTestHost.paths.count && again.collections.count == 1 }
+        await host.waitUntil { again.photos.count == SelectionTestHost.paths.count && again.collectionLists.collections.count == 1 }
         XCTAssertTrue(again.filters.isEmpty, "les filtres de la barre ne se restaurent pas")
-        let reread = try XCTUnwrap(again.collections.first)
+        let reread = try XCTUnwrap(again.collectionLists.collections.first)
         XCTAssertEqual(CoreModelL10n.collectionRuleDisplayText(reread.collection.rule), "Décisions : Conserver · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture")
         XCTAssertEqual(reread.photoCount, 2)
         again.selectCollection(id: reread.id)
@@ -624,8 +624,8 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("À garder")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(model.collections.map(\.collection.name), ["À garder"])
-        XCTAssertEqual(model.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["À garder"])
+        XCTAssertEqual(model.collectionLists.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
 
         // Bouton du panneau.
         model.leaveCollection()
@@ -637,13 +637,13 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("Rejetées")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(Set(model.collections.map(\.collection.name)), ["À garder", "Rejetées"])
+        XCTAssertEqual(Set(model.collectionLists.collections.map(\.collection.name)), ["À garder", "Rejetées"])
 
         model.shutDown()
         let again = relaunchedModel()
         await again.start()?.value
         await host.waitUntil {
-            again.selectedLibraryID == ownerID && again.collections.count == 2
+            again.selectedLibraryID == ownerID && again.collectionLists.collections.count == 2
                 && again.photos.count == SelectionTestHost.paths.count
         }
         XCTAssertEqual(again.selectedLibraryID, ownerID, "la bibliothèque affichée revient, pas la première de la liste")
@@ -653,25 +653,25 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(stored.first { $0.name == "Rejetées" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Rejeter")
         let otherID = try XCTUnwrap(again.libraries.first { $0.id != ownerID }?.id)
         XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
-        let keep = try XCTUnwrap(again.collections.first { $0.collection.name == "À garder" })
+        let keep = try XCTUnwrap(again.collectionLists.collections.first { $0.collection.name == "À garder" })
         again.selectCollection(id: keep.id)
         await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
 
         again.beginRenamingCollection(id: keep.id)
         again.setCollectionDraftName("Conservées")
         again.submitCollectionDraft()
-        let rejected = try XCTUnwrap(again.collections.first { $0.collection.name == "Rejetées" })
+        let rejected = try XCTUnwrap(again.collectionLists.collections.first { $0.collection.name == "Rejetées" })
         again.requestCollectionDeletion(id: rejected.id)
         again.confirmCollectionDeletion()
-        XCTAssertEqual(again.collections.map(\.collection.name), ["Conservées"])
+        XCTAssertEqual(again.collectionLists.collections.map(\.collection.name), ["Conservées"])
 
         again.shutDown()
         let third = relaunchedModel()
         await third.start()?.value
-        await host.waitUntil { third.selectedLibraryID == ownerID && third.collections.count == 1 }
-        XCTAssertEqual(third.collections.map(\.collection.name), ["Conservées"])
-        XCTAssertEqual(third.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
-        third.selectCollection(id: try XCTUnwrap(third.collections.first).id)
+        await host.waitUntil { third.selectedLibraryID == ownerID && third.collectionLists.collections.count == 1 }
+        XCTAssertEqual(third.collectionLists.collections.map(\.collection.name), ["Conservées"])
+        XCTAssertEqual(third.collectionLists.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
+        third.selectCollection(id: try XCTUnwrap(third.collectionLists.collections.first).id)
         await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
         third.shutDown()
     }
@@ -689,7 +689,7 @@ final class FilterBarModelTests: XCTestCase {
         try tag(a, [path]); try tag(b, [path]); try tag(e, ["Portrait"])
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         let old = try XCTUnwrap(model.catalog?.createSmartCollection(libraryID: libraryID, name: "Archi", components: architecture))
-        await host.waitUntil { self.model.collections.contains { $0.id == old.id } }
+        await host.waitUntil { self.model.collectionLists.collections.contains { $0.id == old.id } }
         model.selectCollection(id: old.id)
         XCTAssertEqual(shown(), [a, b])
         XCTAssertEqual(model.activeCollectionID, old.id)

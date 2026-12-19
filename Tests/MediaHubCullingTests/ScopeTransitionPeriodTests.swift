@@ -128,13 +128,13 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Choix")
         model.submitCollectionDraft()
-        let manualID = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         for path in ScopeLibraryFixtures.manualPaths {
             model.selectedPhotoID = try photoID(path, in: model)
             model.addSelectedPhoto(toCollection: manualID)
         }
         model.selectedPhotoID = nil
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 3)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 3)
         return Rig(
             model: model, library: library, smartID: smartID, manualID: manualID,
             catalogFile: support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName)
@@ -466,7 +466,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         let target = try photoID("2024/03/a3.jpg", in: model)
         model.selectedPhotoID = target
         model.addSelectedPhoto(toCollection: rig.manualID)
-        XCTAssertEqual(model.manualCollections.first { $0.id == rig.manualID }?.presentCount, 4)
+        XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == rig.manualID }?.presentCount, 4)
         XCTAssertEqual(model.activePeriod, march, "ajouter à une collection ne change pas la vue")
         model.selectManualCollection(id: rig.manualID)
         XCTAssertTrue(model.displayedPhotos.map(\.relativePath).contains("2024/03/a3.jpg"))

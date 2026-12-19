@@ -143,8 +143,8 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let longSmart = Self.longSidebarName("Règle très longue")
         try fillCatalog(manual: longManual, extras: 30, smart: longSmart)
         await waitUntil {
-            self.model.manualCollections.contains { $0.collection.name == longManual }
-                && self.model.collections.contains { $0.collection.name == longSmart }
+            self.model.collectionLists.manualCollections.contains { $0.collection.name == longManual }
+                && self.model.collectionLists.collections.contains { $0.collection.name == longSmart }
                 && self.model.activeRun == nil && self.model.keywordIndexing == .idle
                 && self.model.discovery == .idle
         }
@@ -162,14 +162,14 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let rule = try XCTUnwrap(filled.all("sidebar-name").first { $0.label == longSmart })
         XCTAssertLessThanOrEqual(rule.frame.maxX, filled.sidebar.maxX - 20, "le nom long est tronqué avant le bord")
 
-        let manual = try XCTUnwrap(model.manualCollections.first { $0.collection.name == longManual })
+        let manual = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == longManual })
         model.selectManualCollection(id: manual.id)
         let manualSelected = await settleMarkers()
         XCTAssertEqual(manualSelected.value("sidebar-manual-row", label: longManual), "selected")
         XCTAssertEqual(manualSelected.value("sidebar-library-row", label: model.selectedLibrary?.name ?? ""), "")
         XCTAssertNotEqual(manualSelected.value("sidebar-smart-row", label: longSmart), "selected")
 
-        let smart = try XCTUnwrap(model.collections.first { $0.collection.name == longSmart })
+        let smart = try XCTUnwrap(model.collectionLists.collections.first { $0.collection.name == longSmart })
         model.selectCollection(id: smart.id)
         let smartSelected = await settleMarkers()
         XCTAssertEqual(smartSelected.value("sidebar-smart-row", label: longSmart), "selected")

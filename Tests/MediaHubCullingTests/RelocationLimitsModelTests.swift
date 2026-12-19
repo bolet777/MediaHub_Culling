@@ -125,10 +125,10 @@ final class RelocationLimitsModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName(name)
         model.submitCollectionDraft()
-        return model.manualCollections.first { $0.collection.name == name }?.id
+        return model.collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
-    private func summary(_ id: Int64) -> ManualCollectionSummary? { model.manualCollections.first { $0.id == id } }
+    private func summary(_ id: Int64) -> ManualCollectionSummary? { model.collectionLists.manualCollections.first { $0.id == id } }
 
     private func memberRows() throws -> [[String]] {
         try TestCatalog.rawQuery("SELECT * FROM cull_member ORDER BY 1, 2", at: catalogFile)

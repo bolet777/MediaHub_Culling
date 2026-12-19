@@ -36,7 +36,7 @@ final class SelectionCharacterizationTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Voisine")
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.first?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.first?.id)
         let shown = host.model.displayedPhotos.map(\.id)
         for index in 0..<3 {
             host.model.selectedPhotoID = shown[index]

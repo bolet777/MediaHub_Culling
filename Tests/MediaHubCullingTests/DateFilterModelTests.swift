@@ -161,7 +161,7 @@ final class DateFilterModelTests: XCTestCase {
         XCTAssertEqual(model.collectionDraft?.ruleText, "Date : 28 juil.\u{2009}–\u{2009}9 août 2024")
         model.setCollectionDraftName("Voyage")
         model.submitCollectionDraft()
-        let summary = try XCTUnwrap(model.collections.first)
+        let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(summary.photoCount, 2)
         XCTAssertEqual(model.activeCollectionID, summary.id)
         XCTAssertTrue(model.filters.isEmpty)
@@ -171,7 +171,7 @@ final class DateFilterModelTests: XCTestCase {
 
         // Une photo lue plus tard entre dans la collection : grille et nombre ensemble.
         try read(g, .dated(day("2024-08-01"), .original))
-        await host.waitUntil { self.shown() == [self.b, self.c, self.g] && self.model.collections.first?.photoCount == 3 }
+        await host.waitUntil { self.shown() == [self.b, self.c, self.g] && self.model.collectionLists.collections.first?.photoCount == 3 }
 
         // Rouverte depuis la barre latérale.
         model.clearKeywordFilter()

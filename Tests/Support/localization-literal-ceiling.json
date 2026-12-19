@@ -187,6 +187,7 @@
     "Sources/MediaHubCulling/AppModel+CaptureDayFilter.swift": 0,
     "Sources/MediaHubCulling/CaptureDayFilterSource.swift": 0,
     "Sources/MediaHubCulling/CatalogDiagnostics.swift": 0,
+    "Sources/MediaHubCulling/CollectionListsModel.swift": 0,
     "Sources/MediaHubCulling/ContentSearchRanking.swift": 0,
     "Sources/MediaHubCulling/ContentSearchResultHeader.swift": 0,
     "Sources/MediaHubCulling/ContentSearchText+Analysis.swift": 0,

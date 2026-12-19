@@ -63,7 +63,7 @@ final class ManualCollectionGridTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("À imprimer")
         model.submitCollectionDraft()
-        collectionID = try XCTUnwrap(model.manualCollections.first).id
+        collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         let all = model.photos
         for index in [1, 4, 5, 12, 20] {
             model.selectedPhotoID = all[index].id
@@ -134,9 +134,9 @@ final class ManualCollectionGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.map(\.relativePath), memberPaths, "les membres, dans l'ordre de la bibliothèque")
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), memberPaths.count)
         // SC-005 : ligne de la barre latérale == barre == grille.
-        XCTAssertEqual(model.manualCollections.first?.presentCount, memberPaths.count)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, memberPaths.count)
         XCTAssertEqual(model.displayedPhotoCount, memberPaths.count)
-        XCTAssertEqual(ManualCollectionText.count(model.manualCollections[0]), "5")
+        XCTAssertEqual(ManualCollectionText.count(model.collectionLists.manualCollections[0]), "5")
         XCTAssertEqual(ManualCollectionText.bar(name: "À imprimer", shown: model.displayedPhotoCount, total: model.libraryPhotoCount),
                        "Collection : À imprimer · 5 photos sur 29")
 
@@ -149,11 +149,11 @@ final class ManualCollectionGridTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Vide")
         model.submitCollectionDraft()
-        let empty = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Vide" }).id
+        let empty = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Vide" }).id
         model.selectManualCollection(id: empty)
         await waitUntil { self.grid.photos.isEmpty }
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), 0)
-        XCTAssertEqual(model.manualCollections.first { $0.id == empty }?.presentCount, 0)
+        XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == empty }?.presentCount, 0)
     }
 
     // MARK: - Flèches : jamais hors de la collection
@@ -191,7 +191,7 @@ final class ManualCollectionGridTests: XCTestCase {
         XCTAssertEqual(model.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, memberPaths.count, "décider ne retire pas la photo de la collection")
-        XCTAssertEqual(model.manualCollections.first?.presentCount, memberPaths.count)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, memberPaths.count)
     }
 
     func testAutomaticAdvanceFollowsTheCollectionGridAndStopsAtItsEnd() async {
@@ -261,7 +261,7 @@ final class ManualCollectionGridTests: XCTestCase {
         XCTAssertNil(model.selectedPhotoID)
         XCTAssertNil(grid.selectedID)
         XCTAssertNil(model.selectedPhoto, "aucune voisine : aucune photo, l'aperçu est vide")
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 0, "la collection reste, à 0")
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 0, "la collection reste, à 0")
         XCTAssertTrue(model.decisions.isEmpty)
     }
 
@@ -275,12 +275,12 @@ final class ManualCollectionGridTests: XCTestCase {
         try FileManager.default.removeItem(at: library.url(selected.relativePath))
         model.refresh()
         await waitUntil { self.model.activeRun == nil && self.grid.photos.count == self.memberPaths.count - 1 }
-        await waitUntil { self.model.manualCollections.first?.missingCount == 1 }
+        await waitUntil { self.model.collectionLists.manualCollections.first?.missingCount == 1 }
 
         XCTAssertEqual(grid.photos.count, memberPaths.count - 1)
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, sans en choisir une autre")
         XCTAssertNil(grid.selectedID)
-        XCTAssertEqual(model.manualCollections.first?.missing.map(\.relativePath), [selected.relativePath])
-        XCTAssertEqual(model.displayedPhotoCount, model.manualCollections.first?.presentCount)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.missing.map(\.relativePath), [selected.relativePath])
+        XCTAssertEqual(model.displayedPhotoCount, model.collectionLists.manualCollections.first?.presentCount)
     }
 }

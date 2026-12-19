@@ -40,7 +40,7 @@ final class ContentSearchToCollectionTests: XCTestCase {
     private var displayedIDs: [Int64] { host.model.displayedPhotos.map(\.id) }
 
     private func onlyManualCollection() throws -> ManualCollectionSummary {
-        let all = host.model.manualCollections
+        let all = host.model.collectionLists.manualCollections
         XCTAssertEqual(all.count, 1)
         return try XCTUnwrap(all.first)
     }
@@ -191,7 +191,7 @@ final class ContentSearchToCollectionTests: XCTestCase {
         XCTAssertFalse(host.model.canSaveContentSearchAsCollection)
         host.model.beginSavingContentSearchAsCollection()
         XCTAssertNil(host.model.collectionDraft)
-        XCTAssertTrue(host.model.manualCollections.isEmpty)
+        XCTAssertTrue(host.model.collectionLists.manualCollections.isEmpty)
     }
 
     func testNoSearchMeansNoSave() {
@@ -268,7 +268,7 @@ final class ContentSearchToCollectionCoupleTests: XCTestCase {
         model.beginSavingContentSearchAsCollection()
         model.submitCollectionDraft()
 
-        let saved = try XCTUnwrap(model.manualCollections.first)
+        let saved = try XCTUnwrap(model.collectionLists.manualCollections.first)
         let members = Set(try XCTUnwrap(model.catalog).photoIDs(inCollection: saved.id))
         XCTAssertTrue(members.isSuperset(of: [jpeg, dng]), "les deux fichiers du couple")
         XCTAssertEqual(members, Set(model.photos.map(\.id)).intersection(

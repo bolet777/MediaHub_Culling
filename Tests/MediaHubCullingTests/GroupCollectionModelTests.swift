@@ -97,7 +97,7 @@ final class GroupCollectionModelTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName(name)
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.first { $0.collection.name == name }?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.first { $0.collection.name == name }?.id)
         for path in photos {
             host.model.selectedPhotoID = try host.id(path)
             host.model.addSelectedPhoto(toCollection: id)

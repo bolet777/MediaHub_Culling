@@ -168,7 +168,7 @@ final class CompareModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Deux")
         model.submitCollectionDraft()
-        let collectionID = try XCTUnwrap(model.manualCollections.first).id
+        let collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         for index in [1, 2] {
             model.selectedPhotoID = id(index)
             model.addSelectedPhoto(toCollection: collectionID)
@@ -291,7 +291,7 @@ final class CompareModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Une")
         model.submitCollectionDraft()
-        let collectionID = try XCTUnwrap(model.manualCollections.first).id
+        let collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         model.selectedPhotoID = id(1)
         model.addSelectedPhoto(toCollection: collectionID)
         model.selectedPhotoID = nil
@@ -424,7 +424,7 @@ final class CompareModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Deux")
         model.submitCollectionDraft()
-        let collectionID = try XCTUnwrap(model.manualCollections.first).id
+        let collectionID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         for index in [4, 7] {
             model.selectedPhotoID = id(index)
             model.addSelectedPhoto(toCollection: collectionID)

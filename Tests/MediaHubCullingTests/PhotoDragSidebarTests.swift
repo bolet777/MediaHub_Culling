@@ -37,8 +37,8 @@ final class PhotoDragSidebarTests: XCTestCase {
 
     func testTheSidebarAcceptsAManualCollectionAndRefusesASmartOne() async throws {
         try await mount(collections: 2)
-        let manual = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Cible" })
-        let smart = try XCTUnwrap(model.collections.first { $0.collection.name == "Intelligente" })
+        let manual = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Cible" })
+        let smart = try XCTUnwrap(model.collectionLists.collections.first { $0.collection.name == "Intelligente" })
         let surface = try dragSurface()
         let photo = try XCTUnwrap(model.photos.first { $0.relativePath == "b.jpg" })
         let manualPoint = try windowPoint(name: "sidebar-manual-row", label: "Cible")
@@ -69,7 +69,7 @@ final class PhotoDragSidebarTests: XCTestCase {
 
         model.beginPhotoDrag(PhotoDrag.Payload(libraryID: model.selectedLibraryID!, photoIDs: [photo.id]))
         XCTAssertTrue(surface.performDrop(at: manualPoint))
-        XCTAssertEqual(model.manualCollections.first { $0.id == manual.id }?.presentCount, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == manual.id }?.presentCount, 1)
         XCTAssertEqual(model.groupResult?.text, "1 photo ajoutée à « Cible ».")
         XCTAssertNil(model.photoDragCount)
         let afterHit = hit(manualPoint)
@@ -129,7 +129,7 @@ final class PhotoDragSidebarTests: XCTestCase {
             model.setCollectionDraftName(name)
             model.submitCollectionDraft()
         }
-        await waitUntil { self.model.collections.contains { $0.collection.name == "Intelligente" } }
+        await waitUntil { self.model.collectionLists.collections.contains { $0.collection.name == "Intelligente" } }
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 420),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false

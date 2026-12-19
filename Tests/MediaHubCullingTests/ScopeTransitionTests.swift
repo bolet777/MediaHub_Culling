@@ -127,13 +127,13 @@ final class ScopeTransitionTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Choix")
         model.submitCollectionDraft()
-        let manualID = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         for path in ScopeLibraryFixtures.manualPaths {
             model.selectedPhotoID = try photoID(path, in: model)
             model.addSelectedPhoto(toCollection: manualID)
         }
         model.selectedPhotoID = nil
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 3)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 3)
         return Rig(
             model: model, library: library, smartID: smartID, manualID: manualID,
             catalogFile: support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName)
@@ -463,7 +463,7 @@ final class ScopeTransitionTests: XCTestCase {
             model.select(libraryID: firstID)
             await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
             await settled(model)
-            await waitUntil { model.collections.count == 1 && model.manualCollections.count == 1 && model.peopleList.people.count == 2 }
+            await waitUntil { model.collectionLists.collections.count == 1 && model.collectionLists.manualCollections.count == 1 && model.peopleList.people.count == 2 }
             enter(scope, rig)
             XCTAssertEqual(model.displayedPhotos.map(\.relativePath), expected(scope), "\(scope) : affichée")
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)

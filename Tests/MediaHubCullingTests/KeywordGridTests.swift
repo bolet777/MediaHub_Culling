@@ -384,7 +384,7 @@ final class KeywordGridTests: XCTestCase {
         await openCollection(id)
         XCTAssertEqual(grid.photos.map(\.id), filterIDs, "même grille que le filtre : mêmes photos, même ordre")
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), model.displayedPhotoCount)
-        XCTAssertEqual(model.collections.first?.photoCount, 8, "compteur de la barre latérale = grille")
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 8, "compteur de la barre latérale = grille")
 
         // Flèches : jamais hors de la collection.
         for _ in 0..<12 { pressRight() }
@@ -444,7 +444,7 @@ final class KeywordGridTests: XCTestCase {
         await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
         await settle()
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
-        XCTAssertEqual(model.collections.first?.photoCount, 7)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 7)
         XCTAssertEqual(grid.selectedID, target.id, "la grille garde la sélection")
         _ = grid.focusGrid()
         type("p")

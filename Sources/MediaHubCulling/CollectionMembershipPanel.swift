@@ -112,7 +112,7 @@ struct CollectionMembershipPanel: View {
             marker: "inspector-add"
         ) {
             ForEach(model.manualCollectionChoices) { summary in
-                let already = model.membershipCollectionIDs.contains(summary.id)
+                let already = model.collectionLists.membershipCollectionIDs.contains(summary.id)
                 Button {
                     model.addSelectedPhoto(toCollection: summary.id)
                 } label: {

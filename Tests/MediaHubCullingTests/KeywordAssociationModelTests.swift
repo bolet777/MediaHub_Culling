@@ -160,10 +160,10 @@ private final class MixedKeywordBox {
 
     func waitUntilCollections(count: Int) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.collections.count < count, Date() < deadline {
+        while model.collectionLists.collections.count < count, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(model.collections.count, count)
+        XCTAssertEqual(model.collectionLists.collections.count, count)
     }
 
     func wait(_ condition: @MainActor (AppModel) -> Bool) async {

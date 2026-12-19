@@ -73,21 +73,16 @@ final class AppModel: ObservableObject {
     /// Chantier A1 : liste des mots-clés, son champ de recherche et son observation.
     let keywordList = KeywordListModel()
     private var keywordListSink: AnyCancellable?
-    /// Collections intelligentes de la bibliothèque affichée, avec leur nombre (slice 004).
-    /// Lues dans le catalogue ; jamais une copie de photos.
-    @Published private(set) var collections: [CollectionSummary] = []
+    /// Chantier C3 : listes de collections (intelligentes, manuelles) et collections de la photo sélectionnée.
+    let collectionLists = CollectionListsModel()
+    private var collectionListsSink: AnyCancellable?
     /// Collection **sélectionnée** : son filtre est appliqué ET la personne l'a choisie dans la
     /// barre latérale (ou vient de la créer). Un filtre ordinaire (liste des mots-clés) la
     /// laisse à `nil`. Toute autre façon de changer ou de retirer le filtre l'efface.
     @Published private(set) var activeCollectionID: Int64?
-    /// Collections **manuelles** de la bibliothèque affichée (slice 005) : nombre de photos
-    /// présentes (exact, jamais provisoire) et membres introuvables, lus dans le catalogue.
-    @Published private(set) var manualCollections: [ManualCollectionSummary] = []
     /// Photos présentes de la collection **manuelle** affichée : la portée de la grille.
     /// Non nil **seulement** quand la collection active est manuelle ; alors `keywordFilter == nil`.
     @Published private(set) var memberPhotoIDs: Set<Int64>?
-    /// Collections manuelles qui contiennent la photo sélectionnée (jamais celles d'une autre photo).
-    @Published private(set) var membershipCollectionIDs: Set<Int64> = []
     /// Oubli des membres introuvables en attente de confirmation (identifiant de la collection).
     @Published private(set) var pendingMissingForgetID: Int64?
     /// Feuille de nom ouverte (création ou renommage), `nil` sinon.
@@ -441,11 +436,7 @@ final class AppModel: ObservableObject {
     var automaticStabilizationNanoseconds: UInt64 = TechnicalAutomaticRules.stabilizationNanoseconds
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
-    private var collectionSubscription: CatalogSubscription?
-    private var manualCollectionSubscription: CatalogSubscription?
     private var memberSubscription: CatalogSubscription?
-    private var membershipSubscription: CatalogSubscription?
-    private var membershipPhotoID: Int64?
     private var personSubscription: CatalogSubscription?
     /// Photos de la bibliothèque qui portent le nom de la personne affichée.
     private var personPhotoIDs: Set<Int64> = []
@@ -567,6 +558,7 @@ final class AppModel: ObservableObject {
         periodTreeSink = periodTree.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         selectedPhotoInfoSink = selectedPhotoInfo.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         presentationSink = presentation.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        collectionListsSink = collectionLists.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1185,16 +1177,11 @@ final class AppModel: ObservableObject {
                 self.activePerson?.displayName = current.displayName
             }
         }
-        // Collections intelligentes de CETTE bibliothèque : une seule observation pour la liste
-        // et les nombres. Une relance de la même bibliothèque la recrée sans vider la liste.
-        collectionSubscription = catalog.observeCollections(inLibrary: libraryID) { [weak self] summaries in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.collections = summaries
-        }
-        // Collections manuelles de CETTE bibliothèque : liste, nombres et introuvables en une observation.
-        manualCollectionSubscription = catalog.observeManualCollections(inLibrary: libraryID) { [weak self] summaries in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.manualCollections = summaries
+        collectionLists.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] summaries in
+            guard let self else { return }
             // Collection active supprimée ailleurs : on ne reste pas sur une portée sans collection.
             if self.memberPhotoIDs != nil, let id = self.activeCollectionID,
                !summaries.contains(where: { $0.id == id }) {
@@ -1774,13 +1761,7 @@ final class AppModel: ObservableObject {
     // MARK: - Collections intelligentes (slice 004)
 
     private func resetCollectionState() {
-        collectionSubscription = nil
-        manualCollectionSubscription = nil
-        membershipSubscription = nil
-        membershipPhotoID = nil
-        collections = []
-        manualCollections = []
-        membershipCollectionIDs = []
+        collectionLists.reset()
         clearScopeState()
         collectionDraft = nil
         pendingCollectionDeletion = nil
@@ -1790,13 +1771,13 @@ final class AppModel: ObservableObject {
 
     /// La collection **intelligente** sélectionnée, telle que la barre latérale la montre.
     var activeCollection: CollectionSummary? {
-        activeCollectionID.flatMap { id in collections.first { $0.id == id } }
+        activeCollectionID.flatMap { id in collectionLists.collections.first { $0.id == id } }
     }
 
     /// La collection **manuelle** affichée (slice 005). Au plus une des deux collections actives existe.
     var activeManualCollection: ManualCollectionSummary? {
         guard memberPhotoIDs != nil else { return nil }
-        return activeCollectionID.flatMap { id in manualCollections.first { $0.id == id } }
+        return activeCollectionID.flatMap { id in collectionLists.manualCollections.first { $0.id == id } }
     }
 
     /// Les nombres de la barre latérale peuvent encore changer : photos à trouver ou à lire.
@@ -1848,8 +1829,7 @@ final class AppModel: ObservableObject {
     /// pas l'observation pour montrer la collection créée, renommée ou supprimée.
     private func refreshCollectionsNow() {
         guard let catalog, let libraryID = selectedLibraryID else { return }
-        if let summaries = try? catalog.collectionSummaries(inLibrary: libraryID) { collections = summaries }
-        if let manual = try? catalog.manualCollectionSummaries(inLibrary: libraryID) { manualCollections = manual }
+        collectionLists.refreshNow(catalog: catalog, libraryID: libraryID)
     }
 
     /// Ouvre la feuille de création : nom proposé (dernier composant du chemin), règle rappelée.
@@ -1982,7 +1962,7 @@ final class AppModel: ObservableObject {
     /// même sélection, mêmes pastilles) et la marque active. Une règle non reconnue n'est
     /// jamais évaluée : rien ne se passe.
     func selectCollection(id: Int64) {
-        guard let summary = collections.first(where: { $0.id == id }) else { return }
+        guard let summary = collectionLists.collections.first(where: { $0.id == id }) else { return }
         switch summary.collection.rule {
         case let .keyword(components):
             guard let pathKey = summary.collection.rule.pathKey else { return }
@@ -2719,46 +2699,36 @@ final class AppModel: ObservableObject {
     /// La collection (intelligente ou manuelle) de cet identifiant : les identifiants viennent
     /// de la même table, sans collision.
     private func knownCollection(id: Int64) -> PhotoCollection? {
-        collections.first(where: { $0.id == id })?.collection
-            ?? manualCollections.first(where: { $0.id == id })?.collection
+        collectionLists.knownCollection(id: id)
     }
 
     /// La suppression demandée vise une collection manuelle (texte de confirmation).
     var isDeletionPendingForManualCollection: Bool {
         guard let id = pendingCollectionDeletion?.id else { return false }
-        return manualCollections.contains { $0.id == id }
+        return collectionLists.manualCollections.contains { $0.id == id }
     }
 
     /// Collections manuelles proposées dans le menu d'ajout : celles de la bibliothèque affichée,
     /// par nom. Jamais une collection intelligente.
-    var manualCollectionChoices: [ManualCollectionSummary] { manualCollections }
+    var manualCollectionChoices: [ManualCollectionSummary] { collectionLists.manualCollections }
 
     /// Collections manuelles qui contiennent la photo sélectionnée, par nom.
-    var selectedPhotoCollections: [ManualCollectionSummary] {
-        manualCollections.filter { membershipCollectionIDs.contains($0.id) }
-    }
+    var selectedPhotoCollections: [ManualCollectionSummary] { collectionLists.selectedPhotoCollections }
 
     /// Relit les collections qui contiennent la photo sélectionnée : seulement celles de CETTE
     /// photo, jamais celles de la sélection précédente.
     private func selectionChangedForMembership() {
-        membershipSubscription = nil
-        membershipCollectionIDs = []
-        membershipPhotoID = nil
-        guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
-        membershipCollectionIDs = Set((try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID)) ?? [])
-        membershipPhotoID = photoID
-        membershipSubscription = catalog.observeCollectionIDs(containingPhoto: photoID, inLibrary: libraryID) { [weak self] ids in
-            guard let self, self.selectedPhotoID == photoID, self.selectedLibraryID == libraryID else { return }
-            self.membershipCollectionIDs = Set(ids)
+        collectionLists.followMembership(of: selectedPhotoID, libraryID: selectedLibraryID, catalog: catalog) {
+            [weak self] photoID, libraryID in
+            guard let self else { return false }
+            return self.selectedPhotoID == photoID && self.selectedLibraryID == libraryID
         }
     }
 
     /// Relit tout de suite, après une écriture : l'interface n'attend pas l'observation.
     private func refreshMembershipNow() {
         guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
-        if let ids = try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID) {
-            membershipCollectionIDs = Set(ids)
-        }
+        collectionLists.refreshMembershipNow(catalog: catalog, libraryID: libraryID, photoID: photoID)
     }
 
     /// Relit les photos de la collection manuelle affichée et recalcule la grille.
@@ -2808,7 +2778,7 @@ final class AppModel: ObservableObject {
     /// de la bibliothèque. **Vue exclusive** : le filtre ou la collection intelligente affichés sont remplacés.
     func selectManualCollection(id: Int64) {
         guard let catalog, let libraryID = selectedLibraryID,
-              manualCollections.contains(where: { $0.id == id }) else { return }
+              collectionLists.manualCollections.contains(where: { $0.id == id }) else { return }
         let ids: [Int64]
         do {
             ids = try catalog.photoIDs(inCollection: id)
@@ -4184,11 +4154,11 @@ final class AppModel: ObservableObject {
     }
 
     func manualCollectionID(named name: String) -> Int64? {
-        manualCollections.first { $0.collection.name == name }?.id
+        collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
     func smartCollectionID(named name: String) -> Int64? {
-        collections.first { $0.collection.name == name }?.id
+        collectionLists.collections.first { $0.collection.name == name }?.id
     }
 
     /// Fige les photos transportées. N'écrit rien.
@@ -4222,7 +4192,7 @@ final class AppModel: ObservableObject {
         }
         switch target {
         case let .manual(id):
-            if manualCollections.contains(where: {
+            if collectionLists.manualCollections.contains(where: {
                 $0.id == id && $0.collection.libraryID == payload.libraryID && payload.libraryID == selectedLibraryID
             }) {
                 photoDropCue = .accept(id)
@@ -4242,7 +4212,7 @@ final class AppModel: ObservableObject {
     func dropDraggedPhotos(on collectionID: Int64) -> Bool {
         guard let payload = draggedPhotos, let catalog else { return false }
         guard payload.libraryID == selectedLibraryID,
-              let summary = manualCollections.first(where: { $0.id == collectionID }),
+              let summary = collectionLists.manualCollections.first(where: { $0.id == collectionID }),
               summary.collection.kind == .manual,
               summary.collection.libraryID == payload.libraryID
         else {
@@ -4304,7 +4274,7 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
-        let name = manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
+        let name = collectionLists.manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
         beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
@@ -4601,10 +4571,8 @@ final class AppModel: ObservableObject {
         filterSubscription = nil
         limitsSubscription = nil
         keywordList.stopObserving()
-        collectionSubscription = nil
-        manualCollectionSubscription = nil
+        collectionLists.stopObserving()
         memberSubscription = nil
-        membershipSubscription = nil
         peopleList.stopObserving()
         personSubscription = nil
         sessions.values.forEach { $0.stop() }

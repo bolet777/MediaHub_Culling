@@ -91,7 +91,7 @@ final class DateFilterCharacterizationTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Gardées")
         model.submitCollectionDraft()
-        let summary = try XCTUnwrap(model.collections.first)
+        let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(CollectionRule.encoding(of: FilterCriteria(decisions: [.keep], formats: [.jpeg]))?.version, 2)
         XCTAssertEqual(model.activeCollectionID, summary.id)
         XCTAssertEqual(summary.photoCount, model.displayedPhotoCount)
@@ -99,8 +99,8 @@ final class DateFilterCharacterizationTests: XCTestCase {
 
         // Une décision change : le nombre et la grille suivent ensemble.
         try await decide(d, .keep, expecting: .keep)
-        await host.waitUntil { self.model.collections.first?.photoCount == 4 && self.model.displayedPhotoCount == 4 }
-        XCTAssertEqual(model.collections.first?.photoCount, model.displayedPhotoCount)
+        await host.waitUntil { self.model.collectionLists.collections.first?.photoCount == 4 && self.model.displayedPhotoCount == 4 }
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, model.displayedPhotoCount)
     }
 
     func testCT5_ChipsKeepTheirOrderAndEachOneIsRemovedAlone() async throws {

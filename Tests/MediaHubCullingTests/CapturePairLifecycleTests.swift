@@ -95,7 +95,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Choix")
         host.model.submitCollectionDraft()
-        let collection = try XCTUnwrap(host.model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let collection = try XCTUnwrap(host.model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         try XCTUnwrap(host.model.catalog).addPhotos([jpeg], toCollection: collection)
         host.model.selectManualCollection(id: collection)
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [jpeg])

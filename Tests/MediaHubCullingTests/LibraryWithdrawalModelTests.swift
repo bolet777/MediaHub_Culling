@@ -106,7 +106,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: true)
         model.setCollectionDraftName("Tirage")
         model.submitCollectionDraft()
-        await waitUntil { model.decisions[photoID] == .keep && model.manualCollections.contains { $0.collection.name == "Tirage" } }
+        await waitUntil { model.decisions[photoID] == .keep && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" } }
 
         model.requestLibraryWithdrawal(id: libraryID)
         model.confirmLibraryWithdrawal()
@@ -116,7 +116,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         await model.add(folder: folder.root)
         await waitUntil {
             model.selectedLibraryID == libraryID && model.decisions[photoID] == .keep
-                && model.manualCollections.contains { $0.collection.name == "Tirage" }
+                && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" }
                 && model.activeRun == nil
         }
         XCTAssertEqual(model.photos.map(\.id), [photoID])
@@ -196,8 +196,8 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: true)
         model.setCollectionDraftName("Tirage")
         model.submitCollectionDraft()
-        await waitUntil { model.manualCollections.count == 1 && model.decisions[photoID] == .keep }
-        let manualID = try XCTUnwrap(model.manualCollections.first).id
+        await waitUntil { model.collectionLists.manualCollections.count == 1 && model.decisions[photoID] == .keep }
+        let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first).id
         model.selectManualCollection(id: manualID)
         XCTAssertEqual(model.activeCollectionID, manualID)
         XCTAssertEqual(CollectionText.deleteMenu, "Supprimer la collection…")
@@ -214,7 +214,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         let smart = try model.catalog!.createSmartCollection(
             libraryID: try XCTUnwrap(model.selectedLibraryID), name: "Lieux", components: ["Lieux"]
         )
-        await waitUntil { model.collections.contains { $0.id == smart.id } }
+        await waitUntil { model.collectionLists.collections.contains { $0.id == smart.id } }
         model.selectCollection(id: smart.id)
         XCTAssertEqual(model.activeCollectionID, smart.id)
         model.requestCollectionDeletion(id: smart.id)
