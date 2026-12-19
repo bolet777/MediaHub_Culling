@@ -503,3 +503,68 @@ de la grille est lue avant un dernier passage de disposition. Cause non
 **Contrôles manuels.** Feuille « Rapprochements » (avis, propositions et
 explication d'un report), panneau d'analyse de contenu (état en cours,
 pause, faible part analysée).
+
+## Décisions de l'auteur (après B4)
+
+- Test instable de B4 : **option 1**, on continue sans modifier le test, sous
+  surveillance (arrêt s'il échoue de nouveau).
+- B5 : découpage de `PhotoGridView` avec visibilité élargie accepté.
+- **Exception accordée** : `ThumbnailDiskIndex.swift` (637 lignes) reste d'un
+  bloc (justification en B6).
+- « Ne demande plus de confirmation, termine tout sur cette branche » : les
+  arrêts W deviennent un plan écrit ici avant chaque slice W, sans attente.
+
+## B5 — vue agrandie et grille découpées (faite)
+
+**Ce qui a bougé.**
+- `ViewerCanvasView` (la classe AppKit) → `ViewerCanvasView.swift` ;
+  `ViewerCanvas.swift` garde le pont SwiftUI. Déplacement pur (463 lignes identiques).
+- `ViewerPlan` et la section « Dérivés » de `ViewerController` (`fitZoom`,
+  `actualImage`, `orientedSize`, `imageFitsZone`, `level`, `plan`) →
+  `ViewerController+Plan.swift`, dans `extension ViewerController`. Propriétés
+  calculées seulement, lisant des `private(set)` : aucune visibilité élargie.
+- `PhotoGridView` : la géométrie et l'ancre de défilement (`layoutWidth` …
+  `scrollIntoView`) et l'extension `GridScrollHost` →
+  `PhotoGridView+Layout.swift` ; les aides de sélection (`revealCurrentPrimary`,
+  `columns`, `moveSelection`, `selectionRole`, `applyStarClick`,
+  `selectionContains`, `sharedStarNote`, `publishSelection`) et l'extension
+  `GridInteractionOwner` → `PhotoGridView+Interaction.swift`. Restent dans la
+  classe : les propriétés stockées, les surcharges AppKit (`layout`,
+  `resizeSubviews`, `viewDidMoveToWindow`) et les méthodes de source de
+  données et de délégué (`@objc` déduit de la conformité déclarée par la
+  classe : on ne les déplace pas en extension pour ne pas risquer un délégué
+  silencieusement plus appelé).
+
+**Visibilité élargie** (privé → interne au module, `PhotoGridView` seulement) :
+- lecture seule hors de la classe, `private(set)` : `appliedState`,
+  `primaryID`, `isApplying`, `displayMode`, `showThumbnailFileNames` ;
+- `let` : `scrollKeeper` ;
+- écrite depuis l'extension : `pendingReveal` ;
+- fonctions et propriétés calculées : `reflect`, `scrollIntoView`,
+  `prepareCollectionContentHeight`, `layoutShowsFileNames`, `primaryItemIndex`,
+  `revealCurrentPrimary`, `selectionRole`, `applyStarClick`, `publishSelection`.
+Ce sont les seules lignes différentes (comparaison triée), avec l'ouverture et
+la fermeture des deux extensions.
+
+**Tailles.** `ViewerCanvas.swift` 517 → 47 (+ `ViewerCanvasView` 475) ;
+`ViewerController.swift` 521 → 427 (+ `ViewerController+Plan` 100) ;
+`PhotoGridView.swift` 763 → 481 (+ `PhotoGridView+Layout` 166,
+`PhotoGridView+Interaction` 126).
+**Membres non privés d'`AppModel`** : 518 (inchangé).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. `scrollIntoView` sans effet → 3 tests (`DecisionGridTests`, `GridAnchorTests`) ;
+2. clic d'étoile sans la note commune → `StarGridTests.testClickingAStarRatesTheSelectionAndClearsOnlyARepeatedOne` ;
+3. miniature en cache non estompée → `ViewerControllerTests.testUnavailablePhotoNeverReadsTheOriginal…` ;
+4. flèches ignorées par la vue agrandie → 3 tests (`CompareModelTests`, `ViewerLayoutTests`).
+
+**Passe complète** : verte, 2 712 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (grille et vue agrandie touchées) : étoile 81 102 méd 38, 12 374 méd
+30 ; plus long blocage 75 / 31 ; recherche 10 000 : 406, 30 000 : 1 162.
+Pas de régression.
+
+**Contrôles manuels.** Grille : flèches, clic, ⇧-clic, étoile sur une
+sélection, retour de la vue agrandie (cellule visible, ancre gardée au
+redimensionnement). Vue agrandie : flèches, 100 %, miniature estompée d'une
+photo indisponible.

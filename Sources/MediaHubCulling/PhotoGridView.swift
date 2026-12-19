@@ -27,8 +27,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onVisiblePhotos: (([Int64]) -> Void)?
     var findSimilarPhotosMenuTitle: () -> String? = { nil }
     var onFindSimilarPhotos: ((Int64) -> Void)?
-    private var appliedState = SelectionState.empty
-    private var primaryID: Int64?
+    private(set) var appliedState = SelectionState.empty
+    private(set) var primaryID: Int64?
 
     private(set) var photos: [Photo] = [] {
         // Slice 090 : position de chaque photo, recalculée seulement si la liste des identifiants change.
@@ -47,17 +47,17 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var rootURL: URL?
     private var thumbnails: ThumbnailLoader?
     private var lastFocusToken: Int?
-    private var isApplying = false
+    private(set) var isApplying = false
     /// Décisions affichées, par identifiant de photo (absent : « Sans décision »).
     private(set) var decisions: [Int64: PhotoDecision] = [:]
     /// Clés de note déjà calculées. Absente : « Sans note », comme la clé 0.
     private(set) var noteKeys: [Int64: Int] = [:]
     private(set) var coupleIdentities: Set<Int64> = []
-    private var displayMode: LibraryDisplayMode = .thumbnails
-    private var showThumbnailFileNames = true
+    private(set) var displayMode: LibraryDisplayMode = .thumbnails
+    private(set) var showThumbnailFileNames = true
     private var lastRevealToken = 0
     /// État de l'ancre de défilement ; la grille n'en exécute que les opérations AppKit.
-    private let scrollKeeper = GridScrollKeeper()
+    let scrollKeeper = GridScrollKeeper()
     /// Vrai si le dernier `reflect` a fait défiler une nouvelle photo principale.
     private var lastReflectRevealedPrimary = false
 
@@ -322,7 +322,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private var appliedSelectionID: Int64?
 
     /// Reflète l'état du modèle. `reveal` ne défile que si la principale a changé.
-    private func reflect(_ state: SelectionState, reveal: Bool) {
+    func reflect(_ state: SelectionState, reveal: Bool) {
         isApplying = true
         defer { isApplying = false }
         appliedState = state
@@ -350,7 +350,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     }
 
     /// Cellule à rendre visible dès que la grille a une largeur (slice 009 : retour de la vue agrandie).
-    private var pendingReveal: IndexPath?
+    var pendingReveal: IndexPath?
 
     /// La grille a une taille (largeur de la collection et hauteur de la zone visible) : défiler a un effet.
     var isLaidOut: Bool { collectionView.bounds.width > 0 && contentView.bounds.height > 0 }
@@ -392,187 +392,6 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         scrollKeeper.abandonIfNothingToRestore()
     }
 
-    private var layoutWidth: CGFloat {
-        let width = bounds.width
-        return width > 0 ? width : collectionView.bounds.width
-    }
-
-    private var layoutColumnCount: Int {
-        displayMode == .list ? 1 : GridMetrics.columns(forWidth: layoutWidth)
-    }
-
-    private var layoutShowsFileNames: Bool {
-        GridMetrics.layoutShowsFileNames(mode: displayMode, preference: showThumbnailFileNames)
-    }
-
-    /// Exposé pour les tests (slice 055).
-    var scrollAnchorForTests: GridScrollAnchor? { scrollKeeper.anchor }
-
-    private func syncCollectionWidthToClip() {
-        let clipWidth = contentView.bounds.width
-        guard clipWidth > 0 else { return }
-        if abs(collectionView.frame.width - clipWidth) > 0.5 {
-            collectionView.setFrameSize(NSSize(width: clipWidth, height: collectionView.frame.height))
-        }
-    }
-
-    private func prepareCollectionContentHeight() {
-        guard let layout = collectionView.collectionViewLayout else { return }
-        let contentHeight = documentContentHeight(layout: layout)
-        let width = max(contentView.bounds.width, collectionView.frame.width)
-        let height = max(collectionView.frame.height, contentHeight)
-        if abs(collectionView.frame.width - width) > 0.5 || collectionView.frame.height < contentHeight {
-            collectionView.setFrameSize(NSSize(width: width, height: height))
-        }
-    }
-
-    private var primaryItemIndex: Int? {
-        primaryID.flatMap { id in photos.firstIndex { $0.id == id } }
-    }
-
-    /// Ancre lue sur la disposition et le défilement actuels (nil si la grille n'a pas encore de taille).
-    func readScrollAnchor() -> GridScrollAnchor? {
-        guard isLaidOut else { return nil }
-        return GridScrollRestoration.capture(
-            primaryIndex: primaryItemIndex,
-            photosCount: photos.count,
-            visibleRect: collectionView.visibleRect,
-            layout: collectionView.collectionViewLayout,
-            visibleIndexPaths: visibleIndexPathsFromLayout()
-        )
-    }
-
-    /// Cellules dont le cadre touche la zone visible, d'après la disposition : `indexPathsForVisibleItems`
-    /// peut retarder d'un passage de mise en page juste après un défilement ou un changement de largeur.
-    private func visibleIndexPathsFromLayout() -> [IndexPath] {
-        let rect = collectionView.visibleRect
-        guard let layout = collectionView.collectionViewLayout else { return [] }
-        return layout.layoutAttributesForElements(in: rect).compactMap { $0.indexPath }
-    }
-
-    /// Hauteur du document : taille rapportée par la disposition, estimation par rangées,
-    /// et bas de la dernière cellule quand elle est déjà matérialisée.
-    private func documentContentHeight(layout: NSCollectionViewLayout) -> CGFloat {
-        let reported = layout.collectionViewContentSize.height
-        guard !photos.isEmpty else { return reported }
-        let columns = max(1, layoutColumnCount)
-        let rows = (photos.count + columns - 1) / columns
-        let rowStride = GridMetrics.rowStride(
-            forWidth: layoutWidth, displayMode: displayMode, showsFileNames: layoutShowsFileNames
-        )
-        let estimate = CGFloat(rows) * rowStride + 28
-        guard let last = photos.indices.last,
-              let frame = layout.layoutAttributesForItem(at: IndexPath(item: last, section: 0))?.frame
-        else { return max(reported, estimate) }
-        return max(reported, max(estimate, frame.maxY + 24))
-    }
-
-    private func itemFrameForAnchor(at index: Int) -> NSRect? {
-        guard photos.indices.contains(index) else { return nil }
-        let path = IndexPath(item: index, section: 0)
-        if let layout = collectionView.collectionViewLayout,
-           let frame = layout.layoutAttributesForItem(at: path)?.frame,
-           frame.height > 0 {
-            if displayMode == .list { return frame }
-            let estimated = GridMetrics.estimatedItemFrame(
-                itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount,
-                showsFileNames: layoutShowsFileNames
-            )
-            if abs(frame.minY - estimated.minY) <= GridMetrics.rowStride(
-                forWidth: layoutWidth, displayMode: displayMode, showsFileNames: layoutShowsFileNames
-            ) {
-                return frame
-            }
-        }
-        return GridMetrics.estimatedItemFrame(
-            itemIndex: index, width: layoutWidth, displayMode: displayMode, columns: layoutColumnCount,
-            showsFileNames: layoutShowsFileNames
-        )
-    }
-
-    private func applyScrollAnchorRestoration(_ anchor: GridScrollAnchor?) {
-        guard let anchor, let layout = collectionView.collectionViewLayout
-        else { return }
-        prepareCollectionContentHeight()
-        collectionView.layoutSubtreeIfNeeded()
-        let visibleHeight = collectionView.visibleRect.height
-        var contentHeight = documentContentHeight(layout: layout)
-        let frameAt: (Int) -> NSRect? = { [unowned self] index in self.itemFrameForAnchor(at: index) }
-        switch anchor {
-        case .primaryCentered(let idx), .topRow(let idx, _):
-            if let frame = frameAt(idx) {
-                contentHeight = max(contentHeight, frame.maxY + 24)
-            }
-        }
-        if collectionView.frame.height < contentHeight {
-            collectionView.setFrameSize(NSSize(width: collectionView.frame.width, height: contentHeight))
-        }
-        let maxOriginY = max(0, contentHeight - visibleHeight)
-        func clampOrigin(_ y: CGFloat) -> CGFloat { min(max(0, y), maxOriginY) }
-        guard let targetY = GridScrollRestoration.targetOriginY(
-            anchor: anchor,
-            layout: layout,
-            visibleHeight: visibleHeight,
-            contentHeight: contentHeight,
-            itemFrame: frameAt
-        ) else { return }
-        let clampedY = clampOrigin(targetY)
-        if case .primaryCentered(let itemIndex) = anchor, let frame = frameAt(itemIndex) {
-            collectionView.scrollToVisible(frame)
-        }
-        var origin = contentView.bounds.origin
-        origin.y = clampedY
-        contentView.bounds.origin = origin
-        reflectScrolledClipView(contentView)
-    }
-
-    /// Fait défiler le minimum nécessaire pour que la cellule soit entièrement
-    /// visible, avec un peu d'air. Sert aux flèches comme à la sélection posée
-    /// par le modèle. `scrollToItems(.nearestVerticalEdge)` ne faisait défiler
-    /// la grille ni aux flèches ni vers une cellule éloignée dans la fenêtre
-    /// d'essai (`GridScrollTests`) ; le défilement de la vue agit à coup sûr.
-    private func scrollIntoView(_ path: IndexPath) {
-        guard let frame = collectionView.collectionViewLayout?.layoutAttributesForItem(at: path)?.frame else { return }
-        collectionView.scrollToVisible(frame.insetBy(dx: 0, dy: -GridMetrics.spacing))
-    }
-
-    private func revealCurrentPrimary() {
-        guard let id = primaryID, let index = photos.firstIndex(where: { $0.id == id }) else { return }
-        let path = IndexPath(item: index, section: 0)
-        if isLaidOut {
-            collectionView.layoutSubtreeIfNeeded()
-            scrollIntoView(path)
-        } else {
-            pendingReveal = path
-        }
-    }
-
-    private var columns: Int {
-        displayMode == .list ? 1 : GridMetrics.columns(forWidth: collectionView.bounds.width)
-    }
-
-    func moveSelection(_ move: GridMove) {
-        let current = primaryID.flatMap { id in photos.firstIndex { $0.id == id } }
-            ?? collectionView.selectionIndexPaths.min { $0.item < $1.item }?.item
-        guard let index = GridMetrics.target(
-            from: current, move: move, count: photos.count, columns: columns
-        ) else { return }
-        let path = IndexPath(item: index, section: 0)
-        if usesModelSelection {
-            perform(.selectionGesture(.click(photos[index].id)))
-        } else if current != index || collectionView.selectionIndexPaths.isEmpty {
-            collectionView.selectionIndexPaths = [path]
-            publishSelection()
-        }
-        scrollIntoView(path)
-    }
-
-    private func selectionRole(for id: Int64) -> SelectionRole {
-        if id == appliedState.primary { return .primary }
-        if appliedState.order.contains(id) { return .selected }
-        return .none
-    }
-
     /// Slice 090 : seules les cellules visibles ; une cellule qui apparaît reçoit son rôle dans `willDisplay`.
     private func refreshSelectionChrome() {
         let grouped = appliedState.count >= 2
@@ -588,53 +407,6 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
 
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) {
         publishSelection()
-    }
-
-    /// Une étoile de la cellule. La photo cliquée hors sélection devient la sélection, puis
-    /// `onRate` note cette sélection : une photo, ou tout le groupe s'il y en a plusieurs.
-    /// Recliquer l'étoile 1 n'éteint la note que si la cible affiche déjà 1.
-    private func applyStarClick(photoID: Int64, rank: Int) {
-        if !selectionContains(photoID) {
-            if usesModelSelection {
-                perform(.selectionGesture(.click(photoID)))
-            } else if let index = photos.firstIndex(where: { $0.id == photoID }) {
-                let path = IndexPath(item: index, section: 0)
-                collectionView.selectionIndexPaths = [path]
-                publishSelection()
-            }
-        }
-        onRate?(ThumbnailStarClick.value(clicked: rank, current: sharedStarNote()))
-    }
-
-    private func selectionContains(_ photoID: Int64) -> Bool {
-        if usesModelSelection { return appliedState.ids.contains(photoID) }
-        return collectionView.selectionIndexPaths.contains { path in
-            path.item < photos.count && photos[path.item].id == photoID
-        }
-    }
-
-    /// Note commune des photos sélectionnées encore affichées. Nil si elles ne portent pas toutes la même.
-    private func sharedStarNote() -> Int? {
-        let ids: [Int64]
-        if usesModelSelection {
-            ids = SelectionRules.target(appliedState, displayed: photos.map(\.id))
-        } else {
-            ids = collectionView.selectionIndexPaths.map(\.item).sorted().compactMap { item in
-                item < photos.count ? photos[item].id : nil
-            }
-        }
-        guard let first = ids.first else { return nil }
-        let key = noteKeys[first] ?? 0
-        guard (0 ... 5).contains(key), ids.allSatisfy({ (noteKeys[$0] ?? 0) == key }) else { return nil }
-        return key
-    }
-
-    /// Synchrone : le modèle reflète toujours la sélection la plus récente.
-    /// Une publication différée laissait une mise à jour de vue ancienne
-    /// annuler une flèche pressée entre-temps.
-    private func publishSelection() {
-        guard !isApplying, !usesModelSelection else { return }
-        onSelectionChange?(selectedID)
     }
 
     // MARK: Source de données
@@ -705,59 +477,5 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         _ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath
     ) -> (any NSPasteboardWriting)? {
         nil
-    }
-}
-
-extension PhotoGridView: GridInteractionOwner {
-    var usesModelSelection: Bool { onSelectionGesture != nil }
-    var selectionCount: Int { appliedState.count }
-
-    func photoID(at path: IndexPath) -> Int64? {
-        path.item < photos.count ? photos[path.item].id : nil
-    }
-
-    var similarPhotosMenuTitle: String? { findSimilarPhotosMenuTitle() }
-    var handlesCompare: Bool { onCompare != nil }
-    func cancelCompareMark() -> Bool? { onCancelMark?() }
-    func dragOffer(for photoID: Int64) -> PhotoDrag.Payload? { makeDragOffer(for: photoID) }
-
-    /// Un geste, ⌘A ou Échap renvoie l'état du modèle : la grille le reflète tout de suite, sans défiler.
-    func perform(_ intent: GridIntent) {
-        switch intent {
-        case let .move(move): moveSelection(move)
-        case let .decide(action): onDecision?(action)
-        case let .rate(rating): onRate?(rating)
-        case let .starClick(id, rank): applyStarClick(photoID: id, rank: rank)
-        case .openViewer: onOpenViewer?()
-        case .compare: onCompare?()
-        case let .selectionGesture(gesture): reflectModelSelection(onSelectionGesture?(gesture))
-        case .selectAll: reflectModelSelection(onSelectAll?())
-        case .reduceSelection: reflectModelSelection(onReduceSelection?())
-        case let .findSimilar(id): onFindSimilarPhotos?(id)
-        case let .dragBegan(payload): onPhotoDragBegan?(payload)
-        case .dragFinished: onPhotoDragFinished?()
-        }
-    }
-
-    private func reflectModelSelection(_ state: SelectionState?) {
-        guard let state else { return }
-        reflect(state, reveal: false)
-    }
-}
-
-extension PhotoGridView: GridScrollHost {
-    var layoutSignature: GridLayoutSignature {
-        GridLayoutSignature(width: layoutWidth, columns: layoutColumnCount, showsFileNames: layoutShowsFileNames)
-    }
-
-    /// Largeur de la collection calée sur la zone visible, disposition refaite, hauteur du document préparée,
-    /// puis défilement vers l'ancre. Le gardien a gelé la capture pendant ce temps.
-    func restoreScroll(to anchor: GridScrollAnchor?) {
-        syncCollectionWidthToClip()
-        collectionView.collectionViewLayout?.invalidateLayout()
-        collectionView.layoutSubtreeIfNeeded()
-        prepareCollectionContentHeight()
-        collectionView.layoutSubtreeIfNeeded()
-        applyScrollAnchorRestoration(anchor)
     }
 }
