@@ -489,7 +489,7 @@ final class AppModel: ObservableObject {
         gridFocusToken &+= 1
     }
 
-    // MARK: - Focus de l'inspecteur (specs/040, contracts/focus.md)
+    // MARK: - Inspecteur : focus après un geste (040), photo sélectionnée, sélecteur de mots-clés
 
     /// Chantier A4 : un geste de l'inspecteur fait au clavier ou par VoiceOver garde le focus sur la commande.
     let inspectorFocus = InspectorFocusPolicy()
@@ -797,7 +797,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - Ajout
+    // MARK: - Ajout d'un dossier, autorisation d'écriture (avis, menu de la bibliothèque)
 
     /// Choix explicite d'un dossier. Annuler le panneau ne change rien (US1-4).
     func addFolder() {
@@ -1011,7 +1011,7 @@ final class AppModel: ObservableObject {
         refresh()
     }
 
-    // MARK: - Filtre par mot-clé
+    // MARK: - Projection de la grille affichée
 
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
@@ -1061,7 +1061,7 @@ final class AppModel: ObservableObject {
         )
     }
 
-    // MARK: - Filtre par date (slice 081)
+    // MARK: - Filtres date et lieu (slice 081) ; couples : entrées, consultation, séparation, bilan d'écriture
 
     /// Un critère de date est posé : filtre appliqué, brouillon du panneau, sous-partie « Date » visible, ou règle de
     /// la collection affichée.
@@ -1254,6 +1254,8 @@ final class AppModel: ObservableObject {
         coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs)))
     }
 
+    // MARK: - Portée de la vue, filtre par mot-clé, liste des mots-clés
+
     /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
     private var displayDependsOnDecisions: Bool {
         !filterBar.filters.decisions.isEmpty || !(viewScope.ruleCriteria?.decisions.isEmpty ?? true)
@@ -1393,7 +1395,7 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    // MARK: - Collections intelligentes (slice 004)
+    // MARK: - Collections intelligentes : brouillon, enregistrement, sélection (slice 004)
 
     private func resetCollectionState() {
         collectionLists.reset()
@@ -1646,7 +1648,7 @@ final class AppModel: ObservableObject {
         clearKeywordFilter()
     }
 
-    // MARK: - Filtres combinables (slice 024)
+    // MARK: - Filtres combinables (slice 024) : pastilles, grille en recherche par contenu, critères, champ
 
     /// Un critère de la barre, tel que la rangée de chips le montre. Chaque chip se retire seule.
     enum FilterChip: Hashable {
@@ -1908,7 +1910,7 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    // MARK: - Panneau « Filtres » (slice 026)
+    // MARK: - Panneau « Filtres » et menus de présentation : tri, affichage (slice 026)
 
     /// Le panneau est affiché : session ouverte (une vue agrandie ou une comparaison la tiennent, sans l'afficher).
     var isFilterPanelOpen: Bool { filterPanelModel.isOpen }
@@ -2085,7 +2087,7 @@ final class AppModel: ObservableObject {
         filterPanelModel.follow(viewerOrComparisonOpen: viewerSession.isViewerOpen || viewerSession.isComparing)
     }
 
-    // MARK: - Enregistrer depuis l'en-tête ou le panneau (slice 026)
+    // MARK: - Enregistrer depuis l'en-tête ou le panneau, remise à zéro des filtres (slice 026)
 
     /// « Collection intelligente… » de l'en-tête et « Enregistrer comme collection intelligente… » du panneau : la
     /// même demande. Session absente ou brouillon identique : la feuille de nom actuelle, sur les critères appliqués.
@@ -2134,7 +2136,7 @@ final class AppModel: ObservableObject {
         refreshContentSearchPanelPresentation()
     }
 
-    // MARK: - Retrait d'une bibliothèque
+    // MARK: - Retrait d'une bibliothèque, bibliothèque mémorisée, suppression d'une collection
 
     /// Demande le retrait : une confirmation s'affiche, la liste ne change pas avant.
     func requestLibraryWithdrawal(id: Int64) {
@@ -2305,7 +2307,7 @@ final class AppModel: ObservableObject {
         requestGridFocus()
     }
 
-    // MARK: - Collections manuelles (slice 005)
+    // MARK: - Collections manuelles : appartenances, ajout, retrait, membres manquants (slice 005)
 
     /// La collection (intelligente ou manuelle) de cet identifiant : les identifiants viennent
     /// de la même table, sans collision.
@@ -2582,7 +2584,7 @@ final class AppModel: ObservableObject {
         leaveActiveScope()
     }
 
-    // MARK: - Décisions
+    // MARK: - Décisions et notes : gestes, activation des écritures, signet, notes de groupe
 
     /// Applique une décision à la photo sélectionnée AU MOMENT DE L'APPEL
     /// (FR-008) : l'identifiant est capturé ici, avant toute écriture. La
@@ -3045,7 +3047,7 @@ final class AppModel: ObservableObject {
         viewer.show(photo: shown, library: selectedLibrary, root: selectedRoot)
     }
 
-    // MARK: - Comparaison de deux photos (slice 010)
+    // MARK: - Comparaison de deux photos (slice 010) ; positions dans la grille
 
     /// `C` : marque la photo sélectionnée, retire la marque, ou ouvre la comparaison (`ComparePairRules.markAction`).
     /// Le geste a déjà passé la garde du clavier. Sans effet pendant la comparaison, sans photo sélectionnée dans la
@@ -3212,6 +3214,8 @@ final class AppModel: ObservableObject {
         comparison.updateRemoved(displayedIDs: ids)
     }
 
+    // MARK: - Préférences de présentation ; découverte, relance et lecture des mots-clés
+
     /// Change l'option « Avance automatique » (geste de la personne) et la mémorise. Le clavier revient à la grille :
     /// un clic sur l'interrupteur ne doit pas priver les raccourcis de leur focus. Une activation au clavier depuis
     /// l'inspecteur (`inspectorFocus.performSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
@@ -3365,7 +3369,7 @@ final class AppModel: ObservableObject {
         semanticSession.scheduleAutoStartIfNeeded()
     }
 
-    // MARK: - Sélection multiple
+    // MARK: - Sélection multiple, décision de groupe
 
     /// Porte unique. Une écriture directe de `selectedPhotoID` ne passe pas ici : elle ramène à une seule photo.
     func applySelection(_ state: SelectionState) {
@@ -3419,7 +3423,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - Glisser vers une collection
+    // MARK: - Glisser vers une collection ; groupe (bilan, annulation) ; fichiers affichés ; étiquettes de choix
 
     func manualCollectionID(named name: String) -> Int64? {
         collectionLists.manualCollections.first { $0.collection.name == name }?.id
@@ -3802,7 +3806,7 @@ final class AppModel: ObservableObject {
         self.access = access
     }
 
-    // MARK: - Recherche par contenu (slice 042)
+    // MARK: - Recherche par contenu : contrôleur, pastille, classement de la grille (slice 042)
 
     func replaceContentSearchControllerForTests(_ controller: ContentSearchController) {
         wireContentSearchController(controller)

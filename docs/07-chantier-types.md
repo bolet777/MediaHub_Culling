@@ -324,3 +324,28 @@ des blocs à risque :
 
 Cible révisée en fin de chantier : `AppModel.swift` ≈ 450-500 lignes,
 ≈ 130 membres non privés (± 30).
+
+## 6. Exception écrite : `AppModel.swift`, coordinateur central (2026-12-19)
+
+**Exception à la règle des 500 lignes** (Principe VIII), acceptée par
+l'auteur avant la fusion. `AppModel.swift` reste au-dessus de 500 lignes
+(3 999 à la fin du chantier) parce qu'il est le **coordinateur central**.
+Il garde l'état que la coordination relie : bibliothèque affichée, photos,
+grille affichée, entrées, sélection, sessions, confirmations. Il garde aussi
+les transitions qui lisent et écrivent ensemble plusieurs des 24 sous-modèles.
+La justification détaillée, thème par thème, est au journal (« Justification
+de l'exception `AppModel` »).
+
+**Conditions de l'exception :**
+- **Cliquet** : `AppModelLineCeilingTests` (profil fast) échoue au-dessus de
+  4 000 lignes, avec le message « mets le nouveau code dans un sous-modèle ».
+  Le plafond ne fait que baisser : on le descend après chaque extraction et on
+  ne le monte jamais.
+- **Nouveau sujet** : il va dans un sous-modèle (`@MainActor final class`, état
+  `private(set)` ou privé, observé seulement si une vue l'affiche). `AppModel`
+  n'y ajoute que le branchement.
+- **Découpage en fichiers d'extension** : non retenu. Il ouvrirait de 7 à 18
+  membres privés par section (mesures au journal, bloc D).
+- **Second chantier**, environ 435 lignes à risque faible ou moyen : noté dans
+  `docs/06-audit-complexite-et-slices.md`. Les deux candidats qui touchent
+  l'écriture dans les fichiers restent derrière un arrêt obligatoire.

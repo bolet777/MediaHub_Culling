@@ -2394,3 +2394,74 @@ aux sous-modèles et contrôleurs. Je n'extrais rien de plus.
   (ouverture), 9 (changer de bibliothèque) et 10 (autorisation) couvrent D2 ;
   le point 3 (écriture d'étoiles sur un couple) couvre D1.
 - **Reste à faire** : inchangé.
+
+## Justification de l'exception `AppModel` (avant fusion, 2026-12-19)
+
+Décision de l'auteur : **fusion telle quelle** ; exception écrite au plan
+(`07-chantier-types.md` §6) ; cliquet à 4 000 lignes ; second chantier noté
+dans l'audit, pas maintenant.
+
+**Découpage mesuré des 3 995 lignes** (taille de chaque membre ; les sections
+`MARK` ont été remises à jour, commentaires seulement, 3 999 lignes) :
+
+| Thème | ≈ lignes | Verdict |
+|---|---:|---|
+| En-tête : état central, références aux sous-modèles, relais | 300 | coordination ; relais (≈ 50) extractibles |
+| `init` : branchement, contextes, relais | 190 | coordination |
+| Notes, étoiles, étiquettes de choix, écritures dans les fichiers | 530 | en partie coordination, en partie extractible (arrêt obligatoire) |
+| Filtres : application, projection, pastilles, champ, panneau | 530 | coordination ; ≈ 40 lignes de relais |
+| Collections : brouillon, manuelles, suppression, dépôt | 600 | en partie extractible (brouillon) |
+| Ouverture, relance, découverte, fichiers affichés | 365 | en partie extractible |
+| Vue agrandie, comparaison, consultation des couples | 310 | coordination ; ≈ 50 lignes de positions |
+| Décisions (une photo, groupe, annulation) | 120 | coordination |
+| Recherche par contenu : branchement, classement | 230 | ≈ 90 lignes extractibles |
+| Retrait d'une bibliothèque, bibliothèque affichée | 135 | coordination |
+| Mots-clés : sélecteur, sections, écriture | 80 | relais ; écriture derrière arrêt |
+| Personnes, périodes, sélection multiple, focus, fermeture | 200 | coordination |
+
+**Où sont passés les gros circuits :**
+- **Écriture des notes** : état dans `NoteStateModel` (W3), planification dans
+  `NoteWriteScheduling` (W4, 341 lignes), autorisation dans
+  `WriteAuthorizationModel` (W2). Restent les gestes, la présentation dans
+  l'inspecteur et la prise du signet. Non extrait : la planification des
+  étiquettes de choix (≈ 90 lignes).
+- **Filtres** : `FilterBarModel` (C12), `FilterPanelModel`, `ViewScopeModel`
+  (C14), sources date et lieu. Reste l'application à la grille.
+- **Collections** : `CollectionListsModel` (C3/C4), `PhotoDragModel` (C6).
+  Restent le brouillon, les confirmations, l'ajout et le retrait, le dépôt.
+- **Comparaison** : `ViewerSessionModel` (C7), `CompareController`,
+  `CapturePairBrowsing` (C13). Restent les règles de synchronisation avec la
+  sélection.
+- **Découverte** : état dans `LibraryRunModel` (C15). Reste le déroulement.
+
+**Justification.** Ce qui reste est de la coordination. Chaque section lit et
+écrit au même moment plusieurs sous-modèles et l'état central de la grille,
+dans un ordre qui compte :
+- **Changement ou retrait de bibliothèque** : une transition remet à zéro
+  environ 15 sous-modèles, les abonnements et le focus.
+- **Application des filtres** : critères, portée, notes, décisions, couples et
+  classement donnent ensemble la grille affichée.
+- **Gestes de décision, de note et de choix** : ils écrivent le catalogue,
+  lancent l'écriture dans les fichiers, enregistrent l'annulation, font
+  avancer la sélection et rendent le focus.
+- **Vue agrandie et comparaison** : la sélection pilote deux contrôleurs,
+  le panneau de filtres et le focus.
+- **Recherche par contenu** : le contrôleur, le classement et la projection
+  sont reliés.
+
+Séparer ces sections ouvrirait l'état privé ou disperserait la seule source de
+vérité de la grille dans des contextes de fermetures. Sous 500 lignes, il
+faudrait refondre la coordination en plusieurs coordinateurs : risque élevé,
+non entrepris.
+
+**Fait avant la fusion :**
+- **Sections `MARK`** : 15 renommées selon leur contenu réel, 2 ajoutées
+  (portée et filtre par mot-clé ; préférences, découverte, relance). Les
+  fonctions ne sont pas rangées par thème dans le fichier : les regrouper
+  serait du déplacement de code, hors consigne. Diff limité aux commentaires.
+- **Cliquet** : `AppModelLineCeilingTests`, plafond 4 000, compris dans le
+  profil fast (vérifié contre l'expression de `Scripts/test.sh`). Sabotage :
+  avec 2 lignes ajoutées (4 001), il échoue avec le message demandé ; fichier
+  rendu identique.
+- **Passe complète** : 2 769 réussis, 90 sautés, 0 échec. Avertissements :
+  73, identiques au départ.
