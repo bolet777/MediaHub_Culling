@@ -10,10 +10,10 @@ struct PhotoArea: View {
     let library: Bibliotheque
 
     var body: some View {
-        if model.isComparing {
+        if model.viewerSession.isComparing {
             PhotoComparison(model: model, comparison: model.comparison, library: library)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.isViewerOpen {
+        } else if model.viewerSession.isViewerOpen {
             VStack(spacing: 0) {
                 CompareMarkBanner(model: model, inViewer: true)
                 PhotoViewer(model: model, viewer: model.viewer, library: library)

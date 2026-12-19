@@ -48,13 +48,13 @@ final class CapturePairConsultationTests: XCTestCase {
         host.model.selectedPhotoID = jpeg
         host.model.consultDNG()
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         XCTAssertEqual(host.model.comparison.photoID(of: .right), dng)
         XCTAssertFalse(host.model.comparison.isRemoved(.right))
 
         host.model.toggleFormatFilter(.jpeg)
         XCTAssertFalse(host.model.displayedPhotos.contains { $0.id == dng })
-        if host.model.isComparing {
+        if host.model.viewerSession.isComparing {
             XCTAssertTrue(host.model.comparison.isRemoved(.right))
             XCTAssertEqual(host.model.comparison.photoID(of: .right), dng)
         }

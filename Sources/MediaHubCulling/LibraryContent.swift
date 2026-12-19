@@ -56,7 +56,7 @@ struct LibraryContent: View {
             // Vue agrandie : le nom, le nombre et « Mots-clés » disparaissent tout de suite,
             // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
             // Le filtre, la liste et la sélection restent dans le modèle.
-            if !model.isViewerOpen, !model.isComparing {
+            if !model.viewerSession.isViewerOpen, !model.viewerSession.isComparing {
                 header.zIndex(model.presentation.openMenu == nil ? 0 : 1)
             }
             if library.state != .online { banner }
@@ -69,14 +69,14 @@ struct LibraryContent: View {
                 if let indicator = model.librarySemanticAnalysisGlobalIndicator {
                     SemanticAnalysisGlobalIndicatorLine(model: model, indicator: indicator)
                 }
-                if !model.isViewerOpen {
+                if !model.viewerSession.isViewerOpen {
                     KeywordFilterBar(model: model)
                 }
             }
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(nil, value: model.isViewerOpen)
+        .animation(nil, value: model.viewerSession.isViewerOpen)
         // Slice 026 : le panneau « Filtrer les photos » et son voile, dans la même fenêtre, sous l'en-tête.
         .overlayPreferenceValue(FilterPanelAnchorKey.self) { anchors in
             FilterPanelOverlay(model: model, anchors: anchors)

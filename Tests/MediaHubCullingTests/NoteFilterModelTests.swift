@@ -79,7 +79,7 @@ final class NoteFilterModelTests: XCTestCase {
         }
         host.model.openViewer()
         host.model.applyNoteFilter(.atLeast(5))
-        XCTAssertFalse(host.model.isViewerOpen)
+        XCTAssertFalse(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(Set(host.model.displayedPhotos.map(\.id)), [firstID, secondID])
 
         host.model.applyKeywordFilter(pathKey: "absent", components: ["Absent"])

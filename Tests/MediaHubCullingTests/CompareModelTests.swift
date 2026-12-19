@@ -125,7 +125,7 @@ final class CompareModelTests: XCTestCase {
         select(second)
         await waitUntil { self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.c, "c")
-        await waitUntil { self.model.isComparing && self.activeCanvas()?.hasFocus == true && self.canvases().count == 2 }
+        await waitUntil { self.model.viewerSession.isComparing && self.activeCanvas()?.hasFocus == true && self.canvases().count == 2 }
     }
 
     private func mouseDown(on canvas: ViewerCanvasView, clickCount: Int = 1) {
@@ -142,11 +142,11 @@ final class CompareModelTests: XCTestCase {
         select(3)
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.c, "c")
-        XCTAssertEqual(model.compareMark, id(3))
-        XCTAssertFalse(model.isComparing)
+        XCTAssertEqual(model.viewerSession.compareMark, id(3))
+        XCTAssertFalse(model.viewerSession.isComparing)
         press(Key.c, "c")
-        XCTAssertNil(model.compareMark, "C sur la photo déjà marquée retire la marque")
-        XCTAssertFalse(model.isComparing, "jamais deux fois la même photo")
+        XCTAssertNil(model.viewerSession.compareMark, "C sur la photo déjà marquée retire la marque")
+        XCTAssertFalse(model.viewerSession.isComparing, "jamais deux fois la même photo")
         XCTAssertNotNil(grid())
     }
 
@@ -154,12 +154,12 @@ final class CompareModelTests: XCTestCase {
         select(2)
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.escape)
-        XCTAssertNil(model.compareMark)
+        XCTAssertNil(model.viewerSession.compareMark)
         XCTAssertEqual(model.selectedPhotoID, id(2), "Échap sans marque ne fait rien")
         press(Key.c, "c")
-        XCTAssertEqual(model.compareMark, id(2))
+        XCTAssertEqual(model.viewerSession.compareMark, id(2))
         press(Key.escape)
-        XCTAssertNil(model.compareMark, "Échap annule la première photo marquée")
+        XCTAssertNil(model.viewerSession.compareMark, "Échap annule la première photo marquée")
         XCTAssertEqual(model.selectedPhotoID, id(2), "et ne change ni la sélection ni la décision")
         XCTAssertTrue(model.decisionState.decisions.isEmpty)
     }
@@ -178,10 +178,10 @@ final class CompareModelTests: XCTestCase {
         select(5)
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.c, "c")
-        XCTAssertEqual(model.compareMark, id(5))
+        XCTAssertEqual(model.viewerSession.compareMark, id(5))
         model.selectManualCollection(id: collectionID)
-        XCTAssertNil(model.compareMark, "la marque ne survit pas à un changement de vue")
-        XCTAssertFalse(model.isComparing)
+        XCTAssertNil(model.viewerSession.compareMark, "la marque ne survit pas à un changement de vue")
+        XCTAssertFalse(model.viewerSession.isComparing)
     }
 
     func testCIsRefusedUnderTheSameGuardAsTheDecisions() async throws {
@@ -191,13 +191,13 @@ final class CompareModelTests: XCTestCase {
 
         grid.collectionView.windowIsMainAndActive = { _ in false }
         press(Key.c, "c")
-        XCTAssertNil(model.compareMark, "fenêtre non principale")
+        XCTAssertNil(model.viewerSession.compareMark, "fenêtre non principale")
         grid.collectionView.windowIsMainAndActive = { _ in true }
 
         press(Key.c, "c", isRepeat: true)
         press(Key.c, "c", modifiers: .command)
         press(Key.c, "c", modifiers: .option)
-        XCTAssertNil(model.compareMark, "répétition ou modificateur")
+        XCTAssertNil(model.viewerSession.compareMark, "répétition ou modificateur")
 
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
         hosting.addSubview(field)
@@ -206,35 +206,35 @@ final class CompareModelTests: XCTestCase {
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
             context: nil, characters: "c", charactersIgnoringModifiers: "c", isARepeat: false, keyCode: Key.c
         )!)
-        XCTAssertNil(model.compareMark, "premier répondeur : un champ de saisie")
+        XCTAssertNil(model.viewerSession.compareMark, "premier répondeur : un champ de saisie")
         field.removeFromSuperview()
         _ = window.makeFirstResponder(grid.collectionView)
 
         let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
         window.beginSheet(sheet, completionHandler: nil)
         press(Key.c, "c")
-        XCTAssertNil(model.compareMark, "feuille attachée")
+        XCTAssertNil(model.viewerSession.compareMark, "feuille attachée")
         window.endSheet(sheet)
 
         press(Key.c, "c")
-        XCTAssertEqual(model.compareMark, id(2), "la garde levée, C marque bien")
+        XCTAssertEqual(model.viewerSession.compareMark, id(2), "la garde levée, C marque bien")
     }
 
     func testCWithoutASelectionDoesNothing() async {
         model.selectedPhotoID = nil
         await waitUntil { self.grid()?.hasFocus == true }
         press(Key.c, "c")
-        XCTAssertNil(model.compareMark)
+        XCTAssertNil(model.viewerSession.compareMark)
         model.markOrCompare()
-        XCTAssertNil(model.compareMark)
+        XCTAssertNil(model.viewerSession.compareMark)
     }
 
     // MARK: Ouverture et fermeture
 
     func testSecondCOpensTwoDistinctPhotosWithTheSecondActiveAndSelected() async {
         await compare(2, 6)
-        XCTAssertTrue(model.isComparing)
-        XCTAssertNil(model.compareMark, "la marque est consommée")
+        XCTAssertTrue(model.viewerSession.isComparing)
+        XCTAssertNil(model.viewerSession.compareMark, "la marque est consommée")
         XCTAssertEqual(model.comparison.photoID(of: .left), id(2))
         XCTAssertEqual(model.comparison.photoID(of: .right), id(6))
         XCTAssertEqual(model.comparison.active, .right)
@@ -252,15 +252,15 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.c, "c")
         press(Key.space, " ")
-        await waitUntil { self.model.isViewerOpen && self.canvases().first?.hasFocus == true }
-        XCTAssertEqual(model.compareMark, id(1), "ouvrir la vue agrandie garde la marque")
+        await waitUntil { self.model.viewerSession.isViewerOpen && self.canvases().first?.hasFocus == true }
+        XCTAssertEqual(model.viewerSession.compareMark, id(1), "ouvrir la vue agrandie garde la marque")
         press(Key.right)
         press(Key.right)
         XCTAssertEqual(model.selectedPhotoID, id(3))
         press(Key.c, "c")
-        await waitUntil { self.model.isComparing }
-        XCTAssertTrue(model.isComparing)
-        XCTAssertFalse(model.isViewerOpen)
+        await waitUntil { self.model.viewerSession.isComparing }
+        XCTAssertTrue(model.viewerSession.isComparing)
+        XCTAssertFalse(model.viewerSession.isViewerOpen)
         XCTAssertNil(model.viewer.photoID)
         XCTAssertEqual(model.comparison.photoID(of: .left), id(1))
         XCTAssertEqual(model.comparison.photoID(of: .right), id(3))
@@ -275,15 +275,15 @@ final class CompareModelTests: XCTestCase {
             case "space": press(Key.space, " ")
             default: model.closeComparison()
             }
-            await waitUntil { !self.model.isComparing && self.grid()?.hasFocus == true }
-            XCTAssertFalse(model.isComparing, closing)
+            await waitUntil { !self.model.viewerSession.isComparing && self.grid()?.hasFocus == true }
+            XCTAssertFalse(model.viewerSession.isComparing, closing)
             XCTAssertEqual(grid()?.hasFocus, true, "\(closing) : le clavier est rendu à la grille")
             XCTAssertGreaterThan(model.gridFocusToken, token, closing)
             XCTAssertEqual(model.selectedPhotoID, id(4), "\(closing) : la photo active reste sélectionnée")
             XCTAssertNil(model.comparison.photoID(of: .left), "\(closing) : plus rien n'est tenu")
             XCTAssertNil(model.comparison.photoID(of: .right), closing)
             XCTAssertTrue(model.comparison.shared.budget.isEmpty, "\(closing) : tous les billets sont rendus")
-            XCTAssertNil(model.compareMark, closing)
+            XCTAssertNil(model.viewerSession.compareMark, closing)
         }
     }
 
@@ -299,7 +299,7 @@ final class CompareModelTests: XCTestCase {
 
         await compare(1, 3)
         model.selectManualCollection(id: collectionID)
-        XCTAssertFalse(model.isComparing, "entrée dans une collection")
+        XCTAssertFalse(model.viewerSession.isComparing, "entrée dans une collection")
         XCTAssertNil(model.comparison.photoID(of: .left))
         await waitUntil { self.grid() != nil }
 
@@ -307,19 +307,19 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.grid() != nil && self.model.displayedPhotos.count == self.photoCount }
         await compare(2, 5)
         model.selectedPhotoID = nil
-        XCTAssertFalse(model.isComparing, "sélection vidée")
+        XCTAssertFalse(model.viewerSession.isComparing, "sélection vidée")
         XCTAssertTrue(model.comparison.shared.budget.isEmpty)
         await waitUntil { self.grid() != nil }
 
         await compare(2, 5)
         model.retry(libraryID: try XCTUnwrap(model.selectedLibraryID))
-        XCTAssertFalse(model.isComparing, "relance de la bibliothèque")
-        XCTAssertNil(model.compareMark)
+        XCTAssertFalse(model.viewerSession.isComparing, "relance de la bibliothèque")
+        XCTAssertNil(model.viewerSession.compareMark)
         await waitUntil { self.model.photos.count == self.photoCount && self.grid() != nil }
 
         await compare(2, 5)
         model.shutDown()
-        XCTAssertFalse(model.isComparing, "fermeture de la fenêtre")
+        XCTAssertFalse(model.viewerSession.isComparing, "fermeture de la fenêtre")
         XCTAssertTrue(model.comparison.shared.budget.isEmpty)
     }
 
@@ -360,8 +360,8 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.c, "c")
         press(Key.tab)
-        XCTAssertEqual(model.compareMark, id(2), "Tab n'agit pas sur la marque")
-        XCTAssertFalse(model.isComparing)
+        XCTAssertEqual(model.viewerSession.compareMark, id(2), "Tab n'agit pas sur la marque")
+        XCTAssertFalse(model.viewerSession.isComparing)
     }
 
     func testActivationClickChangesOnlyTheActivePaneNeverTheImageNorTheZoom() async throws {
@@ -458,7 +458,7 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.model.decisionState.decisions[id(6)] == nil }
         XCTAssertNil(model.decisionState.decisions[id(6)], "U efface la décision de la photo active (de nouveau à droite)")
         XCTAssertEqual(model.decisionState.decisions[id(2)], .keep, "l'autre n'est pas touchée")
-        XCTAssertTrue(model.isComparing, "décider ne ferme pas la comparaison")
+        XCTAssertTrue(model.viewerSession.isComparing, "décider ne ferme pas la comparaison")
     }
 
     func testDecisionButtonsOfTheRightPanelActOnTheActivePhotoAndGiveTheKeyboardBack() async {
@@ -483,7 +483,7 @@ final class CompareModelTests: XCTestCase {
         await waitUntil { self.model.decisionState.decisionError != nil }
         XCTAssertNotNil(model.decisionState.decisionError, "le message est celui de la grille")
         XCTAssertNil(model.notice, "sans alerte")
-        XCTAssertTrue(model.isComparing)
+        XCTAssertTrue(model.viewerSession.isComparing)
         XCTAssertEqual(model.comparison.photoID(of: .left), id(2))
         XCTAssertEqual(model.comparison.photoID(of: .right), id(6), "rien ne bouge")
         XCTAssertEqual(model.comparison.active, .right)
@@ -502,7 +502,7 @@ final class CompareModelTests: XCTestCase {
         XCTAssertTrue(model.presentation.advanceAfterDecision, "la valeur de l'option n'est pas modifiée")
         press(Key.escape)
         await waitUntil {
-            !self.model.isComparing && self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID
+            !self.model.viewerSession.isComparing && self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID
         }
         XCTAssertTrue(model.presentation.advanceAfterDecision, "l'option est restaurée au retour à la grille")
         press(Key.p, "p")
@@ -520,7 +520,7 @@ final class CompareModelTests: XCTestCase {
         XCTAssertEqual(model.comparison.photoID(of: .right), id(6))
         XCTAssertTrue(model.comparison.showsTwoDistinctPhotos)
         model.selectedPhotoID = nil
-        XCTAssertFalse(model.isComparing)
+        XCTAssertFalse(model.viewerSession.isComparing)
     }
 
     // MARK: Libération (US4)

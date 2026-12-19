@@ -175,7 +175,7 @@ final class FilterSessionFlowTests: XCTestCase {
         model.openFilterPanel()
         model.toggleDraftDecision(.keep)
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         XCTAssertFalse(model.isFilterPanelOpen)
         XCTAssertTrue(model.filterPanel.isPresent, "tenue, pas vidée")
         let token = model.filterPanelFocusToken

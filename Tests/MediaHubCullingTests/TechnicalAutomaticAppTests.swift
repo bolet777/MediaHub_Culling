@@ -244,7 +244,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         host.model.markOrCompare()
         try host.select(["2024/03/b.jpg"])
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         let active = try host.id("2024/03/b.jpg")
         let other = try host.id("2024/03/a.jpg")
         XCTAssertEqual(host.model.selectedPhotoID, active)
@@ -260,7 +260,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         log.reset()
         try host.select(["2024/03/c.jpg"])
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         let viewed = try host.id("2024/03/c.jpg")
         await host.waitUntil { host.model.technical.readings[viewed]?.state == .ready }
         let shown = host.model.technical.presentation(for: try host.photo("2024/03/c.jpg"))

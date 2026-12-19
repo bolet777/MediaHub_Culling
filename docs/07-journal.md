@@ -2076,3 +2076,60 @@ Bancs (fenêtre affichée) : étoile 27 / 22 ms ; recherche 421 / 1 214 ms
 2ᵉ passe : 2 762 réussis, 90 sautés, 0 échec. Avertissements : 72 (le seul
 manquant, `KeywordRefreshTests` « discovered never used », vient d'un fichier
 de test non recompilé en build incrémental ; sans lien avec la slice).
+
+## Plan C7 — vue agrandie et comparaison (écrit avant la slice)
+
+**Type** : `ViewerSessionModel` (`@MainActor final class`, observé : zone
+photo, contenu de la bibliothèque, panneau de décision, comparaison),
+propriété `viewerSession`. **Sort** : `isViewerOpen`, `isComparing`,
+`compareMark` (`@Published private(set)`), et leurs règles propres :
+ouverture/fermeture idempotentes, action de la touche `C`
+(`ComparePairRules`), Échap sur la marque, marque effacée quand sa photo
+quitte la grille.
+
+**Écart au plan, justifié** : l'ouverture et la fermeture restent des
+méthodes d'`AppModel` qui appellent le type. Elles coordonnent la sélection
+(réduction à la principale, photo active), le panneau de filtres, le focus
+clavier et les deux contrôleurs de rendu (`viewer`, `comparison`, 104 accès
+dans les tests). Ces contrôleurs restent des références d'`AppModel`.
+
+**Tests** : caractérisation d'abord (ouverture/fermeture répétées, pas,
+sélection multiple, changement de vue ; marque, retrait, comparaison qui ferme
+la vue agrandie, Échap ; marque effacée par le filtre et par le changement de
+bibliothèque ; comptes de `objectWillChange`). Bancs (clic, grille).
+
+## C7 — `ViewerSessionModel` (chantier 31)
+
+**Fait.** Nouveau type `ViewerSessionModel` (71 lignes, observé, relais
+`objectWillChange`), propriété `viewerSession`. Sortis d'`AppModel` :
+`isViewerOpen`, `isComparing`, `compareMark` (`@Published private(set)`) et
+leurs règles propres (ouverture/fermeture idempotentes, action de `C` par
+`ComparePairRules`, Échap sur la marque, marque effacée hors de la grille).
+L'ouverture et la fermeture restent des méthodes d'`AppModel` (écart écrit au
+plan C7). `AppModel.swift` : 4 046 → 4 034 lignes ; membres non privés :
+421 → 419. Diff Sources ≈ 190 lignes (nouveau fichier compris).
+
+**Tests.** `ViewerSessionCharacterizationTests` (3 tests) écrits avant, verts
+×3 sur le code d'avant, puis ×2 sur l'ancien code par remisage après
+l'extraction. Comptes `objectWillChange` inchangés : [2, 0, 2, 0],
+[1, 1, 5, 2, 0]. Dans les tests existants, seuls les accès ont changé
+(126 lignes, diff ligne pour ligne). `ViewerSessionModel.swift` ajouté au
+plafond de littéraux à 0.
+
+**Sabotages** (5, tous rendus identiques, `cmp`) :
+- S1 relais absent → caractérisation (2) ;
+- S3 marque gardée hors de la grille → caractérisation ;
+- S4 la même photo ne retire pas la marque → `CompareModelTests`, caractérisation ;
+- S5 la vue agrandie ne se ferme pas → 5 échecs (`CompareModelTests`, `SelectionCharacterizationTests`, `ViewerLayoutTests`, `ViewerModelTests` ×2) ;
+- S2 (Échap retire la marque pendant la comparaison) : non vu, inobservable :
+  la marque est effacée à l'ouverture de la comparaison et `C` y est sans effet.
+
+**Passe complète** : verte du premier coup, 2 765 réussis, 90 sautés,
+0 échec. Avertissements : 73, identiques au départ.
+
+**Bancs** (fenêtre affichée) : étoile 40 / 31 ms, puis 39 / 30 ms au second
+passage ; recherche 440 / 1 253, puis 443 / 1 267 ms. Plus haut que les
+27 / 22 de C10 : mesuré aussitôt sur `HEAD` sans la slice (remisage), même
+niveau (40 / 31 ; 449 / 1 256). C'est la machine, pas la slice, comme ce
+matin. Sous la règle de départ (étoile 48 → 52,8 et 36 → 39,6 ; recherche
+444 → 488 et 1 254 → 1 379) : pas de régression.

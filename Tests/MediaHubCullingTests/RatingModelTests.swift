@@ -77,7 +77,7 @@ final class RatingModelTests: XCTestCase {
         try host.select([left])
         let leftID = try host.id(left)
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         host.model.rate(PhotoRating(4))
         await host.waitUntil { self.host.model.notes.ratings[leftID]?.value == 4 }
         host.model.closeViewer()
@@ -88,7 +88,7 @@ final class RatingModelTests: XCTestCase {
         host.model.markOrCompare()
         try host.select([right])
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         XCTAssertEqual(host.model.selectedPhotoID, rightID)
         for stars in 1 ... 5 {
             host.model.rate(PhotoRating(stars))

@@ -21,23 +21,23 @@ final class SelectionTransitionTests: XCTestCase {
     func testSpaceAndCompareReduceOrIgnoreAGroup() throws {
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg", "2024/04/d.jpg", "vrac/e.jpg"])
         let primary = try host.id("vrac/e.jpg")
-        let mark = host.model.compareMark
+        let mark = host.model.viewerSession.compareMark
         host.model.markOrCompare()
-        XCTAssertEqual(host.model.compareMark, mark)
-        XCTAssertFalse(host.model.isComparing)
+        XCTAssertEqual(host.model.viewerSession.compareMark, mark)
+        XCTAssertFalse(host.model.viewerSession.isComparing)
         XCTAssertEqual(host.model.selectionCount, 5)
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(host.model.selection, .single(primary))
         XCTAssertEqual(host.model.selectedPhotoID, primary)
         host.model.closeViewer()
         XCTAssertEqual(host.model.selection, .single(primary))
 
         host.model.markOrCompare()
-        XCTAssertEqual(host.model.compareMark, primary)
+        XCTAssertEqual(host.model.viewerSession.compareMark, primary)
         host.model.selectedPhotoID = try host.id("2024/03/a.jpg")
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         XCTAssertEqual(host.model.selectionCount, 1)
     }
 
@@ -49,10 +49,10 @@ final class SelectionTransitionTests: XCTestCase {
         host.model.markOrCompare()
         host.model.selectedPhotoID = right
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         host.model.applySelection(SelectionState(order: [other, left, right], anchor: other))
         XCTAssertEqual(host.model.selectionCount, 3)
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         host.model.decide(.reject)
         await host.waitUntil { self.host.model.decisionState.decisions[right] == .reject }
         XCTAssertNil(host.model.decisionState.decisions[left])

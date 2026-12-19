@@ -61,7 +61,7 @@ final class ViewerSnapshotTests: XCTestCase {
         }
         func open(_ name: String) async throws {
             let photo = try XCTUnwrap(model.photos.first { $0.fileName == name }, name)
-            if model.isViewerOpen { model.closeViewer() }
+            if model.viewerSession.isViewerOpen { model.closeViewer() }
             model.selectedPhotoID = photo.id
             model.openViewer()
             await waitUntil { model.viewer.photoID == photo.id && model.viewer.level != .loading }

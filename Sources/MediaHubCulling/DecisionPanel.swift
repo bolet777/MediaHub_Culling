@@ -59,11 +59,11 @@ struct DecisionAdvanceToggle: View {
 
     private var advanceHelp: String {
         if model.selectionCount >= 2 { return GroupActionText.noAdvance }
-        if model.isComparing { return CompareText.advanceDisabledHelp }
+        if model.viewerSession.isComparing { return CompareText.advanceDisabledHelp }
         return L10n.text("DecisionPanel.advanceHelp")
     }
 
-    private var inhibited: Bool { model.isComparing || model.selectionCount >= 2 }
+    private var inhibited: Bool { model.viewerSession.isComparing || model.selectionCount >= 2 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -119,7 +119,7 @@ final class ViewerModelTests: XCTestCase {
         select(index)
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(Key.space, " ")
-        await waitUntil { self.model.isViewerOpen && self.canvas()?.hasFocus == true }
+        await waitUntil { self.model.viewerSession.isViewerOpen && self.canvas()?.hasFocus == true }
     }
 
     private func selectedIndex() -> Int? {
@@ -130,7 +130,7 @@ final class ViewerModelTests: XCTestCase {
 
     func testSpaceInTheGridOpensTheViewerOnTheSelectedPhotoInPlaceOfTheGrid() async {
         await openFromTheGrid(at: 4)
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         XCTAssertEqual(model.viewer.photoID, model.photos[4].id)
         XCTAssertNil(grid(), "la grille n'est plus dans la fenêtre : une seule vue porte le clavier")
         XCTAssertNotNil(canvas())
@@ -144,17 +144,17 @@ final class ViewerModelTests: XCTestCase {
         await waitUntil { self.grid()?.hasFocus == true }
         press(Key.space, " ")
         await settle()
-        XCTAssertFalse(model.isViewerOpen)
+        XCTAssertFalse(model.viewerSession.isViewerOpen)
         XCTAssertNotNil(grid())
     }
 
     func testOpeningWithoutASelectedPhotoOfTheDisplayedGridDoesNothing() {
         model.selectedPhotoID = nil
         model.openViewer()
-        XCTAssertFalse(model.isViewerOpen)
+        XCTAssertFalse(model.viewerSession.isViewerOpen)
         model.selectedPhotoID = 424_242
         model.openViewer()
-        XCTAssertFalse(model.isViewerOpen, "une photo qui n'est pas dans la grille affichée ne s'ouvre pas")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "une photo qui n'est pas dans la grille affichée ne s'ouvre pas")
     }
 
     func testSpaceIsRefusedUnderTheSameGuardAsTheDecisions() async throws {
@@ -165,13 +165,13 @@ final class ViewerModelTests: XCTestCase {
         // Fenêtre qui n'est pas la fenêtre principale de l'application active.
         grid.collectionView.windowIsMainAndActive = { _ in false }
         press(Key.space, " ")
-        XCTAssertFalse(model.isViewerOpen, "fenêtre non principale")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "fenêtre non principale")
         grid.collectionView.windowIsMainAndActive = { _ in true }
 
         // Touche répétée, Commande + Espace.
         press(Key.space, " ", isRepeat: true)
         press(Key.space, " ", modifiers: .command)
-        XCTAssertFalse(model.isViewerOpen, "répétition ou modificateur")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "répétition ou modificateur")
 
         // Une zone de saisie est le premier répondeur : elle reçoit sa frappe, jamais la grille.
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
@@ -181,7 +181,7 @@ final class ViewerModelTests: XCTestCase {
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
             context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: Key.space
         )!)
-        XCTAssertFalse(model.isViewerOpen, "premier répondeur : un champ de saisie")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "premier répondeur : un champ de saisie")
         field.removeFromSuperview()
         _ = window.makeFirstResponder(grid.collectionView)
 
@@ -189,7 +189,7 @@ final class ViewerModelTests: XCTestCase {
         let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
         window.beginSheet(sheet, completionHandler: nil)
         press(Key.space, " ")
-        XCTAssertFalse(model.isViewerOpen, "feuille attachée")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "feuille attachée")
         window.endSheet(sheet)
 
         // Garde pure : panneau modal.
@@ -200,7 +200,7 @@ final class ViewerModelTests: XCTestCase {
 
         // Et, la garde levée, Espace ouvre bien.
         press(Key.space, " ")
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
     }
 
     func testDoubleClickOnAThumbnailOpensIt() async throws {
@@ -210,7 +210,7 @@ final class ViewerModelTests: XCTestCase {
         let layout = try XCTUnwrap(grid.collectionView.collectionViewLayout)
         let frame = try XCTUnwrap(layout.layoutAttributesForItem(at: IndexPath(item: 3, section: 0))?.frame)
         grid.collectionView.openViewerAfterDoubleClick(at: NSPoint(x: frame.midX, y: frame.midY))
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         XCTAssertEqual(model.viewer.photoID, model.photos[3].id)
     }
 
@@ -219,11 +219,11 @@ final class ViewerModelTests: XCTestCase {
         await waitUntil { self.grid()?.selectedID == self.model.selectedPhotoID }
         let grid = try XCTUnwrap(self.grid())
         grid.collectionView.openViewerAfterDoubleClick(at: NSPoint(x: -20, y: -20))
-        XCTAssertFalse(model.isViewerOpen)
+        XCTAssertFalse(model.viewerSession.isViewerOpen)
         grid.collectionView.selectionIndexPaths = []
         let frame = try XCTUnwrap(grid.collectionView.collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame)
         grid.collectionView.openViewerAfterDoubleClick(at: NSPoint(x: frame.midX, y: frame.midY))
-        XCTAssertFalse(model.isViewerOpen, "sans photo sélectionnée, rien ne s'ouvre")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "sans photo sélectionnée, rien ne s'ouvre")
     }
 
     // MARK: Fermeture et retour
@@ -237,8 +237,8 @@ final class ViewerModelTests: XCTestCase {
             case "space": press(Key.space, " ")
             default: model.closeViewer()
             }
-            await waitUntil { !self.model.isViewerOpen && self.grid()?.hasFocus == true }
-            XCTAssertFalse(model.isViewerOpen, closing)
+            await waitUntil { !self.model.viewerSession.isViewerOpen && self.grid()?.hasFocus == true }
+            XCTAssertFalse(model.viewerSession.isViewerOpen, closing)
             XCTAssertNil(canvas(), closing)
             XCTAssertEqual(grid()?.hasFocus, true, "\(closing) : le clavier est rendu à la grille")
             XCTAssertGreaterThan(model.gridFocusToken, token, closing)
@@ -252,7 +252,7 @@ final class ViewerModelTests: XCTestCase {
         for _ in 0..<(photoCount - 1) { press(Key.right) }
         XCTAssertEqual(selectedIndex(), photoCount - 1)
         press(Key.escape)
-        await waitUntil { !self.model.isViewerOpen && self.grid() != nil }
+        await waitUntil { !self.model.viewerSession.isViewerOpen && self.grid() != nil }
         let target = IndexPath(item: photoCount - 1, section: 0)
         await waitUntil { self.grid()?.collectionView.indexPathsForVisibleItems().contains(target) == true }
         let grid = try XCTUnwrap(self.grid())
@@ -275,7 +275,7 @@ final class ViewerModelTests: XCTestCase {
         XCTAssertEqual(selectedIndex(), 2)
         for _ in 0..<(photoCount + 5) { press(Key.right) }
         XCTAssertEqual(selectedIndex(), photoCount - 1, "s'arrête à la fin")
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
     }
 
     func testNavigationFollowsTheDisplayedGridNeverAHiddenPhoto() async throws {
@@ -320,14 +320,14 @@ final class ViewerModelTests: XCTestCase {
         await openFromTheGrid(at: 1)
         XCTAssertNil(model.viewScope.activeCollectionID)
         press(Key.escape)
-        await waitUntil { !self.model.isViewerOpen && self.grid() != nil }
+        await waitUntil { !self.model.viewerSession.isViewerOpen && self.grid() != nil }
         XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, photoCount)
 
         // Entrer dans une collection.
         await openFromTheGrid(at: 1)
         model.selectManualCollection(id: collectionID)
-        XCTAssertFalse(model.isViewerOpen, "entrée dans une collection")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "entrée dans une collection")
         XCTAssertNil(model.viewer.photoID)
         await waitUntil { self.grid() != nil }
 
@@ -335,33 +335,33 @@ final class ViewerModelTests: XCTestCase {
         select(0)
         await waitUntil { self.grid()?.hasFocus == true }
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         model.leaveCollection()
-        XCTAssertFalse(model.isViewerOpen, "sortie de la collection")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "sortie de la collection")
 
         // Sélection vidée.
         await waitUntil { self.grid() != nil }
         select(2)
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         model.selectedPhotoID = nil
-        XCTAssertFalse(model.isViewerOpen, "sélection vidée")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "sélection vidée")
         XCTAssertNil(model.viewer.photoID)
 
         // Relance de la bibliothèque affichée.
         await waitUntil { self.grid() != nil }
         select(2)
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         model.retry(libraryID: try XCTUnwrap(model.selectedLibraryID))
-        XCTAssertFalse(model.isViewerOpen, "changement de bibliothèque ou relance")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "changement de bibliothèque ou relance")
 
         // Fermeture de l'application.
         await waitUntil { self.model.photos.count == self.photoCount }
         select(2)
         model.openViewer()
         model.shutDown()
-        XCTAssertFalse(model.isViewerOpen, "fermeture de la fenêtre")
+        XCTAssertFalse(model.viewerSession.isViewerOpen, "fermeture de la fenêtre")
     }
 
     // MARK: Décisions depuis la vue agrandie (T021, T022, T023)
@@ -381,7 +381,7 @@ final class ViewerModelTests: XCTestCase {
         XCTAssertEqual(model.decisionState.decisions[third], .maybe)
         XCTAssertEqual(model.selectedPhotoID, third)
         XCTAssertEqual(model.viewer.photoID, third)
-        XCTAssertTrue(model.isViewerOpen, "décider ne ferme pas la vue")
+        XCTAssertTrue(model.viewerSession.isViewerOpen, "décider ne ferme pas la vue")
         press(Key.u, "u")
         await waitUntil { self.model.decisionState.decisions[third] == nil }
         XCTAssertNil(model.decisionState.decisions[third], "U efface la décision de la photo affichée")
@@ -426,7 +426,7 @@ final class ViewerModelTests: XCTestCase {
         press(Key.p, "p")
         await settle()
         XCTAssertEqual(selectedIndex(), photoCount - 1, "dernière photo")
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
 
         // Écriture en échec : ni avance ni alerte, le message est celui de la grille.
         press(Key.escape)
@@ -438,7 +438,7 @@ final class ViewerModelTests: XCTestCase {
         XCTAssertEqual(selectedIndex(), 2, "pas d'avance sur un échec d'écriture")
         XCTAssertNotNil(model.decisionState.decisionError)
         XCTAssertNil(model.notice, "sans alerte")
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
     }
 
     func testDecisionButtonsOfTheRightPanelGiveTheKeyboardBackToTheViewer() async {
@@ -448,7 +448,7 @@ final class ViewerModelTests: XCTestCase {
         model.decide(.keep) // geste d'un bouton du panneau de droite
         await waitUntil { self.canvas()?.hasFocus == true }
         XCTAssertEqual(canvas()?.hasFocus, true, "le clavier revient à la vue qui l'avait")
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         press(Key.z, "z")
         XCTAssertTrue(model.viewer.isActualRequested || model.viewer.notice != nil, "Z répond de nouveau")
     }

@@ -169,7 +169,7 @@ final class AppModel: ObservableObject {
                 if selectedPhotoID == nil { closeViewer() } else { syncViewer() }
                 // Slice 010 : la photo active de la comparaison EST la photo sélectionnée (C2). Une sélection vidée
                 // la ferme ; une autre sélection que celle de la comparaison elle-même est ramenée à une règle pure.
-                if isComparing { applyExternalSelectionToComparison() }
+                if viewerSession.isComparing { applyExternalSelectionToComparison() }
                 technical.scheduleAutomatic()
                 refreshPickNotice()
             }
@@ -259,16 +259,12 @@ final class AppModel: ObservableObject {
     let preview: PreviewController
     /// Vue agrandie (slice 009) : images et niveau affiché. Aucune décision ni écriture ne passe par elle.
     let viewer: ViewerController
-    /// La vue agrandie remplace la grille au centre de la fenêtre. Ouverte ⇔ `true` **et** une photo sélectionnée.
-    @Published private(set) var isViewerOpen = false
+    /// Chantier C7 : état de la vue agrandie et de la comparaison (ouverte, comparaison, marque `C`).
+    let viewerSession = ViewerSessionModel()
+    private var viewerSessionSink: AnyCancellable?
     /// Comparaison de deux photos (slice 010) : deux contrôleurs de la vue agrandie, le volet actif, les ressources
     /// partagées. L'`AppModel` n'y met **aucun état de rendu** ; il garde la marque et quelques points d'entrée.
     let comparison: CompareController
-    /// La comparaison remplace la grille ou la vue agrandie au centre. Ouverte ⇔ `true` **et** une photo sélectionnée.
-    @Published private(set) var isComparing = false
-    /// La première photo choisie avec `C`, en attente d'une seconde : **en mémoire seulement**, jamais enregistrée,
-    /// jamais une décision, une collection ni une sélection. Une seule à la fois.
-    @Published private(set) var compareMark: Int64?
     /// Change chaque fois que la grille doit reprendre le focus clavier :
     /// ouverture, changement de bibliothèque, retour du panneau d'ajout,
     /// retour dans l'application.
@@ -459,6 +455,7 @@ final class AppModel: ObservableObject {
         libraryRunSink = libraryRun.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticModelSink = semanticModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         contentSearchStateModelSink = contentSearchState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        viewerSessionSink = viewerSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -907,7 +904,7 @@ final class AppModel: ObservableObject {
         limitsSubscription = nil
         peopleList.stopObserving()
         // Slice 010 : la marque ne survit pas à ce qu'elle désigne (bibliothèque affichée ou relancée).
-        compareMark = nil
+        viewerSession.clearMark()
         selectedPhotoID = nil
         photos = []
         periodTree.clearIndex()
@@ -1180,8 +1177,8 @@ final class AppModel: ObservableObject {
         if let photo = photos.first(where: { $0.id == fileID }) {
             preview.show(photo: photo, library: selectedLibrary, root: selectedRoot, catalog: catalog)
         }
-        if isViewerOpen { syncViewer() }
-        if isComparing, let photo = photos.first(where: { $0.id == fileID }) {
+        if viewerSession.isViewerOpen { syncViewer() }
+        if viewerSession.isComparing, let photo = photos.first(where: { $0.id == fileID }) {
             replaceComparisonMember(of: entry, with: photo)
         }
     }
@@ -1210,8 +1207,8 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshOpenSurfaces() {
-        if isViewerOpen { syncViewer() }
-        if isComparing { syncComparisonConsultation() }
+        if viewerSession.isViewerOpen { syncViewer() }
+        if viewerSession.isComparing { syncComparisonConsultation() }
     }
 
     private func replaceComparisonMember(of entry: BrowseEntry, with photo: Photo) {
@@ -1225,7 +1222,7 @@ final class AppModel: ObservableObject {
     }
 
     private func syncComparisonConsultation() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         let active = comparison.active
         for pane in ViewerPane.allCases {
             guard let fileID = comparison.photoID(of: pane) else { continue }
@@ -1393,7 +1390,7 @@ final class AppModel: ObservableObject {
         closeViewer()
         // Slice 010 : et ferme la comparaison, et efface la marque.
         closeComparison()
-        compareMark = nil
+        viewerSession.clearMark()
         pendingViewChange = true
         viewScope.replace(with: scope)
         recomputeDisplayedPhotos()
@@ -1965,7 +1962,7 @@ final class AppModel: ObservableObject {
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
         presentation.closeMenu()
-        guard selectedLibraryID != nil, !isViewerOpen, !isComparing,
+        guard selectedLibraryID != nil, !viewerSession.isViewerOpen, !viewerSession.isComparing,
               filterPanelModel.open(from: filterBar.filters) else { return }
         if filterBar.isFilterSearchFocused { filterBar.unfocus() }
     }
@@ -2124,7 +2121,7 @@ final class AppModel: ObservableObject {
     /// La vue agrandie et la comparaison retirent l'en-tête : la session est tenue, pas vidée. Au retour, le panneau
     /// revient.
     private func syncFilterPanelWithSurface() {
-        filterPanelModel.follow(viewerOrComparisonOpen: isViewerOpen || isComparing)
+        filterPanelModel.follow(viewerOrComparisonOpen: viewerSession.isViewerOpen || viewerSession.isComparing)
     }
 
     // MARK: - Enregistrer depuis l'en-tête ou le panneau (slice 026)
@@ -2296,7 +2293,7 @@ final class AppModel: ObservableObject {
         groupActions.expireUndo()
         limitsSubscription = nil
         periodTree.resetFolding()
-        compareMark = nil
+        viewerSession.clearMark()
         selectedPhotoID = nil
         photos = []
         periodTree.clearIndex()
@@ -2640,7 +2637,7 @@ final class AppModel: ObservableObject {
     /// réussie : la photo porte bien la décision demandée, on avance.
     func decide(_ action: DecisionAction) {
         // Une comparaison ou une vue agrandie n'agit jamais sur une ancienne sélection multiple.
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             decideGroup(action)
             return
         }
@@ -2658,10 +2655,10 @@ final class AppModel: ObservableObject {
             case .changed:
                 noteSuccessfulDecisionWrite()
                 schedulePickWrites([photoID])
-                if presentation.advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !viewerSession.isComparing { selectPhoto(after: photoID) }
             case .unchanged:
                 noteSuccessfulDecisionWrite()
-                if presentation.advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !viewerSession.isComparing { selectPhoto(after: photoID) }
             }
         } catch {
             // Ni alerte, ni avance, ni changement de l'état affiché : la photo
@@ -2680,7 +2677,7 @@ final class AppModel: ObservableObject {
     /// Aucune avance. La sélection ne change pas. Une note d'une seule photo
     /// n'enregistre pas d'annulation ; elle retire celle d'un groupe encore proposée.
     func rate(_ stars: PhotoRating?) {
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             rateGroup(stars)
             return
         }
@@ -2892,7 +2889,7 @@ final class AppModel: ObservableObject {
 
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
     func releaseNote() {
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             releaseGroup()
             return
         }
@@ -3047,8 +3044,9 @@ final class AppModel: ObservableObject {
     /// est déjà ouverte. Le geste (Espace, double-clic) a déjà passé la garde du clavier.
     func openViewer() {
         if selectionCount >= 2 { reduceSelectionToPrimary() }
-        guard !isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
-        isViewerOpen = true
+        guard !viewerSession.isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id })
+        else { return }
+        _ = viewerSession.openViewer()
         syncViewer()
         syncFilterPanelWithSurface()
     }
@@ -3056,8 +3054,7 @@ final class AppModel: ObservableObject {
     /// Ferme la vue agrandie : demandes annulées, images libérées, clavier rendu à la grille. La sélection est
     /// celle de la dernière photo vue. Sans effet si elle est fermée.
     func closeViewer() {
-        guard isViewerOpen else { return }
-        isViewerOpen = false
+        guard viewerSession.closeViewer() else { return }
         viewer.close()
         syncFilterPanelWithSurface()
         requestGridFocus()
@@ -3066,7 +3063,7 @@ final class AppModel: ObservableObject {
     /// Photo précédente (`-1`) ou suivante (`+1`) **de la grille affichée** ; s'arrête aux extrémités. La sélection
     /// suit, la vue agrandie s'ouvre sur la nouvelle photo en mode ajusté.
     func stepViewer(_ delta: Int) {
-        guard isViewerOpen, let id = selectedPhotoID,
+        guard viewerSession.isViewerOpen, let id = selectedPhotoID,
               let index = displayedPhotos.firstIndex(where: { $0.id == id })
         else { return }
         let target = index + delta
@@ -3082,7 +3079,7 @@ final class AppModel: ObservableObject {
 
     /// Aligne le contrôleur de la vue agrandie sur la sélection (idempotent : sans changement, rien ne se passe).
     func syncViewer() {
-        guard isViewerOpen else { return }
+        guard viewerSession.isViewerOpen else { return }
         let shown = selectedPhotoID.flatMap { consultedFile(forEntry: $0) } ?? selectedPhoto
         viewer.show(photo: shown, library: selectedLibrary, root: selectedRoot)
     }
@@ -3094,23 +3091,16 @@ final class AppModel: ObservableObject {
     /// grille affichée, ou si la marque n'a plus de photo dans la grille.
     func markOrCompare() {
         guard selectionCount < 2 else { return }
-        guard !isComparing, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
-        switch ComparePairRules.markAction(mark: compareMark, selected: id) {
-        case let .mark(photo):
-            compareMark = photo
-        case .unmark:
-            compareMark = nil
-        case let .open(left, right):
-            openComparison(left: left, right: right)
+        guard !viewerSession.isComparing, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
+        if let pair = viewerSession.markOrPair(selected: id) {
+            openComparison(left: pair.left, right: pair.right)
         }
     }
 
     /// Échap dans la grille : retire la marque, s'il y en a une ; sinon rien.
     @discardableResult
     func cancelCompareMark() -> Bool {
-        guard compareMark != nil, !isComparing else { return false }
-        compareMark = nil
-        return true
+        viewerSession.cancelMark()
     }
 
     /// Ouvre la comparaison (photo marquée à gauche, seconde photo à droite et **active**). Les deux photos doivent
@@ -3120,16 +3110,15 @@ final class AppModel: ObservableObject {
               let leftPhoto = consultedFile(forEntry: left) ?? displayedPhotos.first(where: { $0.id == left }),
               let rightPhoto = consultedFile(forEntry: right) ?? displayedPhotos.first(where: { $0.id == right })
         else {
-            compareMark = nil
+            viewerSession.clearMark()
             return
         }
-        compareMark = nil
-        if isViewerOpen {
-            isViewerOpen = false
+        viewerSession.clearMark()
+        if viewerSession.closeViewer() {
             viewer.close()
         }
         comparison.open(leftPhoto: leftPhoto, rightPhoto: rightPhoto, library: selectedLibrary, root: selectedRoot)
-        isComparing = true
+        viewerSession.beginComparing()
         syncFilterPanelWithSurface()
         // C2 : la photo active (la seconde) est la photo sélectionnée.
         if selectedPhotoID != right { selectedPhotoID = right }
@@ -3139,8 +3128,7 @@ final class AppModel: ObservableObject {
     /// Ferme la comparaison : demandes annulées, images et billets libérés, clavier rendu à la grille. **La photo
     /// active reste sélectionnée** (C2) et la grille la montre. Sans effet si elle est fermée.
     func closeComparison() {
-        guard isComparing else { return }
-        isComparing = false
+        guard viewerSession.endComparing() else { return }
         comparison.close()
         syncFilterPanelWithSurface()
         requestGridFocus()
@@ -3149,7 +3137,7 @@ final class AppModel: ObservableObject {
     /// Rend `pane` actif (Tab, clic) : **aucune image ne bouge**, la sélection suit (C2). Sans effet pour un volet
     /// dont la photo n'est plus dans la liste.
     func activateComparisonPane(_ pane: ViewerPane) {
-        guard isComparing, comparison.activate(pane), let id = comparison.photoID(of: pane) else { return }
+        guard viewerSession.isComparing, comparison.activate(pane), let id = comparison.photoID(of: pane) else { return }
         let entryID = entryIdentity(forFile: id)
         if selectedPhotoID != entryID { selectedPhotoID = entryID }
         requestGridFocus()
@@ -3157,7 +3145,7 @@ final class AppModel: ObservableObject {
 
     /// Tab / Maj + Tab : l'autre volet devient actif.
     func switchComparisonPane() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         activateComparisonPane(comparison.active.other)
     }
 
@@ -3165,7 +3153,7 @@ final class AppModel: ObservableObject {
     /// **sautant** la photo de l'autre volet ; s'arrête aux extrémités. S'il n'y a aucune autre photo, **rien ne se
     /// passe** : jamais la photo de l'autre volet en double. L'autre volet n'est pas touché.
     func stepComparison(_ delta: Int) {
-        guard isComparing, let activeFile = comparison.activePhotoID,
+        guard viewerSession.isComparing, let activeFile = comparison.activePhotoID,
               let otherFile = comparison.photoID(of: comparison.active.other)
         else { return }
         let activeID = entryIdentity(forFile: activeFile)
@@ -3222,13 +3210,13 @@ final class AppModel: ObservableObject {
 
     /// La photo marquée, si elle est toujours dans la grille affichée.
     var markedPhoto: Photo? {
-        guard let compareMark else { return nil }
+        guard let compareMark = viewerSession.compareMark else { return nil }
         return displayedPhotos.first { $0.id == compareMark }
     }
 
     /// Aligne les volets sur l'état des photos (idempotent), comme `syncViewer`.
     func syncComparison() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         comparison.sync(photo: { [photos] id in photos.first { $0.id == id } }, library: selectedLibrary, root: selectedRoot)
     }
 
@@ -3259,7 +3247,7 @@ final class AppModel: ObservableObject {
         for entry in browseEntries where ids.contains(entry.identity) {
             ids.formUnion(entry.memberIDs)
         }
-        if let mark = compareMark, !ids.contains(mark) { compareMark = nil }
+        viewerSession.keepMark(in: ids)
         comparison.updateRemoved(displayedIDs: ids)
     }
 
@@ -3686,8 +3674,8 @@ final class AppModel: ObservableObject {
         guard !noteWriting.fileWriteInFlight else { return }
         var gatheredFocus: [Int64] = []
         if let id = selectedPhotoID { gatheredFocus.append(id) }
-        if isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
-        if isComparing {
+        if viewerSession.isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
+        if viewerSession.isComparing {
             if let id = comparison.photoID(of: .left) { gatheredFocus.append(id) }
             if let id = comparison.photoID(of: .right) { gatheredFocus.append(id) }
         }
@@ -3809,8 +3797,8 @@ final class AppModel: ObservableObject {
             if case .loading = viewer.fullStatus { return true }
             return false
         }
-        if isComparing { return loading(comparison.activeViewer) }
-        if isViewerOpen { return loading(viewer) }
+        if viewerSession.isComparing { return loading(comparison.activeViewer) }
+        if viewerSession.isViewerOpen { return loading(viewer) }
         return false
     }
 
@@ -3823,7 +3811,7 @@ final class AppModel: ObservableObject {
         groupActions.expireUndo()
         closeViewer()
         closeComparison()
-        compareMark = nil
+        viewerSession.clearMark()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         semanticSession.shutDown()

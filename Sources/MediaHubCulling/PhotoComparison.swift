@@ -228,7 +228,7 @@ struct CompareMarkBanner: View {
     let inViewer: Bool
 
     var body: some View {
-        if let mark = model.compareMark {
+        if let mark = model.viewerSession.compareMark {
             let photo = model.markedPhoto
             let unavailable = photo.map { $0.state != .present } ?? false
             let name = photo?.fileName ?? ""

@@ -159,7 +159,7 @@ final class ContentSearchGridTests: XCTestCase {
         render()
         let ranked = host.model.displayedPhotos.map(\.id)
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(host.model.viewer.photoID, ranked.first)
         guard ranked.count > 1 else { return }
         key("", code: 124)

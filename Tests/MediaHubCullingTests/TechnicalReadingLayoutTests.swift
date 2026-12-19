@@ -96,14 +96,14 @@ final class TechnicalReadingLayoutTests: XCTestCase {
         try host.select(["2024/03/b.jpg"])
         host.model.markOrCompare()
         settle()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la comparaison n'élargit pas la fenêtre")
 
         host.model.closeComparison()
         try host.select(["2024/03/a.jpg"])
         host.model.openViewer()
         settle()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la vue agrandie n'élargit pas la fenêtre")
         XCTAssertNil(host.model.technical.presentation(for: photo).summary.first { $0.isNumber })
     }

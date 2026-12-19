@@ -100,9 +100,9 @@ final class CompareCharacterizationTests: XCTestCase {
         press(124)
         XCTAssertEqual(model.selectedPhotoID, model.photos[3].id, "→ avance d'une photo")
         press(49, " ")
-        XCTAssertTrue(model.isViewerOpen, "Espace ouvre la vue agrandie")
-        XCTAssertFalse(model.isComparing)
-        XCTAssertNil(model.compareMark)
+        XCTAssertTrue(model.viewerSession.isViewerOpen, "Espace ouvre la vue agrandie")
+        XCTAssertFalse(model.viewerSession.isComparing)
+        XCTAssertNil(model.viewerSession.compareMark)
     }
 
     func testEscapeWithoutAMarkAndTabInTheGridDoNothingNew() async {
@@ -111,9 +111,9 @@ final class CompareCharacterizationTests: XCTestCase {
         press(53)
         press(48, "\t")
         XCTAssertEqual(model.selectedPhotoID, before)
-        XCTAssertNil(model.compareMark)
-        XCTAssertFalse(model.isComparing)
-        XCTAssertFalse(model.isViewerOpen)
+        XCTAssertNil(model.viewerSession.compareMark)
+        XCTAssertFalse(model.viewerSession.isComparing)
+        XCTAssertFalse(model.viewerSession.isViewerOpen)
     }
 
     func testAdvanceOptionStillAdvancesInTheGridAfterAComparisonRoundTrip() async {
@@ -122,7 +122,7 @@ final class CompareCharacterizationTests: XCTestCase {
         model.markOrCompare()
         model.selectedPhotoID = model.displayedPhotos[4].id
         model.markOrCompare()
-        XCTAssertTrue(model.isComparing)
+        XCTAssertTrue(model.viewerSession.isComparing)
         model.closeComparison()
         await waitUntil { self.grid()?.hasFocus == true && self.grid()?.selectedID == self.model.selectedPhotoID }
         press(35, "p")

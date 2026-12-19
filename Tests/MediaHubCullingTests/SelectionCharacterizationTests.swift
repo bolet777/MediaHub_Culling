@@ -26,10 +26,10 @@ final class SelectionCharacterizationTests: XCTestCase {
         XCTAssertEqual(host.model.selectedPhotoID, shown[3])
         XCTAssertEqual(host.model.selectionCount, 1)
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(host.model.selectedPhotoID, shown[3])
         host.model.closeViewer()
-        XCTAssertFalse(host.model.isViewerOpen)
+        XCTAssertFalse(host.model.viewerSession.isViewerOpen)
     }
 
     func testRemovingFromTheShownCollectionSelectsTheNeighbor() throws {

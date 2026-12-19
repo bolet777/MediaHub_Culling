@@ -74,7 +74,7 @@ final class CompareLayoutTests: XCTestCase {
         model.markOrCompare()
         model.selectedPhotoID = model.displayedPhotos[4].id
         model.markOrCompare()
-        await waitUntil { self.model.isComparing && self.canvases().count == 2 }
+        await waitUntil { self.model.viewerSession.isComparing && self.canvases().count == 2 }
         hosting.layoutSubtreeIfNeeded()
     }
 
