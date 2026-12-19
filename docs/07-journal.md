@@ -1181,7 +1181,7 @@ Contenu : `CapturePairBrowsing` (65 lignes, observé, relais :
 de la sélection, couples liés visés) ; `AppModel` garde consultation
 (prévisualisation, vue agrandie, comparaison), séparation et regroupement,
 `pairContext`, `consultedFile`, la clause des fichiers concernés. AppModel
-4 681 → 4 648 lignes. Caractérisation `CapturePairBrowsingCharacterizationTests`
+4 681 → 4 662 lignes. Caractérisation `CapturePairBrowsingCharacterizationTests`
 (2 tests, verts avant extraction). Sabotages 4/4 repérés (relais, consultation
 non retenue, effacement qui garde le choix, couple d'un DNG ignoré). Passe
 complète, écran verrouillé : 2 734 réussis, 90 sautés, **1 échec** (le test
