@@ -2137,7 +2137,7 @@ matin. Sous la règle de départ (étoile 48 → 52,8 et 36 → 39,6 ; recherche
 ## Rapport final (2026-12-19)
 
 Branche `refactor/appmodel-types`, depuis `chantier-depart` (`a7b0d3c`) :
-37 commits, 31 slices `refactor(…)` (chantiers 1 à 31), 1 commit `test:` et
+37 commits avant ce rapport, 31 slices `refactor(…)` (chantiers 1 à 31), 1 commit `test:` et
 5 commits `docs:`. Rien n'est poussé, rien n'est fusionné. Arbre propre.
 
 ### Tailles (Sources)
@@ -2176,7 +2176,7 @@ Le plus gros fichier suivant fait 489 lignes.
 Non privés : **536 → 419**. Ouverts : 450 → 393. `private(set)` : 86 → 26.
 Privés : 217 → 159.
 
-27 sous-types créés, tous `@MainActor final class`, à état `private(set)` ou
+22 sous-types créés (chantiers 1-4, 11-14 et 18-31), tous `@MainActor final class`, à état `private(set)` ou
 privé :
 - **observés** (un seul relais `objectWillChange` chacun) : listes,
   présentation, filtres, notes, décisions, actions groupées, relance, modèle
@@ -2223,8 +2223,8 @@ juste après, donne 40 / 31 et 449 / 1 256. Aucune régression au sens de la
 règle de départ. Dans un état de machine comparable, l'étoile est plus rapide
 qu'au départ (27 / 22 contre 48 / 36, plusieurs passages dans la journée).
 
-**Passe complète finale** (C7) : 2 765 réussis (2 695 au départ, +70 tests de
-caractérisation), 90 sautés, 0 échec.
+**Passe complète finale** (C7) : 2 765 réussis (2 695 au départ, +70 tests ajoutés par
+les slices, caractérisation surtout), 90 sautés, 0 échec.
 
 ### Commits
 
