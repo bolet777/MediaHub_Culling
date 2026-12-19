@@ -412,3 +412,40 @@ recherche 10 000 : 429, 30 000 : 1 264 ; filtre retiré 30 000, résultat 1 325
 **Contrôles manuels.** Fenêtre vide (accueil, « Choisir un dossier »), barre
 latérale (bibliothèque sélectionnée, chevron de l'arbre), vue agrandie puis
 comparaison au centre.
+
+## B3 — `DecisionCommandBar.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement pur) : `DecisionRatingCopy`,
+`NotePanelPresentation`, `WrittenFileFreshness` et `DecisionChoiceCopy` →
+`DecisionCopy.swift` ; `FileWriteCopy` → `FileWriteCopy.swift` (textes
+seulement, aucune logique d'écriture : hors du circuit d'écriture des
+fichiers) ; `DecisionChoiceStyle`, `DecisionAccessibilityOverride`, sa clé
+d'environnement privée et `DecisionChoiceMetrics` →
+`DecisionChoiceStyle.swift` ; `DecisionRatingRow` → `DecisionRatingRow.swift` ;
+`DecisionChoiceGeometry`, sa clé et `DecisionChoiceCard` →
+`DecisionChoiceCard.swift`. Restent : `DecisionCommandID`, la barre et
+`DecisionClearCommand` (utilisé par la seule barre).
+**Visibilité élargie** (privé → interne au module, appelés par la barre) :
+`DecisionRatingRow`, `DecisionChoiceCard`. Seules lignes différentes.
+
+**Tailles.** `DecisionCommandBar.swift` 899 → 128 ; neufs : `DecisionCopy` 75,
+`FileWriteCopy` 208, `DecisionChoiceStyle` 74, `DecisionRatingRow` 189,
+`DecisionChoiceCard` 235.
+**Membres non privés d'`AppModel`** : 518 (inchangé).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. le style actif perd sa barre → 3 tests (`DecisionChoiceStyleTests`, `DecisionCommandBronzeTests`) ;
+2. statut de note sans son marqueur → 3 tests (`InspectorAccessibilityTests`,
+   `InspectorHeightBudgetTests`, `InspectorNoteGroupTests`) ;
+3. repère de la carte active absent → 3 tests `DecisionPresentationTests` ;
+4. **non repéré** (lacune notée) : `FileWriteCopy.local` lisant une autre clé ;
+   aucun test n'affiche ce texte, et la slice ne le touche pas.
+
+**Passe complète** : verte, 2 709 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 27, 12 374 méd 21 ; plus long blocage 78 / 24 ;
+recherche 10 000 : 409, 30 000 : 1 229. Pas de régression (machine plus
+calme que lors des passes précédentes).
+
+**Contrôles manuels.** Inspecteur d'une photo : les trois cartes, la gomme, la
+rangée d'étoiles et son état ; un groupe mêlé (aucune carte active).
