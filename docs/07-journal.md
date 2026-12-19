@@ -1151,3 +1151,54 @@ Montage sans lecture des mots-clés : la couverture enregistrée est
 créer ; sélection de plusieurs photos puis changement de sélection pendant
 que le sélecteur est ouvert (les photos visées ne changent pas) ; Échap
 ferme ; bibliothèque autorisée : le bilan d'écriture s'affiche.
+
+## Arrêt (2026-12-19, 02:40) — session verrouillée, passe complète impossible
+
+**Cause.** L'écran du Mac s'est éteint à 02:12 et la session est verrouillée
+(`CGSSessionScreenIsLocked = Yes`). Dans cet état, aucune fenêtre ne peut être
+principale et active : `ViewerModelTests.testSpaceIsRefusedUnderTheSameGuardAsTheDecisions`
+échoue (ligne 203, « la garde levée, Espace ouvre bien »), **y compris sur
+`HEAD` sans aucun changement** (3 essais isolés). Il passe dès que l'écran est
+allumé (2 essais après `caffeinate -u`, avant que le verrouillage ne
+l'éteigne de nouveau). `caffeinate -d` ne garde pas l'écran allumé derrière
+l'écran de verrouillage. Ce n'est ni le code ni le test : c'est l'état de la
+machine. Point d'arrêt de la section 6 (passe complète pas verte), sans
+toucher au test.
+
+**W1 : bancs à refaire.** La passe complète de W1 a fini à 02:11 (écran
+allumé, valide). Ses bancs (02:13 et 02:15), puis leur reprise (02:21-02:30),
+ont tourné **écran verrouillé**. Les valeurs sont dans la plage habituelle
+(étoile 81 102 méd 29 / 30, 12 374 méd 24 / 23 ; recherche 10 000 : 411 / 398,
+30 000 : 1 174 / 1 179), mais elles ne satisfont pas la règle « fenêtre
+affichée ». Toutes les mesures précédentes ont été prises écran allumé
+(vérifié dans `pmset -g log` : l'écran était éteint de 21:21 à 23:41 le 18,
+sans aucun banc dans cet intervalle).
+
+**C13 — couples (presque faite, mise de côté).** Rangée dans
+`stash@{0}` (« chantier C13 CapturePairBrowsing… »), arbre propre.
+Contenu : `CapturePairBrowsing` (65 lignes, observé, relais :
+`consultedByEntry`, couples enregistrés, recherche du couple d'une entrée ou
+de la sélection, couples liés visés) ; `AppModel` garde consultation
+(prévisualisation, vue agrandie, comparaison), séparation et regroupement,
+`pairContext`, `consultedFile`, la clause des fichiers concernés. AppModel
+4 681 → 4 648 lignes. Caractérisation `CapturePairBrowsingCharacterizationTests`
+(2 tests, verts avant extraction). Sabotages 4/4 repérés (relais, consultation
+non retenue, effacement qui garde le choix, couple d'un DNG ignoré). Passe
+complète, écran verrouillé : 2 734 réussis, 90 sautés, **1 échec** (le test
+ci-dessus, environnement). Avertissements et bancs : pas faits.
+
+**Reprise** (écran allumé et session ouverte) :
+1. `git stash pop` (sur `refactor/appmodel-types`, arbre propre) ;
+2. passe complète, avertissements et bancs de C13 (bancs aussi pour W1) ;
+3. si tout est vert : entrée de journal C13, commit
+   `refactor(capture-pairs): extract CapturePairBrowsing from AppModel (chantier 21)` ;
+4. suite du plan : C14 (portée), C12 (barre de filtres), C10 (recherche par
+   contenu), C15 (relance de bibliothèque), W3 à W6, C7 ; puis rapport final
+   (section 8).
+
+**État au moment de l'arrêt.** Dernier commit : `52ada05` (W1, chantier 20).
+`AppModel.swift` 5 009 → 4 681 lignes ; membres non privés 536 → 478.
+Fichiers de `Sources` au-dessus de 500 lignes : `AppModel.swift` seul, plus
+l'exception `ThumbnailDiskIndex.swift` (637). Passe complète de `52ada05` :
+2 733 réussis, 0 échec (écran allumé). Avertissements : 73, identiques au
+départ.
