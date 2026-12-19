@@ -40,49 +40,49 @@ final class TechnicalReadingLayoutTests: XCTestCase {
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"])
         settle()
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200)
-        XCTAssertEqual(host.model.technicalReadingAction(), .read)
+        XCTAssertEqual(host.model.technical.action(), .read)
         assertTheLongestLabelsFitTheColumn()
 
-        host.model.requestTechnicalReading()
+        host.model.technical.request()
         let selected = try ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"].map { try host.id($0) }
         await host.waitUntil {
-            selected.allSatisfy { self.host.model.technicalReadings[$0]?.state == .ready }
-                && self.host.model.technicalJob?.phase != .running
+            selected.allSatisfy { self.host.model.technical.readings[$0]?.state == .ready }
+                && self.host.model.technical.job?.phase != .running
         }
         settle()
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread)
+        XCTAssertEqual(host.model.technical.action(), .reread)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la formule repliée n'élargit pas la fenêtre")
 
         try host.select(["vrac/e.jpg"])
-        XCTAssertEqual(host.model.technicalReadingAction(), .read)
+        XCTAssertEqual(host.model.technical.action(), .read)
         try host.select(["2024/03/c.jpg", "vrac/e.jpg"])
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread)
+        XCTAssertEqual(host.model.technical.action(), .reread)
         try host.select(["vrac/e.jpg", "2024/03/c.jpg"])
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread, "le bouton ne dépend pas de la photo principale")
+        XCTAssertEqual(host.model.technical.action(), .reread, "le bouton ne dépend pas de la photo principale")
         try host.select(["2024/03/c.jpg"])
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread)
+        XCTAssertEqual(host.model.technical.action(), .reread)
 
         let libraryID = try XCTUnwrap(host.model.selectedLibraryID)
-        host.model.technicalJob = TechnicalJobStatus(
+        host.model.technical.job = TechnicalJobStatus(
             jobID: "layout", libraryID: libraryID, assetIDs: selected, done: 1, phase: .running
         )
-        XCTAssertEqual(host.model.technicalReadingAction(), .running)
-        XCTAssertFalse(host.model.technicalReadingAction().isEnabled)
+        XCTAssertEqual(host.model.technical.action(), .running)
+        XCTAssertFalse(host.model.technical.action().isEnabled)
         settle()
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200)
     }
 
     func testLongChipsFitThePanelComparisonAndViewer() async throws {
         try host.select(["2024/03/a.jpg"])
-        host.model.requestTechnicalReading()
+        host.model.technical.request()
         let id = try host.id("2024/03/a.jpg")
         await host.waitUntil {
-            self.host.model.technicalReadings[id]?.state == .ready
-                && self.host.model.technicalJob?.phase != .running
+            self.host.model.technical.readings[id]?.state == .ready
+                && self.host.model.technical.job?.phase != .running
         }
         settle()
         let photo = try host.photo("2024/03/a.jpg")
-        let shown = host.model.technicalPresentation(for: photo)
+        let shown = host.model.technical.presentation(for: photo)
         XCTAssertEqual(shown.rows.count, 4)
         for value in shown.rows.map(\.value) {
             XCTAssertFalse(value.contains("%"), value)
@@ -105,7 +105,7 @@ final class TechnicalReadingLayoutTests: XCTestCase {
         settle()
         XCTAssertTrue(host.model.isViewerOpen)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "la vue agrandie n'élargit pas la fenêtre")
-        XCTAssertNil(host.model.technicalPresentation(for: photo).summary.first { $0.isNumber })
+        XCTAssertNil(host.model.technical.presentation(for: photo).summary.first { $0.isNumber })
     }
 
     /// 340 pt de colonne, 20 pt de marge d'aperçu, 10 pt de marge de carte.

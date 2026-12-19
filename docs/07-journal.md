@@ -944,3 +944,59 @@ sans note.
 
 **Fichiers au-dessus de 500 lignes après W8** : `AppModel.swift` (4 738)
 seulement, plus l'exception `ThumbnailDiskIndex.swift` (637).
+
+## C8 — lecture technique (faite)
+
+**Ce qui a bougé.** L'état (`technicalReadings` → `readings`, `technicalJob`
+→ `job`, `technicalNotice` → `notice` en `private(set)`, tâche, porte,
+`technicalJobIsAutomatic` → `isAutomaticJob` en `private(set)`, attente de
+stabilisation, photo suspendue, crochet de mesure, délai) et toute la logique
+de l'ancienne extension `TechnicalReadingSession.swift` (demande, annulation,
+abandon, attente, action, présentation, automatisme, intégration, abonnement)
+→ `TechnicalReadingModel` (`@MainActor final class`, observé, relais).
+`TechnicalReadingSession.swift` ne garde que `TechnicalJobStatus` et
+`TechnicalRunGate`. Le modèle lit l'app par un `Context` de fermetures
+(bibliothèque, principale, ordre de la sélection, photos, racine, catalogue,
+réglage automatique, décodage de la vue), branché une fois dans `init` ; il
+n'écrit que la table technique du catalogue (inchangé). `AppModel` garde
+`setAutomaticTechnicalReading` (réglage, puis `automaticSettingChanged`, puis
+focus), la façade `technicalComparisonWarning` (elle combine comparaison et
+lectures) et `viewerIsDecoding` (privé : vue agrandie et comparaison).
+`job` reste `@Published var` : un test de mise en page le pose directement,
+comme avant. Accès changés : `PhotoPreview`, `PhotoComparison` et 4 fichiers
+de tests.
+
+**Tailles.** `AppModel.swift` 4 738 → 4 737 (les propriétés sortent, le
+contexte entre) ; l'extension de 309 lignes devient `TechnicalReadingModel`
+(336) plus `TechnicalReadingSession` (47).
+**Membres non privés d'`AppModel`** (fichier principal) : 502 → 482 ; les
+membres de l'ancienne extension ne sont plus des membres d'`AppModel`.
+
+**Caractérisation** : `TechnicalReadingCharacterizationTests` (3 tests, verts
+avant extraction, stables sur 5 passes) — refus publié et avis effacé par une
+demande valide ; automatisme annulé sans relance tant que la principale ne
+change pas ; changement de bibliothèque qui abandonne une demande en cours
+sans enregistrer sa lecture.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation (refus publié) ;
+2. annulation d'un automatisme sans suspension → caractérisation ;
+3. abandon qui garde la demande → caractérisation ;
+4. **non repéré** (lacune antérieure, notée) : couper l'automatisme sans
+   passer la demande automatique en « annulée ». La porte annulée la termine
+   en « annulée » de toute façon ; seul l'état intermédiaire diffère.
+
+**Passe complète** : verte, 2 728 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (inspecteur touché) : étoile 81 102 méd 26, 12 374 méd 21 ;
+recherche 10 000 : 420, 30 000 : 1 208. Pas de régression.
+
+**Contrôles manuels.** Inspecteur : lecture automatique à la sélection,
+bouton « Lire » sur un groupe, annulation pendant la lecture, interrupteur
+automatique ; comparaison de deux photos lues dans des conditions
+différentes (avertissement) ; changer de bibliothèque pendant une lecture.
+
+**C11 (photos semblables) : pas de type neuf, décision.** Le type existe
+déjà (`SimilarPhotoSearchController`). `AppModel+SimilarPhotoSearch.swift`
+(273) ne fait que relier ce contrôleur à la recherche par contenu, au corpus,
+à la projection et au focus : c'est de la coordination, comme C5.

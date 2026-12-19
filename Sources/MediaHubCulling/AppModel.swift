@@ -210,12 +210,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var locationStats: LocationStats?
     /// Positions, observées seulement pendant qu'un critère de lieu est posé (FR-011).
     let locationSource = LocationFilterSource()
-    /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
-    @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
-    /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
-    @Published var technicalJob: TechnicalJobStatus?
-    /// Refus d'une demande qui n'a pas démarré.
-    @Published var technicalNotice: String?
     @Published var selectedPhotoID: Int64? {
         didSet {
             // Écriture directe (avance, comparaison, voisine, liaison) : la sélection redevient cette seule photo.
@@ -235,7 +229,7 @@ final class AppModel: ObservableObject {
                 // Slice 010 : la photo active de la comparaison EST la photo sélectionnée (C2). Une sélection vidée
                 // la ferme ; une autre sélection que celle de la comparaison elle-même est ramenée à une règle pure.
                 if isComparing { applyExternalSelectionToComparison() }
-                scheduleAutomaticReading()
+                technical.scheduleAutomatic()
                 refreshPickNotice()
             }
         }
@@ -258,6 +252,9 @@ final class AppModel: ObservableObject {
     /// Chantier C6 : glissement de photos en cours (photos figées, nombre, ligne survolée).
     let photoDrag = PhotoDragModel()
     private var photoDragSink: AnyCancellable?
+    /// Chantier C8 : lecture technique (lectures, demande, automatisme).
+    let technical = TechnicalReadingModel()
+    private var technicalSink: AnyCancellable?
     /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
     var beforeGroupWrite: (() -> Void)?
     private var pendingGroupUndo: PendingGroupUndo?
@@ -419,18 +416,6 @@ final class AppModel: ObservableObject {
     private var noteSourcesSubscription: CatalogSubscription?
     /// Invalide une vérification des photos affichées devenue périmée.
     private var displayedCheckToken = 0
-    private var technicalSubscription: CatalogSubscription?
-    var technicalTask: Task<Void, Never>?
-    var technicalGate: TechnicalRunGate?
-    var technicalJobIsAutomatic = false
-    var automaticWaitTask: Task<Void, Never>?
-    var automaticWaitID: Int64?
-    var automaticDelayElapsed = false
-    /// Photo dont l'automatisme vient d'être annulé : pas de relance tant que la principale ne change pas.
-    var automaticSuppressedID: Int64?
-    /// Remplace la mesure réelle dans les tests. Nil : `TechnicalReading.measure`.
-    var technicalMeasureHook: (@Sendable (URL) throws -> TechnicalReading.Indicators)?
-    var automaticStabilizationNanoseconds: UInt64 = TechnicalAutomaticRules.stabilizationNanoseconds
     private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
     private var memberSubscription: CatalogSubscription?
@@ -557,6 +542,17 @@ final class AppModel: ObservableObject {
         presentationSink = presentation.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         collectionListsSink = collectionLists.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         photoDragSink = photoDrag.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        technical.connect(TechnicalReadingModel.Context(
+            libraryID: { [weak self] in self?.selectedLibraryID },
+            primaryID: { [weak self] in self?.selectedPhotoID },
+            selectedIDs: { [weak self] in self?.selection.order ?? [] },
+            photos: { [weak self] in self?.photos ?? [] },
+            root: { [weak self] in self?.selectedRoot },
+            catalog: { [weak self] in self?.catalog },
+            automaticEnabled: { [weak self] in self?.presentation.automaticTechnicalReading ?? false },
+            viewerIsDecoding: { [weak self] id in self?.viewerIsDecoding(id) ?? false }
+        ))
+        technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1122,8 +1118,8 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         noteSourcesSubscription = nil
-        technicalSubscription = nil
-        if libraryID != selectedLibraryID { abandonTechnicalReading() }
+        technical.stopObserving()
+        if libraryID != selectedLibraryID { technical.abandon() }
         decisionError = nil
         if libraryID != selectedLibraryID {
             pendingViewChange = true
@@ -1146,7 +1142,7 @@ final class AppModel: ObservableObject {
         fileRatings = [:]
         ratingSync = [:]
         fileWrites = [:]
-        technicalReadings = [:]
+        technical.clearReadings()
         selectedLibraryID = libraryID
         relocationModel?.activate(libraryID: libraryID, canMutate: canRefresh)
         rememberDisplayedLibrary(libraryID)
@@ -1206,10 +1202,7 @@ final class AppModel: ObservableObject {
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.applyNoteSources(sources)
         }
-        technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.technicalReadings = readings
-        }
+        technical.observe(catalog: catalog, libraryID: libraryID)
         refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: retryUnreadable, kind: .opening)
         scheduleSemanticAutoStartIfNeeded()
     }
@@ -2629,8 +2622,8 @@ final class AppModel: ObservableObject {
         photoSubscription = nil
         decisionSubscription = nil
         noteSourcesSubscription = nil
-        technicalSubscription = nil
-        abandonTechnicalReading()
+        technical.stopObserving()
+        technical.abandon()
         decisionError = nil
         pendingViewChange = true
         groupResult = nil
@@ -2650,7 +2643,7 @@ final class AppModel: ObservableObject {
         fileRatings = [:]
         ratingSync = [:]
         fileWrites = [:]
-        technicalReadings = [:]
+        technical.clearReadings()
         selectedLibraryID = nil
         relocationModel?.updateCanMutate(false)
         forgetDisplayedLibrary()
@@ -3920,16 +3913,7 @@ final class AppModel: ObservableObject {
     /// Une demande explicite en cours n'est pas annulée.
     func setAutomaticTechnicalReading(_ enabled: Bool) {
         presentation.setAutomaticTechnicalReading(enabled)
-        if enabled {
-            automaticSuppressedID = nil
-            scheduleAutomaticReading()
-        } else {
-            clearAutomaticWait()
-            if technicalJobIsAutomatic, technicalJob?.phase == .running {
-                technicalGate?.cancel()
-                technicalJob?.phase = .cancelled
-            }
-        }
+        technical.automaticSettingChanged(enabled)
         if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
@@ -4500,10 +4484,25 @@ final class AppModel: ObservableObject {
         pickNotice = (try? catalog.pickStatus(forPhoto: id)).flatMap(PickNotice.make)
     }
 
-    func integrateTechnicalReading(_ record: TechnicalRecord) {
-        guard record.libraryID == selectedLibraryID else { return }
-        technicalReadings[record.assetID] = record
+    /// Avertit quand les deux photos de la comparaison n'ont pas été lues dans les mêmes conditions.
+    func technicalComparisonWarning() -> String? {
+        let ids = [comparison.photoID(of: .left), comparison.photoID(of: .right)].compactMap { $0 }
+        return technical.comparisonWarning(between: ids)
     }
+
+    /// La lecture automatique attend que la vue ait fini de décoder la photo.
+    private func viewerIsDecoding(_ assetID: Int64) -> Bool {
+        let loading: (ViewerController) -> Bool = { viewer in
+            guard viewer.photoID == assetID else { return false }
+            if case .loading = viewer.fitStatus { return true }
+            if case .loading = viewer.fullStatus { return true }
+            return false
+        }
+        if isComparing { return loading(comparison.activeViewer) }
+        if isViewerOpen { return loading(viewer) }
+        return false
+    }
+
 
     // MARK: - Fermeture
 
@@ -4523,8 +4522,8 @@ final class AppModel: ObservableObject {
         decisionSubscription = nil
         noteSourcesSubscription = nil
         pickAttentionSubscription = nil
-        technicalSubscription = nil
-        abandonTechnicalReading()
+        technical.stopObserving()
+        technical.abandon()
         relocationModel?.shutDown()
         selectedPhotoInfo.stopObserving()
         filterSubscription = nil

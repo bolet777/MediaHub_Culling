@@ -183,7 +183,7 @@ private struct ComparisonPane: View {
                     .truncationMode(.tail)
                     .help(ViewerText.help(for: level, imageFitsZone: viewer.imageFitsZone) ?? "")
                 if let photo {
-                    Text(model.technicalPresentation(for: photo).summary)
+                    Text(model.technical.presentation(for: photo).summary)
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)

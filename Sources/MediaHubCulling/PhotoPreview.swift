@@ -255,7 +255,7 @@ struct TechnicalReadingPanel: View {
     @Binding var detailsOpen: Bool
 
     var body: some View {
-        let presentation = model.technicalPresentation(for: photo)
+        let presentation = model.technical.presentation(for: photo)
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: TechnicalL10n.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
                 EmptyView()
@@ -375,7 +375,7 @@ private struct TechnicalReadingProgress: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let job = model.technicalJob, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
+        if let job = model.technical.job, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(TechnicalL10n.progress(done: job.done, total: job.assetIDs.count))
                     .font(.system(size: 12))
@@ -383,7 +383,7 @@ private struct TechnicalReadingProgress: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button(TechnicalL10n.cancelAction) {
-                    model.cancelTechnicalReading()
+                    model.technical.cancel()
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
@@ -422,17 +422,17 @@ struct TechnicalReadingControls: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        let action = model.technicalReadingAction()
+        let action = model.technical.action()
         VStack(alignment: .leading, spacing: 8) {
             TechnicalReadingProgress(model: model)
-            if let notice = model.technicalNotice {
+            if let notice = model.technical.notice {
                 Text(notice)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.peach)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button {
-                model.requestTechnicalReading()
+                model.technical.request()
             } label: {
                 Text(TechnicalL10n.readingActionTitle(action))
                     .lineLimit(1)
