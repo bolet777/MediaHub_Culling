@@ -210,6 +210,7 @@
     "Sources/MediaHubCulling/FlowLayout.swift": 0,
     "Sources/MediaHubCulling/InspectorFocusPolicy.swift": 0,
     "Sources/MediaHubCulling/KeywordListModel.swift": 0,
+    "Sources/MediaHubCulling/KeywordPickerModel.swift": 0,
     "Sources/MediaHubCulling/LayoutMarker.swift": 0,
     "Sources/MediaHubCulling/LibraryContent.swift": 0,
     "Sources/MediaHubCulling/LibraryMessageViews.swift": 0,

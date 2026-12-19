@@ -1079,3 +1079,75 @@ Pas de régression.
 décider, ajouter un mot-clé → avis du bon type, aucune fenêtre ; « Autoriser… »
 de l'avis ; menu de la bibliothèque (réparer un signet) ; changer de
 bibliothèque puis revenir : pas d'avis.
+
+## Plan W1 — sélecteur de mots-clés (écrit avant la slice)
+
+**Sort** vers `KeywordPickerModel` (`@MainActor final class`, observé,
+relais) : `keywordPickerOpen` (→ `isOpen`, `private(set)`),
+`keywordPickerQuery` (→ `query`, réglable : lié au champ de saisie),
+`keywordNotice` (→ `notice`, `private(set)`, posé par `setNotice`), les
+cibles figées à l'ouverture (`targetIDs`, bibliothèque), l'ouverture et la
+fermeture, le filtrage des choix, et l'association dans le catalogue
+(mot-clé connu, mot-clé créé) avec son avis. Le modèle reçoit le catalogue en
+paramètre et rend ce qui a été associé.
+**Reste dans `AppModel`** : `toggleKeywordPicker` (la cible des gestes vient
+de la sélection), `addKnownKeyword` / `createKeyword` (appellent le modèle,
+puis, si demandé, `considerKeywordWrite` : décision d'écrire dans le fichier,
+avis d'autorisation, `KeywordWriteCoordinator`), le bilan d'écriture du
+coordinateur (posé par `setNotice`), `sectionKeywords`, `sectionPresences`,
+`keywordTargetCoverages` (ils combinent cibles et informations de la photo
+sélectionnée) et la façade `keywordPickerChoices` (catalogue + requête).
+**Ordre inchangé** : l'avis est posé avant la décision d'écrire, comme avant.
+La vue lie le champ par une `Binding` explicite (le sous-modèle est une
+constante de l'app).
+**Risque** : faible à moyen (aucune ligne d'écriture dans un fichier ne
+bouge). Contrôles : `Keyword*`, `Inspector*`, `WriteAuthorization*`, deux
+sabotages au moins, passe complète, bancs (inspecteur).
+
+## W1 — sélecteur de mots-clés (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `keywordPickerOpen`
+→ `keywordPicker.isOpen`, `keywordPickerQuery` → `keywordPicker.query`,
+`keywordNotice` → `keywordPicker.notice` (posé par `setNotice`, y compris
+par le bilan du `KeywordWriteCoordinator`), cibles figées, `closeKeywordPicker`
+→ `keywordPicker.close()`, association d'un mot-clé connu et création →
+`addKnown` / `create`, qui rendent ce qui a été associé. Type :
+`KeywordPickerModel` (82 lignes, observé, relais). `AppModel` garde
+`toggleKeywordPicker`, `addKnownKeyword` / `createKeyword` (modèle, puis
+`considerKeywordWrite` si demandé : même ordre), `sectionKeywords`,
+`sectionPresences`, `keywordTargetCoverages` et la façade
+`keywordPickerChoices`. Le champ de saisie de `KeywordAssociationPicker` est
+lié par une `Binding` explicite. Accès changés : `KeywordAssociationPicker`,
+`KeywordPanel` et 4 fichiers de tests.
+Un premier remplacement trop large a touché `WriteAuthorizationText.keywordNotice`
+(une autre chose) dans un fichier de tests : vu à la compilation, fichier
+restauré depuis `HEAD` avant toute suite ; les autres changements ont été
+relus un par un.
+
+**Tailles.** `AppModel.swift` 4 710 → 4 681 ; `KeywordPickerModel` 82.
+**Membres non privés d'`AppModel`** : 481 → 478.
+
+**Caractérisation** : `KeywordPickerCharacterizationTests` (2 tests, verts
+avant extraction, stables sur 3 passes ; nom vérifié libre avant création) —
+cibles figées à l'ouverture (association, présences, choix, couvertures) et
+reprise par la sélection à la fermeture ; réouverture avec requête vide,
+bascule qui ferme et publie, refus d'ouvrir sans cible, nom vide sans avis.
+Montage sans lecture des mots-clés : la couverture enregistrée est
+« partielle », comportement actuel.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais retiré → caractérisation ;
+2. cibles non figées (seule la dernière) → `KeywordAssociationModelTests` ;
+3. fermeture qui garde la requête → caractérisation ;
+4. écriture jamais demandée après un ajout → `KeywordAssociationModelTests`,
+   2 tests `KeywordWriteActivationTests`.
+
+**Passe complète** : verte, 2 733 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (inspecteur) : étoile 81 102 méd 29, 12 374 méd 24 ; recherche
+10 000 : 411, 30 000 : 1 174. Pas de régression.
+
+**Contrôles manuels.** Inspecteur, « + » des mots-clés : chercher, choisir,
+créer ; sélection de plusieurs photos puis changement de sélection pendant
+que le sélecteur est ouvert (les photos visées ne changent pas) ; Échap
+ferme ; bibliothèque autorisée : le bilan d'écriture s'affiche.

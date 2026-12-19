@@ -12,25 +12,27 @@ struct KeywordAssociationPicker: View {
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(L10n.text("KeywordAssociationPicker.rechercherMotCle"), text: $model.keywordPickerQuery)
+            TextField(L10n.text("KeywordAssociationPicker.rechercherMotCle"), text: Binding(
+                get: { model.keywordPicker.query }, set: { model.keywordPicker.query = $0 }
+            ))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textPrimary)
                 .focused($focused)
-                .onExitCommand { model.closeKeywordPicker() }
+                .onExitCommand { model.keywordPicker.close() }
                 .accessibilityLabel(L10n.text("KeywordAssociationPicker.rechercherMotCle"))
             let choices = model.keywordPickerChoices()
             let coverages = model.keywordTargetCoverages()
-            if choices.isEmpty, !NomSaisi(model.keywordPickerQuery).cleaned.isEmpty {
+            if choices.isEmpty, !NomSaisi(model.keywordPicker.query).cleaned.isEmpty {
                 Button {
-                    model.createKeyword(from: model.keywordPickerQuery)
+                    model.createKeyword(from: model.keywordPicker.query)
                 } label: {
-                    Text(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPickerQuery).cleaned))
+                    Text(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPicker.query).cleaned))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPickerQuery).cleaned))
+                .accessibilityLabel(L10n.text("KeywordAssociationPicker.creer", NomSaisi(model.keywordPicker.query).cleaned))
             }
             ForEach(choices) { keyword in
                 Button {
@@ -59,7 +61,7 @@ struct KeywordAssociationPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(label(keyword, coverages: coverages))
             }
-            if let notice = model.keywordNotice {
+            if let notice = model.keywordPicker.notice {
                 Text(notice)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)

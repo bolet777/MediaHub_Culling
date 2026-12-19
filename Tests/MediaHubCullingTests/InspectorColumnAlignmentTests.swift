@@ -128,7 +128,7 @@ final class InspectorColumnAlignmentTests: XCTestCase {
         let before = try host.snapshotOfFolder()
         try await host.click("inspector-keyword-add")
         try await host.settle()
-        XCTAssertTrue(host.model.keywordPickerOpen, "le « + » ouvre bien le choix d'un mot-clé")
+        XCTAssertTrue(host.model.keywordPicker.isOpen, "le « + » ouvre bien le choix d'un mot-clé")
         XCTAssertEqual(host.value("inspector-row-keywords"), "fermé", "le « + » ne déplie pas la section")
         XCTAssertEqual(try host.snapshotOfFolder(), before)
         // Le menu « + » des collections ne se pilote pas par événement synthétique ; sa zone est hors de celle du

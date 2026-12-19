@@ -35,7 +35,7 @@ final class KeywordAssociationModelTests: XCTestCase {
             self.relation($0, id: okID, key: "reportage") == "verified"
                 && self.relation($0, id: refuseID, key: "reportage") == "failed"
         }
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 1 en échec.")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 1 en échec.")
         XCTAssertNotEqual(try Data(contentsOf: okURL), okOriginal)
         XCTAssertEqual(try Data(contentsOf: refuseURL), refuseOriginal)
         XCTAssertEqual(try Data(contentsOf: aloneURL), aloneOriginal)

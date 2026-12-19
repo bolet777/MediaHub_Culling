@@ -256,6 +256,9 @@ final class AppModel: ObservableObject {
     /// Chantier W2 : avis d'autorisation d'écriture et signets devenus inutilisables.
     let writeAccess = WriteAuthorizationModel()
     private var writeAccessSink: AnyCancellable?
+    /// Chantier W1 : sélecteur d'ajout de mots-clés (requête, cibles figées, avis).
+    let keywordPicker = KeywordPickerModel()
+    private var keywordPickerSink: AnyCancellable?
     /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
     var beforeGroupWrite: (() -> Void)?
     private var pendingGroupUndo: PendingGroupUndo?
@@ -518,9 +521,9 @@ final class AppModel: ObservableObject {
                     self?.sessions[library.id]?.url ?? URL(fileURLWithPath: library.lastPath)
                 },
                 onTally: { [weak self] tally in
-                    self?.keywordNotice = AppShellText.keywordWriteStatus(
+                    self?.keywordPicker.setNotice(AppShellText.keywordWriteStatus(
                         verified: tally.verified, pending: tally.pending, failed: tally.failed
-                    )
+                    ))
                 }
             )
         } catch {
@@ -555,6 +558,7 @@ final class AppModel: ObservableObject {
         ))
         technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordPickerSink = keywordPicker.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -840,37 +844,18 @@ final class AppModel: ObservableObject {
         selectedPhotoInfo.follow(selectedPhotoID, in: catalog) { [weak self] id in self?.selectedPhotoID == id }
     }
 
-    @Published var keywordPickerOpen = false
-    @Published var keywordPickerQuery = ""
-    @Published var keywordNotice: String?
-    private var keywordTargetIDs: [Int64] = []
-    private var keywordTargetLibrary: Int64?
-
     func toggleKeywordPicker() {
-        if keywordPickerOpen {
-            closeKeywordPicker()
+        if keywordPicker.isOpen {
+            keywordPicker.close()
             return
         }
         let ids = actionTargetPhotoIDs()
         guard !ids.isEmpty, let library = selectedLibraryID else { return }
-        keywordTargetIDs = ids
-        keywordTargetLibrary = library
-        keywordPickerQuery = ""
-        keywordNotice = nil
-        keywordPickerOpen = true
-    }
-
-    func closeKeywordPicker() {
-        keywordPickerOpen = false
-        keywordPickerQuery = ""
-        keywordTargetIDs = []
-        keywordTargetLibrary = nil
+        keywordPicker.open(targets: ids, libraryID: library)
     }
 
     func keywordPickerChoices() -> [LibraryKeyword] {
-        guard let catalog, let library = keywordTargetLibrary else { return [] }
-        let all = (try? catalog.keywords(inLibrary: library)) ?? []
-        return KeywordListSearch.filter(all, by: keywordPickerQuery)
+        keywordPicker.choices(in: catalog)
     }
 
     func keywordTargetCoverages() -> [String: KeywordCoverage] {
@@ -878,7 +863,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionKeywords() -> [PhotoKeyword] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
+        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return selectedKeywordInfo.keywords }
         if ids.count < 2 { return selectedKeywordInfo.keywords }
         var byKey: [String: PhotoKeyword] = [:]
@@ -897,7 +882,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionPresences() -> [PresenceMotCle] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
+        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return [] }
         let infos = ids.map { (try? catalog.keywordInfo(forPhoto: $0)) ?? .pending }
         let pending = infos.contains { $0.state == .pending || $0.state == .unread }
@@ -907,33 +892,19 @@ final class AppModel: ObservableObject {
     }
 
     func addKnownKeyword(pathKey: String, displayPath: String, components: [String], askWrite: Bool = true) {
-        guard let catalog, let library = keywordTargetLibrary else { return }
-        let ids = keywordTargetIDs
-        do {
-            let outcome = try catalog.associateKeyword(
-                pathKey: pathKey, displayPath: displayPath, photoIDs: ids, libraryID: library
-            )
-            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
-            if askWrite { considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey) }
-        } catch {
-            keywordNotice = AppShellText.keywordAssociationNotSaved
-        }
+        guard let added = keywordPicker.addKnown(
+            pathKey: pathKey, displayPath: displayPath, components: components, in: catalog
+        ), askWrite else { return }
+        considerKeywordWrite(
+            libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
+        )
     }
 
     func createKeyword(from raw: String, askWrite: Bool = true) {
-        guard let catalog, let library = keywordTargetLibrary else { return }
-        do {
-            let outcome = try catalog.createAndAssociateKeyword(rawName: raw, photoIDs: keywordTargetIDs, libraryID: library)
-            let components = outcome.displayPath.components(separatedBy: KeywordNormalization.componentSeparator)
-            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
-            if askWrite {
-                considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey)
-            }
-        } catch KeywordAssociationError.emptyName {
-            keywordNotice = nil
-        } catch {
-            keywordNotice = AppShellText.keywordAssociationNotSaved
-        }
+        guard let added = keywordPicker.create(from: raw, in: catalog), askWrite else { return }
+        considerKeywordWrite(
+            libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
+        )
     }
 
     /// Slice 091 : aucune fenêtre. Sans accord ou sans signet utilisable, l'association reste dans Culling.

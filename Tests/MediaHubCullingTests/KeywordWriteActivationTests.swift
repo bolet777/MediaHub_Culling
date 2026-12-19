@@ -216,7 +216,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertGreaterThan(occurrences("Portrait", in: packet), 0)
         XCTAssertEqual(occurrences("Reportage", in: packet), occurrences("Portrait", in: packet), "un seul Reportage")
         XCTAssertEqual(try Data(contentsOf: other), otherOriginal)
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 0 en échec.")
         XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, true)
     }
 
@@ -236,7 +236,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [a], anchor: a))
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
-        box.model.closeKeywordPicker()
+        box.model.keywordPicker.close()
         box.model.applySelection(SelectionState(order: [a, b], anchor: b))
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
@@ -245,7 +245,7 @@ final class KeywordWriteActivationTests: XCTestCase {
                 && self.relation($0, id: b, key: "reportage") == "verified"
         }
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.", "la photo a n'est comptée qu'une fois")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 0 en échec.", "la photo a n'est comptée qu'une fois")
         for name in ["a.jpg", "b.jpg"] {
             let packet = String(data: try Data(contentsOf: box.url(name)), encoding: .isoLatin1) ?? ""
             XCTAssertTrue(packet.contains("Reportage"), name)

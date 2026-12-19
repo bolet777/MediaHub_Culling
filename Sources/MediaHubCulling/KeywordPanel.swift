@@ -39,7 +39,7 @@ struct KeywordPanel: View {
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             }
-            if model.keywordPickerOpen {
+            if model.keywordPicker.isOpen {
                 KeywordAssociationPicker(model: model)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
