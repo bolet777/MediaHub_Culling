@@ -197,6 +197,7 @@
     "Sources/MediaHubCulling/ContentSearchRanking.swift": 0,
     "Sources/MediaHubCulling/ContentSearchResultHeader.swift": 0,
     "Sources/MediaHubCulling/ContentSearchText+Analysis.swift": 0,
+    "Sources/MediaHubCulling/CoupleWriteReportModel.swift": 0,
     "Sources/MediaHubCulling/DecisionChoiceCard.swift": 0,
     "Sources/MediaHubCulling/DecisionChoiceStyle.swift": 0,
     "Sources/MediaHubCulling/DecisionCopy.swift": 0,

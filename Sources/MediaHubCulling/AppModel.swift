@@ -49,18 +49,10 @@ final class AppModel: ObservableObject {
             entryPositionsStorage = nil
         }
     }
-    /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
-    @Published private(set) var memberWriteReport: String?
-    /// Catégorie du bilan : il reste associé à la note (FR-033). Une décision ou un geste sur les mots-clés
-    /// n'en produit pas, et un bilan de note n'est jamais affiché comme celui d'une autre catégorie.
-    @Published private(set) var memberWriteReportCategory: WriteReportCategory?
-    /// Ajouté aux confirmations existantes quand elles visent les deux fichiers d'un couple.
-    @Published private(set) var concernedFilesClause: String = ""
+    /// Chantier D1 : bilan d'écriture d'un couple et clause des fichiers concernés.
+    let coupleWriteReport = CoupleWriteReportModel()
+    private var coupleWriteReportSink: AnyCancellable?
     private var resultFileCount = 0
-    /// Ce que dit un bilan d'écriture par fichier.
-    enum WriteReportCategory: Equatable, Sendable { case note }
-    private var coupleWriteJPEG: Int64?
-    private var coupleWriteDNG: Int64?
     @Published private(set) var photosLoaded = false
     /// Chantier C14 : portée de la grille (filtre, collection, personne, période, vue des notes) et ses observations.
     let viewScope = ViewScopeModel()
@@ -456,6 +448,7 @@ final class AppModel: ObservableObject {
         semanticModelSink = semanticModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         contentSearchStateModelSink = contentSearchState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         viewerSessionSink = viewerSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        coupleWriteReportSink = coupleWriteReport.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -1120,8 +1113,8 @@ final class AppModel: ObservableObject {
         browseEntries = []
         capturePairBrowsing.clear()
         resultFileCount = 0
-        disarmCoupleWriteReport()
-        concernedFilesClause = ""
+        coupleWriteReport.disarm()
+        coupleWriteReport.setConcernedFilesClause("")
     }
 
     /// Fichiers visés par le geste, figés par l'appelant qui copie le tableau.
@@ -1236,19 +1229,8 @@ final class AppModel: ObservableObject {
 
     /// Bilan de la **note** d'un couple, pour la sélection courante seulement.
     var noteWriteReportForSelection: String? {
-        guard memberWriteReportCategory == .note, let report = memberWriteReport,
-              let jpeg = coupleWriteJPEG,
-              let entry = browseEntry(identity: selectedPhotoID),
-              entry.kind == .couple, entry.memberIDs.contains(jpeg) else { return nil }
-        return report
-    }
-
-    /// Un geste de décision ou de mots-clés ne produit aucun bilan de note.
-    private func disarmCoupleWriteReport() {
-        coupleWriteJPEG = nil
-        coupleWriteDNG = nil
-        memberWriteReport = nil
-        memberWriteReportCategory = nil
+        guard let entry = browseEntry(identity: selectedPhotoID), entry.kind == .couple else { return nil }
+        return coupleWriteReport.noteReport(forCoupleMembers: entry.memberIDs)
     }
 
     private func armCoupleWriteReport(_ ids: [Int64]) {
@@ -1256,12 +1238,10 @@ final class AppModel: ObservableObject {
             entry.kind == .couple && entry.memberIDs.allSatisfy { ids.contains($0) }
         }
         guard let couple, couple.memberIDs.count == 2 else {
-            disarmCoupleWriteReport()
+            coupleWriteReport.disarm()
             return
         }
-        coupleWriteJPEG = couple.memberIDs[0]
-        coupleWriteDNG = couple.memberIDs[1]
-        publishMemberWriteReport()
+        coupleWriteReport.arm(couple: (couple.memberIDs[0], couple.memberIDs[1]), fileWrites: notes.fileWrites)
     }
 
     private func coupleFileNames(in ids: [Int64]) -> [String] {
@@ -1274,23 +1254,7 @@ final class AppModel: ObservableObject {
     }
 
     func refreshConcernedFilesClause(photoIDs: [Int64]) {
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs))
-    }
-
-    private func publishMemberWriteReport() {
-        guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
-        // Slice 071 : un bilan par fichier seulement si l'écriture du JPEG a échoué.
-        guard let record = notes.fileWrites[jpeg], record.kind == .failed, record.failureReason != .formatRefused else {
-            memberWriteReport = nil
-            memberWriteReportCategory = nil
-            return
-        }
-        let jpegState = CoupleMemberFileState.refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
-        let report = CoupleWriteReport.outcome(
-            jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
-        )
-        memberWriteReport = CoreModelL10n.coupleWriteReport(report.reportKind)
-        memberWriteReportCategory = .note
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs)))
     }
 
     /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
@@ -2183,16 +2147,16 @@ final class AppModel: ObservableObject {
             guard pair.bothLinked else { return [] }
             return [pair.jpegAssetID, pair.dngAssetID].compactMap { $0 }
         }
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(linked.compactMap { photoID in
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(linked.compactMap { photoID in
             photos.first { $0.id == photoID }?.fileName
-        })
+        }))
         pendingLibraryWithdrawal = library
     }
 
     func cancelLibraryWithdrawal() {
         guard pendingLibraryWithdrawal != nil else { return }
         pendingLibraryWithdrawal = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -2321,7 +2285,7 @@ final class AppModel: ObservableObject {
     func cancelCollectionDeletion() {
         guard pendingCollectionDeletion != nil else { return }
         pendingCollectionDeletion = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -2527,14 +2491,14 @@ final class AppModel: ObservableObject {
         let paths = ((try? catalog?.missingMembers(inCollection: manual.id)) ?? [])
             .filter { !$0.awaitsRelocation }
             .map(\.relativePath)
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(CapturePairing.coupleBasenames(paths))
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(CapturePairing.coupleBasenames(paths)))
         pendingMissingForgetID = manual.id
     }
 
     func cancelForgetMissingMembers() {
         guard pendingMissingForgetID != nil else { return }
         pendingMissingForgetID = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -2925,7 +2889,7 @@ final class AppModel: ObservableObject {
         let (notesChanged, writesChanged) = notes.apply(published)
         if notesChanged { noteSourcesChanged() }
         settleAgreedNotes()
-        if writesChanged { publishMemberWriteReport() }
+        if writesChanged { coupleWriteReport.publish(fileWrites: notes.fileWrites) }
     }
 
     private func noteSourcesChanged() {
@@ -3432,7 +3396,7 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
-        disarmCoupleWriteReport()
+        coupleWriteReport.disarm()
         groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }

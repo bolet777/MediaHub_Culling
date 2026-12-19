@@ -55,7 +55,7 @@ final class CapturePairTestHost {
     func waitUntil(_ condition: @MainActor () -> Bool, timeout: TimeInterval = 8) async {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline { try? await Task.sleep(nanoseconds: 10_000_000) }
-        XCTAssertTrue(condition(), "condition non atteinte — aperçu « \(model.memberWriteReport ?? "") »")
+        XCTAssertTrue(condition(), "condition non atteinte — aperçu « \(model.coupleWriteReport.memberWriteReport ?? "") »")
     }
 
     func id(_ path: String) throws -> Int64 {

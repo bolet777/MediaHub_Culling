@@ -90,7 +90,7 @@ struct LibraryWindow: View {
                 Button(LibraryText.withdraw, role: .destructive) { model.confirmLibraryWithdrawal() }
                 Button(LibraryText.cancel, role: .cancel) { model.cancelLibraryWithdrawal() }
             } message: {
-                Text(LibraryText.withdrawalMessage + model.concernedFilesClause)
+                Text(LibraryText.withdrawalMessage + model.coupleWriteReport.concernedFilesClause)
             }
         )
     }

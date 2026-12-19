@@ -71,9 +71,9 @@ final class CapturePairBrowsingCharacterizationTests: XCTestCase {
         XCTAssertNil(host.model.pairContext(for: lone))
 
         host.model.refreshConcernedFilesClause(photoIDs: [jpeg, dng, lone])
-        XCTAssertEqual(host.model.concernedFilesClause, CoreModelL10n.capturePairFilesConcerned(["IMG_1001.jpg", "IMG_1001.dng"]))
+        XCTAssertEqual(host.model.coupleWriteReport.concernedFilesClause, CoreModelL10n.capturePairFilesConcerned(["IMG_1001.jpg", "IMG_1001.dng"]))
         host.model.refreshConcernedFilesClause(photoIDs: [jpeg, lone])
-        XCTAssertEqual(host.model.concernedFilesClause, "", "un seul membre : aucune clause")
+        XCTAssertEqual(host.model.coupleWriteReport.concernedFilesClause, "", "un seul membre : aucune clause")
 
         host.model.selectedPhotoID = lone
         host.model.showSeparately()

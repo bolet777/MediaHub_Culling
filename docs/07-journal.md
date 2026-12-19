@@ -2288,3 +2288,57 @@ photothèque**.
   chantier du cache de vignettes.
 - Fusion : à la main de l'auteur, après les contrôles manuels. Aucune fusion ni
   poussée n'est faite ici.
+
+## Bloc D — après le rapport final (l'auteur : « continue »)
+
+**Décision sur `AppModel.swift` (4 034 lignes).** J'ai étudié le découpage en
+fichiers d'extension (`AppModel+Section.swift`), section par section. Chaque
+section partage des membres privés avec le reste. Par exemple :
+
+| Sections sorties | Membres privés à ouvrir |
+|---|---:|
+| Filtres combinables + panneau + enregistrement | 7 |
+| Décisions | 16 |
+| Sélection + retrait d'une bibliothèque | 18 |
+
+Une extension dans un autre fichier ne voit pas `private`. Ce découpage
+ouvrirait donc l'état et les aides que le chantier vient de fermer. **Non
+fait.** La justification du rapport final tient.
+
+**Bloc D** : il reste dans `AppModel` quelques grappes d'état qui ne sont pas
+de la coordination. Elles deviennent de vrais types, leur état privé partant
+avec elles. Même protocole, une slice par grappe :
+- **D1** — bilan d'écriture d'un couple et clause des fichiers concernés →
+  `CoupleWriteReportModel` (observé : retrait de bibliothèque, suppression de
+  collection, bilan de note de l'inspecteur).
+- **D2** — liste des bibliothèques et comptes de photos, avec leurs deux
+  observations → `LibraryListModel` (observé : barre latérale).
+
+L'état central de la grille (`photos`, `displayedPhotos`, `browseEntries`,
+sélection) reste dans `AppModel` : c'est ce que la coordination relie.
+
+## D1 — `CoupleWriteReportModel` (chantier 32)
+
+**Fait.** Nouveau type `CoupleWriteReportModel` (68 lignes, observé, relais),
+propriété `coupleWriteReport`. Sortis d'`AppModel` : `memberWriteReport`,
+`memberWriteReportCategory`, `concernedFilesClause` (`@Published
+private(set)`), le couple visé (privé), le type `WriteReportCategory`, le
+calcul du bilan (échec du JPEG seulement). `AppModel` garde le choix du
+couple (entrées de la grille) et des noms de fichiers concernés.
+`AppModel.swift` : 4 034 → 3 998 lignes ; membres non privés : 419 → 416.
+Diff Sources ≈ 150 lignes (nouveau fichier compris).
+
+**Tests.** `CoupleWriteReportCharacterizationTests` (2 tests) écrits avant,
+verts ×3 sur l'ancien code ; le second couple ajouté après S2, revalidé ×2
+sur l'ancien code par remisage. Comptes [1, 1, 3]. Tests existants : accès
+seulement (15 lignes). Fichier ajouté au plafond de littéraux à 0.
+
+**Sabotages** (5, rendus identiques) : S1 relais absent → caractérisation ;
+S2 bilan montré pour tout couple → non vu (un seul couple), test étendu,
+puis attrapé ; S3 une décision garde le bilan → caractérisation ; S4 bilan
+après une écriture vérifiée → `CapturePairWriteReportTests` ; S5 clause
+jamais effacée → 2 échecs.
+
+**Passe complète** : verte du premier coup, 2 767 réussis, 90 sautés, 0 échec.
+Avertissements 73, identiques. Bancs : étoile 28 / 21 ms ; recherche
+398 / 1 204 ms : pas de régression (machine revenue au niveau de C10).
