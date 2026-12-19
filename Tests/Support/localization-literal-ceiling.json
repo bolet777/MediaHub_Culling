@@ -177,6 +177,7 @@
     "Sources/CullingMedia/ViewerMemoryBudget.swift": 0,
     "Sources/CullingMedia/WorkScheduler.swift": 0,
     "Sources/MediaHubCulling/AppAlerts.swift": 0,
+    "Sources/MediaHubCulling/AppModel+ContentSearchPanel.swift": 0,
     "Sources/MediaHubCulling/AppModel.swift": 0,
     "Sources/MediaHubCulling/AppModel+ContentSearchAnalysis.swift": 0,
     "Sources/MediaHubCulling/AppModel+ContentSearchAnalysisPresentation.swift": 0,

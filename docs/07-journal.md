@@ -823,3 +823,59 @@ le panneau de filtres et le clavier à chaque ligne ; un sous-modèle ne
 porterait que trois booléens et un identifiant, la logique restant dans
 `AppModel`. Reprise possible après C14 (portée), quand la grille affichée
 aura son propre type.
+
+## C9 (partie fichier) — `AppModel+ContentSearchModel.swift` découpé (faite)
+
+**Ce qui a bougé** (déplacement pur) : la présentation du panneau d'état de
+la recherche par contenu (`refreshContentSearchPanelPresentation` et ses aides
+privées, `contentSearchLegacyRecipeNotice`,
+`contentSearchShowsRedundantModelIndicator`) et l'extension privée de
+`SemanticIndexingStatus.Phase` → `AppModel+ContentSearchPanel.swift`. Reste :
+le cycle de vie du modèle sémantique (disponibilité, import, remplacement,
+restauration, retrait de copie, contrôleur). Aucune visibilité élargie (chaque
+membre privé reste avec ses seuls utilisateurs). Comparaison : identique hors
+l'ouverture de la nouvelle extension.
+**Le type `SemanticModelManager` prévu par C9 n'est pas fait** : ce découpage
+ne sert que la limite de taille ; l'extraction du type reste ouverte (§ fin).
+
+**Tailles.** `AppModel+ContentSearchModel.swift` 550 → 369 ;
+`AppModel+ContentSearchPanel.swift` 185.
+**Membres non privés d'`AppModel`** : 502 (inchangé).
+
+**Sabotages** (annulés, `cmp` identique) :
+- repérés : ancienne recette jamais signalée (panneau) →
+  `ContentSearchLegacyRecipeAutoStartTests.testLegacyVectorsDoNotStartAnalysis` ;
+  disponibilité non adoptée (modèle) → 3 tests `ContentSearchModelAvailabilityTests`.
+- **non repérés, même par la passe complète** (lacunes antérieures,
+  notées pour la fin) : corpus jamais « trop grand » pour le panneau ; panneau
+  bloquant fermé qui reste fermé après un changement de disponibilité ; modèle
+  invalide présenté comme « non configuré » ; restauration qui ne retire pas
+  le paquet actif. Le code étant identique avant et après, la slice ne crée
+  pas ces risques.
+
+**Passe complète** : verte, 2 725 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 27, 12 374 méd 20 ; recherche 10 000 : 401,
+30 000 : 1 213. Pas de régression.
+
+**Contrôles manuels.** Mode Contenu : panneau d'état (modèle absent,
+vérification, prêt), Réglages : importer, remplacer, restaurer le modèle
+intégré, retirer la copie redondante.
+
+## Plan W7 et W8 (écrit avant les slices, sans attente : consigne de l'auteur)
+
+Deux découpages de fichiers du circuit d'écriture, **déplacements purs** :
+aucune ligne de l'écriture ne change, aucun ordre d'appel, aucune garde.
+- **W7** `HEICNoteWriter.swift` (695) : `HEICExifNote` (notes Exif d'un item
+  HEIC) → `HEICExifNote.swift` ; la section « Vérification » de
+  `HEICNoteWriter` (autocontrôle) → `HEICNoteWriter+Verification.swift`.
+- **W8** `CatalogRatings.swift` (597) : la section de synchronisation des notes
+  (`ratingSync`, `reconcileCurrentRating`, `observeRatingSync`,
+  `reconcileRating`, `adoptRatingConflicts`, `fetchRatingSync`) →
+  `CatalogRatingSync.swift`.
+Les fichiers neufs portent du code couvert par une exemption de littéraux
+(`heic_internal_diagnostics`, `catalog_invalid_read_developer`) : ils sont
+ajoutés **à la même exemption**, pour la même raison (le texte déplacé ne
+change pas de nature), sans en créer de nouvelle. Contrôles : tests HEIC,
+notes et écritures (`HEIC*`, `Rating*`, `NoteWrite*`, `FileWrite*`), deux
+sabotages au moins, passe complète, bancs de l'étoile (écriture de la note).
