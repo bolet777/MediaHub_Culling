@@ -17,6 +17,11 @@ struct FilterChips: View {
                 ForEach(model.filterChips, id: \.self) { chip in
                     if chip == .nearby { NearbyFilterChip(model: model) } else { chipView(chip) }
                 }
+                // Slice 096 (D3) : « Collection intelligente… » quitte la ligne du titre pour la suite des pastilles.
+                // Dans la rangée qui passe à la ligne, il n'élargit pas la fenêtre minimale.
+                if model.offersSmartCollectionSave {
+                    SmartCollectionHeaderButton(model: model)
+                }
             }
             .frame(maxWidth: model.isProximitySearchActive ? nil : .infinity, alignment: .leading)
             // Les pastilles passent avant la ligne d'état : sans priorité, le `HStack` leur donne une part égale,
@@ -39,18 +44,20 @@ struct FilterChips: View {
                 SimilarPhotoSearchStatusLine(model: model)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Button { model.clearAllFilters() } label: {
-                Text(FilterBarText.clearAll)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+            if !model.filterChips.isEmpty {
+                Button { model.clearAllFilters() } label: {
+                    Text(FilterBarText.clearAll)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .fixedSize()
+                .background(LayoutMarker(name: "filters-clear-all", label: FilterBarText.clearAll))
+                .accessibilityLabel(L10n.text("FilterChips.toutEffacerRetirerTousFiltres"))
+                .help(L10n.text("FilterChips.retireFiltresSansQuitterVue"))
             }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .fixedSize()
-            .background(LayoutMarker(name: "filters-clear-all", label: FilterBarText.clearAll))
-            .accessibilityLabel(L10n.text("FilterChips.toutEffacerRetirerTousFiltres"))
-            .help(L10n.text("FilterChips.retireFiltresSansQuitterVue"))
         }
         .background(LayoutMarker(name: "filter-chips"))
     }

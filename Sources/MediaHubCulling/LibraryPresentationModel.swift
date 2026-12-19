@@ -5,7 +5,7 @@ import Foundation
 
 /// Présentation de la bibliothèque (chantier C2, extrait d'`AppModel`) : sens du résultat, vignettes ou
 /// liste, noms sous les vignettes, colonne de l'inspecteur, avance après une décision, calcul automatique de
-/// la photo principale, et le menu Trier/Affichage ouvert. Ce sont des préférences d'application, jamais des
+/// la photo principale. Ce sont des préférences d'application, jamais des
 /// données de photo : lues au démarrage, écrites seulement sur un geste qui change vraiment la valeur.
 @MainActor
 final class LibraryPresentationModel: ObservableObject {
@@ -28,8 +28,6 @@ final class LibraryPresentationModel: ObservableObject {
     @Published private(set) var keepInspectorVisible: Bool
     /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
     @Published private(set) var revealToken = 0
-    /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
-    @Published private(set) var openMenu: LibraryPresentationMenu?
 
     private let preferences: UserDefaults
 
@@ -51,16 +49,6 @@ final class LibraryPresentationModel: ObservableObject {
         displayMode = presentation.displayMode
         showThumbnailFileNames = presentation.showsThumbnailFileNames
         keepInspectorVisible = presentation.keepInspectorVisible
-    }
-
-    // MARK: Menu Trier / Affichage
-
-    func open(_ menu: LibraryPresentationMenu) {
-        openMenu = menu
-    }
-
-    func closeMenu() {
-        openMenu = nil
     }
 
     // MARK: Préférences

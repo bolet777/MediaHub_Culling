@@ -137,10 +137,10 @@ private final class LimitsLayoutScene {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         window = NSWindow(
             contentRect: NSRect(x: 100, y: 60, width: size.width, height: size.height),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false
+            styleMask: [.titled, .resizable, .closable, .miniaturizable], backing: .buffered, defer: false
         )
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // Slice 096 : fenêtre titrée ordinaire, comme l'application (barre d'outils unifiée, titre visible).
+        window.isReleasedWhenClosed = false
         view = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
@@ -166,7 +166,7 @@ private final class LimitsLayoutScene {
             }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        walk(WindowChrome.root(of: view))
         return found
     }
 

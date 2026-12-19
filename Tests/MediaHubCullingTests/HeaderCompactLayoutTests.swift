@@ -44,7 +44,10 @@ final class HeaderCompactLayoutTests: XCTestCase {
         let chipsFrame = scene.frame(chips)
         let periodFrame = scene.frame(period)
         let cluster = headerFrame.union(periodFrame)
-        let gap = searchFrame.minY - chipsFrame.maxY
+        // Slice 096 : le champ est dans la barre d'outils. Le vide mesuré va du haut du contenu (sous la barre)
+        // aux pastilles.
+        XCTAssertTrue(WindowChrome.isInToolbar(search), "le champ est dans la barre")
+        let gap = scene.window.contentLayoutRect.maxY - chipsFrame.maxY
         let clears = scene.markers(named: "filters-clear-all").count
         let contentClears = scene.markers(named: "content-search-clear").count
         let banner = scene.marker("content-search-weak-banner")
@@ -61,7 +64,7 @@ final class HeaderCompactLayoutTests: XCTestCase {
         XCTAssertEqual(contentClears, 0, "l'effacement de la recherche n'est plus sur la rangée nominale")
         XCTAssertNotNil(banner, "bandeau faible")
         XCTAssertNotNil(scene.marker("content-search-show-despite"))
-        XCTAssertLessThan(gap, 16, "le vide entre le champ et les pastilles dépasse l'espacement de 8 pt")
+        XCTAssertLessThan(gap, 16, "le vide entre le haut du contenu et les pastilles dépasse l'espacement de 8 pt")
         XCTAssertLessThan(cluster.height, 274, "la hauteur \(cluster.height) n'est pas sous les 274 pt d'avant")
         let show = try XCTUnwrap(scene.marker("content-search-show-despite"))
         let bannerFrame = scene.frame(try XCTUnwrap(banner))
@@ -255,12 +258,11 @@ private final class HeaderMeasureScene {
         _ = NSApplication.shared
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView],
+            styleMask: [.titled, .resizable, .closable],
             backing: .buffered,
             defer: false
         )
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // Slice 096 : fenêtre titrée ordinaire ; la barre d'outils unifiée est publiée par la vue.
         view = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.contentView = view
         window.setContentSize(size)
@@ -284,7 +286,8 @@ private final class HeaderMeasureScene {
             }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        // Slice 096 : les commandes sont dans la barre d'outils, hors de `contentView` : la recherche part du cadre.
+        walk(WindowChrome.root(of: view))
         return found
     }
 

@@ -107,7 +107,8 @@ final class StarLayoutTests: XCTestCase {
             }
             view.subviews.forEach(walk)
         }
-        walk(root)
+        // Slice 096 : les commandes sont dans la barre d'outils, hors de `contentView` : la recherche part du cadre.
+        walk(WindowChrome.root(of: root))
         return found
     }
 

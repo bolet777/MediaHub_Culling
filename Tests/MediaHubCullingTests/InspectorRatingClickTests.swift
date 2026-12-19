@@ -152,8 +152,8 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertNil(host.model.notes.ratings[other])
     }
 
-    /// Même panneau, dans une fenêtre aux attributs de l'application : barre de titre
-    /// fondue, contenu pleine taille, taille de la fenêtre ouverte. Le clic passe
+    /// Même panneau, dans une fenêtre aux attributs de l'application : barre d'outils
+    /// unifiée (slice 096), taille de la fenêtre ouverte. Le clic passe
     /// par `NSApp.sendEvent`, pas seulement par la fenêtre.
     func testTheOpenWindowChromeStillDeliversAMixedStarClick() async throws {
         let host = try SelectionTestHost()
@@ -188,25 +188,20 @@ private final class Scene {
 
     init(model: AppModel, size: NSSize = NSSize(width: 1020, height: 640), appChrome: Bool = false) throws {
         _ = NSApplication.shared
-        var mask: NSWindow.StyleMask = [.titled, .resizable, .closable]
-        if appChrome { mask.insert(.fullSizeContentView) }
+        let mask: NSWindow.StyleMask = [.titled, .resizable, .closable]
         window = NSWindow(
             contentRect: NSRect(x: 200, y: 80, width: size.width, height: size.height),
             styleMask: mask, backing: .buffered, defer: false
         )
         previousAppearance = NSApp.appearance
-        if appChrome {
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.toolbar = nil
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-        }
-        view = NSHostingView(rootView: AnyView(
-            LibraryWindow(model: model)
-                .frame(minWidth: size.width, minHeight: size.height)
-                .preferredColorScheme(.dark)
-                .toolbar(.hidden, for: .windowToolbar)
-        ))
+        if appChrome { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        // Slice 096 : la fenêtre de l'application porte la barre d'outils unifiée ; les autres scènes la cachent.
+        let root = LibraryWindow(model: model)
+            .frame(minWidth: size.width, minHeight: size.height)
+            .preferredColorScheme(.dark)
+        view = NSHostingView(rootView: appChrome
+            ? AnyView(root)
+            : AnyView(root.toolbar(.hidden, for: .windowToolbar)))
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
         window.setContentSize(size)

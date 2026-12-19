@@ -57,7 +57,7 @@ struct LibraryContent: View {
             // même hors plein écran, et ne gardent aucune place. Ils reviennent avec la grille.
             // Le filtre, la liste et la sélection restent dans le modèle.
             if !model.viewerSession.isViewerOpen, !model.viewerSession.isComparing {
-                header.zIndex(model.presentation.openMenu == nil ? 0 : 1)
+                header
             }
             if library.state != .online { banner }
             if let relocationModel = model.relocationModel {
@@ -83,30 +83,19 @@ struct LibraryContent: View {
         }
     }
 
-    /// Slice 026 : l'en-tête compact. Ligne 1 : nom (tronqué) et compteur. Une ligne d'état seulement si un message
-    /// a quelque chose à dire. Ligne 2 : recherche, « Filtres », « Trier » et « Affichage ».
-    /// Le sens croissant et les vignettes restent le comportement d'origine.
+    /// Slice 096 : le titre, le compteur et les commandes sont dans la barre d'outils. Sous elle, l'en-tête ne garde
+    /// que ce qui a quelque chose à dire : la ligne d'état, la progression de l'actualisation, le panneau d'état de la
+    /// recherche par contenu, les pastilles (avec « Collection intelligente… ») et l'en-tête des résultats. Vide, il
+    /// n'occupe aucune hauteur ; il reste l'ancre du panneau « Filtres ».
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(library.name)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .background(LayoutMarker(name: "header-title", label: library.name))
-                counter
-                    .layoutPriority(1)
-                Spacer(minLength: 4)
-                if model.offersSmartCollectionSave {
-                    SmartCollectionHeaderButton(model: model)
-                        .layoutPriority(1)
-                }
-            }
+        let refresh = KeywordRefreshText.progress(
+            model.libraryRun.activeRun, discovery: model.libraryRun.discovery, indexing: model.libraryRun.keywordIndexing
+        )
+        let panel = model.contentSearchState.contentSearchPanelPresentation
+        let hasContent = hasStatusLine || refresh != nil || panel != nil || showsChipRow || model.isContentSearchActive
+        return VStack(alignment: .leading, spacing: 8) {
             if hasStatusLine { statusLine }
-            if let refresh = KeywordRefreshText.progress(
-                model.libraryRun.activeRun, discovery: model.libraryRun.discovery, indexing: model.libraryRun.keywordIndexing
-            ) {
+            if let refresh {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
@@ -119,15 +108,10 @@ struct LibraryContent: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(refresh)
             }
-            // La rangée se mesure parfois plus haute que ses boutons (passage étroit) et laisse un vide
-            // sous le champ. La hauteur visible des contrôles tient dans 40 pt ; le menu déroulant est une
-            // superposition, il n'a pas besoin de cette place.
-            FilterSearchRow(model: model)
-                .frame(height: 40, alignment: .top)
-            if let panel = model.contentSearchState.contentSearchPanelPresentation {
+            if let panel {
                 ContentSearchStatePanel(model: model, presentation: panel)
             }
-            if !model.filterBar.filters.isEmpty || model.isProximitySearchActive {
+            if showsChipRow {
                 FilterChips(model: model)
             }
             if model.isContentSearchActive {
@@ -135,35 +119,17 @@ struct LibraryContent: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.top, hasContent ? 10 : 0)
+        .padding(.bottom, hasContent ? 8 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(LayoutMarker(name: "library-header"))
         .accessibilityIdentifier("library-header")
         .anchorPreference(key: FilterPanelAnchorKey.self, value: .bounds) { FilterPanelAnchors(header: $0) }
     }
 
-    /// Le compteur. Pendant une actualisation, la grille et son compte restent : sa progression a sa propre ligne.
-    @ViewBuilder private var counter: some View {
-        if case let .running(found) = model.libraryRun.discovery, model.libraryRun.activeRun != .refresh {
-            HStack(spacing: 6) {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.7)
-                    .frame(width: 14, height: 14)
-                Text(LibraryActivityText.exploring(found: max(found, model.photos.count)))
-                    .accessibilityLabel(LibraryActivityText.exploring(found: max(found, model.photos.count)))
-                    .lineLimit(1)
-            }
-            .font(.system(size: 12.5))
-            .foregroundStyle(Theme.textSecondary)
-        } else {
-            // Filtres actifs : « 42 photos sur 3 336 ».
-            Text(model.headerCountText)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .background(LayoutMarker(name: "header-counter"))
-        }
+    /// Pastilles, ou « Collection intelligente… » offerte seule (FR-012).
+    private var showsChipRow: Bool {
+        !model.filterBar.filters.isEmpty || model.isProximitySearchActive || model.offersSmartCollectionSave
     }
 
     private var discoveryRunning: Bool {

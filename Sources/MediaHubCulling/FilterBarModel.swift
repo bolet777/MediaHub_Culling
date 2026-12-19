@@ -101,4 +101,13 @@ final class FilterBarModel: ObservableObject {
     func unfocus() {
         isFilterSearchFocused = false
     }
+
+    // MARK: ⌘F (slice 096)
+
+    /// Incrémenté par Édition › Rechercher… : le champ de la barre d'outils prend le focus.
+    @Published private(set) var searchFocusToken = 0
+
+    func requestSearchFocus() {
+        searchFocusToken &+= 1
+    }
 }

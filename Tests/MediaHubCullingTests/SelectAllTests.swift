@@ -268,20 +268,14 @@ final class SelectAllTests: XCTestCase {
 
     private func focusSearchField(in view: NSView, window: NSWindow) async throws {
         view.layoutSubtreeIfNeeded()
-        if let field = find(NSTextField.self, in: view).first(where: {
+        // Slice 096 : le champ est dans la barre d'outils, hors de `contentView`. Un clic sur ce champ AppKit suit la
+        // souris jusqu'au relâchement : `WindowChrome.click` le dépose d'avance.
+        if let field = find(NSTextField.self, in: WindowChrome.root(of: view)).first(where: {
             $0.isEditable && $0.stringValue.contains("a.jpg")
         }) {
             XCTAssertTrue(window.makeFirstResponder(field))
         } else if let marker = markers("filter-search-field", in: view).first {
-            let area = marker.convert(marker.bounds, to: nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try XCTUnwrap(NSEvent.mouseEvent(
-                    with: type, location: CGPoint(x: area.midX, y: area.midY), modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1
-                ))
-                window.sendEvent(event)
-            }
+            WindowChrome.click(marker)
         }
         await awaitFieldEditor(in: window)
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView, "le champ de recherche n'a pas le focus")
@@ -301,7 +295,8 @@ final class SelectAllTests: XCTestCase {
             if let marker = view as? LayoutMarker.MarkerView, marker.accessibilityIdentifier() == name { found.append(marker) }
             view.subviews.forEach(walk)
         }
-        walk(root)
+        // Slice 096 : les commandes sont dans la barre d'outils, hors de `contentView` : la recherche part du cadre.
+        walk(WindowChrome.root(of: root))
         return found
     }
 

@@ -110,16 +110,20 @@ final class FilterSessionFlowTests: XCTestCase {
         XCTAssertNil(model.filterPanel.draft?.decisions.first, "un brouillon abandonné ne revient pas")
     }
 
-    func testOpeningTheSortMenuAbandonsTheDraftWithoutReturningFocusToFilters() async throws {
+    /// Slice 096 (D7) : le menu Trier est natif et ne signale pas son ouverture. L'abandon du brouillon passe au
+    /// **choix** d'une option, avec les mêmes garanties qu'avant (focus non rendu à « Filtres », rien d'écrit).
+    func testChoosingASortOptionAbandonsTheDraftWithoutReturningFocusToFilters() async throws {
         try await startContentSearch()
         model.openFilterPanel()
         model.toggleDraftDecision(.keep)
         let button = model.filtersButtonFocusToken
-        model.togglePresentationMenu(.sort)
+        let descending = try XCTUnwrap(model.sortMenuChoices.first { $0.id == .descending })
+        descending.action()
         XCTAssertFalse(model.filterPanel.isPresent)
         XCTAssertEqual(model.filtersButtonFocusToken, button)
         XCTAssertTrue(model.filterBar.filters.decisions.isEmpty)
-        model.setContentSearchProximitySort()
+        XCTAssertEqual(model.contentSearchState.contentSearchSessionSort, .pathDescending, "le choix s'applique")
+        try XCTUnwrap(model.sortMenuChoices.first { $0.id == .relevance }).action()
         XCTAssertEqual(model.contentSearchState.contentSearchSessionSort, .proximity)
     }
 

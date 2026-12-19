@@ -174,10 +174,10 @@ private final class StatusLineLayoutScene {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false
+            styleMask: [.titled, .resizable, .closable, .miniaturizable], backing: .buffered, defer: false
         )
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // Slice 096 : fenêtre titrée ordinaire, comme l'application (barre d'outils unifiée, titre visible).
+        window.isReleasedWhenClosed = false
         view = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.contentView = view
         window.setContentSize(size)
@@ -197,15 +197,15 @@ private final class StatusLineLayoutScene {
             if found == nil, let m = node as? LayoutMarker.MarkerView, m.accessibilityIdentifier() == name { found = m }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        walk(WindowChrome.root(of: view))
         return found
     }
 
+    /// Slice 096 : le titre est celui de la fenêtre, et le contenu reste sous la barre d'outils.
     func assertWindowTopStable() throws {
-        let content = try XCTUnwrap(window.contentView).frame
-        let title = try XCTUnwrap(marker("header-title"))
-        let titleFrame = title.convert(title.bounds, to: nil)
-        XCTAssertGreaterThanOrEqual(content.maxY - titleFrame.maxY, TitleBarChrome.contentTopInset - 4)
+        XCTAssertFalse(window.title.isEmpty, "le titre de la fenêtre est la bibliothèque")
+        let header = try XCTUnwrap(marker("library-header"))
+        XCTAssertLessThanOrEqual(header.convert(header.bounds, to: nil).maxY, window.contentLayoutRect.maxY + 1, "l'en-tête est sous la barre")
     }
 }
 
@@ -242,7 +242,7 @@ private final class StatusActionsHost {
             }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        walk(WindowChrome.root(of: view))
         return found
     }
 

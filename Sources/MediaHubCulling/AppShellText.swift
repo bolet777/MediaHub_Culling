@@ -7,6 +7,8 @@ enum AppShellText {
     static var showThumbnailFileNamesMenu: String { L10n.text("AppShellText.showThumbnailFileNamesMenu") }
     static var hideInspectorMenu: String { L10n.text("AppShellText.hideInspectorMenu") }
     static var selectAllMenu: String { L10n.text("AppShellText.selectAllMenu") }
+    /// Édition › Rechercher… (⌘F) : le champ de recherche de la barre d'outils prend le clavier (slice 096).
+    static var findMenu: String { L10n.text("AppShellText.findMenu") }
     static var chooseFolderMessage: String { L10n.text("AppShellText.chooseFolderMessage") }
     /// Bouton par défaut du panneau d'ajout de dossier (`NSOpenPanel.prompt`).
     static var chooseFolderPanelPrompt: String { L10n.text("AppShellText.chooseFolderPanelPrompt") }

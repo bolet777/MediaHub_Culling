@@ -6,8 +6,7 @@ import XCTest
 
 /// Chantier C2 : caractérisation de la présentation de la bibliothèque avant son extraction d'`AppModel`.
 /// Complète `LibraryPresentationModelTests` (sens du résultat) : les six préférences se lisent et s'écrivent,
-/// le jeton de révélation ne bouge que sur un vrai changement, le menu Trier/Affichage s'ouvre et se ferme,
-/// et les vues qui observent `AppModel` sont prévenues. Catalogue et préférences temporaires.
+/// le jeton de révélation ne bouge que sur un vrai changement, et les vues qui observent `AppModel` sont prévenues. Catalogue et préférences temporaires.
 @MainActor
 final class LibraryPresentationCharacterizationTests: XCTestCase {
     private var support: URL!
@@ -65,14 +64,12 @@ final class LibraryPresentationCharacterizationTests: XCTestCase {
         XCTAssertFalse(second.showsInspector, "sans sélection, la colonne se cache")
     }
 
-    func testTheRevealTokenMovesOnlyOnARealChangeAndAChoiceClosesTheMenu() async {
+    /// Slice 096 : « un choix ferme le menu » est retiré avec le menu maison (D4) ; le système ferme le menu natif.
+    func testTheRevealTokenMovesOnlyOnARealChange() async {
         let model = await makeModel()
         let start = model.presentation.revealToken
-        model.togglePresentationMenu(.display)
-        XCTAssertEqual(model.presentation.openMenu, .display)
         model.setDisplayMode(.thumbnails)
         XCTAssertEqual(model.presentation.revealToken, start, "le mode déjà actif ne révèle rien")
-        XCTAssertNil(model.presentation.openMenu, "un choix ferme le menu")
         model.setDisplayMode(.list)
         XCTAssertEqual(model.presentation.revealToken, start &+ 1)
         model.setSortDirection(.ascending)
@@ -82,21 +79,6 @@ final class LibraryPresentationCharacterizationTests: XCTestCase {
         model.presentation.setShowThumbnailFileNames(false)
         model.presentation.setKeepInspectorVisible(false)
         XCTAssertEqual(model.presentation.revealToken, start &+ 2, "noms et inspecteur ne révèlent rien")
-    }
-
-    func testTheMenuTogglesAndClosingGivesTheKeyboardBackOnlyWhenItWasOpen() async {
-        let model = await makeModel()
-        var token = model.gridFocusToken
-        model.closePresentationMenu()
-        XCTAssertEqual(model.gridFocusToken, token, "rien d'ouvert : le clavier ne bouge pas")
-        model.togglePresentationMenu(.sort)
-        XCTAssertEqual(model.presentation.openMenu, .sort)
-        model.togglePresentationMenu(.display)
-        XCTAssertEqual(model.presentation.openMenu, .display, "l'autre menu remplace le premier")
-        token = model.gridFocusToken
-        model.togglePresentationMenu(.display)
-        XCTAssertNil(model.presentation.openMenu, "second clic : fermé")
-        XCTAssertNotEqual(model.gridFocusToken, token, "le clavier revient à la grille")
     }
 
     func testViewsObservingTheModelAreToldOfEveryPresentationChange() async {

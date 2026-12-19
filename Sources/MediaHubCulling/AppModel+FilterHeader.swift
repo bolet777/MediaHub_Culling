@@ -51,7 +51,43 @@ extension AppModel {
         contentSearchStatusLineModel?.accessibilitySummary ?? ""
     }
 
+    /// Options du menu Affichage de la barre d'outils (slice 096).
+    var displayMenuChoices: [PresentationChoice] {
+        let mode = presentation.displayMode
+        return [
+            PresentationChoice(id: .thumbnails, title: L10n.text("FilterSearchRow.vignettes"), selected: mode == .thumbnails) {
+                self.chooseDisplay(.thumbnails)
+            },
+            PresentationChoice(id: .list, title: L10n.text("FilterSearchRow.liste"), selected: mode == .list) {
+                self.chooseDisplay(.list)
+            },
+        ]
+    }
+
+    /// Valeur accessible du menu Affichage.
+    var displayMenuAccessibilityValue: String {
+        presentation.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes")
+    }
+
+    /// Édition › Rechercher… (⌘F) : actif quand la barre montre le champ (bibliothèque affichée, ni vue agrandie
+    /// ni comparaison).
+    var canFocusSearchField: Bool {
+        selectedLibrary != nil && fatalError == nil && !viewerSession.isViewerOpen && !viewerSession.isComparing
+    }
+
+    /// Slice 096 (D7) : un menu natif ne signale pas son ouverture. Choisir une option de Trier ou d'Affichage
+    /// abandonne un brouillon de filtres ouvert, sans rendre le focus à « Filtres ».
+    private func abandonFilterDraftForPresentationChoice() {
+        if filterPanelModel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
+    }
+
+    private func chooseDisplay(_ mode: LibraryDisplayMode) {
+        abandonFilterDraftForPresentationChoice()
+        setDisplayMode(mode)
+    }
+
     private func chooseSort(_ id: PresentationChoice.ID) {
+        abandonFilterDraftForPresentationChoice()
         switch id {
         case .relevance: setContentSearchProximitySort()
         case .ascending: setSortDirection(.ascending)

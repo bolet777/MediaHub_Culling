@@ -1924,7 +1924,6 @@ final class AppModel: ObservableObject {
     /// Ouvre le panneau : le brouillon est une copie des critères appliqués. Sans effet sans bibliothèque, pendant une
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
-        presentation.closeMenu()
         guard selectedLibraryID != nil, !viewerSession.isViewerOpen, !viewerSession.isComparing,
               filterPanelModel.open(from: filterBar.filters) else { return }
         if filterBar.isFilterSearchFocused { filterBar.unfocus() }
@@ -1943,26 +1942,8 @@ final class AppModel: ObservableObject {
         syncCaptureDayObservation()
     }
 
-    /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
-    func togglePresentationMenu(_ menu: LibraryPresentationMenu) {
-        if presentation.openMenu == menu {
-            closePresentationMenu()
-            return
-        }
-        if filterPanelModel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
-        presentation.open(menu)
-    }
-
-    /// Échap ou clic à l'extérieur : le menu se ferme, le choix ne change pas, le clavier revient à la grille.
-    func closePresentationMenu() {
-        guard presentation.openMenu != nil else { return }
-        presentation.closeMenu()
-        requestGridFocus()
-    }
-
     /// Choisit le sens de chemin. Pendant une recherche par contenu, reclasse les mêmes entrées affichées.
     func setSortDirection(_ direction: LibrarySortDirection) {
-        presentation.closeMenu()
         let sessionPath: ContentSearchSessionSortOrder =
             direction == .ascending ? .pathAscending : .pathDescending
         if isProximitySearchActive {
@@ -1989,7 +1970,6 @@ final class AppModel: ObservableObject {
 
     /// Premier choix du menu « Trier » pendant une recherche active. N'écrit pas `librarySortDirection`.
     func setContentSearchProximitySort() {
-        presentation.closeMenu()
         guard isProximitySearchActive else {
             requestGridFocus()
             return
@@ -2005,7 +1985,6 @@ final class AppModel: ObservableObject {
 
     /// Choisit vignettes ou liste. Le mode déjà actif ne révèle pas une autre photo.
     func setDisplayMode(_ mode: LibraryDisplayMode) {
-        presentation.closeMenu()
         guard presentation.adoptDisplayMode(mode) else {
             requestGridFocus()
             return

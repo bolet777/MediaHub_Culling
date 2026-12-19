@@ -33,8 +33,12 @@ final class ContentSearchLayoutTests: XCTestCase {
         window.setContentSize(size)
         try await settle(view)
 
-        XCTAssertNotNil(marker("search-mode-name", in: view))
-        XCTAssertNotNil(marker("search-mode-content", in: view))
+        // Slice 096 : Nom et Contenu sont le contrôle segmenté de la barre, visible à la fenêtre minimale.
+        for name in ["search-mode-name", "search-mode-content"] {
+            let segment = try XCTUnwrap(marker(name, in: view), name)
+            XCTAssertTrue(WindowChrome.isInToolbar(segment), "\(name) est dans la barre")
+            XCTAssertTrue(WindowChrome.isInsideWindow(segment), "\(name) reste dans la fenêtre à 1 020 pt")
+        }
         XCTAssertNotNil(marker("content-search-chip", in: view))
         let header = try XCTUnwrap(marker("content-search-header", in: view))
         XCTAssertFalse((header.accessibilityLabel() ?? "").isEmpty)
@@ -150,7 +154,8 @@ final class ContentSearchLayoutTests: XCTestCase {
             }
             view.subviews.forEach(walk)
         }
-        walk(root)
+        // Slice 096 : les commandes sont dans la barre d'outils, hors de `contentView` : la recherche part du cadre.
+        walk(WindowChrome.root(of: root))
         return found
     }
 }

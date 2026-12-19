@@ -36,7 +36,8 @@ struct MediaHubCullingApp: App {
                 .task { model.start() }
         }
         .defaultSize(width: 1280, height: 800)
-        .windowStyle(.hiddenTitleBar)
+        // Slice 096 : barre de titre et barre d'outils unifiées, natives. Le titre est la bibliothèque.
+        .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button(AppShellText.addFolderMenu) { model.addFolder() }
@@ -56,6 +57,10 @@ struct MediaHubCullingApp: App {
             CommandGroup(replacing: .textEditing) {
                 Button(AppShellText.selectAllMenu) { EditSelectionCommand.selectAll() }
                     .keyboardShortcut("a", modifiers: .command)
+                // Slice 096 : le groupe remplacé portait Rechercher. ⌘F donne le clavier au champ de la barre.
+                Button(AppShellText.findMenu) { model.filterBar.requestSearchFocus() }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .disabled(!model.canFocusSearchField)
             }
             // Présentation (menu système « View ») : options hors barre de filtres (slice 058).
             CommandGroup(after: .toolbar) {
@@ -77,11 +82,6 @@ struct MediaHubCullingApp: App {
     }
 }
 
-enum TitleBarChrome {
-    /// Marge sous les boutons de fenêtre en plein contenu (mesurée hors écran, fenêtre titrée transparente).
-    static let contentTopInset: CGFloat = 28
-}
-
 /// Contenu de la fenêtre unique, avec le chrome exact de l'application. Les tests le montent tel quel.
 struct AppWindowRoot: View {
     @ObservedObject var model: AppModel
@@ -90,45 +90,6 @@ struct AppWindowRoot: View {
         LibraryWindow(model: model)
             .frame(minWidth: 1020, minHeight: 640)
             .preferredColorScheme(.dark)
-            // La barre unifiée gardait une bande vide après le retrait du bouton.
-            .toolbar(.hidden, for: .windowToolbar)
-            .background(TitleBarSpace())
-            // Réserve la bande des traffic lights : l’en-tête ne monte plus hors écran quand il grandit.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Color.clear.frame(height: TitleBarChrome.contentTopInset)
-            }
-    }
-}
-
-/// Le contenu occupe le haut de la fenêtre. Les boutons fermer, réduire
-/// et zoomer restent ; chaque colonne peint son propre fond derrière eux.
-struct TitleBarSpace: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { TitleBarSpaceView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-private final class TitleBarSpaceView: NSView {
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        collapseEmptyToolbar()
-    }
-
-    override func layout() {
-        super.layout()
-        collapseEmptyToolbar()
-    }
-
-    private func collapseEmptyToolbar() {
-        guard let window else { return }
-        let alreadyCollapsed = window.titlebarAppearsTransparent
-            && window.titleVisibility == .hidden
-            && window.styleMask.contains(.fullSizeContentView)
-            && window.toolbar == nil
-        if alreadyCollapsed { return }
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.styleMask.insert(.fullSizeContentView)
-        window.toolbar = nil
     }
 }
 

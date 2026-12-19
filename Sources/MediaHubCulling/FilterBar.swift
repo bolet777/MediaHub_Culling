@@ -11,6 +11,8 @@ import SwiftUI
 // brouillon et ne change rien tant qu'on n'appuie pas sur « Appliquer »
 // (`specs/026-compact-filter-header/contracts/en-tete.md`). Les pastilles et la recherche restent immédiates.
 // Slice 034 : « Trier » et « Affichage » suivent « Filtres ». Le sens et le mode sont une préférence d'interface.
+// Slice 096 : ces commandes sont dans la barre d'outils native (`LibraryToolbar.swift`) ; Trier et Affichage y sont
+// des menus natifs. « Collection intelligente… » est au bout de la rangée des pastilles.
 
 // MARK: - Ancrages
 
@@ -27,40 +29,7 @@ struct FilterPanelAnchorKey: PreferenceKey {
     }
 }
 
-// MARK: - Deuxième ligne de l'en-tête
-
-/// Recherche (extensible), « Filtres », « Trier » et « Affichage ». Sur une ligne quand la place y suffit.
-struct FilterSearchRow: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        FlowLayout(spacing: 8, rowSpacing: 8, stretchesRowHeight: true) {
-            FilterSearchField(model: model).flowGrows()
-            FiltersButton(model: model)
-            HeaderMenuButton(
-                model: model, title: L10n.text("FilterSearchRow.sortTitle"), systemImage: "arrow.up.arrow.down",
-                marker: "sort-button", menu: .sort, optionMarker: "sort-option",
-                value: model.sortMenuAccessibilityValue,
-                choices: model.sortMenuChoices
-            )
-            HeaderMenuButton(
-                model: model, title: L10n.text("FilterSearchRow.affichage"),
-                systemImage: model.presentation.displayMode == .list ? "list.bullet" : "square.grid.2x2",
-                marker: "display-button", menu: .display, optionMarker: "display-option",
-                value: model.presentation.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes"),
-                choices: [
-                    PresentationChoice(id: .thumbnails, title: L10n.text("FilterSearchRow.vignettes"), selected: model.presentation.displayMode == .thumbnails) {
-                        model.setDisplayMode(.thumbnails)
-                    },
-                    PresentationChoice(id: .list, title: L10n.text("FilterSearchRow.liste"), selected: model.presentation.displayMode == .list) {
-                        model.setDisplayMode(.list)
-                    },
-                ]
-            )
-        }
-        .zIndex(model.presentation.openMenu == nil ? 0 : 2)
-    }
-}
+// MARK: - Commandes de la barre d'outils (slice 096)
 
 struct PresentationChoice: Identifiable {
     enum ID: Hashable { case thumbnails, list, relevance, ascending, descending }
@@ -69,66 +38,6 @@ struct PresentationChoice: Identifiable {
     let title: String
     let selected: Bool
     let action: () -> Void
-}
-
-/// Bouton d'en-tête aux mêmes métriques que « Filtres ». Le menu ouvert prend le cuivre et la pêche.
-struct HeaderMenuButton: View {
-    @ObservedObject var model: AppModel
-    let title: String
-    let systemImage: String
-    let marker: String
-    let menu: LibraryPresentationMenu
-    let optionMarker: String
-    let value: String
-    let choices: [PresentationChoice]
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        let open = model.presentation.openMenu == menu
-        Button { model.togglePresentationMenu(menu) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                .font(.system(size: 11, weight: .medium))
-                .frame(width: 14, height: 12)
-                .accessibilityHidden(true)
-                Text(title).lineLimit(1)
-            }
-            .font(.system(size: 12.5, weight: .medium))
-            .foregroundStyle(open ? Theme.peach : Theme.textPrimary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .frame(maxHeight: .infinity)
-            .background(open ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(open ? Theme.copper : Theme.separator, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .focusable()
-        .focused($focused)
-        .overlay(alignment: .bottomLeading) {
-            if open {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(choices) { choice in
-                        FilterOptionRow(title: choice.title, selected: choice.selected, action: choice.action)
-                            .background(LayoutMarker(
-                                name: optionMarker, label: choice.title, value: choice.selected ? L10n.text("HeaderMenuButton.choisi") : ""
-                            ))
-                    }
-                }
-                .padding(4)
-                .frame(width: 168, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.separator, lineWidth: 1))
-                // Le menu s'ouvre 6 pt sous le bouton, quelle que soit sa hauteur.
-                .alignmentGuide(.bottom) { $0[.top] - 6 }
-                .onExitCommand { model.closePresentationMenu() }
-            }
-        }
-        .background(LayoutMarker(name: marker, label: title, value: value))
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
-        .help(menu == .sort ? L10n.text("HeaderMenuButton.sortHelp") : L10n.text("HeaderMenuButton.displayHelp"))
-    }
 }
 
 /// « Filtres » : ouvre le panneau, avec un badge qui compte les conditions **appliquées** (les pastilles), masqué à zéro.
@@ -165,8 +74,7 @@ struct FiltersButton: View {
             .font(.system(size: 12.5, weight: .medium))
             .foregroundStyle(active ? Theme.peach : Theme.textPrimary)
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .frame(maxHeight: .infinity)
+            .padding(.vertical, 5)
             .background(active ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.copper : Theme.separator, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -186,7 +94,7 @@ struct FiltersButton: View {
     }
 }
 
-/// « Collection intelligente… » de l'en-tête : la même demande que celle du panneau.
+/// « Collection intelligente… » de la rangée des pastilles : la même demande que celle du panneau.
 struct SmartCollectionHeaderButton: View {
     @ObservedObject var model: AppModel
 

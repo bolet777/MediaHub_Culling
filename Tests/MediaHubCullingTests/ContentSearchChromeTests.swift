@@ -13,9 +13,12 @@ import XCTest
 /// l'en-tête de la colonne centrale, de largeur flexible. SwiftUI mesure alors le texte à une largeur minuscule ; la
 /// hauteur minimale de la racine dépassait celle de la fenêtre et `NSHostingView` décalait tout vers le haut. Les
 /// textes de `KeywordLayoutTests` avaient déjà la même cause. Ces tests montent la racine **réelle**
-/// (`AppWindowRoot` : `TitleBarSpace`, `safeAreaInset`, barre de titre fondue, `fullSizeContentView`) et cliquent
-/// avec de vrais événements souris ; l'ancien `ContentSearchLayoutTests` n'utilisait qu'une fenêtre titrée ordinaire
-/// et ne comparait aucune position.
+/// (`AppWindowRoot`) et cliquent avec de vrais événements souris.
+///
+/// Slice 096 : « Contenu » est un segment de la barre d'outils native. La garde porte sur ce qui bougeait :
+/// hauteur minimale exigée, haut de l'en-tête de contenu (où vit le panneau) et de la barre latérale, position du
+/// champ dans la barre ; rien du contenu ne monte au-dessus de la barre. Éprouvée par le sabotage de l'ancien bug
+/// (`fixedSize(vertical:)` remis sur le texte du panneau : échec, verification.md).
 @MainActor
 final class ContentSearchChromeTests: XCTestCase {
     private static let presentations: [ContentSearchPanelPresentation] = [
@@ -84,25 +87,24 @@ private final class Scene {
         var minHeight: CGFloat
         var headerTop: CGFloat
         var sidebarTop: CGFloat
-        var titleTop: CGFloat
+        var searchTop: CGFloat
     }
 
     let window: NSWindow
     let view: NSHostingView<AnyView>
+    private let model: AppModel
     private let previousAppearance: NSAppearance?
-    private static let names = ["library-header", "header-title", "search-mode-content", "filter-search-field", "sidebar-name"]
 
     init(model: AppModel, size: NSSize) {
         _ = NSApplication.shared
+        self.model = model
         previousAppearance = NSApp.appearance
         NSApp.appearance = NSAppearance(named: .darkAqua)
         window = NSWindow(
             contentRect: NSRect(x: 100, y: 60, width: size.width, height: size.height),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false
+            styleMask: [.titled, .resizable, .closable, .miniaturizable], backing: .buffered, defer: false
         )
-        // Mêmes attributs que `TitleBarSpace` et `.windowStyle(.hiddenTitleBar)` dans l'application.
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
         view = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
@@ -117,31 +119,19 @@ private final class Scene {
     func settle() async throws {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 300_000_000)
-        view.layoutSubtreeIfNeeded()
+        WindowChrome.root(of: view).layoutSubtreeIfNeeded()
     }
 
-    func marker(_ name: String) -> LayoutMarker.MarkerView? {
-        var found: LayoutMarker.MarkerView?
-        func walk(_ node: NSView) {
-            if found == nil, let marker = node as? LayoutMarker.MarkerView, marker.accessibilityIdentifier() == name {
-                found = marker
-            }
-            node.subviews.forEach(walk)
-        }
-        walk(view)
-        return found
-    }
+    func marker(_ name: String) -> LayoutMarker.MarkerView? { WindowChrome.marker(name, around: view) }
 
     /// Cadre en coordonnées de la fenêtre (origine en bas).
     func frame(_ name: String) throws -> NSRect {
-        let marker = try XCTUnwrap(marker(name), "\(name) introuvable")
-        return marker.convert(marker.bounds, to: nil)
+        WindowChrome.frame(try XCTUnwrap(marker(name), "\(name) introuvable"))
     }
 
-    /// Distance entre le haut du contenu de la fenêtre et le haut du repère. Négative : hors de la fenêtre.
+    /// Distance entre le haut de la fenêtre (barre comprise) et le haut du repère. Négative : hors de la fenêtre.
     func topGap(_ name: String) throws -> CGFloat {
-        let content = try XCTUnwrap(window.contentView).frame
-        return content.maxY - (try frame(name)).maxY
+        WindowChrome.root(of: view).bounds.maxY - (try frame(name)).maxY
     }
 
     func snapshot() throws -> Snapshot {
@@ -149,25 +139,31 @@ private final class Scene {
             minHeight: window.contentMinSize.height,
             headerTop: try topGap("library-header"),
             sidebarTop: try topGap("sidebar-name"),
-            titleTop: try topGap("header-title")
+            searchTop: try topGap("filter-search-field")
         )
     }
 
-    /// Le haut ne bouge pas, la fenêtre n'exige pas plus de hauteur, et tout reste dans la fenêtre.
+    /// Le haut ne bouge pas, la fenêtre n'exige pas plus de hauteur, tout reste dans la fenêtre, et rien du contenu ne
+    /// monte au-dessus de la barre d'outils.
     func assertStable(before: Snapshot, label: String, file: StaticString = #filePath, line: UInt = #line) throws {
-        let content = try XCTUnwrap(window.contentView).frame
         let after = try snapshot()
         XCTAssertEqual(window.contentMinSize.height, before.minHeight, accuracy: 1, "hauteur minimale exigée, \(label)", file: file, line: line)
         XCTAssertEqual(after.headerTop, before.headerTop, accuracy: 1, "haut de l'en-tête déplacé, \(label)", file: file, line: line)
-        XCTAssertEqual(after.titleTop, before.titleTop, accuracy: 1, "titre déplacé, \(label)", file: file, line: line)
         XCTAssertEqual(after.sidebarTop, before.sidebarTop, accuracy: 1, "barre latérale déplacée, \(label)", file: file, line: line)
-        for name in ["header-title", "search-mode-content", "filter-search-field", "sidebar-name"] {
-            let rect = try frame(name)
-            XCTAssertGreaterThanOrEqual(rect.minY, content.minY - 1, "\(name) sous la fenêtre, \(label)", file: file, line: line)
-            XCTAssertLessThanOrEqual(rect.maxY, content.maxY + 1, "\(name) au-dessus de la fenêtre, \(label)", file: file, line: line)
+        XCTAssertEqual(after.searchTop, before.searchTop, accuracy: 1, "champ de la barre déplacé, \(label)", file: file, line: line)
+        XCTAssertEqual(window.title, model.selectedLibrary?.name, "titre de la fenêtre, \(label)", file: file, line: line)
+        for name in ["library-header", "search-mode-content", "filter-search-field", "sidebar-name"] {
+            let control = try XCTUnwrap(marker(name), "\(name) introuvable, \(label)", file: file, line: line)
+            XCTAssertTrue(WindowChrome.isInsideWindow(control), "\(name) hors de la fenêtre, \(label)", file: file, line: line)
         }
-        // La bande des boutons de fenêtre reste libre : rien d'applicatif dans ses 28 premiers points.
-        XCTAssertGreaterThanOrEqual(try topGap("header-title"), TitleBarChrome.contentTopInset, "titre dans la bande des boutons, \(label)", file: file, line: line)
+        for name in ["search-mode-content", "filter-search-field"] {
+            XCTAssertTrue(WindowChrome.isInToolbar(try XCTUnwrap(marker(name))), "\(name) hors de la barre, \(label)", file: file, line: line)
+        }
+        // Le contenu reste sous la barre : l'ancien bug le faisait monter hors de la zone visible.
+        XCTAssertLessThanOrEqual(
+            try frame("library-header").maxY, window.contentLayoutRect.maxY + 1, "l'en-tête monte sous la barre, \(label)",
+            file: file, line: line
+        )
     }
 
     /// Le panneau a la hauteur de son contenu à sa largeur : le texte n'est pas coupé faute de `fixedSize`.
@@ -186,20 +182,9 @@ private final class Scene {
 
     /// Clic réel (`NSEvent` remis à la fenêtre) au centre du repère.
     func click(_ name: String) -> ClickResult {
-        guard let rect = try? frame(name) else { return ClickResult(hit: false, description: "\(name) introuvable") }
-        let point = NSPoint(x: rect.midX, y: rect.midY)
-        func event(_ type: NSEvent.EventType) -> NSEvent? {
-            NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
-            )
-        }
-        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else {
-            return ClickResult(hit: false, description: "événement impossible")
-        }
-        window.sendEvent(down)
-        window.sendEvent(up)
+        guard let target = marker(name) else { return ClickResult(hit: false, description: "\(name) introuvable") }
+        WindowChrome.click(target)
         RunLoop.main.run(until: Date().addingTimeInterval(0.15))
-        return ClickResult(hit: true, description: "\(name) cliqué en \(point)")
+        return ClickResult(hit: true, description: "\(name) cliqué en \(WindowChrome.frame(target))")
     }
 }

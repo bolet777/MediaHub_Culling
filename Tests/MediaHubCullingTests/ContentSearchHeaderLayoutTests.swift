@@ -83,7 +83,10 @@ final class ContentSearchHeaderLayoutTests: XCTestCase {
         let gridFrame = grid.convert(grid.bounds, to: nil)
         XCTAssertGreaterThanOrEqual(gridFrame.minY, content.minY - 2)
         XCTAssertLessThanOrEqual(gridFrame.maxY, content.maxY + 2)
-        XCTAssertGreaterThanOrEqual(try scene.topGap("header-title"), TitleBarChrome.contentTopInset)
+        // Slice 096 : le titre est celui de la fenêtre ; le contenu reste sous la barre d'outils.
+        XCTAssertEqual(scene.window.title, host.model.selectedLibrary?.name)
+        let headerTop = WindowChrome.frame(try XCTUnwrap(scene.marker("library-header"))).maxY
+        XCTAssertLessThanOrEqual(headerTop, scene.window.contentLayoutRect.maxY + 1, "l'en-tête est sous la barre")
     }
 
     /// Recherche de proximité + un filtre : à 1 280, les pastilles tiennent sur une rangée et la ligne d'état prend
@@ -138,10 +141,10 @@ private final class ContentSearchHeaderLayoutScene {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false
+            styleMask: [.titled, .resizable, .closable, .miniaturizable], backing: .buffered, defer: false
         )
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // Slice 096 : fenêtre titrée ordinaire, comme l'application (barre d'outils unifiée, titre visible).
+        window.isReleasedWhenClosed = false
         view = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.contentView = view
         window.setContentSize(size)
@@ -161,7 +164,7 @@ private final class ContentSearchHeaderLayoutScene {
             if found == nil, let m = node as? LayoutMarker.MarkerView, m.accessibilityIdentifier() == name { found = m }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        walk(WindowChrome.root(of: view))
         return found
     }
 
@@ -178,7 +181,7 @@ private final class ContentSearchHeaderLayoutScene {
             if let m = node as? T { found.append(m) }
             node.subviews.forEach(walk)
         }
-        walk(view)
+        walk(WindowChrome.root(of: view))
         return found
     }
 }

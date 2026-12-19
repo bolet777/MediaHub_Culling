@@ -1,7 +1,7 @@
 import CullingCore
 import SwiftUI
 
-/// Fenêtre : barre latérale (Bibliothèques), grille au centre, aperçu à droite
+/// Fenêtre : barre d'outils native (slice 096), barre latérale (Bibliothèques), grille au centre, aperçu à droite
 /// lorsqu'une photo est sélectionnée (`contracts/parcours-bibliotheque.md`),
 /// avec les décisions de la slice 002 (`contracts/decisions-photo.md`).
 /// Sans sélection, la colonne de droite reste visible si « Cacher l'inspecteur sans sélection » est décoché (slice 058).
@@ -41,17 +41,15 @@ struct LibraryWindow: View {
                                 Rectangle().fill(Theme.separator).frame(width: 1)
                                 PhotoPreview(model: model, library: library, fold: $inspectorFold)
                                     .frame(width: 340)
-                                    .background(Theme.panel.ignoresSafeArea(edges: .top))
+                                    .background(Theme.panel)
                                     .overlay {
                                         if model.isFilterPanelOpen {
-                                            FilterVeil(model: model, name: "filter-panel-veil-preview").ignoresSafeArea(edges: .top)
+                                            FilterVeil(model: model, name: "filter-panel-veil-preview")
                                         }
                                     }
                             }
                         }
                         .animation(nil, value: model.showsInspector)
-                        // Les boutons de la fenêtre sont au-dessus de la barre latérale.
-                        // Le centre et l'aperçu montent dans cette bande.
                         Rectangle().fill(Theme.separator).frame(height: 1)
                         GroupResultBanner(model: model)
                         DecisionErrorBanner(model: model)
@@ -66,9 +64,15 @@ struct LibraryWindow: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background.ignoresSafeArea(edges: .top))
+            .background(Theme.background)
+            // Slice 096 : barre d'outils native (titre, sous-titre, recherche, Filtres, Trier, Affichage).
+            .modifier(LibraryToolbarModifier(model: model))
         }
         .modifier(CollectionDialogs(model: model))
+        // Limites de la recherche par contenu : ouvertes depuis le champ de la barre ou le panneau d'état.
+        .sheet(isPresented: model.contentSearchState.limitsPresentedBinding) {
+            ContentSearchLimitsSheet()
+        }
         .relocationSheet(using: model.relocationModel)
         .alert(
             L10n.text("LibraryWindow.windowAlertTitle"),

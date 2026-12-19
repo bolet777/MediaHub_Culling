@@ -25,12 +25,6 @@ public enum LibraryDisplayMode: String, Equatable, Sendable {
     }
 }
 
-/// Quel volet de présentation est ouvert. Un seul à la fois.
-public enum LibraryPresentationMenu: Equatable, Sendable {
-    case sort
-    case display
-}
-
 /// Préférence d'interface de l'application entière (`LibraryPresentationPreference.scope`) :
 /// toutes les bibliothèques, hors catalogue, hors photo. L'écriture reste le geste de la personne.
 public struct LibraryPresentationPreference: Equatable, Sendable {

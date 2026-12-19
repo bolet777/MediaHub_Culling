@@ -11,14 +11,20 @@ import XCTest
 /// (Décisions, Étoiles, Mots-clés, Plus de filtres, densité) ne sont pas dans l'en-tête : les critères sont dans le panneau.
 ///
 /// Slice 034 : « Trier » et « Affichage » sont à droite de « Filtres ». Les autres absences de l'en-tête restent exigées.
+///
+/// Slice 096 : ces commandes sont dans la barre d'outils native (cherchées depuis le cadre de la fenêtre). Trier et
+/// Affichage sont des menus natifs, lus menu ouvert. Le contenu sous la barre ne garde que les pastilles et les états.
 @MainActor
 final class FilterBarLayoutTests: XCTestCase {
-    /// Hauteur du haut de la fenêtre au haut de la grille, mesurée avant la slice 026 sur les mêmes fixtures
-    /// (en-tête fermé, sans critère) : 142,5 pt aux deux tailles de fenêtre.
-    /// Mesuré avec le sélecteur Nom | Contenu dans le champ (slice 042, phase 3b).
-    static let gridTopBefore: CGFloat = 148.5
+    /// Commandes de la barre, dans l'ordre (slice 096).
+    static let toolbarControls = [
+        "filter-search-field", "search-mode-name", "search-mode-content", "filters-button", "sort-button", "display-button",
+    ]
 
-    func testTheClosedHeaderIsTwoShortLinesWithSearchAndTheFiltersButtonOnly() async throws {
+    /// Slice 096 (remplace « l'en-tête fermé tient en deux lignes ») : sans critère, les commandes sont dans la barre
+    /// d'outils, dans l'ordre, avec leurs libellés et valeurs ; rien d'autre n'y est ; sous la barre, l'en-tête est vide
+    /// et la grille commence aussitôt après la bande de période.
+    func testTheClosedLibraryShowsItsCommandsInTheToolbarAndNothingAboveTheGrid() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
@@ -37,71 +43,45 @@ final class FilterBarLayoutTests: XCTestCase {
             try await settle(view)
             let context = "\(Int(size.width)) × \(Int(size.height))"
 
-            let header = try XCTUnwrap(marker("library-header", in: view), "en-tête absent à \(context)")
-            let search = try XCTUnwrap(marker("filter-search-field", in: view), "recherche absente à \(context)")
-            let filters = try XCTUnwrap(marker("filters-button", in: view), "« Filtres » absent à \(context)")
-            let sort = try XCTUnwrap(marker("sort-button", in: view), "« Trier » absent à \(context)")
-            let display = try XCTUnwrap(marker("display-button", in: view), "« Affichage » absent à \(context)")
-            for (name, control) in [("recherche", search), ("Filtres", filters), ("Trier", sort), ("Affichage", display)] {
-                assertInside(control, view, name)
+            var frames: [CGRect] = []
+            for name in Self.toolbarControls {
+                let control = try XCTUnwrap(marker(name, in: view), "\(name) absent à \(context) : \(WindowChrome.describeToolbar(of: window))")
+                XCTAssertTrue(WindowChrome.isInToolbar(control), "\(name) hors de la barre à \(context)")
+                XCTAssertTrue(WindowChrome.isInsideWindow(control), "\(name) sort de la fenêtre à \(context)")
+                frames.append(frame(control))
             }
-            for (name, control) in [("Filtres", filters), ("Trier", sort)] {
-                XCTAssertTrue(
-                    frame(header).insetBy(dx: -1, dy: -1).contains(frame(control)),
-                    "\(name) n'est pas dans l'en-tête à \(context)"
-                )
-            }
+            let filters = try XCTUnwrap(marker("filters-button", in: view))
+            let sort = try XCTUnwrap(marker("sort-button", in: view))
+            let display = try XCTUnwrap(marker("display-button", in: view))
             XCTAssertEqual(filters.accessibilityLabel(), "Filtres")
             XCTAssertEqual(sort.accessibilityLabel(), "Trier")
             XCTAssertEqual(sort.accessibilityValue() as? String, "Croissant")
             XCTAssertEqual(display.accessibilityLabel(), "Affichage")
             XCTAssertEqual(display.accessibilityValue() as? String, "Vignettes")
-            XCTAssertGreaterThan(frame(search).width, 150, "la recherche reste utilisable à \(context)")
-            let modeName = try XCTUnwrap(marker("search-mode-name", in: view), "Nom absent à \(context)")
-            let modeContent = try XCTUnwrap(marker("search-mode-content", in: view), "Contenu absent à \(context)")
-            XCTAssertTrue(frame(search).insetBy(dx: -2, dy: -2).contains(frame(modeName)), "Nom hors recherche")
-            XCTAssertTrue(frame(search).insetBy(dx: -2, dy: -2).contains(frame(modeContent)), "Contenu hors recherche")
-            let sortFrame = frame(sort)
-            let searchFrame = frame(search)
-            if sortFrame.minY <= searchFrame.maxY + 1 {
+            XCTAssertGreaterThan(frames[0].width, 150, "la recherche reste utilisable à \(context)")
+            for index in 1 ..< frames.count {
                 XCTAssertGreaterThanOrEqual(
-                    sortFrame.minX, searchFrame.maxX - 2,
-                    "Trier chevauche la recherche (recherche maxX=\(searchFrame.maxX), Trier minX=\(sortFrame.minX)) à \(context)"
+                    frames[index].minX, frames[index - 1].maxX - 1,
+                    "\(Self.toolbarControls[index]) est à droite de \(Self.toolbarControls[index - 1]) à \(context)"
                 )
-            }
-            // Sur la rangée de la recherche, les boutons prennent sa hauteur.
-            for (name, control) in [("Filtres", filters), ("Trier", sort), ("Affichage", display)]
-            where abs(frame(control).midY - searchFrame.midY) < 2 {
-                XCTAssertEqual(frame(control).height, searchFrame.height, accuracy: 1, "\(name) n'a pas la hauteur de la recherche à \(context)")
-            }
-            XCTAssertEqual(frame(filters).midY, searchFrame.midY, accuracy: 2, "Filtres reste sur la rangée de la recherche à \(context)")
-            if size.width > 1200 {
-                XCTAssertGreaterThan(frame(sort).minX, frame(filters).maxX - 1, "Trier est à droite de Filtres")
-                XCTAssertGreaterThan(frame(display).minX, frame(sort).maxX - 1, "Affichage est à droite de Trier")
-                XCTAssertEqual(frame(filters).midY, frame(sort).midY, accuracy: 2)
-                XCTAssertEqual(frame(sort).midY, frame(display).midY, accuracy: 2)
+                XCTAssertEqual(frames[index].midY, frames[0].midY, accuracy: 3, "\(Self.toolbarControls[index]) sur la ligne de la recherche")
             }
 
             for name in [
                 "filter-chip", "filters-clear-all", "filters-badge", "density-button",
                 "decision-filter-button", "star-filter-button", "keyword-list-button", "more-filters-button",
-                "save-smart-collection", "filter-panel", "filter-panel-veil",
+                "save-smart-collection", "filter-panel", "filter-panel-veil", "header-title", "header-counter",
             ] {
-                XCTAssertNil(marker(name, in: view), "\(name) ne doit pas être dans l'en-tête fermé à \(context)")
+                XCTAssertNil(marker(name, in: view), "\(name) ne doit être ni dans la barre ni dans le contenu à \(context)")
             }
 
-            // Plus court que l'en-tête d'avant, à fenêtre égale ; la grille commence aussitôt dessous.
+            // Sous la barre, rien n'est posé avant la grille que la bande de période (plus strict qu'avant la 096).
+            let header = try XCTUnwrap(marker("library-header", in: view), "ancre de l'en-tête absente à \(context)")
+            XCTAssertLessThanOrEqual(frame(header).height, 0.5, "l'en-tête vide n'occupe aucune hauteur à \(context)")
             let grid = try XCTUnwrap(find(PhotoGridView.self, in: view).first, "grille absente à \(context)")
             let gridTop = view.bounds.height - frame(grid).maxY
-            if size.width > 1200 {
-                XCTAssertLessThan(gridTop, Self.gridTopBefore + 6, "fenêtre large : l'en-tête reste compact à \(context) : \(gridTop)")
-            } else {
-                XCTAssertLessThan(
-                    gridTop, Self.gridTopBefore,
-                    "fenêtre étroite : le retour à la ligne reste plus court que l'en-tête d'avant la slice 026 à \(context) : \(gridTop)"
-                )
-            }
-            XCTAssertGreaterThanOrEqual(frame(grid).maxY, frame(header).minY - 400, "la grille suit l'en-tête")
+            let period = marker("keyword-filter-bar", in: view).map { frame($0).height } ?? 0
+            XCTAssertLessThanOrEqual(gridTop, period + 2, "la grille suit la bande de période à \(context) : \(gridTop), bande \(period)")
             XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5, context)
             XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5, context)
             if let root = ProcessInfo.processInfo.environment["PRESENTATION_SNAPSHOT"] {
@@ -147,9 +127,13 @@ final class FilterBarLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
         XCTAssertEqual(view.fittingSize.width, empty.width, accuracy: 0.5, "les chips ne changent pas la largeur minimale")
-        for name in ["filter-search-field", "filters-button", "filters-clear-all"] {
+        try assertInside(XCTUnwrap(marker("filters-clear-all", in: view), "« Tout effacer » absent"), view, "tout effacer")
+        // Slice 096 : la recherche et « Filtres » sont dans la barre ; aucune commande visible de la barre ne sort
+        // de la fenêtre à 1 020 pt.
+        for name in Self.toolbarControls {
             let control = try XCTUnwrap(marker(name, in: view), "contrôle absent : \(name)")
-            assertInside(control, view, name)
+            XCTAssertTrue(WindowChrome.isInToolbar(control), "\(name) hors de la barre")
+            XCTAssertTrue(WindowChrome.isInsideWindow(control), "\(name) sort de la fenêtre")
         }
         let chips = markers("filter-chip", in: view)
         XCTAssertEqual(chips.count, host.model.filterChips.count, "une chip par critère actif")
@@ -192,6 +176,10 @@ final class FilterBarLayoutTests: XCTestCase {
         try await settle(view)
         let save = try XCTUnwrap(marker("save-smart-collection", in: view), "le bouton d'enregistrement manque")
         assertInside(save, view, "enregistrer")
+        // Slice 096 (D3) : au bout de la rangée des pastilles, pas dans la barre.
+        let chips = try XCTUnwrap(marker("filter-chips", in: view))
+        XCTAssertTrue(frame(chips).insetBy(dx: -1, dy: -1).contains(frame(save)), "le bouton est sur la rangée des pastilles")
+        XCTAssertFalse(WindowChrome.isInToolbar(save), "le bouton n'est pas dans la barre")
         XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5)
         if let path = ProcessInfo.processInfo.environment["FILTERBAR_SNAPSHOT2"] {
             try snapshot(view, to: path)
@@ -253,6 +241,11 @@ final class FilterBarLayoutTests: XCTestCase {
             XCTAssertTrue(frame(veil).insetBy(dx: -1, dy: -1).contains(gridClosed), "le voile couvre la grille à \(context)")
             XCTAssertLessThanOrEqual(frame(veil).maxY, headerClosed.minY + 1, "le voile ne couvre pas l'en-tête à \(context)")
             XCTAssertLessThanOrEqual(frame(panel).maxY, headerClosed.minY + 6, "le panneau est sous l'en-tête à \(context)")
+            // Slice 096 : la barre d'outils n'est jamais voilée.
+            for name in ["filter-panel-veil", "filter-panel-veil-sidebar", "filter-panel-veil-preview"] {
+                let piece = try XCTUnwrap(marker(name, in: view), "\(name) absent à \(context)")
+                XCTAssertLessThanOrEqual(frame(piece).maxY, mounted.window.contentLayoutRect.maxY + 1, "\(name) couvre la barre à \(context)")
+            }
             assertInside(panel, view, "panneau")
             for name in ["filter-panel-apply", "filter-panel-close"] {
                 assertInside(try XCTUnwrap(marker(name, in: view), "\(name) absent à \(context)"), view, name)
@@ -308,9 +301,10 @@ final class FilterBarLayoutTests: XCTestCase {
 
         func check(_ context: String) throws {
             XCTAssertEqual(view.fittingSize.width, empty.width, accuracy: 0.5, "\(context) : la largeur minimale ne change pas")
-            // Mesuré avec « Trier » et « Affichage » : la taille idéale passe à 645,5. Les pastilles,
-            // le titre et « Tout effacer » restent dans la fenêtre de 640 (assertInside, plus bas).
-            XCTAssertLessThanOrEqual(view.fittingSize.height, 646, "\(context) : \(view.fittingSize.height)")
+            // Mesuré avec « Trier » et « Affichage » dans l'en-tête : 645,5. Slice 096 : ils sont dans la barre
+            // d'outils, et la taille idéale tombe à 640, la fenêtre minimale. Le plafond suit. Les pastilles et
+            // « Tout effacer » restent dans la fenêtre de 640 (assertInside, plus bas).
+            XCTAssertLessThanOrEqual(view.fittingSize.height, 640.5, "\(context) : \(view.fittingSize.height)")
             let header = markerFrame("library-header")
             let chips = markers("filter-chip", in: view)
             XCTAssertEqual(chips.count, host.model.filterChips.count, context)
@@ -325,9 +319,8 @@ final class FilterBarLayoutTests: XCTestCase {
                 assertInside(clear, view, "tout effacer \(context)")
                 XCTAssertGreaterThan(frame(clear).width, 30)
             }
-            let title = marker("header-title", in: view)
-            XCTAssertNotNil(title)
-            if let title { assertInside(title, view, "titre \(context)") }
+            // Slice 096 : le titre est celui de la fenêtre, dans la barre ; il ne pousse plus le contenu.
+            XCTAssertEqual(mounted.window.title, host.model.selectedLibrary?.name, "\(context) : le titre est dans la barre")
         }
         func markerFrame(_ name: String) -> CGRect { self.frame(self.marker(name, in: view)!) }
 
@@ -356,50 +349,66 @@ final class FilterBarLayoutTests: XCTestCase {
         mounted.window.orderOut(nil)
     }
 
-    /// « Trier » et « Affichage » sont dans l'en-tête. Le choix courant est marqué. Échap ferme sans changer
-    /// l'ordre. Le bouton de densité reste absent, panneau ouvert compris.
-    func testSortAndDisplayMenusMarkTheCurrentChoiceAndDensityStaysAbsent() async throws {
+    /// « Trier » et « Affichage » sont des menus natifs de la barre (slice 096). L'option courante porte la coche du
+    /// système. Fermer sans choisir ne change ni l'ordre ni le jeton. **Choisir change l'ordre ou l'affichage** (D5).
+    /// Choisir pendant un brouillon de filtres l'abandonne ; ouvrir puis fermer le laisse (D7). Pas de densité.
+    func testSortAndDisplayMenusMarkTheCurrentChoiceChangeTheGridAndDensityStaysAbsent() async throws {
         let host = try SelectionTestHost()
         await host.open()
         defer { host.close() }
         let mounted = mount(host, NSSize(width: 1280, height: 800))
         let view = mounted.view
+        let window = mounted.window
         try await settle(view)
+        // L'élément de barre porte le libellé natif (lu par VoiceOver et par le menu de débordement) ; son
+        // `NSPopUpButton` n'a pas de titre propre, il est pris dans cet élément.
+        func popUp(_ label: String) throws -> NSPopUpButton {
+            let item = try XCTUnwrap(
+                window.toolbar?.items.first { $0.label == label }, "élément \(label) absent : \(WindowChrome.describeToolbar(of: window))"
+            )
+            return try XCTUnwrap(WindowChrome.toolbarPopUp(in: item), "menu \(label) absent : \(WindowChrome.describeToolbar(of: window))")
+        }
 
-        host.model.togglePresentationMenu(.sort)
-        try await settle(view)
-        let sortOptions = markers("sort-option", in: view)
-        XCTAssertEqual(sortOptions.map { $0.accessibilityLabel() ?? "" }, ["Croissant", "Décroissant"])
-        XCTAssertEqual(sortOptions.first?.accessibilityValue() as? String, "choisi")
         let before = host.model.displayedPhotos.map(\.id)
         let token = host.model.presentation.revealToken
-        host.model.closePresentationMenu()
+        var seen = WindowChrome.openMenu(try popUp("Trier"))
+        XCTAssertEqual(seen, [.init(title: "Croissant", checked: true), .init(title: "Décroissant", checked: false)])
         try await settle(view)
-        XCTAssertNil(host.model.presentation.openMenu)
-        XCTAssertEqual(host.model.displayedPhotos.map(\.id), before)
+        XCTAssertEqual(host.model.displayedPhotos.map(\.id), before, "fermer sans choisir ne change pas l'ordre")
         XCTAssertEqual(host.model.presentation.revealToken, token)
-        XCTAssertTrue(markers("sort-option", in: view).isEmpty)
 
-        host.model.togglePresentationMenu(.display)
+        WindowChrome.choose("Décroissant", in: try popUp("Trier"))
         try await settle(view)
-        let displayOptions = markers("display-option", in: view)
-        XCTAssertEqual(displayOptions.map { $0.accessibilityLabel() ?? "" }, ["Vignettes", "Liste"])
-        XCTAssertEqual(displayOptions.first?.accessibilityValue() as? String, "choisi")
-        host.model.closePresentationMenu()
+        XCTAssertEqual(host.model.displayedPhotos.map(\.id), before.reversed(), "choisir Décroissant inverse l'ordre affiché")
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
+        XCTAssertEqual(marker("sort-button", in: view)?.accessibilityValue() as? String, "Décroissant")
+        seen = WindowChrome.openMenu(try popUp("Trier"))
+        XCTAssertEqual(seen.map(\.checked), [false, true], "la coche suit le choix")
 
-        if let root = ProcessInfo.processInfo.environment["PRESENTATION_SNAPSHOT"] {
-            host.model.togglePresentationMenu(.sort)
-            try await settle(view)
-            let folder = URL(fileURLWithPath: root, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try snapshot(view, to: folder.appendingPathComponent("menu-trier-1280.png").path)
-            host.model.closePresentationMenu()
-        }
+        seen = WindowChrome.openMenu(try popUp("Affichage"))
+        XCTAssertEqual(seen, [.init(title: "Vignettes", checked: true), .init(title: "Liste", checked: false)])
+        WindowChrome.choose("Liste", in: try popUp("Affichage"))
+        try await settle(view)
+        XCTAssertEqual(host.model.presentation.displayMode, .list, "choisir Liste passe la grille en liste")
+        XCTAssertEqual(marker("display-button", in: view)?.accessibilityValue() as? String, "Liste")
+
+        // D7 : ouvrir puis fermer laisse le brouillon ; choisir l'abandonne, sans l'appliquer.
+        host.model.openFilterPanel()
+        host.model.toggleDraftDecision(.keep)
+        try await settle(view)
+        WindowChrome.openMenu(try popUp("Trier"))
+        try await settle(view)
+        XCTAssertTrue(host.model.isFilterPanelOpen, "ouvrir puis fermer le menu laisse le brouillon")
+        WindowChrome.choose("Croissant", in: try popUp("Trier"))
+        try await settle(view)
+        XCTAssertFalse(host.model.isFilterPanelOpen, "choisir abandonne le brouillon")
+        XCTAssertTrue(host.model.filterBar.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
+        XCTAssertEqual(host.model.displayedPhotos.map(\.id), before, "le choix s'applique")
+        host.model.setDisplayMode(.thumbnails)
 
         host.model.openFilterPanel()
         try await settle(view)
         XCTAssertNil(marker("density-button", in: view))
-        XCTAssertNil(host.model.presentation.openMenu)
         mounted.window.orderOut(nil)
 
         let sources = URL(fileURLWithPath: #filePath)
@@ -444,7 +453,8 @@ final class FilterBarLayoutTests: XCTestCase {
             if let marker = view as? LayoutMarker.MarkerView, marker.accessibilityIdentifier() == name { found.append(marker) }
             view.subviews.forEach(walk)
         }
-        walk(root)
+        // Slice 096 : depuis le cadre de la fenêtre, barre d'outils comprise.
+        walk(WindowChrome.root(of: root))
         return found
     }
 

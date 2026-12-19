@@ -164,20 +164,27 @@ final class LibraryPresentationModelTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: LibraryPresentationPreference.sortDefaultsKey), "sideways")
     }
 
-    func testOpeningSortAbandonsTheFilterDraftWithoutFocusingTheFiltersButton() {
+    /// Slice 096 (D7) : l'abandon du brouillon passe de l'ouverture du menu au choix d'une option, pour Trier comme
+    /// pour Affichage. Le focus ne va pas à « Filtres », rien n'est écrit, le choix s'applique.
+    func testChoosingASortOrDisplayOptionAbandonsTheFilterDraftWithoutFocusingTheFiltersButton() throws {
         host.model.openFilterPanel()
         host.model.toggleDraftDecision(.keep)
-        let token = host.model.filtersButtonFocusToken
-        host.model.togglePresentationMenu(.sort)
+        var token = host.model.filtersButtonFocusToken
+        try XCTUnwrap(host.model.sortMenuChoices.first { $0.id == .descending }).action()
         XCTAssertFalse(host.model.isFilterPanelOpen)
         XCTAssertEqual(host.model.filtersButtonFocusToken, token)
         XCTAssertTrue(host.model.filterBar.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
-        XCTAssertEqual(host.model.presentation.openMenu, .sort)
-        XCTAssertEqual(paths, SelectionTestHost.paths)
+        XCTAssertEqual(paths, SelectionTestHost.paths.reversed(), "le tri choisi s'applique")
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
 
         host.model.openFilterPanel()
-        XCTAssertNil(host.model.presentation.openMenu, "ouvrir Filtres ferme le menu sans changer l'ordre")
-        XCTAssertEqual(host.model.presentation.sortDirection, .ascending)
+        host.model.toggleDraftDecision(.reject)
+        token = host.model.filtersButtonFocusToken
+        try XCTUnwrap(host.model.displayMenuChoices.first { $0.id == .list }).action()
+        XCTAssertFalse(host.model.isFilterPanelOpen)
+        XCTAssertEqual(host.model.filtersButtonFocusToken, token)
+        XCTAssertTrue(host.model.filterBar.filters.decisions.isEmpty)
+        XCTAssertEqual(host.model.presentation.displayMode, .list)
     }
 
     private func tagPerson(_ path: String, _ name: String) throws {

@@ -8489,22 +8489,6 @@
         }
       }
     },
-    "HeaderMenuButton.choisi": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "choisi"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chosen"
-          }
-        }
-      }
-    },
     "HeaderMenuButton.displayHelp": {
       "localizations": {
         "fr": {
@@ -20489,6 +20473,22 @@
         }
       }
     },
+    "AppShellText.findMenu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find…"
+          }
+        }
+      }
+    },
     "AppShellText.volumeIdentityUpdateFailed": {
       "localizations": {
         "fr": {
@@ -22529,6 +22529,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow Writing to Files…"
+          }
+        }
+      }
+    },
+    "LibraryToolbar.searchModeLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode de recherche"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search mode"
           }
         }
       }

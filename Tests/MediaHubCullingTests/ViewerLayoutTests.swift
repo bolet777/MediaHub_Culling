@@ -482,6 +482,8 @@ final class ViewerLayoutTests: XCTestCase {
 
     /// L'en-tête (nom de bibliothèque, nombre, « Mots-clés ») disparaît dès l'ouverture, hors plein écran,
     /// et sa place va à l'image. La barre de la photo reste. Le retour à la grille réaffiche l'en-tête.
+    /// Slice 096 : le nom et le nombre sont le titre et le sous-titre de la barre d'outils, et les commandes y sont.
+    /// Dans la vue agrandie, la barre ne garde que le titre (D2) ; au retour, le sous-titre et les commandes reviennent.
     func testOpeningTheViewerRemovesTheLibraryHeaderAndGivesThatSpaceToTheImage() async throws {
         let support = FileManager.default.temporaryDirectory.appendingPathComponent("culling-viewer-header-\(UUID().uuidString)")
         let preferencesName = "culling-test-viewer-header-\(UUID().uuidString)"
@@ -531,11 +533,22 @@ final class ViewerLayoutTests: XCTestCase {
         let keywordFrame = windowFrame(of: try XCTUnwrap(identified("keyword-filter-bar", in: host)))
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         let gridFrame = windowFrame(of: grid)
-        let removed = headerFrame.maxY - keywordFrame.minY
-        XCTAssertGreaterThan(removed, 40, "l'en-tête occupe une hauteur mesurable (\(headerFrame), \(keywordFrame))")
-        // Slice 026 (règle changée) : l'en-tête compact porte « Filtres » ; « Mots-clés » est dans le panneau.
-        XCTAssertNotNil(identified("filters-button", in: host), "le bouton Filtres est dans l'en-tête")
-        XCTAssertGreaterThan(headerFrame.height, 48, "le nom, le nombre, la recherche et Filtres tiennent dans l'en-tête")
+        // Slice 096 : ce que la vue agrandie retire va du haut du contenu (sous la barre d'outils) au bas de la
+        // barre des mots-clés ; l'en-tête restant y est compris.
+        let contentTop = window.contentLayoutRect.maxY
+        XCTAssertLessThanOrEqual(headerFrame.maxY, contentTop + 1, "l'en-tête est sous la barre d'outils")
+        // Sans pastille ni période, l'en-tête restant et la barre des mots-clés sont vides : la grille commence
+        // sous la barre d'outils, et la vue agrandie n'a rien à retirer du contenu.
+        let removed = contentTop - keywordFrame.minY
+        XCTAssertEqual(removed, 0, accuracy: 1, "rien au-dessus de la grille (\(headerFrame), \(keywordFrame))")
+        XCTAssertEqual(gridFrame.maxY, contentTop, accuracy: 2, "la grille commence sous la barre d'outils")
+        // Slice 096 : le nom et le nombre sont le titre et le sous-titre de la fenêtre ; Filtres est dans la barre.
+        let libraryName = try XCTUnwrap(model.selectedLibrary?.name)
+        XCTAssertEqual(window.title, libraryName, "le nom de la bibliothèque est le titre")
+        XCTAssertFalse(window.subtitle.isEmpty, "le nombre est le sous-titre")
+        let filters = try XCTUnwrap(identified("filters-button", in: host), "le bouton Filtres est dans la barre")
+        XCTAssertTrue(WindowChrome.isInToolbar(filters), "le bouton Filtres est dans la barre d'outils")
+        XCTAssertNotNil(identified("filter-search-field", in: host), "la recherche est dans la barre")
         XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
         XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5)
 
@@ -557,6 +570,12 @@ final class ViewerLayoutTests: XCTestCase {
         XCTAssertNil(identified("library-header", in: host), "le nom et le nombre ne gardent pas de vue")
         XCTAssertNil(identified("keyword-filter-bar", in: host), "la barre des mots-clés ne garde pas de vue")
         XCTAssertNil(identified("filters-button", in: host), "le bouton Filtres ne garde pas de vue")
+        // D2 : la barre d'outils ne garde que le titre.
+        XCTAssertEqual(window.title, libraryName, "la vue agrandie garde le titre")
+        XCTAssertEqual(window.subtitle, "", "la vue agrandie retire le sous-titre")
+        for name in ["filter-search-field", "search-mode-name", "search-mode-content", "sort-button", "display-button"] {
+            XCTAssertNil(identified(name, in: host), "\(name) quitte la barre dans la vue agrandie")
+        }
         let bar = try XCTUnwrap(identified("viewer-bar", in: host), "la barre de la photo reste")
         let canvas = try XCTUnwrap(find(ViewerCanvasView.self, in: host).first)
         host.layoutSubtreeIfNeeded()
@@ -577,17 +596,20 @@ final class ViewerLayoutTests: XCTestCase {
         } else {
             XCTFail("le niveau affiché n'est pas l'ajustement : \(model.viewer.level)")
         }
-        XCTAssertEqual(barFrame.maxY, headerFrame.maxY, accuracy: 2, "la barre de la photo prend la place haute, sans bande vide")
+        XCTAssertEqual(barFrame.maxY, contentTop, accuracy: 2, "la barre de la photo prend la place haute, sous la barre d'outils, sans bande vide")
         XCTAssertEqual(canvasFrame.minX, gridFrame.minX, accuracy: 2)
         XCTAssertEqual(canvasFrame.width, gridFrame.width, accuracy: 2, "la colonne ne change pas de largeur")
         XCTAssertEqual(canvasFrame.minY, gridFrame.minY, accuracy: 2, "le bas de l'image reste celui de la grille")
         let gained = canvasFrame.maxY - gridFrame.maxY
         let spentOnBar = barFrame.maxY - canvasFrame.maxY
         XCTAssertEqual(gained, removed - spentOnBar, accuracy: 3, "l'image gagne exactement la place de l'en-tête moins la barre (retiré \(removed), gagné \(gained), barre \(spentOnBar))")
-        // Slice 026 (règle changée) : l'en-tête compact est plus court que celui d'avant, il ne libère donc plus
-        // plus de place que la barre de la photo ne prend. L'image reste exploitable : au plus 20 pt de moins
-        // que la grille, et l'égalité exacte ci-dessus reste vraie.
-        XCTAssertGreaterThan(gained, -20, "l'image reste aussi haute que la grille, à la barre près")
+        // Slice 096 (règle changée) : la grille a repris la place de l'en-tête parti dans la barre d'outils ; la
+        // comparer à l'image ne dit plus rien de l'image. L'image a toute la hauteur sous la barre d'outils, moins
+        // la barre de la photo, ni plus ni moins (l'égalité ci-dessus le dit aussi, par la grille).
+        XCTAssertEqual(
+            canvasFrame.height, contentTop - gridFrame.minY - spentOnBar, accuracy: 2,
+            "l'image a toute la hauteur sous la barre d'outils, moins la barre de la photo"
+        )
         XCTAssertLessThanOrEqual(canvasFrame.maxX, host.bounds.width - 340 + 1, "le panneau de droite reste")
         XCTAssertGreaterThan(canvasFrame.minX, 150, "la barre latérale reste")
         XCTAssertLessThanOrEqual(host.fittingSize.width, 1020.5)
@@ -648,6 +670,7 @@ final class ViewerLayoutTests: XCTestCase {
         try await waitUntil("retour à la grille") {
             host.layoutSubtreeIfNeeded()
             return !model.viewerSession.isViewerOpen
+                && self.identified("filters-button", in: host) != nil
                 && self.identified("library-header", in: host) != nil
                 && self.identified("keyword-filter-bar", in: host) != nil
                 && self.find(PhotoGridView.self, in: host).first != nil
@@ -655,6 +678,8 @@ final class ViewerLayoutTests: XCTestCase {
         }
         XCTAssertEqual(model.selectedPhotoID, next.id, "la sélection suivie dans la vue est celle de la grille")
         XCTAssertNotNil(identified("filters-button", in: host), "le bouton Filtres revient")
+        XCTAssertNotNil(identified("filter-search-field", in: host), "la recherche revient")
+        XCTAssertFalse(window.subtitle.isEmpty, "le sous-titre revient")
         XCTAssertNil(identified("viewer-bar", in: host))
         let restoredGrid = windowFrame(of: try XCTUnwrap(find(PhotoGridView.self, in: host).first))
         XCTAssertEqual(restoredGrid.minY, gridFrame.minY, accuracy: 2)
@@ -741,7 +766,8 @@ final class ViewerLayoutTests: XCTestCase {
             if view.accessibilityIdentifier() == identifier { matches.append(view) }
             view.subviews.forEach(walk)
         }
-        walk(root)
+        // Slice 096 : les commandes sont dans la barre d'outils, hors de `contentView` : la recherche part du cadre.
+        walk(WindowChrome.root(of: root))
         return matches.max {
             windowFrame(of: $0).width * windowFrame(of: $0).height < windowFrame(of: $1).width * windowFrame(of: $1).height
         }

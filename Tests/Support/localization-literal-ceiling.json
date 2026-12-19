@@ -225,6 +225,8 @@
     "Sources/MediaHubCulling/LibraryRunModel.swift": 0,
     "Sources/MediaHubCulling/LibrarySidebar.swift": 0,
     "Sources/MediaHubCulling/LibraryText.swift": 0,
+    "Sources/MediaHubCulling/LibraryToolbar.swift": 0,
+    "Sources/MediaHubCulling/ToolbarSearchFieldWidth.swift": 0,
     "Sources/MediaHubCulling/LocationFilterSource.swift": 0,
     "Sources/MediaHubCulling/NoteStateModel.swift": 0,
     "Sources/MediaHubCulling/NoteWriteScheduling.swift": 0,

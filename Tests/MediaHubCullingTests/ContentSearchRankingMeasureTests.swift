@@ -238,10 +238,9 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
         _ = NSApplication.shared
         let window = NSWindow(
             contentRect: NSRect(x: 80, y: 60, width: 1_500, height: 950),
-            styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false
+            styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
         )
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // Slice 096 : fenêtre titrée ordinaire ; la vue publie la barre d'outils unifiée de l'application.
         window.contentView = NSHostingView(rootView: AnyView(AppWindowRoot(model: model)))
         window.makeKeyAndOrderFront(nil)
         return window

@@ -5,7 +5,8 @@ import XCTest
 /// à la règle des 500 lignes (`docs/07-chantier-types.md` §6). Le plafond ne fait que baisser : on le descend quand
 /// une extraction retire des lignes, on ne le monte jamais.
 final class AppModelLineCeilingTests: XCTestCase {
-    private static let ceiling = 4_000
+    /// 3 978 : la slice 096 retire le menu maison de Trier et Affichage (les menus natifs se ferment seuls).
+    private static let ceiling = 3_978
 
     func testAppModelStaysUnderItsCeiling() throws {
         let file = repositoryRoot().appendingPathComponent("Sources/MediaHubCulling/AppModel.swift")
