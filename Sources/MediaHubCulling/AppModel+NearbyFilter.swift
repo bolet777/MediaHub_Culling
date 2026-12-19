@@ -17,7 +17,7 @@ extension AppModel {
 
     /// Menu de la chip : change le rayon, garde le centre.
     func setNearbyRadius(_ radius: NearbyRadius) {
-        guard var area = filters.nearby, area.radius != radius else { return }
+        guard var area = filterBar.filters.nearby, area.radius != radius else { return }
         area.radius = radius
         setNearbyFilter(area)
     }
@@ -25,7 +25,7 @@ extension AppModel {
     /// « 312 photos sans position GPS, exclues (dont 58 pas encore lues) » : seulement quand le lieu est posé et que
     /// des photos de la vue n'ont pas de position.
     var nearbyExclusionText: String? {
-        guard filters.nearby != nil, let stats = locationStats else { return nil }
+        guard filterBar.filters.nearby != nil, let stats = locationStats else { return nil }
         return NearbyFilterText.exclusion(unlocated: stats.unlocated, unread: stats.unread)
     }
 }

@@ -44,7 +44,7 @@ final class NoteDisplayFlowTests: XCTestCase {
     /// Même construction que `GroupActionPanel` pour un couple sélectionné seul.
     private func inspector(_ model: AppModel, couple identity: Int64) -> DecisionPanelState {
         DecisionPanelState.group(
-            ids: model.actionTargetPhotoIDs(), decisions: model.decisions,
+            ids: model.actionTargetPhotoIDs(), decisions: model.decisionState.decisions,
             ratingKeys: model.displayedRatingKeys, coupleIdentity: identity,
             writeReport: nil
         )

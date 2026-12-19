@@ -10,10 +10,10 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         let host = try SelectionTestHost()
         defer { host.close() }
         await host.open()
-        XCTAssertTrue(host.model.automaticTechnicalReading)
+        XCTAssertTrue(host.model.presentation.automaticTechnicalReading)
         let decisions = try host.decisions()
         host.model.setAutomaticTechnicalReading(false)
-        XCTAssertFalse(host.model.automaticTechnicalReading)
+        XCTAssertFalse(host.model.presentation.automaticTechnicalReading)
         let prefs = UserDefaults(suiteName: host.preferencesName)!
         let again = AppModel(
             catalogDirectory: host.support.appendingPathComponent("catalog-remembered"),
@@ -21,7 +21,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
             folders: OpenFolderAccess(), preferences: prefs,
             keywordIndexer: { _ in IdleKeywordIndexer() }, chooseFolder: { nil }
         )
-        XCTAssertFalse(again.automaticTechnicalReading)
+        XCTAssertFalse(again.presentation.automaticTechnicalReading)
         again.setAutomaticTechnicalReading(true)
         XCTAssertTrue(UserDefaults(suiteName: host.preferencesName)!.bool(forKey: TechnicalAutomaticRules.preferenceKey))
         again.shutDown()
@@ -34,12 +34,12 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         defer { host.close() }
         await host.open()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = log.measure
+        host.model.technical.measureHook = log.measure
         let first = try host.id("2024/03/a.jpg")
         try host.select(["2024/03/a.jpg"])
-        await host.waitUntil { host.model.technicalReadings[first]?.state == .ready }
+        await host.waitUntil { host.model.technical.readings[first]?.state == .ready }
         XCTAssertEqual(log.names, ["a.jpg"])
-        let shown = host.model.technicalPresentation(for: try host.photo("2024/03/a.jpg"))
+        let shown = host.model.technical.presentation(for: try host.photo("2024/03/a.jpg"))
         XCTAssertTrue(shown.showsNumbers)
         log.reset()
         try host.select(["2024/03/b.jpg"])
@@ -47,10 +47,10 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(log.names, [], "une lecture valide ne relance aucun décodage")
         XCTAssertEqual(
-            host.model.technicalPresentation(for: try host.photo("2024/03/a.jpg")).rows.map(\.value),
+            host.model.technical.presentation(for: try host.photo("2024/03/a.jpg")).rows.map(\.value),
             shown.rows.map(\.value)
         )
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread)
+        XCTAssertEqual(host.model.technical.action(), .reread)
     }
 
     func testRapidChangesAnalyzeOnlyThePhotoThatStays() async throws {
@@ -58,17 +58,17 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         defer { host.close() }
         await host.open()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = log.measure
+        host.model.technical.measureHook = log.measure
         for path in SelectionTestHost.paths {
             try host.select([path])
         }
         let last = try host.id("vrac/h.jpg")
         await host.waitUntil {
-            host.model.technicalReadings[last]?.state == .ready && host.model.technicalJob?.phase != .running
+            host.model.technical.readings[last]?.state == .ready && host.model.technical.job?.phase != .running
         }
         XCTAssertEqual(log.names, ["h.jpg"])
         for path in SelectionTestHost.paths where path != "vrac/h.jpg" {
-            XCTAssertNil(host.model.technicalReadings[try host.id(path)], path)
+            XCTAssertNil(host.model.technical.readings[try host.id(path)], path)
         }
     }
 
@@ -78,7 +78,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         await host.open()
         let hold = MeasureHold()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = { url in
+        host.model.technical.measureHook = { url in
             log.add(url)
             hold.enter()
             return try TechnicalReading.measure(file: url)
@@ -90,28 +90,28 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         hold.release()
         let second = try host.id("2024/03/b.jpg")
         await host.waitUntil {
-            host.model.technicalReadings[second]?.state == .ready && host.model.technicalJob?.phase != .running
+            host.model.technical.readings[second]?.state == .ready && host.model.technical.job?.phase != .running
         }
-        XCTAssertNil(host.model.technicalReadings[first], "la photo quittée pendant le calcul n'est pas écrite")
+        XCTAssertNil(host.model.technical.readings[first], "la photo quittée pendant le calcul n'est pas écrite")
         let secondPhoto = try host.photo("2024/03/b.jpg")
-        XCTAssertTrue(host.model.technicalPresentation(for: secondPhoto).showsNumbers)
-        XCTAssertFalse(host.model.technicalPresentation(for: try host.photo("2024/03/a.jpg")).showsNumbers)
+        XCTAssertTrue(host.model.technical.presentation(for: secondPhoto).showsNumbers)
+        XCTAssertFalse(host.model.technical.presentation(for: try host.photo("2024/03/a.jpg")).showsNumbers)
 
-        let kept = try XCTUnwrap(host.model.technicalReadings[second])
-        let currentValues = host.model.technicalPresentation(for: secondPhoto).rows.map(\.value)
+        let kept = try XCTUnwrap(host.model.technical.readings[second])
+        let currentValues = host.model.technical.presentation(for: secondPhoto).rows.map(\.value)
         XCTAssertFalse(currentValues.isEmpty)
         let url = host.library.url(secondPhoto.relativePath)
         let bytes = try Data(contentsOf: url)
         try (bytes + Data([7])).write(to: url)
         try host.select(["2024/03/c.jpg"])
-        let other = host.model.technicalPresentation(for: try host.photo("2024/03/c.jpg"))
+        let other = host.model.technical.presentation(for: try host.photo("2024/03/c.jpg"))
         XCTAssertNotEqual(other.rows.map(\.value), currentValues)
         try host.select(["2024/03/b.jpg"])
-        let stale = host.model.technicalPresentation(for: try host.photo("2024/03/b.jpg"))
+        let stale = host.model.technical.presentation(for: try host.photo("2024/03/b.jpg"))
         XCTAssertFalse(stale.showsNumbers)
         XCTAssertEqual(stale.lines, [TechnicalL10n.stale])
         XCTAssertNotEqual(stale.rows.map(\.value), currentValues)
-        XCTAssertEqual(host.model.technicalReadings[second]?.laplacianVariance, kept.laplacianVariance)
+        XCTAssertEqual(host.model.technical.readings[second]?.laplacianVariance, kept.laplacianVariance)
     }
 
     func testAnExplicitGroupReplacesTheAutomaticReadAndKeepsItsOwnSelection() async throws {
@@ -126,7 +126,7 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         host.model.setAutomaticTechnicalReading(true)
         let hold = MeasureHold()
         hold.blockAll = true
-        host.model.technicalMeasureHook = { url in
+        host.model.technical.measureHook = { url in
             hold.enter()
             return try TechnicalReading.measure(file: url)
         }
@@ -134,18 +134,18 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         await host.waitUntil { hold.calls >= 1 }
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"])
-        XCTAssertTrue(host.model.technicalReadingAction().isEnabled)
-        host.model.requestTechnicalReading()
+        XCTAssertTrue(host.model.technical.action().isEnabled)
+        host.model.technical.request()
         let group = try ["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"].map { try host.id($0) }
-        XCTAssertEqual(host.model.technicalJob?.assetIDs, group)
-        XCTAssertFalse(host.model.technicalJobIsAutomatic)
+        XCTAssertEqual(host.model.technical.job?.assetIDs, group)
+        XCTAssertFalse(host.model.technical.isAutomaticJob)
         try host.select(["vrac/e.jpg"])
         hold.release()
         await host.waitUntil {
-            group.allSatisfy { host.model.technicalReadings[$0]?.state == .ready }
-                && host.model.technicalJob?.phase != .running
+            group.allSatisfy { host.model.technical.readings[$0]?.state == .ready }
+                && host.model.technical.job?.phase != .running
         }
-        XCTAssertNil(host.model.technicalReadings[try host.id("vrac/e.jpg")])
+        XCTAssertNil(host.model.technical.readings[try host.id("vrac/e.jpg")])
         XCTAssertEqual(try host.decisions(), decisions)
         XCTAssertEqual(try host.members(), [])
     }
@@ -155,14 +155,14 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         defer { host.close() }
         await host.open()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = log.measure
+        host.model.technical.measureHook = log.measure
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg", "2024/03/c.jpg"])
         let primary = try host.id("2024/03/c.jpg")
-        await host.waitUntil { host.model.technicalReadings[primary]?.state == .ready }
+        await host.waitUntil { host.model.technical.readings[primary]?.state == .ready }
         XCTAssertEqual(log.names, ["c.jpg"])
-        XCTAssertNil(host.model.technicalReadings[try host.id("2024/03/a.jpg")])
-        XCTAssertNil(host.model.technicalReadings[try host.id("2024/03/b.jpg")])
-        XCTAssertEqual(host.model.technicalReadingAction(), .reread)
+        XCTAssertNil(host.model.technical.readings[try host.id("2024/03/a.jpg")])
+        XCTAssertNil(host.model.technical.readings[try host.id("2024/03/b.jpg")])
+        XCTAssertEqual(host.model.technical.action(), .reread)
     }
 
     func testAFailureIsNotRepeatedUntilAnExplicitReread() async throws {
@@ -170,26 +170,26 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         defer { host.close() }
         await host.open()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = { url in
+        host.model.technical.measureHook = { url in
             log.add(url)
             throw TechnicalReading.Failure.unsupported
         }
         let id = try host.id("vrac/e.jpg")
         try host.select(["vrac/e.jpg"])
-        await host.waitUntil { host.model.technicalReadings[id]?.state == .failed }
+        await host.waitUntil { host.model.technical.readings[id]?.state == .failed }
         XCTAssertEqual(log.names, ["e.jpg"])
         try await Task.sleep(nanoseconds: 600_000_000)
         try host.select(["2024/03/a.jpg"])
         try host.select(["vrac/e.jpg"])
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(log.names, ["e.jpg"])
-        XCTAssertEqual(host.model.technicalPresentation(for: try host.photo("vrac/e.jpg")).lines.first, TechnicalL10n.failedLead)
-        host.model.technicalMeasureHook = { url in
+        XCTAssertEqual(host.model.technical.presentation(for: try host.photo("vrac/e.jpg")).lines.first, TechnicalL10n.failedLead)
+        host.model.technical.measureHook = { url in
             log.add(url)
             return try TechnicalReading.measure(file: url)
         }
-        host.model.requestTechnicalReading()
-        await host.waitUntil { host.model.technicalReadings[id]?.state == .ready }
+        host.model.technical.request()
+        await host.waitUntil { host.model.technical.readings[id]?.state == .ready }
         XCTAssertEqual(log.names, ["e.jpg", "e.jpg"])
     }
 
@@ -201,36 +201,36 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         let log = MeasureLog()
         let hold = MeasureHold()
         hold.blockAll = true
-        host.model.technicalMeasureHook = { url in
+        host.model.technical.measureHook = { url in
             log.add(url)
             hold.enter()
             return try TechnicalReading.measure(file: url)
         }
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
-        host.model.requestTechnicalReading()
-        XCTAssertEqual(host.model.technicalJob?.assetIDs.count, 2)
+        host.model.technical.request()
+        XCTAssertEqual(host.model.technical.job?.assetIDs.count, 2)
         host.model.setAutomaticTechnicalReading(false)
-        XCTAssertEqual(host.model.technicalJob?.phase, .running, "couper l'automatisme n'annule pas l'explicite")
+        XCTAssertEqual(host.model.technical.job?.phase, .running, "couper l'automatisme n'annule pas l'explicite")
         hold.release()
         let ids = try ["2024/03/a.jpg", "2024/03/b.jpg"].map { try host.id($0) }
         await host.waitUntil {
-            ids.allSatisfy { host.model.technicalReadings[$0]?.state == .ready }
-                && host.model.technicalJob?.phase != .running
+            ids.allSatisfy { host.model.technical.readings[$0]?.state == .ready }
+                && host.model.technical.job?.phase != .running
         }
-        let stored = host.model.technicalPresentation(for: try host.photo("2024/03/b.jpg"))
+        let stored = host.model.technical.presentation(for: try host.photo("2024/03/b.jpg"))
         XCTAssertTrue(stored.showsNumbers)
         log.reset()
         try host.select(["vrac/e.jpg"])
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(log.names, [])
-        XCTAssertNil(host.model.technicalReadings[try host.id("vrac/e.jpg")])
+        XCTAssertNil(host.model.technical.readings[try host.id("vrac/e.jpg")])
         try host.select(["2024/03/b.jpg"])
         XCTAssertEqual(
-            host.model.technicalPresentation(for: try host.photo("2024/03/b.jpg")).rows.map(\.value),
+            host.model.technical.presentation(for: try host.photo("2024/03/b.jpg")).rows.map(\.value),
             stored.rows.map(\.value)
         )
-        host.model.requestTechnicalReading()
-        await host.waitUntil { host.model.technicalJob?.phase != .running && log.names == ["b.jpg"] }
+        host.model.technical.request()
+        await host.waitUntil { host.model.technical.job?.phase != .running && log.names == ["b.jpg"] }
         XCTAssertEqual(try host.decisions(), decisions)
     }
 
@@ -239,36 +239,36 @@ final class TechnicalAutomaticAppTests: XCTestCase {
         defer { host.close() }
         await host.open()
         let log = MeasureLog()
-        host.model.technicalMeasureHook = log.measure
+        host.model.technical.measureHook = log.measure
         try host.select(["2024/03/a.jpg"])
         host.model.markOrCompare()
         try host.select(["2024/03/b.jpg"])
         host.model.markOrCompare()
-        XCTAssertTrue(host.model.isComparing)
+        XCTAssertTrue(host.model.viewerSession.isComparing)
         let active = try host.id("2024/03/b.jpg")
         let other = try host.id("2024/03/a.jpg")
         XCTAssertEqual(host.model.selectedPhotoID, active)
-        await host.waitUntil { host.model.technicalReadings[active]?.state == .ready }
-        XCTAssertNil(host.model.technicalReadings[other])
+        await host.waitUntil { host.model.technical.readings[active]?.state == .ready }
+        XCTAssertNil(host.model.technical.readings[other])
         XCTAssertEqual(log.names, ["b.jpg"])
         host.model.activateComparisonPane(.left)
         XCTAssertEqual(host.model.selectedPhotoID, other)
-        await host.waitUntil { host.model.technicalReadings[other]?.state == .ready }
-        XCTAssertEqual(host.model.technicalReadings[active]?.state, .ready)
+        await host.waitUntil { host.model.technical.readings[other]?.state == .ready }
+        XCTAssertEqual(host.model.technical.readings[active]?.state, .ready)
         host.model.closeComparison()
 
         log.reset()
         try host.select(["2024/03/c.jpg"])
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         let viewed = try host.id("2024/03/c.jpg")
-        await host.waitUntil { host.model.technicalReadings[viewed]?.state == .ready }
-        let shown = host.model.technicalPresentation(for: try host.photo("2024/03/c.jpg"))
+        await host.waitUntil { host.model.technical.readings[viewed]?.state == .ready }
+        let shown = host.model.technical.presentation(for: try host.photo("2024/03/c.jpg"))
         host.model.stepViewer(1)
         let stepped = try XCTUnwrap(host.model.selectedPhotoID)
         XCTAssertNotEqual(stepped, viewed)
         let steppedPhoto = try XCTUnwrap(host.model.photos.first { $0.id == stepped })
-        let moved = host.model.technicalPresentation(for: steppedPhoto)
+        let moved = host.model.technical.presentation(for: steppedPhoto)
         XCTAssertFalse(moved.showsNumbers)
         XCTAssertNotEqual(moved.rows.map(\.value), shown.rows.map(\.value))
     }

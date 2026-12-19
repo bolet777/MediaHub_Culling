@@ -52,9 +52,9 @@ final class PeopleGridTests: XCTestCase {
         }
 
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == PeopleLibraryFixtures.photoCount && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
-        await waitUntil { self.model.people.count == PeopleLibraryFixtures.expectedPeople.count }
+        await waitUntil { self.model.photos.count == PeopleLibraryFixtures.photoCount && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
+        await waitUntil { self.model.peopleList.people.count == PeopleLibraryFixtures.expectedPeople.count }
         render()
         grid.layoutSubtreeIfNeeded()
         await waitUntil { !self.grid.collectionView.indexPathsForVisibleItems().isEmpty }
@@ -79,7 +79,7 @@ final class PeopleGridTests: XCTestCase {
         grid.apply(
             photos: model.displayedPhotos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions
         )
     }
 
@@ -106,7 +106,7 @@ final class PeopleGridTests: XCTestCase {
 
     /// Ouvre la vue de « Thomas » (8 photos non contiguës) sans toucher au focus : c'est le modèle qui le rend.
     private func openThomas() async throws {
-        let thomas = try XCTUnwrap(model.people.first { $0.displayName == "Thomas" })
+        let thomas = try XCTUnwrap(model.peopleList.people.first { $0.displayName == "Thomas" })
         model.selectPerson(nameKey: thomas.nameKey, displayName: thomas.displayName)
         await waitUntil { self.grid.photos.count == thomas.photoCount }
         await waitUntil { self.grid.hasFocus }
@@ -120,7 +120,7 @@ final class PeopleGridTests: XCTestCase {
         XCTAssertEqual(grid.photos.count, 8)
         XCTAssertEqual(grid.collectionView.numberOfItems(inSection: 0), 8)
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
-        XCTAssertEqual(model.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "ligne == grille")
+        XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "ligne == grille")
         XCTAssertEqual(model.displayedPhotoCount, 8, "barre == grille")
         let expected = Set(["P02", "P03", "P05", "P08", "P14", "P15", "P18", "P27"].map { id in fixtures.first { $0.id == id }!.path })
         XCTAssertEqual(Set(grid.photos.map(\.relativePath)), expected)
@@ -139,8 +139,8 @@ final class PeopleGridTests: XCTestCase {
         let first = model.selectedPhotoID
         XCTAssertEqual(first, model.displayedPhotos.first?.id, "les flèches agissent aussitôt")
         type("p")
-        await waitUntil { first.map { self.model.decisions[$0] == .keep } ?? false }
-        XCTAssertEqual(model.decisions.count, 1)
+        await waitUntil { first.map { self.model.decisionState.decisions[$0] == .keep } ?? false }
+        XCTAssertEqual(model.decisionState.decisions.count, 1)
 
         model.leavePerson()
         await waitUntil { self.grid.photos.count == PeopleLibraryFixtures.photoCount && self.grid.hasFocus }
@@ -148,8 +148,8 @@ final class PeopleGridTests: XCTestCase {
         pressRight()
         XCTAssertNotNil(model.selectedPhotoID)
         type("x")
-        await waitUntil { self.model.decisions.count == 2 }
-        XCTAssertEqual(model.decisions.count, 2)
+        await waitUntil { self.model.decisionState.decisions.count == 2 }
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
     }
 
     func testArrowsStayInsideThePersonAndNeverLandOnAPhotoOutsideIt() async throws {
@@ -175,17 +175,17 @@ final class PeopleGridTests: XCTestCase {
         pressRight()
         let target = try XCTUnwrap(model.selectedPhotoID)
         type("p")
-        await waitUntil { self.model.decisions[target] == .keep }
+        await waitUntil { self.model.decisionState.decisions[target] == .keep }
         type("x")
-        await waitUntil { self.model.decisions[target] == .reject }
+        await waitUntil { self.model.decisionState.decisions[target] == .reject }
         type("u")
-        await waitUntil { self.model.decisions[target] == nil }
+        await waitUntil { self.model.decisionState.decisions[target] == nil }
         type("r")
-        await waitUntil { self.model.decisions[target] == .maybe }
-        XCTAssertEqual(model.decisions, [target: .maybe])
+        await waitUntil { self.model.decisionState.decisions[target] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions, [target: .maybe])
         XCTAssertEqual(model.selectedPhotoID, target, "sans avance, la sélection reste")
         XCTAssertEqual(model.displayedPhotoCount, 8, "décider ne retire pas la photo de la vue")
-        XCTAssertEqual(model.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "la décision reste attachée à la photo, pas à la personne")
+        XCTAssertEqual(model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount, 8, "la décision reste attachée à la photo, pas à la personne")
     }
 
     func testAutomaticAdvanceFollowsThePersonsGridAndStopsAtItsEnd() async throws {
@@ -208,10 +208,10 @@ final class PeopleGridTests: XCTestCase {
         }
         XCTAssertEqual(model.selectedPhotoID, members.last)
         type("r")
-        await waitUntil { self.model.decisions[members.last!] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[members.last!] == .maybe }
         XCTAssertEqual(model.selectedPhotoID, members.last, "fin de la vue : la sélection reste")
         let outside = Set(model.photos.map(\.id)).subtracting(members)
-        XCTAssertTrue(outside.allSatisfy { model.decisions[$0] == nil }, "aucune photo hors de la personne n'a reçu de décision")
+        XCTAssertTrue(outside.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo hors de la personne n'a reçu de décision")
     }
 
     // MARK: - Photo qui sort sans geste
@@ -223,11 +223,11 @@ final class PeopleGridTests: XCTestCase {
         let selected = try XCTUnwrap(model.selectedPhoto)
         try FileManager.default.removeItem(at: library.url(selected.relativePath))
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.grid.photos.count == 7 }
         XCTAssertEqual(grid.photos.count, 7, "la photo disparue quitte la vue")
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, sans en choisir une autre")
         XCTAssertNil(grid.selectedID)
-        XCTAssertEqual(model.activePerson?.displayName, "Thomas", "la vue reste ouverte")
-        XCTAssertEqual(model.displayedPhotoCount, model.people.first { $0.displayName == "Thomas" }?.photoCount)
+        XCTAssertEqual(model.viewScope.activePerson?.displayName, "Thomas", "la vue reste ouverte")
+        XCTAssertEqual(model.displayedPhotoCount, model.peopleList.people.first { $0.displayName == "Thomas" }?.photoCount)
     }
 }

@@ -48,7 +48,7 @@ struct MediaHubCullingApp: App {
                     .help(FileWriteCopy.decisionsHelp)
                     .disabled(model.selectedLibrary == nil)
                 Button(StarKeepText.menu) { model.confirmKeepAlreadyStarred() }
-                    .disabled(model.libraries.isEmpty)
+                    .disabled(model.libraryList.libraries.isEmpty)
                 RefreshMenuItem(model: model)
             }
             // Édition › Tout sélectionner. Le premier répondeur décide : un champ sélectionne son texte,
@@ -60,15 +60,15 @@ struct MediaHubCullingApp: App {
             // Présentation (menu système « View ») : options hors barre de filtres (slice 058).
             CommandGroup(after: .toolbar) {
                 Toggle(isOn: Binding(
-                    get: { model.showThumbnailFileNames },
-                    set: { model.setShowThumbnailFileNames($0) }
+                    get: { model.presentation.showThumbnailFileNames },
+                    set: { model.presentation.setShowThumbnailFileNames($0) }
                 )) {
                     Text(AppShellText.showThumbnailFileNamesMenu)
                 }
                 // Formulation positive : coché = colonne masquée sans sélection. Préférence stockée inchangée.
                 Toggle(isOn: Binding(
-                    get: { !model.keepInspectorVisible },
-                    set: { model.setKeepInspectorVisible(!$0) }
+                    get: { !model.presentation.keepInspectorVisible },
+                    set: { model.presentation.setKeepInspectorVisible(!$0) }
                 )) {
                     Text(AppShellText.hideInspectorMenu)
                 }

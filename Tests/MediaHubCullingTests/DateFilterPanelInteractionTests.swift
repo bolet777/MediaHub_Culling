@@ -50,11 +50,11 @@ final class DateFilterPanelInteractionTests: XCTestCase {
         try await settle(view)
         XCTAssertEqual(host.model.filterPanel.draft?.captureFrom, day("2023-12-31"), "premier jour daté de la vue (Q1)")
         XCTAssertEqual(marker("filter-date-from", in: view)?.accessibilityValue() as? String, "31 déc. 2023")
-        XCTAssertTrue(host.model.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
+        XCTAssertTrue(host.model.filterBar.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
 
         try click(marker("filter-panel-apply", in: view), in: window)
         try await settle(view)
-        XCTAssertEqual(host.model.filters.captureDays, CaptureDayRange(day: day("2023-12-31")))
+        XCTAssertEqual(host.model.filterBar.filters.captureDays, CaptureDayRange(day: day("2023-12-31")))
         XCTAssertEqual(Set(host.model.displayedPhotos.map(\.relativePath)), ["vrac/e.jpg"])
         let chip = try XCTUnwrap(marker("filter-chip", in: view))
         XCTAssertEqual(chip.accessibilityLabel(), "31 déc. 2023")

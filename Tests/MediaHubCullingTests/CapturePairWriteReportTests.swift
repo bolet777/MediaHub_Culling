@@ -16,7 +16,7 @@ final class CapturePairWriteReportTests: XCTestCase {
         host.model.showSeparately()
         host.model.regroup()
         XCTAssertEqual(try host.library.snapshot(), before)
-        XCTAssertNil(host.model.memberWriteReport)
+        XCTAssertNil(host.model.coupleWriteReport.memberWriteReport)
     }
 
     /// Slice 071 : sans dossier accordé, la note reste dans Culling ; aucun bilan par fichier.
@@ -30,9 +30,9 @@ final class CapturePairWriteReportTests: XCTestCase {
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.ratings[jpegID]?.value == 4 }
+        await host.waitUntil { host.model.notes.ratings[jpegID]?.value == 4 }
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertNil(host.model.memberWriteReport)
+        XCTAssertNil(host.model.coupleWriteReport.memberWriteReport)
         XCTAssertEqual(try host.library.snapshot(), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)
     }
@@ -52,9 +52,9 @@ final class CapturePairWriteReportTests: XCTestCase {
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.fileWrites[jpegID]?.kind == .verified }
+        await host.waitUntil { host.model.notes.fileWrites[jpegID]?.kind == .verified }
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertNil(host.model.memberWriteReport)
+        XCTAssertNil(host.model.coupleWriteReport.memberWriteReport)
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
         XCTAssertTrue(try xmpNames(in: host.library.root).isEmpty)
     }
@@ -75,9 +75,9 @@ final class CapturePairWriteReportTests: XCTestCase {
         let jpegID = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpegID
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.memberWriteReport != nil }
-        XCTAssertEqual(host.model.fileWrites[jpegID]?.kind, .failed)
-        XCTAssertNotNil(host.model.memberWriteReport)
+        await host.waitUntil { host.model.coupleWriteReport.memberWriteReport != nil }
+        XCTAssertEqual(host.model.notes.fileWrites[jpegID]?.kind, .failed)
+        XCTAssertNotNil(host.model.coupleWriteReport.memberWriteReport)
     }
 
     private func xmpNames(in folder: URL) throws -> [String] {

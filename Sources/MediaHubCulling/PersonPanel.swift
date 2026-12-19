@@ -56,7 +56,7 @@ struct PersonPanel: View {
                 warningMark
             }
         case .status:
-            let text = PeopleText.status(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            let text = PeopleText.status(info, indexing: model.libraryRun.keywordIndexing, discovering: model.libraryRun.discovery)
             Text(text)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
@@ -91,7 +91,7 @@ struct PersonPanel: View {
     private var content: some View {
         switch info.state {
         case .pending, .noPerson, .unread:
-            let text = PeopleText.status(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            let text = PeopleText.status(info, indexing: model.libraryRun.keywordIndexing, discovering: model.libraryRun.discovery)
             Text(text)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)

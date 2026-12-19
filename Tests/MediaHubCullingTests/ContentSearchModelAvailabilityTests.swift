@@ -25,7 +25,7 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
     func testAbsentWhenNoPackage() async throws {
         let model = try makeModel()
         await model.start()?.value
-        XCTAssertEqual(model.contentSearchModelAvailability, .absent)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .absent)
         XCTAssertEqual(model.semanticModelReadiness, .unconfigured)
     }
 
@@ -51,7 +51,7 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         model.testingSetSemanticModelStore(store)
         model.semanticServices = SemanticIndexingServices.configured(bundleRoot: package.rootURL)
         model.applyContentSearchModelAvailability(.ready)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
         XCTAssertEqual(model.semanticModelReadiness, .ready)
     }
 
@@ -74,13 +74,13 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         model.refreshContentSearchModelAvailability()
         model.semanticServices = SemanticIndexingServices.configured(bundleRoot: try XCTUnwrap(try store.activePackage()).rootURL)
         model.applyContentSearchModelAvailability(.ready)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
 
         let empty = support.appendingPathComponent("empty-import-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
         model.runSemanticModelImportForTests(from: empty, result: .failure(.manifestMissing))
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
-        XCTAssertEqual(model.contentSearchImportFailure, ContentSearchText.importRefusalMessage(.manifestMissing))
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchImportFailure, ContentSearchText.importRefusalMessage(.manifestMissing))
     }
 
     func testInjectedEmbeddedRootIsReadyWithoutUserPackage() throws {
@@ -92,13 +92,13 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         let model = try makeModel()
         let store = SemanticModelStore(semanticModelDirectory: storeDirectory, pairedImageSpace: .msiglipImageFP16V2)
         model.testingSetSemanticModelStore(store)
-        model.testingEmbeddedSemanticRoot = fixture.packageRoot
-        model.testingTrustInjectedEmbeddedRoot = true
-        model.testingIgnoreDevelopmentSemanticRoot = true
+        model.semanticModel.testingEmbeddedSemanticRoot = fixture.packageRoot
+        model.semanticModel.testingTrustInjectedEmbeddedRoot = true
+        model.semanticModel.testingIgnoreDevelopmentSemanticRoot = true
         model.refreshContentSearchModelAvailability()
 
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
-        XCTAssertEqual(model.contentSearchModelSource, .embedded)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelSource, .embedded)
         XCTAssertEqual(
             model.semanticServices.configuration.bundleRootURL?.standardizedFileURL.path,
             fixture.packageRoot.standardizedFileURL.path
@@ -107,7 +107,7 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         XCTAssertFalse(ContentSearchText.Panel.noModelBody.lowercased().contains("importer"))
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
-        XCTAssertNotEqual(model.contentSearchPanelPresentation, .noModel)
+        XCTAssertNotEqual(model.contentSearchState.contentSearchPanelPresentation, .noModel)
     }
 
     func testFirstIntegrityPassSurfacesVerifyingThenReady() async throws {
@@ -121,15 +121,15 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         model.testingSetSemanticModelStore(
             SemanticModelStore(semanticModelDirectory: directory, pairedImageSpace: .msiglipImageFP16V2)
         )
-        model.testingEmbeddedSemanticRoot = fixture.packageRoot
-        model.testingTrustInjectedEmbeddedRoot = true
-        model.testingIgnoreDevelopmentSemanticRoot = true
-        model.contentSearchAvailabilityTrace = []
+        model.semanticModel.testingEmbeddedSemanticRoot = fixture.packageRoot
+        model.semanticModel.testingTrustInjectedEmbeddedRoot = true
+        model.semanticModel.testingIgnoreDevelopmentSemanticRoot = true
+        model.semanticModel.contentSearchAvailabilityTrace = []
         await model.resolveContentSearchModelForLaunch()
 
-        XCTAssertEqual(model.contentSearchAvailabilityTrace.first, .verifying)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
-        XCTAssertEqual(model.contentSearchModelSource, .embedded)
+        XCTAssertEqual(model.semanticModel.contentSearchAvailabilityTrace.first, .verifying)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelSource, .embedded)
     }
 
     func testDamagedEmbeddedModelAsksToReinstall() throws {
@@ -145,19 +145,19 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         model.testingSetSemanticModelStore(
             SemanticModelStore(semanticModelDirectory: storeDirectory, pairedImageSpace: .msiglipImageFP16V2)
         )
-        model.testingEmbeddedSemanticRoot = fixture.packageRoot
-        model.testingTrustInjectedEmbeddedRoot = false
-        model.testingIgnoreDevelopmentSemanticRoot = true
+        model.semanticModel.testingEmbeddedSemanticRoot = fixture.packageRoot
+        model.semanticModel.testingTrustInjectedEmbeddedRoot = false
+        model.semanticModel.testingIgnoreDevelopmentSemanticRoot = true
         model.refreshContentSearchModelAvailability()
 
         XCTAssertEqual(
-            model.contentSearchModelAvailability,
+            model.semanticModel.contentSearchModelAvailability,
             .invalid(notice: .embeddedDamaged)
         )
         XCTAssertTrue(ContentSearchL10n.semanticNotice(.embeddedDamaged).contains("Réinstallez"))
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
-        XCTAssertEqual(model.contentSearchPanelPresentation, .damaged)
+        XCTAssertEqual(model.contentSearchState.contentSearchPanelPresentation, .damaged)
     }
 
     func testReplaceThenRestoreActivatesEmbeddedSource() async throws {
@@ -176,9 +176,9 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
         )
         let model = try makeModel()
         model.testingSetSemanticModelStore(store)
-        model.testingEmbeddedSemanticRoot = fixture.packageRoot
-        model.testingTrustInjectedEmbeddedRoot = true
-        model.testingIgnoreDevelopmentSemanticRoot = true
+        model.semanticModel.testingEmbeddedSemanticRoot = fixture.packageRoot
+        model.semanticModel.testingTrustInjectedEmbeddedRoot = true
+        model.semanticModel.testingIgnoreDevelopmentSemanticRoot = true
 
         let catalog = try XCTUnwrap(model.catalog)
         let library = try catalog.addOrUpdateLibrary(
@@ -216,14 +216,14 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
             return XCTFail("import attendu \(imported)")
         }
         try model.finishSemanticModelReplacement(package)
-        XCTAssertEqual(model.contentSearchModelSource, .userReplacement)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelSource, .userReplacement)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
         let marker = storeDirectory.appendingPathComponent(SemanticModelStore.userReplacementMarkerFileName)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
 
         model.confirmSemanticModelRestore()
-        XCTAssertEqual(model.contentSearchModelSource, .embedded)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelSource, .embedded)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
         XCTAssertEqual(
             model.semanticServices.configuration.bundleRootURL?.standardizedFileURL.path,
             fixture.packageRoot.standardizedFileURL.path
@@ -243,8 +243,8 @@ final class ContentSearchModelAvailabilityTests: XCTestCase {
 
     func testSettingsButtonsExposeVoiceOverLabels() async throws {
         let model = try makeModel()
-        model.contentSearchModelSource = .userReplacement
-        model.contentSearchMigrationNotice = .redundantImport
+        model.semanticModel.setSource(.userReplacement)
+        model.semanticModel.setMigrationNotice(.redundantImport)
         model.applyContentSearchModelAvailability(.ready)
         let host = NSHostingView(rootView: ContentSearchSettingsRow(model: model))
         let window = NSWindow(
@@ -329,7 +329,7 @@ extension AppModel {
             try? finishSemanticModelReplacement(package)
         case .failure(let refusal):
             if refusal != .cancelled {
-                contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
+                semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(refusal))
             }
             reconcileContentSearchModelAfterFailedImport()
         }

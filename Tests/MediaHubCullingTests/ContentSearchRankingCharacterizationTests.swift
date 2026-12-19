@@ -31,7 +31,7 @@ final class ContentSearchRankingCharacterizationTests: XCTestCase {
         let host = try await RankingHost.make(photoCount: 6)
         defer { host.close() }
         try await host.searchWithThreeKept()
-        host.model.contentSearchRanking.synchronousEntryBudget = 2
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 2
         host.resetObservations()
 
         host.model.toggleDecisionFilter(.keep)
@@ -47,7 +47,7 @@ final class ContentSearchRankingCharacterizationTests: XCTestCase {
         let host = try await RankingHost.make(photoCount: 6)
         defer { host.close() }
         try await host.searchWithThreeKept()
-        host.model.contentSearchRanking.synchronousEntryBudget = 3
+        host.model.contentSearchState.contentSearchRanking.synchronousEntryBudget = 3
         host.resetObservations()
 
         host.model.toggleDecisionFilter(.keep)
@@ -248,7 +248,7 @@ private final class RankingHost {
         let host = RankingHost(support: support, library: library, model: model)
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
+        try await waitUntil { model.photos.count == photoCount && model.libraryRun.activeRun == nil }
         try await ContentSearchTestSupport.indexLibrary(model)
         if syntheticCount > 0 {
             let catalog = try XCTUnwrap(model.catalog)
@@ -326,7 +326,7 @@ private final class RankingHost {
         let catalog = try XCTUnwrap(model.catalog)
         let sorted = model.photos.sorted { $0.relativePath < $1.relativePath }
         try catalog.setDecisions(sorted.prefix(count).map { DecisionChange(photoID: $0.id, decision: .keep) })
-        try await RankingHost.waitUntil(timeout: 30) { self.model.decisions.count == count }
+        try await RankingHost.waitUntil(timeout: 30) { self.model.decisionState.decisions.count == count }
     }
 
     func searchWithThreeKept() async throws {
@@ -336,7 +336,7 @@ private final class RankingHost {
             model.decide(.keep)
         }
         try await RankingHost.waitUntil {
-            self.model.decisions.values.filter { $0 == .keep }.count == 3
+            self.model.decisionState.decisions.values.filter { $0 == .keep }.count == 3
         }
         try await searchAll()
     }

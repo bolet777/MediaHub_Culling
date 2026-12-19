@@ -239,7 +239,7 @@ struct ContentSearchStatusLine: View {
                                         onDismiss: { compactOverflowPresented = false }
                                     )
                                 }
-                                .popover(isPresented: $model.isContentSearchDetailsPresented, arrowEdge: .bottom) {
+                                .popover(isPresented: model.contentSearchState.detailsPresentedBinding, arrowEdge: .bottom) {
                                     ContentSearchDetailsPopover(model: model)
                                 }
                         } else {
@@ -314,14 +314,14 @@ struct ContentSearchStatusLine: View {
     }
 
     private func detailsTrigger(title: String, marker: String) -> some View {
-        Button(title) { model.isContentSearchDetailsPresented = true }
+        Button(title) { model.contentSearchState.isContentSearchDetailsPresented = true }
             .buttonStyle(.plain)
             .font(.system(size: 12.5, weight: .medium))
             .foregroundStyle(Theme.peach)
             .frame(minWidth: 28, minHeight: 28)
             .accessibilityLabel(ContentSearchText.Header.detailsAccessibility)
             .background(LayoutMarker(name: marker, label: title))
-            .popover(isPresented: $model.isContentSearchDetailsPresented, arrowEdge: .bottom) {
+            .popover(isPresented: model.contentSearchState.detailsPresentedBinding, arrowEdge: .bottom) {
                 ContentSearchDetailsPopover(model: model)
             }
     }
@@ -394,7 +394,7 @@ struct ContentSearchStatusCompactOverflowMenu: View {
         VStack(alignment: .leading, spacing: 4) {
             Button(ContentSearchText.Header.detailsAccessibility) {
                 onDismiss()
-                model.isContentSearchDetailsPresented = true
+                model.contentSearchState.isContentSearchDetailsPresented = true
             }
             .buttonStyle(.plain)
             .font(.system(size: 12.5, weight: .medium))
@@ -431,7 +431,7 @@ enum ContentSearchStatusLineActions {
         case .cancelAutoStart: model.cancelSemanticAutoStartFromUser()
         case .analyze: model.startSemanticIndexing()
         case .refresh: model.refreshContentSearchFromCorpus()
-        case .details: model.isContentSearchDetailsPresented = true
+        case .details: model.contentSearchState.isContentSearchDetailsPresented = true
         case .clearContentSearch: model.removeContentSearchChip()
         case .openSettings: model.requestInspectorSettingsForContentSearchModel()
         case .retrySearch: model.retryActiveContentSearch()

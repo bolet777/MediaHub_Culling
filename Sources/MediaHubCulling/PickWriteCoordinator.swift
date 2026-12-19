@@ -151,7 +151,7 @@ final class PickWriteCoordinator {
         case let .adoptFile(fileLabel):
             // Slice 092 : un geste plus récent attend déjà, il refera ce constat.
             guard epochs.current(assetID) == epoch else { return }
-            try? catalog.adoptPickLabel(assetID: assetID, label: fileLabel)
+            _ = try? catalog.adoptPickLabel(assetID: assetID, label: fileLabel)
             onSettled()
             return
         case .externalChange:

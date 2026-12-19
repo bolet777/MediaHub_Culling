@@ -103,7 +103,7 @@ final class KeywordPanelTests: XCTestCase {
     func testKeywordsOfTheSelectedPhotoAppearOnceReadAndFollowTheSelection() async throws {
         let model = await makeModel()
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 3 && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == 3 && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
 
         try select("a.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .withKeywords }
@@ -125,23 +125,23 @@ final class KeywordPanelTests: XCTestCase {
     func testRereadingEverythingLeavesDecisionRowsIdenticalToTheByte() async throws {
         let model = await makeModel()
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 3 && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == 3 && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         try select("a.jpg", in: model)
         model.decide(.keep)
         try select("b.jpg", in: model)
         model.decide(.reject)
-        await waitUntil { model.decisions.count == 2 }
+        await waitUntil { model.decisionState.decisions.count == 2 }
         let databaseURL = try XCTUnwrap(try Catalog(directory: catalogDirectory)).databaseURL
         let before = try TestCatalog.rawDecisionRows(at: databaseURL)
         XCTAssertEqual(before.count, 2)
 
         // Actualiser : redécouverte et relecture complète, fichiers illisibles compris.
         model.retry(libraryID: try XCTUnwrap(model.selectedLibraryID))
-        await waitUntil { model.photos.count == 3 && model.discovery == .idle && model.keywordIndexing == .idle }
+        await waitUntil { model.photos.count == 3 && model.libraryRun.discovery == .idle && model.libraryRun.keywordIndexing == .idle }
         try await Task.sleep(nanoseconds: 200_000_000)
 
         XCTAssertEqual(try TestCatalog.rawDecisionRows(at: databaseURL), before, "`updated_at` compris")
-        XCTAssertEqual(model.decisions.count, 2)
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
     }
 
     // MARK: - La grille n'attend pas la lecture
@@ -157,11 +157,11 @@ final class KeywordPanelTests: XCTestCase {
             }
         }
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 3 && model.discovery == .idle && model.keywordIndexing != .idle }
+        await waitUntil { model.photos.count == 3 && model.libraryRun.discovery == .idle && model.libraryRun.keywordIndexing != .idle }
 
         XCTAssertEqual(model.photos.count, 3, "la grille est là")
-        XCTAssertEqual(model.discovery, .idle, "la découverte est terminée")
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "la lecture est encore en cours")
+        XCTAssertEqual(model.libraryRun.discovery, .idle, "la découverte est terminée")
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "la lecture est encore en cours")
 
         // La personne peut déjà choisir, décider et parcourir.
         try select("a.jpg", in: model)
@@ -170,13 +170,13 @@ final class KeywordPanelTests: XCTestCase {
         XCTAssertEqual(model.selectedDecision, .maybe)
         XCTAssertEqual(model.selectedKeywordInfo, .pending)
         XCTAssertEqual(
-            KeywordPanel.statusText(model.selectedKeywordInfo, indexing: model.keywordIndexing),
+            KeywordPanel.statusText(model.selectedKeywordInfo, indexing: model.libraryRun.keywordIndexing),
             "Lecture des mots-clés en cours…"
         )
 
         await gate.open()
-        await waitUntil { model.keywordIndexing == .idle }
-        XCTAssertEqual(model.keywordIndexing, .idle)
+        await waitUntil { model.libraryRun.keywordIndexing == .idle }
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
         XCTAssertEqual(calls.all, [false])
     }
 
@@ -206,7 +206,7 @@ final class KeywordPanelTests: XCTestCase {
             }
         }
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 3 && model.keywordIndexing != .idle }
+        await waitUntil { model.photos.count == 3 && model.libraryRun.keywordIndexing != .idle }
 
         try select("a.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .withKeywords }
@@ -260,9 +260,9 @@ final class KeywordPanelTests: XCTestCase {
         let message = try XCTUnwrap(model.keywordError)
         XCTAssertTrue(message.contains("disque plein"))
         XCTAssertTrue(message.contains("décisions ne sont pas touchées"))
-        XCTAssertEqual(model.keywordIndexing, .idle)
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
         XCTAssertEqual(model.photos.count, 3, "la liste de photos est intacte")
-        XCTAssertNil(model.decisionError, "ce n'est pas une erreur de décision")
+        XCTAssertNil(model.decisionState.decisionError, "ce n'est pas une erreur de décision")
 
         model.dismissKeywordError()
         XCTAssertNil(model.keywordError)
@@ -284,13 +284,13 @@ final class KeywordPanelTests: XCTestCase {
             }
         }
         await model.add(folder: folder.root)
-        await waitUntil { model.keywordIndexing != .idle }
+        await waitUntil { model.libraryRun.keywordIndexing != .idle }
         let first = try XCTUnwrap(model.selectedLibraryID)
 
         await model.add(folder: other.root)
         await waitUntil { model.selectedLibraryID != first && model.photos.count == 1 }
         await waitUntil { calls.all.count == 2 }
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "la lecture de la seconde bibliothèque est en cours")
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "la lecture de la seconde bibliothèque est en cours")
 
         await gate.open() // la première se termine tard : elle ne change rien
         try await Task.sleep(nanoseconds: 300_000_000)
@@ -303,7 +303,7 @@ final class KeywordPanelTests: XCTestCase {
             ScriptedIndexer(calls: calls) { _, _ in .completed(read: 0, failedPhotos: 0) }
         }
         await model.add(folder: folder.root)
-        await waitUntil { calls.all.count == 1 && model.keywordIndexing == .idle }
+        await waitUntil { calls.all.count == 1 && model.libraryRun.keywordIndexing == .idle }
         let id = try XCTUnwrap(model.selectedLibraryID)
         model.retry(libraryID: id)
         await waitUntil { calls.all.count == 2 }
@@ -333,7 +333,7 @@ final class KeywordPanelTests: XCTestCase {
         try KeywordFixtures.write(KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Architecture"]), iptc: ["Paris"], shade: 0.5), to: "double.jpg", in: folder)
         let model = await makeModel()
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 4 && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == 4 && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
 
         try select("double.jpg", in: model)
         await waitUntil { model.selectedKeywordInfo.state == .withKeywords }

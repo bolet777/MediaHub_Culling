@@ -66,8 +66,8 @@ final class CollectionLayoutTests: XCTestCase {
         await waitUntil { self.model.photos.count == KeywordFixtures.photoCount }
         model.openKeywordList()
         await waitUntil {
-            self.model.libraryKeywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
-                && self.model.keywordIndexing == .idle && self.model.discovery == .idle
+            self.model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
+                && self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle
         }
         model.closeKeywordList()
         window = NSWindow(
@@ -195,12 +195,12 @@ final class CollectionLayoutTests: XCTestCase {
         await mount()
         let reference = try XCTUnwrap(measure())
         XCTAssertEqual(reference.fitting.height, 640, "point de départ : la taille minimale est celle du cadre de l'application")
-        XCTAssertEqual(model.collections, [], "section vide : la ligne d'aide")
+        XCTAssertEqual(model.collectionLists.collections, [], "section vide : la ligne d'aide")
         assertGridScrolls("section vide")
 
         try fill(40, longNames: true)
-        await waitUntil { self.model.collections.count == 41 }
-        XCTAssertEqual(model.collections.count, 41)
+        await waitUntil { self.model.collectionLists.collections.count == 41 }
+        XCTAssertEqual(model.collectionLists.collections.count, 41)
         let filled = await settle()
         assertLayoutIsStable(filled, against: reference, "section de 41 collections aux noms et règles très longs")
         assertGridScrolls("section garnie")
@@ -217,7 +217,7 @@ final class CollectionLayoutTests: XCTestCase {
         await mount()
         let reference = try XCTUnwrap(measure())
         try fill(3, longNames: false)
-        await waitUntil { self.model.collections.count == 4 }
+        await waitUntil { self.model.collectionLists.collections.count == 4 }
         assertLayoutIsStable(await settle(), against: reference, "quelques collections")
     }
 
@@ -260,7 +260,7 @@ final class CollectionLayoutTests: XCTestCase {
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let withBar = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
         model.beginSavingCollection()
         XCTAssertEqual(model.collectionDraft?.name, "Architecture", "nom proposé : le dernier composant")
         XCTAssertEqual(model.collectionDraft?.ruleText, "Mot-clé : Lieux › Architecture")
@@ -280,7 +280,7 @@ final class CollectionLayoutTests: XCTestCase {
         for letter in "pxrU" { typeKey(String(letter), into: sheet) }
         await waitUntil { self.model.collectionDraft?.name == "pxrU" }
         XCTAssertEqual(model.collectionDraft?.name, "pxrU", "la frappe va au champ de nom")
-        XCTAssertEqual(model.decisions, decisionsBefore, "aucune décision de tri n'a été déclenchée")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "aucune décision de tri n'a été déclenchée")
 
         // Le focus ne retourne pas à la grille tant que la feuille est ouverte.
         let token = model.gridFocusToken
@@ -292,13 +292,13 @@ final class CollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "feuille attachée : la garde refuse")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "feuille attachée : la garde refuse")
 
         model.cancelCollectionDraft()
         await waitUntil { self.window.attachedSheet == nil }
         XCTAssertNil(window.attachedSheet)
-        XCTAssertEqual(model.collections, [], "annuler ne crée rien")
-        XCTAssertNotNil(model.keywordFilter, "le filtre reste tel quel")
+        XCTAssertEqual(model.collectionLists.collections, [], "annuler ne crée rien")
+        XCTAssertNotNil(model.viewScope.keywordFilter, "le filtre reste tel quel")
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier est rendu à la grille à la fermeture")
         let closed = await settle()
         XCTAssertEqual(closed, withBar, "feuille fermée : disposition d'avant")
@@ -307,7 +307,7 @@ final class CollectionLayoutTests: XCTestCase {
     func testRefusedNamesKeepTheSheetOpenWithTheirMessageWithoutChangingTheLayout() async throws {
         await mount()
         saveLieuxArchitecture()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Architecture"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Architecture"])
         model.clearKeywordFilter()
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
         let reference = await settle()
@@ -330,14 +330,14 @@ final class CollectionLayoutTests: XCTestCase {
     func testTheDeletionConfirmationIsAttachedKeepsTheLayoutAndBlocksTheSortKeys() async throws {
         await mount()
         saveLieuxArchitecture()
-        let id = try XCTUnwrap(model.activeCollectionID)
+        let id = try XCTUnwrap(model.viewScope.activeCollectionID)
         model.selectedPhotoID = model.displayedPhotos.first?.id
         let reference = await settle()
-        let decisionsBefore = model.decisions
+        let decisionsBefore = model.decisionState.decisions
 
         model.requestCollectionDeletion(id: id)
         XCTAssertEqual(model.pendingCollectionDeletion?.name, "Architecture")
-        XCTAssertEqual(model.collections.count, 1, "rien n'est supprimé avant la confirmation")
+        XCTAssertEqual(model.collectionLists.collections.count, 1, "rien n'est supprimé avant la confirmation")
         await waitUntil { self.window.attachedSheet != nil }
         XCTAssertNotNil(window.attachedSheet, "la confirmation est attachée à la fenêtre")
         assertLayoutIsStable(await settle(), against: reference, "confirmation de suppression ouverte")
@@ -345,21 +345,21 @@ final class CollectionLayoutTests: XCTestCase {
         let grid = try XCTUnwrap(find(PhotoGridView.self, in: host).first)
         grid.collectionView.windowIsMainAndActive = { _ in true }
         typeKey("x", into: window, to: grid.collectionView)
-        XCTAssertEqual(model.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
+        XCTAssertEqual(model.decisionState.decisions, decisionsBefore, "confirmation ouverte : aucune décision de tri")
 
         model.cancelCollectionDeletion()
         await waitUntil { self.window.attachedSheet == nil }
         XCTAssertNil(window.attachedSheet)
-        XCTAssertEqual(model.collections.count, 1, "annuler ne change rien")
-        XCTAssertEqual(model.activeCollectionID, id)
+        XCTAssertEqual(model.collectionLists.collections.count, 1, "annuler ne change rien")
+        XCTAssertEqual(model.viewScope.activeCollectionID, id)
         let afterCancel = await settle()
         XCTAssertEqual(afterCancel, reference)
 
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertEqual(model.collections, [])
-        XCTAssertNil(model.keywordFilter, "la collection active supprimée : toute la bibliothèque")
+        XCTAssertEqual(model.collectionLists.collections, [])
+        XCTAssertNil(model.viewScope.keywordFilter, "la collection active supprimée : toute la bibliothèque")
         let after = await settle()
         assertLayoutIsStable(after, against: reference, "après suppression", checksGrid: false)
         assertGridScrolls("après suppression")
@@ -368,7 +368,7 @@ final class CollectionLayoutTests: XCTestCase {
     func testTheRenameSheetIsPrefilledAndRenamesWithoutChangingTheLayout() async throws {
         await mount()
         saveLieuxArchitecture()
-        let id = try XCTUnwrap(model.activeCollectionID)
+        let id = try XCTUnwrap(model.viewScope.activeCollectionID)
         let reference = await settle()
 
         model.beginRenamingCollection(id: id)
@@ -381,8 +381,8 @@ final class CollectionLayoutTests: XCTestCase {
         model.setCollectionDraftName("Bâtiments")
         model.submitCollectionDraft()
         await waitUntil { self.window.attachedSheet == nil }
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Bâtiments"])
-        XCTAssertEqual(model.activeCollectionID, id, "renommer ne quitte pas la collection")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Bâtiments"])
+        XCTAssertEqual(model.viewScope.activeCollectionID, id, "renommer ne quitte pas la collection")
         assertLayoutIsStable(await settle(), against: reference, "après renommage")
     }
 

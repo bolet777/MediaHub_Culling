@@ -116,14 +116,14 @@ struct ManualCollectionSection: View {
                 }
             }
 
-            if model.manualCollections.isEmpty {
+            if model.collectionLists.manualCollections.isEmpty {
                 SidebarEmptyLine(text: ManualCollectionText.emptyState, marker: "sidebar-empty-manual")
             } else {
-                ForEach(model.manualCollections) { summary in
+                ForEach(model.collectionLists.manualCollections) { summary in
                     ManualCollectionRowView(
                         summary: summary,
-                        isActive: summary.id == model.activeCollectionID && model.memberPhotoIDs != nil,
-                        dropChrome: model.photoDropChrome(manualID: summary.id),
+                        isActive: summary.id == model.viewScope.activeCollectionID && model.viewScope.memberPhotoIDs != nil,
+                        dropChrome: model.photoDrag.chrome(manualID: summary.id),
                         select: { model.selectManualCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }

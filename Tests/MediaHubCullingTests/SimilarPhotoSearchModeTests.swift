@@ -141,7 +141,7 @@ final class SimilarPhotoSearchModeTests: XCTestCase {
         model.clearAllFilters()
 
         XCTAssertFalse(model.isSimilarPhotoSearchActive)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.selectedLibraryID, libraryID)
         XCTAssertEqual(model.displayedPhotos.count, 2)
     }
@@ -149,8 +149,8 @@ final class SimilarPhotoSearchModeTests: XCTestCase {
     func testPhotoSearchNeverUsesTextTokenizerOrEncoder() async throws {
         let tokenizer = CountingTokenizer()
         let encoder = CountingTextEncoder()
-        model.contentSearchQueryTokenizer = tokenizer
-        model.contentSearchTextEncoder = encoder
+        model.contentSearchState.setQueryTokenizer(tokenizer)
+        model.contentSearchState.setTextEncoder(encoder)
         let reference = try XCTUnwrap(model.photos.first)
 
         model.beginSimilarPhotoSearch(entryIdentity: reference.id)

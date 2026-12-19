@@ -64,7 +64,7 @@ final class WriteAuthorizationCharacterizationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [id], anchor: id))
         box.model.rate(PhotoRating(4))
         await box.wait {
-            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.fileWriteInFlight == false
+            RatingFileWrite.relectureApplication(jpeg) == .stars(4) && $0.noteWriting.fileWriteInFlight == false
         }
         XCTAssertEqual(box.windows.total, 0, "notes accordées et signet utilisable : aucune fenêtre")
     }
@@ -108,11 +108,11 @@ final class WriteAuthorizationCharacterizationTests: XCTestCase {
         box.model.performDecisionsWriteMenu()
         try box.model.catalog?.setKeywordsWriteEnabled(true, forLibrary: libraryID)
         box.model.decide(.keep)
-        await box.wait { Self.containsPick(jpeg, label: "3") && $0.fileWriteInFlight == false }
+        await box.wait { Self.containsPick(jpeg, label: "3") && $0.noteWriting.fileWriteInFlight == false }
         box.model.rate(PhotoRating(3))
         await box.wait {
             RatingFileWrite.relectureApplication(jpeg) == .stars(3)
-                && Self.containsPick(jpeg, label: "3") && $0.fileWriteInFlight == false
+                && Self.containsPick(jpeg, label: "3") && $0.noteWriting.fileWriteInFlight == false
         }
         let written = try Data(contentsOf: jpeg)
 
@@ -147,10 +147,10 @@ final class WriteAuthorizationCharacterizationTests: XCTestCase {
         let b = try XCTUnwrap(byName["b.jpg"])
         box.model.applySelection(SelectionState(order: [a], anchor: a))
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[a]?.value == 2 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[a]?.value == 2 && $0.noteWriting.fileWriteInFlight == false }
         box.model.applySelection(SelectionState(order: [b], anchor: b))
         box.model.rate(PhotoRating(5))
-        await box.wait { $0.ratings[b]?.value == 5 && $0.fileWriteInFlight == false }
+        await box.wait { $0.notes.ratings[b]?.value == 5 && $0.noteWriting.fileWriteInFlight == false }
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertEqual(try Data(contentsOf: first), firstOriginal)
         XCTAssertEqual(try Data(contentsOf: second), secondOriginal)
@@ -159,7 +159,7 @@ final class WriteAuthorizationCharacterizationTests: XCTestCase {
         await box.wait {
             RatingFileWrite.relectureApplication(first) == .stars(2)
                 && RatingFileWrite.relectureApplication(second) == .stars(5)
-                && $0.fileWriteInFlight == false
+                && $0.noteWriting.fileWriteInFlight == false
         }
         let firstWritten = try Data(contentsOf: first)
         let secondWritten = try Data(contentsOf: second)
@@ -262,7 +262,7 @@ private final class WriteCharacterizationBox {
 
     func waitPhotos() async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)

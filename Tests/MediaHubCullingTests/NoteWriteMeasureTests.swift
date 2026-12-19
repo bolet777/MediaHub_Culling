@@ -57,7 +57,7 @@ final class NoteWriteMeasureTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(30)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let id = try XCTUnwrap(model.photos.first).id
@@ -71,12 +71,12 @@ final class NoteWriteMeasureTests: XCTestCase {
             model.rate(PhotoRating(stars))
             let end = Date().addingTimeInterval(60)
             while Date() < end {
-                if model.fileWriteInFlight == false, model.fileWrites[id]?.kind == .verified,
-                   model.fileWrites[id]?.stars == stars { break }
+                if model.noteWriting.fileWriteInFlight == false, model.notes.fileWrites[id]?.kind == .verified,
+                   model.notes.fileWrites[id]?.stars == stars { break }
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
             let seconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
-            XCTAssertEqual(model.fileWrites[id]?.kind, .verified, "écriture \(index + 1)")
+            XCTAssertEqual(model.notes.fileWrites[id]?.kind, .verified, "écriture \(index + 1)")
             XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .stars(stars))
             if index > 0 { durations.append(seconds) }
         }

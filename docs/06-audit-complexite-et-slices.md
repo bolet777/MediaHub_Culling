@@ -979,3 +979,30 @@ Le même motif (un lecteur qui mêle état observé et état ignoré) peut exist
 - Faire un contrôle manuel de toute l'interface.
 
 Ordre de grandeur : une slice complète, de taille comparable à 076, pour environ 10 ms de gain sur le clic.
+
+### Second chantier `AppModel` noté le 2026-12-19 (pas maintenant)
+
+Après le chantier des types (`docs/07-chantier-types.md`, journal
+`docs/07-journal.md`), `AppModel.swift` reste à 3 999 lignes : il est le
+coordinateur central, une exception écrite (plan §6) avec un cliquet à
+4 000 lignes. Extractions restantes, ≈ 435 lignes à risque faible ou moyen :
+
+| Candidat | Gain ≈ | Risque |
+|---|---:|---|
+| Relais `objectWillChange` regroupés | 45 | faible |
+| Index des positions dans la grille (`photoPositionsStorage`, `entryPositionsStorage`, `actionTargetCache`) | 50 | moyen (clic, bancs) |
+| Brouillon de collection intelligente et sa validation | 150 | moyen (catalogue `cull_` seulement) |
+| Déroulement de la découverte et vérification des fichiers affichés | 190 | moyen à élevé |
+
+Plus tard, chacun **derrière un arrêt obligatoire** (écriture dans les
+fichiers) :
+- la planification des écritures d'étiquettes de choix (≈ 90 lignes, sur le
+  modèle de `NoteWriteScheduling`) ;
+- l'écriture des mots-clés depuis le sélecteur (≈ 30 lignes).
+
+À considérer à part, risque élevé :
+- la chaîne de classement de la recherche par contenu (≈ 90 lignes, bancs de
+  recherche) ;
+- les relais du panneau de filtres (≈ 40 lignes, beaucoup de vues).
+
+Après chaque extraction, descendre le plafond d'`AppModelLineCeilingTests`.

@@ -147,14 +147,14 @@ final class FolderDateModelTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Printemps")
         model.submitCollectionDraft()
-        let summary = try XCTUnwrap(model.collections.first)
+        let summary = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(summary.photoCount, 2, "b et d, comme la grille")
         XCTAssertEqual(shown(), [b, d])
 
         // d gagne une date EXIF hors intervalle : elle sort de la grille et du nombre ensemble.
         try read(d, .dated(day("2020-01-05"), .original))
-        await host.waitUntil { self.shown() == [self.b] && self.model.collections.first?.photoCount == 1 }
+        await host.waitUntil { self.shown() == [self.b] && self.model.collectionLists.collections.first?.photoCount == 1 }
         XCTAssertEqual(shown(), [b])
-        XCTAssertEqual(model.collections.first?.photoCount, 1)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 1)
     }
 }

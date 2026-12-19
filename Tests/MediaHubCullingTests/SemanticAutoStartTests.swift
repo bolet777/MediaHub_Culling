@@ -128,7 +128,7 @@ private final class AutoStartTestHost {
             try library.addImage("IMG_\(index).jpg", format: .jpeg, shade: Double(index) / 10)
         }
         await model.add(folder: library.root)
-        try await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
+        try await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
         ContentSearchTestSupport.attachDeterministicContentSearch(to: model)
     }
 

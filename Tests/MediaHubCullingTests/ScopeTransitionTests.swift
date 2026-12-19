@@ -89,7 +89,7 @@ final class ScopeTransitionTests: XCTestCase {
     }
 
     private func settled(_ model: AppModel) async {
-        await waitUntil { model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     /// Modèle prêt : 11 photos lues, une collection intelligente (« Archi »), une collection manuelle (« Choix »).
@@ -110,9 +110,9 @@ final class ScopeTransitionTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         await settled(model)
-        await waitUntil { model.people.count == 2 }
+        await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
 
         // Collection intelligente : le filtre « Architecture », enregistré puis quitté.
@@ -120,20 +120,20 @@ final class ScopeTransitionTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Archi")
         model.submitCollectionDraft()
-        let smartID = try XCTUnwrap(model.activeCollectionID, "la collection est devenue la vue active")
+        let smartID = try XCTUnwrap(model.viewScope.activeCollectionID, "la collection est devenue la vue active")
         model.clearKeywordFilter()
 
         // Collection manuelle : trois photos choisies, qui ne coïncident avec aucune autre vue.
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Choix")
         model.submitCollectionDraft()
-        let manualID = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         for path in ScopeLibraryFixtures.manualPaths {
             model.selectedPhotoID = try photoID(path, in: model)
             model.addSelectedPhoto(toCollection: manualID)
         }
         model.selectedPhotoID = nil
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 3)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 3)
         return Rig(
             model: model, library: library, smartID: smartID, manualID: manualID,
             catalogFile: support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName)
@@ -175,16 +175,16 @@ final class ScopeTransitionTests: XCTestCase {
     private func barKind(_ model: AppModel) -> String? {
         if model.activeCollection != nil { return "collection" }
         if model.activeManualCollection != nil { return "manuelle" }
-        if model.activePerson != nil { return "personne" }
-        if model.keywordFilter != nil { return "filtre" }
+        if model.viewScope.activePerson != nil { return "personne" }
+        if model.viewScope.keywordFilter != nil { return "filtre" }
         return nil
     }
 
     private func state(_ model: AppModel) -> ViewState {
         ViewState(
-            filterKey: model.keywordFilter?.pathKey, activeCollectionID: model.activeCollectionID,
+            filterKey: model.viewScope.keywordFilter?.pathKey, activeCollectionID: model.viewScope.activeCollectionID,
             smartCollectionID: model.activeCollection?.id, manualCollectionID: model.activeManualCollection?.id,
-            personKey: model.activePerson?.nameKey, barKind: barKind(model),
+            personKey: model.viewScope.activePerson?.nameKey, barKind: barKind(model),
             shown: model.displayedPhotos.map(\.relativePath), shownCount: model.displayedPhotoCount,
             libraryCount: model.libraryPhotoCount, canSave: model.canSaveCollection, partial: model.isFilterResultPartial
         )
@@ -411,7 +411,7 @@ final class ScopeTransitionTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 100_000_000)
             } else {
                 model.refresh()
-                await waitUntil { model.activeRun == nil }
+                await waitUntil { model.libraryRun.activeRun == nil }
                 await settled(model)
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
@@ -434,7 +434,7 @@ final class ScopeTransitionTests: XCTestCase {
             let before = state(model)
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)
             model.refresh()
-            await waitUntil { model.activeRun == nil }
+            await waitUntil { model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(state(model), before, "\(scope) : l'actualisation ne change ni la vue ni la grille")
             XCTAssertEqual(model.selectedPhotoID, try photoID(expected(scope)[0], in: model), "\(scope) : la sélection reste")
@@ -454,34 +454,34 @@ final class ScopeTransitionTests: XCTestCase {
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.3), to: "z2.jpg", in: other)
         let firstID = try XCTUnwrap(model.selectedLibraryID)
         await model.add(folder: other.root)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
         await settled(model)
         let otherID = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertNotEqual(otherID, firstID)
 
         for scope in Scope.allCases {
             model.select(libraryID: firstID)
-            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
             await settled(model)
-            await waitUntil { model.collections.count == 1 && model.manualCollections.count == 1 && model.people.count == 2 }
+            await waitUntil { model.collectionLists.collections.count == 1 && model.collectionLists.manualCollections.count == 1 && model.peopleList.people.count == 2 }
             enter(scope, rig)
             XCTAssertEqual(model.displayedPhotos.map(\.relativePath), expected(scope), "\(scope) : affichée")
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)
 
             model.select(libraryID: otherID)
-            XCTAssertNil(model.keywordFilter, "\(scope) : aucune vue ne suit dans l'autre bibliothèque")
-            XCTAssertNil(model.activeCollectionID)
+            XCTAssertNil(model.viewScope.keywordFilter, "\(scope) : aucune vue ne suit dans l'autre bibliothèque")
+            XCTAssertNil(model.viewScope.activeCollectionID)
             XCTAssertNil(model.activeCollection)
             XCTAssertNil(model.activeManualCollection)
-            XCTAssertNil(model.activePerson)
+            XCTAssertNil(model.viewScope.activePerson)
             XCTAssertNil(model.selectedPhotoID)
             XCTAssertFalse(model.canSaveCollection)
-            await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+            await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(model.displayedPhotos.map(\.relativePath), ["z1.jpg", "z2.jpg"], "\(scope) : l'autre bibliothèque est entière")
 
             model.select(libraryID: firstID)
-            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(state(model), libraryState(), "\(scope) : au retour, la vue n'est pas restaurée")
         }

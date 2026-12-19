@@ -71,7 +71,7 @@ final class NearbyFilterModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.decide(action)
-        await host.waitUntil { self.model.decisions[id] == expecting }
+        await host.waitUntil { self.model.decisionState.decisions[id] == expecting }
     }
 
     // MARK: - US1
@@ -79,9 +79,9 @@ final class NearbyFilterModelTests: XCTestCase {
     func testUS1_TheGestureKeepsThePhotosWithinTheRadiusOfTheShownPhoto() async throws {
         try await sameLocation(a, .km10)
         XCTAssertEqual(shown(), [a, b, c], "0, 0,5 et 5 km ; 30 et 100 km sortent ; f, g, h sans position")
-        XCTAssertEqual(model.filters.nearby, NearbyArea(center: north(0), radius: .km10, referenceName: "a.jpg"))
+        XCTAssertEqual(model.filterBar.filters.nearby, NearbyArea(center: north(0), radius: .km10, referenceName: "a.jpg"))
         XCTAssertEqual(model.filterChips, [.nearby])
-        XCTAssertEqual(FilterBarText.chipTitle(.nearby, filters: model.filters), "À 10 km de a.jpg")
+        XCTAssertEqual(FilterBarText.chipTitle(.nearby, filters: model.filterBar.filters), "À 10 km de a.jpg")
 
         model.setNearbyRadius(.km1)
         XCTAssertEqual(shown(), [a, b])
@@ -111,9 +111,9 @@ final class NearbyFilterModelTests: XCTestCase {
         model.toggleFormatFilter(.jpeg)
         try await sameLocation(a, .km10)
         try await sameLocation(d, .km10)
-        XCTAssertEqual(model.filters.nearby?.referenceName, "d.jpg")
-        XCTAssertEqual(model.filters.nearby?.center, north(30_000))
-        XCTAssertEqual(model.filters.formats, [.jpeg], "les autres critères restent")
+        XCTAssertEqual(model.filterBar.filters.nearby?.referenceName, "d.jpg")
+        XCTAssertEqual(model.filterBar.filters.nearby?.center, north(30_000))
+        XCTAssertEqual(model.filterBar.filters.formats, [.jpeg], "les autres critères restent")
         XCTAssertEqual(shown(), [d], "c est à 25 km de d")
         XCTAssertEqual(model.filterChips, [.format(.jpeg), .nearby], "un seul critère de lieu")
     }
@@ -124,7 +124,7 @@ final class NearbyFilterModelTests: XCTestCase {
         await host.waitUntil { self.model.preview.photoID == photo.id && self.model.preview.location == .unlocated }
         XCTAssertNil(PreviewLocationLine(model.preview.location), "pas de ligne, donc pas de menu")
         model.showPhotosOfSameLocation(radius: .km10)
-        XCTAssertNil(model.filters.nearby)
+        XCTAssertNil(model.filterBar.filters.nearby)
         XCTAssertEqual(model.displayedPhotos.count, SelectionTestHost.paths.count)
     }
 
@@ -132,7 +132,7 @@ final class NearbyFilterModelTests: XCTestCase {
         try await sameLocation(a, .km1)
         try read(a, .dated(day("2024-07-27"), .original), .located(north(30_000)))
         await host.waitUntil { self.shown() == [self.b] }
-        XCTAssertEqual(model.filters.nearby?.center, north(0), "le centre ne suit pas la photo")
+        XCTAssertEqual(model.filterBar.filters.nearby?.center, north(0), "le centre ne suit pas la photo")
         XCTAssertEqual(shown(), [b], "a a bougé à 30 km : elle sort, le centre reste")
     }
 
@@ -184,7 +184,7 @@ final class NearbyFilterModelTests: XCTestCase {
         model.toggleFormatFilter(.jpeg)
         try await sameLocation(a, .km1)
         model.removeFilterChip(.nearby)
-        XCTAssertNil(model.filters.nearby)
+        XCTAssertNil(model.filterBar.filters.nearby)
         XCTAssertEqual(model.filterChips, [.format(.jpeg)])
         XCTAssertEqual(model.displayedPhotos.count, SelectionTestHost.paths.count)
     }
@@ -195,7 +195,7 @@ final class NearbyFilterModelTests: XCTestCase {
         model.setDraftCaptureFrom(day("2024-07-28"))
         model.applyFilterDraft()
         await host.waitUntil { self.model.captureDayStats != nil }
-        XCTAssertEqual(model.filters.nearby?.radius, .km50, "le brouillon ne porte pas le lieu : « Appliquer » le garde")
+        XCTAssertEqual(model.filterBar.filters.nearby?.radius, .km50, "le brouillon ne porte pas le lieu : « Appliquer » le garde")
         XCTAssertEqual(shown(), [b])
     }
 
@@ -204,17 +204,17 @@ final class NearbyFilterModelTests: XCTestCase {
         try await sameLocation(a, .km10)
         XCTAssertTrue(model.isObservingLocations)
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 && self.model.activeRun == nil }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 && self.model.libraryRun.activeRun == nil }
         if model.selectedLibraryID == first {
-            model.select(libraryID: try XCTUnwrap(model.libraries.first { $0.id != first }).id)
+            model.select(libraryID: try XCTUnwrap(model.libraryList.libraries.first { $0.id != first }).id)
         }
-        await host.waitUntil { self.model.selectedLibraryID != first && self.model.activeRun == nil }
-        XCTAssertNil(model.filters.nearby)
+        await host.waitUntil { self.model.selectedLibraryID != first && self.model.libraryRun.activeRun == nil }
+        XCTAssertNil(model.filterBar.filters.nearby)
         XCTAssertFalse(model.isObservingLocations)
         XCTAssertNil(model.locationStats)
         model.select(libraryID: first)
-        await host.waitUntil { self.model.selectedLibraryID == first && self.model.activeRun == nil }
-        XCTAssertNil(model.filters.nearby, "jamais restauré au retour")
+        await host.waitUntil { self.model.selectedLibraryID == first && self.model.libraryRun.activeRun == nil }
+        XCTAssertNil(model.filterBar.filters.nearby, "jamais restauré au retour")
     }
 
     // MARK: - US5 et T-Combo : recherche par contenu
@@ -266,7 +266,7 @@ final class NearbyFilterModelTests: XCTestCase {
         model.requestSavingSmartCollection()
         model.beginSavingCollection()
         XCTAssertNil(model.collectionDraft, "aucune feuille, aucune collection")
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
 
         model.removeFilterChip(.nearby)
         XCTAssertTrue(model.canSaveCollection, "lieu retiré : la décision s'enregistre comme avant")

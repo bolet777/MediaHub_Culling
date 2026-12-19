@@ -38,7 +38,7 @@ final class NoteCompactSnapshotTests: XCTestCase {
     await model.start()?.value
     await model.add(folder: library.root)
     let deadline = Date().addingTimeInterval(10)
-    while Date() < deadline, model.photos.count < 2 || model.activeRun != nil {
+    while Date() < deadline, model.photos.count < 2 || model.libraryRun.activeRun != nil {
       await Task.yield()
       try await Task.sleep(nanoseconds: 50_000_000)
     }
@@ -78,7 +78,7 @@ final class NoteCompactSnapshotTests: XCTestCase {
   try writeFileRating(.stars(5), for: jpegID, in: model)
   let deadlineSync = Date().addingTimeInterval(5)
   while Date() < deadlineSync {
-    if model.displayedRatingKey(jpegID) != 2 || model.fileRatings[jpegID]?.imageToken == .stars(5) { break }
+    if model.displayedRatingKey(jpegID) != 2 || model.notes.fileRatings[jpegID]?.imageToken == .stars(5) { break }
     await Task.yield()
     try await Task.sleep(nanoseconds: 50_000_000)
   }

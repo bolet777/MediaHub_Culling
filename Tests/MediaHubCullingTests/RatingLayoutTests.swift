@@ -26,7 +26,7 @@ final class RatingLayoutTests: XCTestCase {
             selfRating(host, ids[0]) == 5 && selfRating(host, ids[2]) == 1
         }
         try host.select(rated + rest)
-        let segments = GroupRatingSummary.make(ids: ids, ratings: host.model.ratings).mixedPhraseSegments
+        let segments = GroupRatingSummary.make(ids: ids, ratings: host.model.notes.ratings).mixedPhraseSegments
         let phrase = segments.map(CoreModelL10n.groupRatingMixedPhrase)
         XCTAssertEqual(phrase, "Notes variées : 5 étoiles : 2 · 1 étoile : 1 · sans note : 4")
 
@@ -49,7 +49,7 @@ final class RatingLayoutTests: XCTestCase {
     }
 
     private func selfRating(_ host: SelectionTestHost, _ id: Int64) -> Int? {
-        host.model.ratings[id]?.value
+        host.model.notes.ratings[id]?.value
     }
 
     private func labels(in root: NSView) -> [String] {

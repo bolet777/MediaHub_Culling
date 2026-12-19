@@ -26,9 +26,9 @@ final class PhotoDragModelTests: XCTestCase {
         let one = try offer(dragging: "2024/03/a.jpg", selected: ["2024/03/a.jpg"])
         host.model.beginPhotoDrag(one)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.groupResult?.text, "1 photo ajoutée à « Tirage ».")
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, false)
-        XCTAssertNil(host.model.photoDragCount)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "1 photo ajoutée à « Tirage ».")
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, false)
+        XCTAssertNil(host.model.photoDrag.count)
 
         let several = try offer(
             dragging: "2024/03/b.jpg",
@@ -38,8 +38,8 @@ final class PhotoDragModelTests: XCTestCase {
         host.model.beginPhotoDrag(several)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
         XCTAssertEqual(host.model.selection, selection, "le dépôt ne change pas la sélection")
-        XCTAssertEqual(host.model.groupResult?.text, "3 photos ajoutées à « Tirage ».")
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 4)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "3 photos ajoutées à « Tirage ».")
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 4)
         host.model.selectManualCollection(id: id)
         await host.waitUntil { self.host.model.displayedPhotos.count == 4 }
         XCTAssertEqual(try host.decisions(), beforeDecisions)
@@ -55,7 +55,7 @@ final class PhotoDragModelTests: XCTestCase {
         let id = try collection("Filtre", photos: [])
         host.model.beginPhotoDrag(offer)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 1)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 1)
         let members = try host.members()
         XCTAssertEqual(members.count, 1)
         XCTAssertTrue(members[0].contains("2024/03/a.jpg"))
@@ -87,7 +87,7 @@ final class PhotoDragModelTests: XCTestCase {
         let id = try collection("Une", photos: [])
         host.model.beginPhotoDrag(offer)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 1)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 1)
     }
 
     func testDuplicatesAreNotInsertedAgain() async throws {
@@ -96,7 +96,7 @@ final class PhotoDragModelTests: XCTestCase {
         let offer = try offer(dragging: "vrac/e.jpg", selected: ["vrac/e.jpg", "vrac/f.jpg"])
         host.model.beginPhotoDrag(offer)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: id))
-        XCTAssertEqual(host.model.groupResult?.text, "Rien à ajouter : les 2 photos sont déjà dans « Déjà ».")
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, "Rien à ajouter : les 2 photos sont déjà dans « Déjà ».")
         XCTAssertEqual(try host.members(), before, "date et chemin inchangés")
     }
 
@@ -112,7 +112,7 @@ final class PhotoDragModelTests: XCTestCase {
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), shown, "la collection source reste affichée")
         let sourceIDs = try XCTUnwrap(host.model.catalog).photoIDs(inCollection: source)
         XCTAssertEqual(sourceIDs.count, 2)
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == destination }?.presentCount, 3)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == destination }?.presentCount, 3)
     }
 
     func testASmartOrIncompatibleTargetAddsNothing() async throws {
@@ -121,24 +121,24 @@ final class PhotoDragModelTests: XCTestCase {
         let smart = try XCTUnwrap(host.model.catalog).createSmartCollection(
             libraryID: libraryID, name: "Intelligente", components: ["Aucun"]
         )
-        await host.waitUntil { self.host.model.collections.contains { $0.id == smart.id } }
+        await host.waitUntil { self.host.model.collectionLists.collections.contains { $0.id == smart.id } }
         let before = try host.members()
         let offer = try offer(dragging: "2024/03/b.jpg", selected: ["2024/03/b.jpg", "2024/03/c.jpg"])
         host.model.beginPhotoDrag(offer)
         host.model.refusePhotoDrop(.smart(smart.id))
-        XCTAssertEqual(host.model.groupResult?.text, PhotoDragText.smartRefusal)
-        XCTAssertNil(host.model.photoDragCount)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, PhotoDragText.smartRefusal)
+        XCTAssertNil(host.model.photoDrag.count)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
         XCTAssertFalse(host.model.dropDraggedPhotos(on: smart.id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
         host.model.refusePhotoDrop(.none)
-        XCTAssertEqual(host.model.groupResult?.text, PhotoDragText.incompatibleRefusal)
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == manual }?.presentCount, 1)
+        XCTAssertEqual(host.model.groupActions.groupResult?.text, PhotoDragText.incompatibleRefusal)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == manual }?.presentCount, 1)
     }
 
     func testCancellingWritesNothingAndAFailedWriteIsNotReportedAsSuccess() async throws {
@@ -146,13 +146,13 @@ final class PhotoDragModelTests: XCTestCase {
         let before = try host.members()
         let offer = try offer(dragging: "2024/03/b.jpg", selected: ["2024/03/b.jpg", "2024/03/c.jpg"])
         host.model.beginPhotoDrag(offer)
-        host.model.finishPhotoDrag()
+        host.model.photoDrag.finish()
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertNil(host.model.groupResult)
+        XCTAssertNil(host.model.groupActions.groupResult)
         XCTAssertEqual(try host.members(), before)
 
         host.model.beginPhotoDrag(offer)
-        host.model.beforeGroupWrite = {
+        host.model.groupActions.beforeGroupWrite = {
             try? TestCatalog.rawExecute(
                 "CREATE TRIGGER test_block_drag BEFORE INSERT ON cull_member BEGIN SELECT RAISE(ABORT, 'écriture refusée'); END",
                 at: self.host.databaseURL
@@ -162,9 +162,9 @@ final class PhotoDragModelTests: XCTestCase {
             try? TestCatalog.rawExecute("DROP TRIGGER IF EXISTS test_block_drag", at: self.host.databaseURL)
         }
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before)
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 1)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 1)
     }
 
     func testAPhotoFromAnotherLibraryRollsBackTheWholeDrop() async throws {
@@ -179,9 +179,9 @@ final class PhotoDragModelTests: XCTestCase {
         let before = try host.members()
         host.model.beginPhotoDrag(PhotoDrag.Payload(libraryID: libraryID, photoIDs: [local, foreign]))
         XCTAssertFalse(host.model.dropDraggedPhotos(on: id))
-        XCTAssertTrue(host.model.groupResult?.text.contains("Rien n'a été ajouté.") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("Rien n'a été ajouté.") == true)
         XCTAssertEqual(try host.members(), before, "l'échec annule aussi la photo de cette bibliothèque")
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 0)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 0)
     }
 
     func testMembershipSurvivesANewModelOnTheSameCatalog() async throws {
@@ -192,10 +192,10 @@ final class PhotoDragModelTests: XCTestCase {
         let members = try host.members()
         await host.reopen()
         await host.waitUntil {
-            self.host.model.manualCollections.contains { $0.id == id } && self.host.model.photos.count == SelectionTestHost.paths.count
+            self.host.model.collectionLists.manualCollections.contains { $0.id == id } && self.host.model.photos.count == SelectionTestHost.paths.count
         }
         XCTAssertEqual(try host.members(), members)
-        XCTAssertEqual(host.model.manualCollections.first { $0.id == id }?.presentCount, 2)
+        XCTAssertEqual(host.model.collectionLists.manualCollections.first { $0.id == id }?.presentCount, 2)
         host.model.selectManualCollection(id: id)
         await host.waitUntil { self.host.model.displayedPhotos.count == 2 }
     }
@@ -205,7 +205,7 @@ final class PhotoDragModelTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName(name)
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.first { $0.collection.name == name }?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.first { $0.collection.name == name }?.id)
         for path in photos {
             host.model.selectedPhotoID = try host.id(path)
             host.model.addSelectedPhoto(toCollection: id)

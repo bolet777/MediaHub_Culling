@@ -16,15 +16,15 @@ final class InspectorNoteGroupTests: XCTestCase {
     func testClickingThreeThenOneThenOneAgainEndsWithoutANote() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let id = try host.bench.id("portrait.jpg")
         try await host.click("decision-rating-star-3")
-        try await InspectorComparisonBench.wait("3 étoiles") { host.model.ratings[id]?.value == 3 }
+        try await InspectorComparisonBench.wait("3 étoiles") { host.model.notes.ratings[id]?.value == 3 }
         try await host.click("decision-rating-star-1")
-        try await InspectorComparisonBench.wait("1 étoile") { host.model.ratings[id]?.value == 1 }
+        try await InspectorComparisonBench.wait("1 étoile") { host.model.notes.ratings[id]?.value == 1 }
         try await host.click("decision-rating-star-1")
-        try await InspectorComparisonBench.wait("sans note") { host.model.ratings[id] == nil }
+        try await InspectorComparisonBench.wait("sans note") { host.model.notes.ratings[id] == nil }
         try await host.settle()
         for rank in 1...5 {
             XCTAssertNotEqual(host.value("decision-rating-star-\(rank)"), DecisionChoiceCopy.selected, "plus d'étoile pleine : \(rank)")
@@ -37,7 +37,7 @@ final class InspectorNoteGroupTests: XCTestCase {
         try await host.select(["portrait.jpg"])
         host.model.rate(PhotoRating(2))
         let id = try host.bench.id("portrait.jpg")
-        try await InspectorComparisonBench.wait("note du portrait") { host.model.ratings[id]?.value == 2 }
+        try await InspectorComparisonBench.wait("note du portrait") { host.model.notes.ratings[id]?.value == 2 }
         try await host.select(["portrait.jpg", "paysage.jpg"])
         XCTAssertEqual(host.label("note-compact-status"), "Notes variées : 2 étoiles : 1 · sans note : 1")
         // La phrase est écrite une fois : une seule ligne de statut (avant la slice, deux textes la répétaient).
@@ -55,7 +55,7 @@ final class InspectorNoteGroupTests: XCTestCase {
         XCTAssertNil(host.model.noteWriteReportForSelection)
         host.model.rate(PhotoRating(3))
         let targets = host.model.actionTargetPhotoIDs()
-        try await InspectorComparisonBench.wait("notes du couple") { targets.allSatisfy { host.model.ratings[$0]?.value == 3 } }
+        try await InspectorComparisonBench.wait("notes du couple") { targets.allSatisfy { host.model.notes.ratings[$0]?.value == 3 } }
         try await host.settle()
         // Slice 071 : aucun bilan par fichier sans échec du JPEG.
         XCTAssertNil(host.model.noteWriteReportForSelection, "pas de bilan sans échec")

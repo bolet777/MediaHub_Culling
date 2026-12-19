@@ -22,21 +22,21 @@ final class SelectionCharacterizationTests: XCTestCase {
         let shown = host.model.displayedPhotos.map(\.id)
         host.model.selectedPhotoID = shown[2]
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[shown[2]] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[shown[2]] == .keep }
         XCTAssertEqual(host.model.selectedPhotoID, shown[3])
         XCTAssertEqual(host.model.selectionCount, 1)
         host.model.openViewer()
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(host.model.selectedPhotoID, shown[3])
         host.model.closeViewer()
-        XCTAssertFalse(host.model.isViewerOpen)
+        XCTAssertFalse(host.model.viewerSession.isViewerOpen)
     }
 
     func testRemovingFromTheShownCollectionSelectsTheNeighbor() throws {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Voisine")
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.first?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.first?.id)
         let shown = host.model.displayedPhotos.map(\.id)
         for index in 0..<3 {
             host.model.selectedPhotoID = shown[index]

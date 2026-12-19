@@ -39,10 +39,10 @@ final class InspectorFooterTests: XCTestCase {
     func testAdvanceSwitchReadsAndWritesTheExistingPreference() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let defaults = UserDefaults(suiteName: host.bench.preferencesName)!
-        XCTAssertFalse(host.model.advanceAfterDecision)
+        XCTAssertFalse(host.model.presentation.advanceAfterDecision)
         XCTAssertEqual(host.value("decision-advance"), "désactivée")
         XCTAssertEqual(host.label("decision-advance"), "Avance automatique")
         let before = try host.snapshotOfFolder()
@@ -50,11 +50,11 @@ final class InspectorFooterTests: XCTestCase {
         // Un vrai interrupteur système suit la souris dans une boucle de suivi qu'un événement synthétique ne
         // peut pas finir : on passe par l'enrobage que l'interrupteur appelle (même chemin que son `Binding`).
         let token = host.model.gridFocusToken
-        host.model.performInspectorSetting { host.model.setAdvanceAfterDecision(true) }
+        host.model.inspectorFocus.performSetting { host.model.setAdvanceAfterDecision(true) }
         try await host.settle()
-        XCTAssertTrue(host.model.advanceAfterDecision)
+        XCTAssertTrue(host.model.presentation.advanceAfterDecision)
         XCTAssertGreaterThan(host.model.gridFocusToken, token, "un clic rend le clavier à la grille")
-        XCTAssertTrue(defaults.bool(forKey: AppModel.advancePreferenceKey), "même clé de préférence qu'avant la slice")
+        XCTAssertTrue(defaults.bool(forKey: LibraryPresentationModel.advancePreferenceKey), "même clé de préférence qu'avant la slice")
         XCTAssertEqual(host.value("decision-advance"), "activée")
         XCTAssertEqual(try host.snapshotOfFolder(), before, "aucun fichier modifié")
     }
@@ -66,22 +66,22 @@ final class InspectorFooterTests: XCTestCase {
         XCTAssertEqual(host.isEnabled("decision-advance"), true)
         try await host.select(["portrait.jpg", "paysage.jpg"])
         XCTAssertEqual(host.isEnabled("decision-advance"), false, "sans effet sur plusieurs photos")
-        XCTAssertFalse(host.model.advanceAfterDecision, "la valeur mémorisée ne change pas")
+        XCTAssertFalse(host.model.presentation.advanceAfterDecision, "la valeur mémorisée ne change pas")
     }
 
     func testOpeningSettingsWritesNothingAndChangesNoPreference() async throws {
         let host = try await InspectorTestHost.make()
         defer { host.close() }
-        host.model.activationIsPointer = { true }
+        host.model.inspectorFocus.activationIsPointer = { true }
         try await host.select(["portrait.jpg"])
         let before = try host.snapshotOfFolder()
         let rows = try host.catalogRowCounts()
-        let automatic = host.model.automaticTechnicalReading
-        let advance = host.model.advanceAfterDecision
+        let automatic = host.model.presentation.automaticTechnicalReading
+        let advance = host.model.presentation.advanceAfterDecision
         try await host.click("inspector-settings")
         try await host.settle()
-        XCTAssertEqual(host.model.automaticTechnicalReading, automatic)
-        XCTAssertEqual(host.model.advanceAfterDecision, advance)
+        XCTAssertEqual(host.model.presentation.automaticTechnicalReading, automatic)
+        XCTAssertEqual(host.model.presentation.advanceAfterDecision, advance)
         XCTAssertEqual(try host.snapshotOfFolder(), before)
         XCTAssertEqual(try host.catalogRowCounts(), rows)
     }

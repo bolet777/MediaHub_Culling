@@ -138,26 +138,26 @@ final class ContentSearchStatusLineLayoutTests: XCTestCase {
         try await offerContentSearchRefresh(on: host.model)
         XCTAssertTrue(host.model.contentSearchStatusLineModel?.actions.contains(.refresh) == true)
 
-        XCTAssertFalse(host.model.isContentSearchDetailsPresented)
+        XCTAssertFalse(host.model.contentSearchState.isContentSearchDetailsPresented)
         ContentSearchStatusLineActions.perform(.details, model: host.model)
-        XCTAssertTrue(host.model.isContentSearchDetailsPresented)
+        XCTAssertTrue(host.model.contentSearchState.isContentSearchDetailsPresented)
 
-        host.model.isContentSearchDetailsPresented = false
+        host.model.contentSearchState.isContentSearchDetailsPresented = false
         ContentSearchStatusLineActions.perform(.refresh, model: host.model)
         XCTAssertNil(host.model.contentSearchNewlyAnalyzedPresentation)
     }
 
     private func offerContentSearchRefresh(on model: AppModel) async throws {
         try await Task.sleep(nanoseconds: 50_000_000)
-        let frozen = try XCTUnwrap(model.contentSearchFrozenCorpusToken)
+        let frozen = try XCTUnwrap(model.contentSearchState.contentSearchFrozenCorpusToken)
         model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 3, total: 100)))
-        model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
+        model.contentSearchState.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 5,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
         ))
-        model.contentSearchObserveCorpusChange(current: model.contentSearchRanking.latestCorpusToken!)
+        model.contentSearchObserveCorpusChange(current: model.contentSearchState.contentSearchRanking.latestCorpusToken!)
         XCTAssertNotNil(model.contentSearchNewlyAnalyzedPresentation)
     }
 }

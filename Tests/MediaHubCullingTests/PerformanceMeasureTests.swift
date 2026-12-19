@@ -178,7 +178,7 @@ final class PerformanceMeasureTests: XCTestCase {
         }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await PerfModel.wait("dossier vide découvert", timeout: 30) { model.activeRun == nil && model.photosLoaded }
+        try await PerfModel.wait("dossier vide découvert", timeout: 30) { model.libraryRun.activeRun == nil && model.photosLoaded }
         let catalog = try XCTUnwrap(PerfModel.catalog(of: model))
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         // Ajoute les photos après la découverte du dossier vide : la découverte ne les retire donc pas.
@@ -191,7 +191,7 @@ final class PerformanceMeasureTests: XCTestCase {
         let members = stride(from: 0, to: all.count, by: 100).map { all[$0].id }
         let collection = try catalog.createManualCollection(libraryID: libraryID, name: "Mesure")
         try catalog.addPhotos(members, toCollection: collection.id)
-        try await PerfModel.wait("collection publiée", timeout: 60) { model.manualCollections.contains { $0.id == collection.id } }
+        try await PerfModel.wait("collection publiée", timeout: 60) { model.collectionLists.manualCollections.contains { $0.id == collection.id } }
 
         var enter: [Double] = [], leave: [Double] = []
         for pass in 0..<(PerfConfig.warmups + PerfConfig.passes) {

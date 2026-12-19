@@ -24,19 +24,19 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertFalse(scene.contains("group-panel"))
         let click = scene.click(DecisionCommandID.star(4))
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
-        await scene.waitUntil(host) { host.model.ratings[id]?.value == 4 && host.model.decisions[id] == .keep }
-        XCTAssertEqual(host.model.ratings[id]?.value, 4, click)
-        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        await scene.waitUntil(host) { host.model.notes.ratings[id]?.value == 4 && host.model.decisionState.decisions[id] == .keep }
+        XCTAssertEqual(host.model.notes.ratings[id]?.value, 4, click)
+        XCTAssertEqual(host.model.decisionState.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(host.model.selectedPhotoID, id, "la note n'avance pas")
 
         let down = scene.click(DecisionCommandID.star(1))
-        await scene.waitUntil(host) { host.model.ratings[id]?.value == 1 }
-        XCTAssertEqual(host.model.ratings[id]?.value, 1, down)
+        await scene.waitUntil(host) { host.model.notes.ratings[id]?.value == 1 }
+        XCTAssertEqual(host.model.notes.ratings[id]?.value, 1, down)
 
         let clear = scene.click(DecisionCommandID.star(1))
-        await scene.waitUntil(host) { host.model.ratings[id] == nil && host.model.decisions[id] == .keep }
-        XCTAssertNil(host.model.ratings[id], clear)
-        XCTAssertEqual(host.model.decisions[id], .keep, "retirer la note ne retire pas la décision")
+        await scene.waitUntil(host) { host.model.notes.ratings[id] == nil && host.model.decisionState.decisions[id] == .keep }
+        XCTAssertNil(host.model.notes.ratings[id], clear)
+        XCTAssertEqual(host.model.decisionState.decisions[id], .keep, "retirer la note ne retire pas la décision")
     }
 
     func testAMixedSelectionClickAppliesOneRatingAndDoesNotReadTheMixAsOneStar() async throws {
@@ -48,7 +48,7 @@ final class InspectorRatingClickTests: XCTestCase {
         try host.select([rated])
         host.model.rate(PhotoRating(2))
         let ids = try [rated, plain].map { try host.id($0) }
-        await host.waitUntil { host.model.ratings[ids[0]]?.value == 2 }
+        await host.waitUntil { host.model.notes.ratings[ids[0]]?.value == 2 }
         try host.select([rated, plain])
         let scene = try Scene(model: host.model)
         defer { scene.close() }
@@ -62,15 +62,15 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertNotEqual(scene.value(DecisionCommandID.star(1)), DecisionChoiceCopy.selected)
 
         let click = scene.click(DecisionCommandID.star(1))
-        await scene.waitUntil(host) { ids.allSatisfy { host.model.ratings[$0]?.value == 1 } }
-        XCTAssertEqual(host.model.ratings[ids[0]]?.value, 1, click)
-        XCTAssertEqual(host.model.ratings[ids[1]]?.value, 1, click)
+        await scene.waitUntil(host) { ids.allSatisfy { host.model.notes.ratings[$0]?.value == 1 } }
+        XCTAssertEqual(host.model.notes.ratings[ids[0]]?.value, 1, click)
+        XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 1, click)
 
         scene.settle()
         let clear = scene.click(DecisionCommandID.star(1))
-        await scene.waitUntil(host) { ids.allSatisfy { host.model.ratings[$0] == nil } }
-        XCTAssertNil(host.model.ratings[ids[0]], clear)
-        XCTAssertNil(host.model.ratings[ids[1]], clear)
+        await scene.waitUntil(host) { ids.allSatisfy { host.model.notes.ratings[$0] == nil } }
+        XCTAssertNil(host.model.notes.ratings[ids[0]], clear)
+        XCTAssertNil(host.model.notes.ratings[ids[1]], clear)
     }
 
     func testAGroupedPairClickRatesBothMembersLocallyAndLeavesTheDNGBytes() async throws {
@@ -89,11 +89,11 @@ final class InspectorRatingClickTests: XCTestCase {
         host.model.showSeparately()
         host.model.applySelection(SelectionState(order: [jpeg], anchor: jpeg))
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 2 && host.model.ratings[dng] == nil }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 2 && host.model.notes.ratings[dng] == nil }
         host.model.regroup()
         XCTAssertEqual(Set(host.model.actionTargetPhotoIDs()), [jpeg, dng])
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 2)
-        XCTAssertNil(host.model.ratings[dng])
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 2)
+        XCTAssertNil(host.model.notes.ratings[dng])
 
         let scene = try Scene(model: host.model)
         defer { scene.close() }
@@ -108,10 +108,10 @@ final class InspectorRatingClickTests: XCTestCase {
 
         let click = scene.click(DecisionCommandID.star(4))
         await scene.waitUntil(host) {
-            host.model.ratings[jpeg]?.value == 4 && host.model.ratings[dng]?.value == 4
+            host.model.notes.ratings[jpeg]?.value == 4 && host.model.notes.ratings[dng]?.value == 4
         }
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 4, click)
-        XCTAssertEqual(host.model.ratings[dng]?.value, 4, click)
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 4, click)
+        XCTAssertEqual(host.model.notes.ratings[dng]?.value, 4, click)
         XCTAssertEqual(try Data(contentsOf: dngURL), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dngURL.deletingPathExtension().appendingPathExtension("xmp").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: dngURL.appendingPathExtension("xmp").path))
@@ -133,9 +133,9 @@ final class InspectorRatingClickTests: XCTestCase {
         host.model.showSeparately()
         host.model.applySelection(SelectionState(order: [jpeg], anchor: jpeg))
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 2 && host.model.ratings[dng] == nil }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 2 && host.model.notes.ratings[dng] == nil }
         host.model.regroup()
-        XCTAssertNil(host.model.ratings[dng])
+        XCTAssertNil(host.model.notes.ratings[dng])
         host.model.toggleFormatFilter(.jpeg)
         await host.waitUntil { host.model.actionTargetPhotoIDs() == [jpeg] }
 
@@ -146,10 +146,10 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertTrue(scene.contains(DecisionCommandID.panel))
 
         let click = scene.click(DecisionCommandID.star(5))
-        await scene.waitUntil(host) { host.model.ratings[jpeg]?.value == 5 }
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 5, click)
-        XCTAssertNil(host.model.ratings[dng])
-        XCTAssertNil(host.model.ratings[other])
+        await scene.waitUntil(host) { host.model.notes.ratings[jpeg]?.value == 5 }
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 5, click)
+        XCTAssertNil(host.model.notes.ratings[dng])
+        XCTAssertNil(host.model.notes.ratings[other])
     }
 
     /// Même panneau, dans une fenêtre aux attributs de l'application : barre de titre
@@ -164,7 +164,7 @@ final class InspectorRatingClickTests: XCTestCase {
         try host.select([rated])
         host.model.rate(PhotoRating(2))
         let ids = try [rated, plain].map { try host.id($0) }
-        await host.waitUntil { host.model.ratings[ids[0]]?.value == 2 }
+        await host.waitUntil { host.model.notes.ratings[ids[0]]?.value == 2 }
         try host.select([rated, plain])
         let scene = try Scene(model: host.model, size: NSSize(width: 1428, height: 876), appChrome: true)
         defer { scene.close() }
@@ -174,9 +174,9 @@ final class InspectorRatingClickTests: XCTestCase {
         XCTAssertEqual(scene.text(DecisionCommandID.noteStatus), phrase, scene.outline())
         let map = scene.coverage(DecisionCommandID.star(1))
         let click = scene.click(DecisionCommandID.star(4), route: .application)
-        await scene.waitUntil(host) { ids.allSatisfy { host.model.ratings[$0]?.value == 4 } }
-        XCTAssertEqual(host.model.ratings[ids[0]]?.value, 4, map + "\n" + click)
-        XCTAssertEqual(host.model.ratings[ids[1]]?.value, 4, map + "\n" + click)
+        await scene.waitUntil(host) { ids.allSatisfy { host.model.notes.ratings[$0]?.value == 4 } }
+        XCTAssertEqual(host.model.notes.ratings[ids[0]]?.value, 4, map + "\n" + click)
+        XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 4, map + "\n" + click)
     }
 }
 

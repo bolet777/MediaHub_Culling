@@ -54,7 +54,7 @@ final class ContentSearchNoWriteTests: XCTestCase {
             await model.start()?.value
             await model.add(folder: library.root)
             try await waitUntil {
-                model.photos.count == 4 && model.activeRun == nil
+                model.photos.count == 4 && model.libraryRun.activeRun == nil
             }
             return Host(support: support, library: library, model: model, preferences: preferences)
         }
@@ -131,11 +131,11 @@ final class ContentSearchNoWriteTests: XCTestCase {
         host.model.validateContentSearch(description: "paysage")
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
         host.model.toggleDecisionFilter(.keep)
-        try await Host.waitUntil { !host.model.filters.isEmpty }
+        try await Host.waitUntil { !host.model.filterBar.filters.isEmpty }
         host.model.refreshContentSearchFromCorpus()
         try await ContentSearchTestSupport.waitForContentSearchResult(host.model)
-        host.model.isContentSearchDetailsPresented = true
-        host.model.isContentSearchDetailsPresented = false
+        host.model.contentSearchState.isContentSearchDetailsPresented = true
+        host.model.contentSearchState.isContentSearchDetailsPresented = false
         host.model.removeContentSearchChip()
         try await Host.waitUntil { !host.model.isContentSearchActive }
         let after = try host.snapshot()

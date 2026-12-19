@@ -43,10 +43,10 @@ final class ContentSearchModeTests: XCTestCase {
     }
 
     func testDefaultModeIsNameAndContentDraftDoesNotFilter() {
-        XCTAssertEqual(model.filterSearchMode, .name)
+        XCTAssertEqual(model.filterBar.filterSearchMode, .name)
         model.setFilterSearchMode(.content)
         model.setContentSearchDraftText("soleil")
-        XCTAssertTrue(model.filters.name.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.name.isEmpty)
         XCTAssertEqual(model.displayedPhotos.count, 2)
         XCTAssertNil(model.contentSearchController?.activeQueryText)
     }
@@ -68,7 +68,7 @@ final class ContentSearchModeTests: XCTestCase {
         model.setContentSearchDraftText("   ")
         model.submitFilterSearchField()
         XCTAssertFalse(model.isContentSearchActive)
-        XCTAssertTrue(model.isFilterSearchFocused)
+        XCTAssertTrue(model.filterBar.isFilterSearchFocused)
     }
 
     func testChipCountsInBadgeAndClearAllRemovesOnlyContent() async throws {
@@ -82,7 +82,7 @@ final class ContentSearchModeTests: XCTestCase {
         XCTAssertEqual(model.appliedFilterCount, 2)
         model.clearAllFilters()
         XCTAssertFalse(model.isContentSearchActive)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
     }
 
     func testClearDraftDoesNotRemoveValidatedChip() async throws {
@@ -93,7 +93,7 @@ final class ContentSearchModeTests: XCTestCase {
         model.setContentSearchDraftText("brouillon")
         model.clearActiveSearchFieldDraft()
         XCTAssertTrue(model.isContentSearchActive)
-        XCTAssertEqual(model.contentSearchDraftText, "")
+        XCTAssertEqual(model.filterBar.contentSearchDraftText, "")
     }
 
     func testCrossModeDoesNotRemoveOtherPastille() async throws {
@@ -102,7 +102,7 @@ final class ContentSearchModeTests: XCTestCase {
         model.setContentSearchDraftText("ciel")
         model.submitFilterSearchField()
         try await ContentSearchTestSupport.waitForContentSearchResult(model)
-        XCTAssertFalse(model.filters.name.isEmpty)
+        XCTAssertFalse(model.filterBar.filters.name.isEmpty)
         XCTAssertTrue(model.isContentSearchActive)
     }
 

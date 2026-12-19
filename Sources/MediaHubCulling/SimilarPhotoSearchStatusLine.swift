@@ -25,7 +25,7 @@ struct SimilarPhotoSearchStatusLine: View {
                 .buttonStyle(.borderless)
                 .focusable(false)
                 .popover(
-                    isPresented: $model.isContentSearchDetailsPresented,
+                    isPresented: model.contentSearchState.detailsPresentedBinding,
                     arrowEdge: .bottom
                 ) {
                     ContentSearchDetailsPopover(model: model)

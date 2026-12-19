@@ -66,7 +66,7 @@ struct ContentSearchStatePanel: View {
                 parts.append(ContentSearchText.Legacy.needsReanalysis)
                 parts.append(ContentSearchText.Legacy.needsReanalysisExplanation)
             }
-            if let blocked = model.contentSearchAnalysisStartBlockedMessage { parts.append(blocked) }
+            if let blocked = model.contentSearchState.contentSearchAnalysisStartBlockedMessage { parts.append(blocked) }
             parts.append(ContentSearchText.Panel.analyzeBody)
             return parts
         case let .analysisWaitingForExploration(photosFound):
@@ -95,7 +95,7 @@ struct ContentSearchStatePanel: View {
                         .foregroundStyle(Theme.textSecondary)
                         .accessibilityLabel(ContentSearchText.Legacy.needsReanalysisExplanation)
                 }
-                if let blocked = model.contentSearchAnalysisStartBlockedMessage {
+                if let blocked = model.contentSearchState.contentSearchAnalysisStartBlockedMessage {
                     Text(blocked)
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
@@ -152,7 +152,7 @@ struct ContentSearchStatePanel: View {
         case .importing: return ContentSearchText.Panel.importingTitle
         case .importFailed: return ContentSearchText.Panel.importFailedTitle
         case .damaged:
-            if case let .invalid(notice) = model.contentSearchModelAvailability,
+            if case let .invalid(notice) = model.semanticModel.contentSearchModelAvailability,
                notice == .embeddedDamaged
             {
                 return ContentSearchText.Panel.embeddedDamagedTitle
@@ -175,7 +175,7 @@ struct ContentSearchStatePanel: View {
         case .importing: return ""
         case let .importFailed(message): return message
         case .damaged:
-            if case let .invalid(notice) = model.contentSearchModelAvailability {
+            if case let .invalid(notice) = model.semanticModel.contentSearchModelAvailability {
                 return ContentSearchL10n.semanticNotice(notice)
             }
             return ContentSearchText.Panel.damagedBody

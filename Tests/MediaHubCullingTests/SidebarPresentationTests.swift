@@ -143,10 +143,10 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let longSmart = Self.longSidebarName("Règle très longue")
         try fillCatalog(manual: longManual, extras: 30, smart: longSmart)
         await waitUntil {
-            self.model.manualCollections.contains { $0.collection.name == longManual }
-                && self.model.collections.contains { $0.collection.name == longSmart }
-                && self.model.activeRun == nil && self.model.keywordIndexing == .idle
-                && self.model.discovery == .idle
+            self.model.collectionLists.manualCollections.contains { $0.collection.name == longManual }
+                && self.model.collectionLists.collections.contains { $0.collection.name == longSmart }
+                && self.model.libraryRun.activeRun == nil && self.model.libraryRun.keywordIndexing == .idle
+                && self.model.libraryRun.discovery == .idle
         }
         _ = await settleMarkers()
         narrowSidebar()
@@ -162,14 +162,14 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let rule = try XCTUnwrap(filled.all("sidebar-name").first { $0.label == longSmart })
         XCTAssertLessThanOrEqual(rule.frame.maxX, filled.sidebar.maxX - 20, "le nom long est tronqué avant le bord")
 
-        let manual = try XCTUnwrap(model.manualCollections.first { $0.collection.name == longManual })
+        let manual = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == longManual })
         model.selectManualCollection(id: manual.id)
         let manualSelected = await settleMarkers()
         XCTAssertEqual(manualSelected.value("sidebar-manual-row", label: longManual), "selected")
         XCTAssertEqual(manualSelected.value("sidebar-library-row", label: model.selectedLibrary?.name ?? ""), "")
         XCTAssertNotEqual(manualSelected.value("sidebar-smart-row", label: longSmart), "selected")
 
-        let smart = try XCTUnwrap(model.collections.first { $0.collection.name == longSmart })
+        let smart = try XCTUnwrap(model.collectionLists.collections.first { $0.collection.name == longSmart })
         model.selectCollection(id: smart.id)
         let smartSelected = await settleMarkers()
         XCTAssertEqual(smartSelected.value("sidebar-smart-row", label: longSmart), "selected")
@@ -185,12 +185,12 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         XCTAssertNotEqual(libraryAgain.value("sidebar-period-row", label: "2024"), "selected")
 
         // Choisir l'année la déplie. On la replie d'abord pour mesurer l'ouverture.
-        if model.isYearExpanded(2024) {
-            model.toggleYear(2024)
+        if model.periodTree.isYearExpanded(2024) {
+            model.periodTree.toggleYear(2024)
             _ = await settleMarkers()
         }
         let beforeMonths = sidebarScrollHeight()
-        model.toggleYear(2024)
+        model.periodTree.toggleYear(2024)
         let months = await settleMarkers()
         XCTAssertNotNil(months.all("sidebar-period-row").first { $0.label == "Janvier" })
         XCTAssertNotNil(months.all("sidebar-period-row").first { $0.label == "Juin" })
@@ -199,10 +199,10 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let scrolled = try XCTUnwrap(sidebarScrollView())
         XCTAssertGreaterThan(sidebarScrollHeight(), scrolled.contentView.bounds.height, "les collections et l'arbre dépassent la zone visible")
 
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         let hidden = await settleMarkers()
         XCTAssertTrue(hidden.all("sidebar-year-chevron").isEmpty)
-        model.togglePeriodTree()
+        model.periodTree.toggleCollapsed()
         let shown = await settleMarkers()
         try assertChevronTargets(shown)
         let end = try XCTUnwrap(measure())
@@ -216,11 +216,11 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         let photos = PeopleLibraryFixtures.photoCount + 5
         try await mount(photoCount: photos)
         await waitUntil {
-            self.model.peopleReadLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4)
-                && self.model.peopleRows.count > 8
+            self.model.peopleList.readLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4)
+                && self.model.peopleList.rows(keeping: self.model.viewScope.activePerson).count > 8
         }
-        XCTAssertGreaterThan(model.peopleRows.count, 8)
-        XCTAssertEqual(model.peopleReadLimits.photosPotentiallyIncomplete, 4)
+        XCTAssertGreaterThan(model.peopleList.rows(keeping: model.viewScope.activePerson).count, 8)
+        XCTAssertEqual(model.peopleList.readLimits.photosPotentiallyIncomplete, 4)
         let reference = try XCTUnwrap(measure())
         _ = await settleMarkers()
         narrowSidebar()
@@ -236,7 +236,7 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(warning.frame.height, SidebarMetrics.libraryChevronHeight)
         XCTAssertLessThanOrEqual(warning.frame.maxX, collapsed.sidebar.maxX + 1)
         let more = try XCTUnwrap(collapsed.first("sidebar-people-more"))
-        XCTAssertEqual(more.label, PeopleText.allPeople(model.peopleRows.count))
+        XCTAssertEqual(more.label, PeopleText.allPeople(model.peopleList.rows(keeping: model.viewScope.activePerson).count))
         XCTAssertGreaterThanOrEqual(more.frame.height, SidebarMetrics.libraryChevronHeight)
         XCTAssertGreaterThan(more.frame.width, collapsed.sidebar.width * 0.7)
         let chevron = try XCTUnwrap(collapsed.first("sidebar-people-chevron"))
@@ -271,8 +271,8 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),
             styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false

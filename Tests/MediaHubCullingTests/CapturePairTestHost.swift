@@ -30,7 +30,7 @@ final class CapturePairTestHost {
         await model.start()?.value
         await model.add(folder: library.root)
         await waitUntil {
-            self.model.photos.count == photos && self.model.activeRun == nil
+            self.model.photos.count == photos && self.model.libraryRun.activeRun == nil
                 && (displayed == nil || self.model.displayedPhotos.count == displayed!)
         }
         opened = true
@@ -40,7 +40,7 @@ final class CapturePairTestHost {
         model.shutDown()
         model = makeModel()
         await model.start()?.value
-        await waitUntil { self.model.photos.count == photos && self.model.activeRun == nil }
+        await waitUntil { self.model.photos.count == photos && self.model.libraryRun.activeRun == nil }
     }
 
     func close() {
@@ -55,7 +55,7 @@ final class CapturePairTestHost {
     func waitUntil(_ condition: @MainActor () -> Bool, timeout: TimeInterval = 8) async {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline { try? await Task.sleep(nanoseconds: 10_000_000) }
-        XCTAssertTrue(condition(), "condition non atteinte — aperçu « \(model.memberWriteReport ?? "") »")
+        XCTAssertTrue(condition(), "condition non atteinte — aperçu « \(model.coupleWriteReport.memberWriteReport ?? "") »")
     }
 
     func id(_ path: String) throws -> Int64 {

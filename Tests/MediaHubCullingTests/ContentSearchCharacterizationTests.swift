@@ -31,8 +31,8 @@ final class ContentSearchCharacterizationTests: XCTestCase {
     private func fingerprint(_ model: AppModel) -> GridFingerprint {
         GridFingerprint(
             scope: model.scopeDescriptionForTests,
-            sortDirection: model.sortDirection,
-            filtersEmpty: model.filters.isEmpty,
+            sortDirection: model.presentation.sortDirection,
+            filtersEmpty: model.filterBar.filters.isEmpty,
             resultFileCount: model.displayedPhotoCount,
             entryIdentities: model.browseEntries.map(\.identity),
             displayedPaths: model.displayedPhotos.map(\.relativePath),
@@ -78,7 +78,7 @@ final class ContentSearchCharacterizationTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         host.model.decide(.keep)
         host.model.rate(PhotoRating(5))
-        await host.waitUntil { self.host.model.ratings[try! host.id("2024/03/a.jpg")]?.value == 5 }
+        await host.waitUntil { self.host.model.notes.ratings[try! host.id("2024/03/a.jpg")]?.value == 5 }
         host.model.toggleDecisionFilter(.keep)
         host.model.setStarFilter(.atLeast(4))
         let shown = Set(host.model.displayedPhotos.map(\.relativePath))
@@ -106,12 +106,12 @@ final class ContentSearchCharacterizationTests: XCTestCase {
 
 private extension AppModel {
     var scopeDescriptionForTests: String {
-        if activeCollectionID != nil, memberPhotoIDs != nil { return "manual" }
-        if activeCollectionID != nil, ruleCriteria != nil { return "rule" }
-        if keywordFilter != nil { return "keyword" }
-        if activePerson != nil { return "person" }
-        if activePeriod != nil { return "period" }
-        if activeNoteFilter != nil { return "note" }
+        if viewScope.activeCollectionID != nil, viewScope.memberPhotoIDs != nil { return "manual" }
+        if viewScope.activeCollectionID != nil, viewScope.ruleCriteria != nil { return "rule" }
+        if viewScope.keywordFilter != nil { return "keyword" }
+        if viewScope.activePerson != nil { return "person" }
+        if viewScope.activePeriod != nil { return "period" }
+        if viewScope.activeNoteFilter != nil { return "note" }
         return "library"
     }
 }

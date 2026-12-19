@@ -65,7 +65,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         try await settle(view)
         XCTAssertFalse(host.model.isFilterPanelOpen, "Échap ferme le panneau")
         XCTAssertEqual(host.model.filterPanel.phase, .absent)
-        XCTAssertTrue(host.model.filters.isEmpty, "rien n'est appliqué")
+        XCTAssertTrue(host.model.filterBar.filters.isEmpty, "rien n'est appliqué")
         window.orderOut(nil)
     }
 
@@ -79,7 +79,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         try await settle(view)
         key(36, in: window)
         try await settle(view)
-        XCTAssertEqual(host.model.filters.decisions, [.keep], "Entrée applique")
+        XCTAssertEqual(host.model.filterBar.filters.decisions, [.keep], "Entrée applique")
         XCTAssertFalse(host.model.isFilterPanelOpen)
         window.orderOut(nil)
     }
@@ -98,7 +98,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         try click(marker("filters-button", in: view), in: window)
         try await settle(view)
         XCTAssertFalse(host.model.isFilterPanelOpen, "un second clic abandonne")
-        XCTAssertTrue(host.model.filters.isEmpty)
+        XCTAssertTrue(host.model.filterBar.filters.isEmpty)
 
         // Un clic sur le voile (bande de grille à gauche du panneau) abandonne.
         host.model.openFilterPanel()
@@ -110,7 +110,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         try clickPoint(CGPoint(x: veil.minX + 10, y: veil.midY), in: window)
         try await settle(view)
         XCTAssertFalse(host.model.isFilterPanelOpen, "un clic sur le voile de la grille abandonne")
-        XCTAssertTrue(host.model.filters.isEmpty, "rien n'est appliqué")
+        XCTAssertTrue(host.model.filterBar.filters.isEmpty, "rien n'est appliqué")
 
         // Le voile de la barre latérale et celui de l'aperçu abandonnent aussi.
         // La colonne d'aperçu n'est présente que si une photo est sélectionnée.
@@ -123,7 +123,7 @@ final class FilterPanelInteractionTests: XCTestCase {
             try click(marker(name, in: view), in: window)
             try await settle(view)
             XCTAssertFalse(host.model.isFilterPanelOpen, "un clic sur \(name) abandonne")
-            XCTAssertTrue(host.model.filters.isEmpty)
+            XCTAssertTrue(host.model.filterBar.filters.isEmpty)
         }
 
         // Un clic sur une pastille, panneau ouvert : une pastille retirée d'un seul clic, la session terminée.
@@ -136,8 +136,8 @@ final class FilterPanelInteractionTests: XCTestCase {
         let chip = try XCTUnwrap(markers("filter-chip", in: view).first { $0.accessibilityLabel() == "Au moins 2 étoiles" })
         try click(chip, in: window)
         try await settle(view)
-        XCTAssertNil(host.model.filters.stars, "la pastille est retirée d'un seul clic")
-        XCTAssertEqual(host.model.filters.decisions, [.keep], "le brouillon n'est pas appliqué")
+        XCTAssertNil(host.model.filterBar.filters.stars, "la pastille est retirée d'un seul clic")
+        XCTAssertEqual(host.model.filterBar.filters.decisions, [.keep], "le brouillon n'est pas appliqué")
         XCTAssertFalse(host.model.isFilterPanelOpen, "le geste termine la session")
         window.orderOut(nil)
     }
@@ -158,7 +158,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         try click(keep, in: window)
         try await settle(view)
         XCTAssertEqual(host.model.filterPanel.draft?.decisions, [.undecided], "le choix écrit le brouillon")
-        XCTAssertTrue(host.model.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
+        XCTAssertTrue(host.model.filterBar.filters.isEmpty, "rien n'est appliqué avant « Appliquer »")
         XCTAssertEqual(host.model.displayedPhotoCount, 8)
         XCTAssertEqual(
             markers("filter-option", in: view).first { $0.accessibilityLabel() == "Sans décision" }?.accessibilityValue() as? String, "choisi"
@@ -168,7 +168,7 @@ final class FilterPanelInteractionTests: XCTestCase {
 
         try click(marker("filter-panel-apply", in: view), in: window)
         try await settle(view)
-        XCTAssertEqual(host.model.filters.decisions, [.undecided])
+        XCTAssertEqual(host.model.filterBar.filters.decisions, [.undecided])
         XCTAssertFalse(host.model.isFilterPanelOpen)
         XCTAssertNil(marker("filter-panel", in: view))
         XCTAssertEqual(marker("filters-badge", in: view)?.accessibilityLabel(), "1", "le badge compte la condition appliquée")
@@ -186,7 +186,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         XCTAssertEqual(host.model.filterPanel.draft?.stars, .atLeast(3))
         try click(marker("filter-panel-close", in: view), in: window)
         try await settle(view)
-        XCTAssertNil(host.model.filters.stars, "Fermer n'applique rien")
+        XCTAssertNil(host.model.filterBar.filters.stars, "Fermer n'applique rien")
         XCTAssertFalse(host.model.isFilterPanelOpen)
         let after = window.firstResponder as? NSView
         XCTAssertFalse(after === grid || after?.isDescendant(of: grid) == true, "la grille ne vole pas le focus après un abandon")
@@ -227,7 +227,7 @@ final class FilterPanelInteractionTests: XCTestCase {
         XCTAssertEqual(
             Set(buttons), ["Appliquer puis enregistrer", "Enregistrer les critères appliqués", "Annuler"], "les trois choix : \(buttons)"
         )
-        XCTAssertTrue(host.model.filters.stars == nil, "rien n'est appliqué par le dialogue")
+        XCTAssertTrue(host.model.filterBar.filters.stars == nil, "rien n'est appliqué par le dialogue")
         // `NSApp.sendEvent` propose d'abord l'équivalent clavier à la fenêtre : c'est ce que fait Échap sur une feuille.
         let escape = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

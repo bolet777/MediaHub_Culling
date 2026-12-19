@@ -85,9 +85,9 @@ final class AppModelFocusTests: XCTestCase {
         let model = await makeModel { nil }
         await model.add(folder: folders[0].root)
         await model.add(folder: folders[1].root)
-        await waitUntil { model.libraries.count == 2 && model.photos.count == 4 }
-        XCTAssertEqual(model.libraries.count, 2)
-        let firstID = model.libraries.first { $0.id != model.selectedLibraryID }?.id ?? -1
+        await waitUntil { model.libraryList.libraries.count == 2 && model.photos.count == 4 }
+        XCTAssertEqual(model.libraryList.libraries.count, 2)
+        let firstID = model.libraryList.libraries.first { $0.id != model.selectedLibraryID }?.id ?? -1
         model.selectedPhotoID = model.photos.first?.id
 
         let before = model.gridFocusToken
@@ -104,14 +104,14 @@ final class AppModelFocusTests: XCTestCase {
         let beforeCancel = model.gridFocusToken
         model.addFolder() // panneau annulé
         XCTAssertGreaterThan(model.gridFocusToken, beforeCancel)
-        XCTAssertTrue(model.libraries.isEmpty, "annuler n'ajoute rien")
+        XCTAssertTrue(model.libraryList.libraries.isEmpty, "annuler n'ajoute rien")
 
         answer = folders[0].root
         let beforeValidate = model.gridFocusToken
         model.addFolder()
         XCTAssertGreaterThan(model.gridFocusToken, beforeValidate)
-        await waitUntil { model.libraries.count == 1 && model.photos.count == 4 }
-        XCTAssertEqual(model.libraries.count, 1)
+        await waitUntil { model.libraryList.libraries.count == 1 && model.photos.count == 4 }
+        XCTAssertEqual(model.libraryList.libraries.count, 1)
         model.shutDown()
     }
 

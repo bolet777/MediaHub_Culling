@@ -20,16 +20,16 @@ struct DecisionPanel: View {
                     compact: model.noteCompactPresentation
                 ),
                 actions: DecisionPanelActions(
-                    perform: { action in model.performFromInspector { model.decide(action) } },
-                    rate: { stars in model.performFromInspector { model.rate(stars) } },
-                    noteMenu: { action in model.performFromInspector { model.performNoteMenuAction(action) } }
+                    perform: { action in model.inspectorFocus.perform { model.decide(action) } },
+                    rate: { stars in model.inspectorFocus.perform { model.rate(stars) } },
+                    noteMenu: { action in model.inspectorFocus.perform { model.performNoteMenuAction(action) } }
                 )
             )
-            if let notice = model.pickNotice {
+            if let notice = model.decisionState.pickNotice {
                 PickNoticeView(notice: notice, model: model)
             }
-            if let notice = model.writeNotice, notice.libraryID == model.selectedLibraryID {
-                WriteNoticeView(notice: notice) { model.performFromInspector { model.authorizeFromNotice() } }
+            if let notice = model.writeAccess.notice, notice.libraryID == model.selectedLibraryID {
+                WriteNoticeView(notice: notice) { model.inspectorFocus.perform { model.authorizeFromNotice() } }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,17 +59,17 @@ struct DecisionAdvanceToggle: View {
 
     private var advanceHelp: String {
         if model.selectionCount >= 2 { return GroupActionText.noAdvance }
-        if model.isComparing { return CompareText.advanceDisabledHelp }
+        if model.viewerSession.isComparing { return CompareText.advanceDisabledHelp }
         return L10n.text("DecisionPanel.advanceHelp")
     }
 
-    private var inhibited: Bool { model.isComparing || model.selectionCount >= 2 }
+    private var inhibited: Bool { model.viewerSession.isComparing || model.selectionCount >= 2 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(isOn: Binding(
-                get: { model.advanceAfterDecision },
-                set: { value in model.performInspectorSetting { model.setAdvanceAfterDecision(value) } }
+                get: { model.presentation.advanceAfterDecision },
+                set: { value in model.inspectorFocus.performSetting { model.setAdvanceAfterDecision(value) } }
             )) {
                 Text(Self.title)
                     .font(.system(size: 12.5, weight: .medium))
@@ -84,7 +84,7 @@ struct DecisionAdvanceToggle: View {
             .help(advanceHelp)
             .accessibilityLabel(Self.title)
             .accessibilityValue(
-                model.advanceAfterDecision
+                model.presentation.advanceAfterDecision
                     ? L10n.text("DecisionPanel.toggleValue.on")
                     : L10n.text("DecisionPanel.toggleValue.off")
             )
@@ -97,7 +97,7 @@ struct DecisionAdvanceToggle: View {
         }
         .background(LayoutMarker(
             name: DecisionCommandID.advance, label: Self.title,
-            value: model.advanceAfterDecision
+            value: model.presentation.advanceAfterDecision
                 ? L10n.text("DecisionPanel.toggleValue.on")
                 : L10n.text("DecisionPanel.toggleValue.off"),
             enabled: !inhibited
@@ -118,7 +118,7 @@ struct DecisionErrorBanner: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let message = model.decisionError {
+        if let message = model.decisionState.decisionError {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.peach)

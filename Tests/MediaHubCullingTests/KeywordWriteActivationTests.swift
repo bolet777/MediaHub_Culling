@@ -23,7 +23,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
         XCTAssertEqual(box.windows, 0)
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
         box.model.addKnownKeyword(pathKey: "portrait", displayPath: "Portrait", components: ["Portrait"])
@@ -53,7 +53,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         box.model.authorizeFromNotice()
         await box.wait {
             self.relation($0, id: id, key: "attente") == "verified"
@@ -91,7 +91,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
         await box.wait { self.relation($0, id: id, key: "reportage") == "local" }
         XCTAssertNil(box.model.selectedLibrary?.keywordsWriteEnabled)
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
         XCTAssertEqual(box.model.selectedLibrary?.notesWriteEnabled, true)
         XCTAssertEqual(try Data(contentsOf: jpeg), rated)
         XCTAssertFalse((String(data: rated, encoding: .isoLatin1) ?? "").contains("Reportage"))
@@ -216,7 +216,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         XCTAssertGreaterThan(occurrences("Portrait", in: packet), 0)
         XCTAssertEqual(occurrences("Reportage", in: packet), occurrences("Portrait", in: packet), "un seul Reportage")
         XCTAssertEqual(try Data(contentsOf: other), otherOriginal)
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 0 en échec.")
         XCTAssertEqual(box.model.selectedLibrary?.keywordsWriteEnabled, true)
     }
 
@@ -236,7 +236,7 @@ final class KeywordWriteActivationTests: XCTestCase {
         box.model.applySelection(SelectionState(order: [a], anchor: a))
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
-        box.model.closeKeywordPicker()
+        box.model.keywordPicker.close()
         box.model.applySelection(SelectionState(order: [a, b], anchor: b))
         box.model.toggleKeywordPicker()
         box.model.addKnownKeyword(pathKey: "reportage", displayPath: "Reportage", components: ["Reportage"])
@@ -245,7 +245,7 @@ final class KeywordWriteActivationTests: XCTestCase {
                 && self.relation($0, id: b, key: "reportage") == "verified"
         }
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 0 en échec.", "la photo a n'est comptée qu'une fois")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 0 en échec.", "la photo a n'est comptée qu'une fois")
         for name in ["a.jpg", "b.jpg"] {
             let packet = String(data: try Data(contentsOf: box.url(name)), encoding: .isoLatin1) ?? ""
             XCTAssertTrue(packet.contains("Reportage"), name)
@@ -261,7 +261,7 @@ final class KeywordWriteActivationTests: XCTestCase {
     }
 
     private func contains(_ model: AppModel, url: URL, snippet: String) -> Bool {
-        guard model.fileWriteInFlight == false, let data = try? Data(contentsOf: url) else { return false }
+        guard model.noteWriting.fileWriteInFlight == false, let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data(snippet.utf8)) != nil
     }
 
@@ -357,7 +357,7 @@ private final class KeywordBox {
 
     func waitPhotos(_ model: AppModel) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)

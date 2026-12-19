@@ -90,7 +90,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
     }
 
     private func settled(_ model: AppModel) async {
-        await waitUntil { model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     /// Modèle prêt : 11 photos lues, une collection intelligente (« Archi »), une collection manuelle (« Choix »).
@@ -111,9 +111,9 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         await settled(model)
-        await waitUntil { model.people.count == 2 }
+        await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
 
         // Collection intelligente : le filtre « Architecture », enregistré puis quitté.
@@ -121,20 +121,20 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Archi")
         model.submitCollectionDraft()
-        let smartID = try XCTUnwrap(model.activeCollectionID, "la collection est devenue la vue active")
+        let smartID = try XCTUnwrap(model.viewScope.activeCollectionID, "la collection est devenue la vue active")
         model.clearKeywordFilter()
 
         // Collection manuelle : trois photos choisies, qui ne coïncident avec aucune autre vue.
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Choix")
         model.submitCollectionDraft()
-        let manualID = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let manualID = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         for path in ScopeLibraryFixtures.manualPaths {
             model.selectedPhotoID = try photoID(path, in: model)
             model.addSelectedPhoto(toCollection: manualID)
         }
         model.selectedPhotoID = nil
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 3)
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 3)
         return Rig(
             model: model, library: library, smartID: smartID, manualID: manualID,
             catalogFile: support.appendingPathComponent("catalog").appendingPathComponent(Catalog.databaseFileName)
@@ -166,17 +166,17 @@ final class ScopeTransitionPeriodTests: XCTestCase {
     private func barKind(_ model: AppModel) -> String? {
         if model.activeCollection != nil { return "collection" }
         if model.activeManualCollection != nil { return "manuelle" }
-        if model.activePerson != nil { return "personne" }
-        if model.activePeriod != nil { return "période" }
-        if model.keywordFilter != nil { return "filtre" }
+        if model.viewScope.activePerson != nil { return "personne" }
+        if model.viewScope.activePeriod != nil { return "période" }
+        if model.viewScope.keywordFilter != nil { return "filtre" }
         return nil
     }
 
     private func state(_ model: AppModel) -> ViewState {
         ViewState(
-            filterKey: model.keywordFilter?.pathKey, activeCollectionID: model.activeCollectionID,
+            filterKey: model.viewScope.keywordFilter?.pathKey, activeCollectionID: model.viewScope.activeCollectionID,
             smartCollectionID: model.activeCollection?.id, manualCollectionID: model.activeManualCollection?.id,
-            personKey: model.activePerson?.nameKey, period: model.activePeriod, barKind: barKind(model),
+            personKey: model.viewScope.activePerson?.nameKey, period: model.viewScope.activePeriod, barKind: barKind(model),
             shown: model.displayedPhotos.map(\.relativePath), shownCount: model.displayedPhotoCount,
             libraryCount: model.libraryPhotoCount, canSave: model.canSaveCollection
         )
@@ -264,7 +264,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
             enter(other, rig)
             cancellables = []
             XCTAssertEqual(state(model), freshOther, "période → \(other) : même état qu'en y entrant depuis la bibliothèque entière, rien de la période ne reste")
-            XCTAssertNil(model.activePeriod)
+            XCTAssertNil(model.viewScope.activePeriod)
             XCTAssertEqual(emitted, [expected(other)], "période → \(other) : une seule grille publiée")
             XCTAssertGreaterThan(model.gridFocusToken, token, "période → \(other) : le clavier revient à la grille")
             model.clearKeywordFilter()
@@ -404,7 +404,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 100_000_000)
             } else {
                 model.refresh()
-                await waitUntil { model.activeRun == nil }
+                await waitUntil { model.libraryRun.activeRun == nil }
                 await settled(model)
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
@@ -449,14 +449,14 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         let target = try photoID("2024/03/c1.jpg", in: model)   // aussi dans la collection manuelle
         model.selectedPhotoID = target
         model.decide(.keep)
-        await waitUntil { model.decisions[target] == .keep }
-        XCTAssertEqual(model.decisions[target], .keep)
+        await waitUntil { model.decisionState.decisions[target] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[target], .keep)
         model.selectManualCollection(id: rig.manualID)
-        XCTAssertEqual(model.decisions[target], .keep, "dans la collection manuelle : la même décision")
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "dans la collection manuelle : la même décision")
         model.selectPeriod(.year(2024))
-        XCTAssertEqual(model.decisions[target], .keep, "dans l'année : la même décision")
+        XCTAssertEqual(model.decisionState.decisions[target], .keep, "dans l'année : la même décision")
         model.leavePeriod()
-        XCTAssertEqual(model.decisions, [target: .keep], "et c'est la seule décision")
+        XCTAssertEqual(model.decisionState.decisions, [target: .keep], "et c'est la seule décision")
     }
 
     func testAMembershipChangedInAPeriodIsTheMembershipOfThePhotoEverywhere() async throws {
@@ -466,8 +466,8 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         let target = try photoID("2024/03/a3.jpg", in: model)
         model.selectedPhotoID = target
         model.addSelectedPhoto(toCollection: rig.manualID)
-        XCTAssertEqual(model.manualCollections.first { $0.id == rig.manualID }?.presentCount, 4)
-        XCTAssertEqual(model.activePeriod, march, "ajouter à une collection ne change pas la vue")
+        XCTAssertEqual(model.collectionLists.manualCollections.first { $0.id == rig.manualID }?.presentCount, 4)
+        XCTAssertEqual(model.viewScope.activePeriod, march, "ajouter à une collection ne change pas la vue")
         model.selectManualCollection(id: rig.manualID)
         XCTAssertTrue(model.displayedPhotos.map(\.relativePath).contains("2024/03/a3.jpg"))
         XCTAssertEqual(model.displayedPhotoCount, 4)

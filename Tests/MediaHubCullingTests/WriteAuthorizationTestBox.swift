@@ -126,7 +126,7 @@ final class AuthorizationBox {
 
     func waitPhotos() async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)
@@ -144,7 +144,7 @@ final class AuthorizationBox {
 
     /// Laisse passer une écriture qui ne devrait pas avoir lieu.
     func settle() async {
-        await wait { $0.fileWriteInFlight == false }
+        await wait { $0.noteWriting.fileWriteInFlight == false }
         try? await Task.sleep(nanoseconds: 120_000_000)
     }
 

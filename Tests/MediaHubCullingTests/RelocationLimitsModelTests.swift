@@ -80,11 +80,11 @@ final class RelocationLimitsModelTests: XCTestCase {
         model = made
         await made.start()?.value
         await made.add(folder: library.root)
-        await waitUntil { made.photos.count == 12 && made.activeRun == nil }
-        await waitUntil { made.keywordIndexing == .idle && made.discovery == .idle }
+        await waitUntil { made.photos.count == 12 && made.libraryRun.activeRun == nil }
+        await waitUntil { made.libraryRun.keywordIndexing == .idle && made.libraryRun.discovery == .idle }
         if requireApfs {
             try XCTSkipUnless(
-                made.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
+                made.libraryList.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
                 "volume non identifié ou hors APFS sur cette machine : rapprochement non pris en charge ici"
             )
         }
@@ -93,8 +93,8 @@ final class RelocationLimitsModelTests: XCTestCase {
 
     private func refreshAndWait(_ model: AppModel) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     private func photoID(_ path: String) throws -> Int64 {
@@ -110,7 +110,7 @@ final class RelocationLimitsModelTests: XCTestCase {
         case .maybe: model.decide(.maybe)
         case .reject: model.decide(.reject)
         }
-        await waitUntil { self.model.decisions[id] == decision }
+        await waitUntil { self.model.decisionState.decisions[id] == decision }
         return id
     }
 
@@ -125,10 +125,10 @@ final class RelocationLimitsModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName(name)
         model.submitCollectionDraft()
-        return model.manualCollections.first { $0.collection.name == name }?.id
+        return model.collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
-    private func summary(_ id: Int64) -> ManualCollectionSummary? { model.manualCollections.first { $0.id == id } }
+    private func summary(_ id: Int64) -> ManualCollectionSummary? { model.collectionLists.manualCollections.first { $0.id == id } }
 
     private func memberRows() throws -> [[String]] {
         try TestCatalog.rawQuery("SELECT * FROM cull_member ORDER BY 1, 2", at: catalogFile)
@@ -192,7 +192,7 @@ final class RelocationLimitsModelTests: XCTestCase {
             VALUES (\(collection), 900001, 1, 'Lieux/ancien.jpg')
             """, at: catalogFile)
         model.select(libraryID: try XCTUnwrap(model.selectedLibraryID), restart: true)
-        await waitUntil { self.summary(collection)?.missingCount == 1 && self.model.activeRun == nil }
+        await waitUntil { self.summary(collection)?.missingCount == 1 && self.model.libraryRun.activeRun == nil }
 
         try copyKeepingDate("p/img03.jpg", to: "p/copy03.jpg")
         try FileManager.default.removeItem(at: library.url("p/img03.jpg"))

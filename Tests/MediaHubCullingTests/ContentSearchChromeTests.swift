@@ -56,23 +56,23 @@ final class ContentSearchChromeTests: XCTestCase {
         try await scene.settle()
 
         let before = try scene.snapshot()
-        XCTAssertNil(host.model.contentSearchPanelPresentation)
+        XCTAssertNil(host.model.contentSearchState.contentSearchPanelPresentation)
 
         let clicked = scene.click("search-mode-content")
         XCTAssertTrue(clicked.hit, clicked.description)
-        await host.waitUntil { host.model.filterSearchMode == .content }
+        await host.waitUntil { host.model.filterBar.filterSearchMode == .content }
         try await scene.settle()
-        XCTAssertNotNil(host.model.contentSearchPanelPresentation, "le panneau d'état doit s'afficher")
-        try scene.assertStable(before: before, label: "après le clic sur Contenu, panneau \(String(describing: host.model.contentSearchPanelPresentation))")
+        XCTAssertNotNil(host.model.contentSearchState.contentSearchPanelPresentation, "le panneau d'état doit s'afficher")
+        try scene.assertStable(before: before, label: "après le clic sur Contenu, panneau \(String(describing: host.model.contentSearchState.contentSearchPanelPresentation))")
 
         for presentation in Self.presentations {
-            host.model.contentSearchPanelPresentation = presentation
+            host.model.contentSearchState.testingSetPanelPresentation(presentation)
             try await scene.settle()
             try scene.assertStable(before: before, label: "panneau \(presentation)")
             try scene.assertPanelNotTruncated(model: host.model, presentation: presentation)
         }
 
-        host.model.contentSearchPanelPresentation = nil
+        host.model.contentSearchState.testingSetPanelPresentation(nil)
         try await scene.settle()
         try scene.assertStable(before: before, label: "panneau retiré")
     }

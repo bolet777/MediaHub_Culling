@@ -74,7 +74,7 @@ private struct PreviewBody: View {
     private var library: Bibliotheque {
         let id = anchoredLibrary.id
         if let live = model.selectedLibrary, live.id == id { return live }
-        return model.libraries.first { $0.id == id } ?? anchoredLibrary
+        return model.libraryList.libraries.first { $0.id == id } ?? anchoredLibrary
     }
 
     /// Fichier consulté. L'identité de l'entrée reste `photo`.
@@ -255,7 +255,7 @@ struct TechnicalReadingPanel: View {
     @Binding var detailsOpen: Bool
 
     var body: some View {
-        let presentation = model.technicalPresentation(for: photo)
+        let presentation = model.technical.presentation(for: photo)
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: TechnicalL10n.title, marker: "technical", isOpen: sectionOpen, toggle: { sectionOpen.toggle() }) {
                 EmptyView()
@@ -375,7 +375,7 @@ private struct TechnicalReadingProgress: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let job = model.technicalJob, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
+        if let job = model.technical.job, job.phase == .running, job.libraryID == model.selectedLibrary?.id {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(TechnicalL10n.progress(done: job.done, total: job.assetIDs.count))
                     .font(.system(size: 12))
@@ -383,7 +383,7 @@ private struct TechnicalReadingProgress: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button(TechnicalL10n.cancelAction) {
-                    model.cancelTechnicalReading()
+                    model.technical.cancel()
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
@@ -398,8 +398,8 @@ struct TechnicalAutomaticToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(
-            get: { model.automaticTechnicalReading },
-            set: { value in model.performInspectorSetting { model.setAutomaticTechnicalReading(value) } }
+            get: { model.presentation.automaticTechnicalReading },
+            set: { value in model.inspectorFocus.performSetting { model.setAutomaticTechnicalReading(value) } }
         )) {
             Text(TechnicalL10n.automaticToggle)
                 .font(.system(size: 12))
@@ -412,7 +412,7 @@ struct TechnicalAutomaticToggle: View {
         .background(LayoutMarker(
             name: "technical-reading-automatic",
             label: TechnicalL10n.automaticToggle,
-            value: model.automaticTechnicalReading ? "oui" : "non"
+            value: model.presentation.automaticTechnicalReading ? "oui" : "non"
         ))
         .accessibilityIdentifier("technical-reading-automatic")
     }
@@ -422,17 +422,17 @@ struct TechnicalReadingControls: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        let action = model.technicalReadingAction()
+        let action = model.technical.action()
         VStack(alignment: .leading, spacing: 8) {
             TechnicalReadingProgress(model: model)
-            if let notice = model.technicalNotice {
+            if let notice = model.technical.notice {
                 Text(notice)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.peach)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button {
-                model.requestTechnicalReading()
+                model.technical.request()
             } label: {
                 Text(TechnicalL10n.readingActionTitle(action))
                     .lineLimit(1)

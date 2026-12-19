@@ -25,7 +25,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         host.model.setSortDirection(.ascending)
 
         await host.reopen(photos: 2)
-        XCTAssertTrue(host.model.consultedByEntry.isEmpty)
+        XCTAssertTrue(host.model.capturePairBrowsing.consultedByEntry.isEmpty)
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == jpeg })
         XCTAssertTrue(host.model.displayedPhotos.contains { $0.id == dng })
         host.model.selectedPhotoID = jpeg
@@ -41,22 +41,22 @@ final class CapturePairLifecycleTests: XCTestCase {
         let jpeg = try host.id("IMG_1001.jpg")
         host.model.selectedPhotoID = jpeg
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 4 }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 4 }
 
         try host.library.addFile("IMG_1001.dng", contents: "pas un DNG d'appareil")
         host.model.refresh()
-        await host.waitUntil { host.model.photos.count == 3 && host.model.activeRun == nil }
+        await host.waitUntil { host.model.photos.count == 3 && host.model.libraryRun.activeRun == nil }
         let dng = try host.id("IMG_1001.dng")
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 4)
-        XCTAssertNil(host.model.ratings[dng])
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 4)
+        XCTAssertNil(host.model.notes.ratings[dng])
         XCTAssertEqual(host.model.displayedPhotos.count, 2)
 
         try FileManager.default.removeItem(at: host.library.url("IMG_1001.dng"))
         host.model.refresh()
         await host.waitUntil {
-            host.model.activeRun == nil && !host.model.photos.contains { $0.relativePath == "IMG_1001.dng" }
+            host.model.libraryRun.activeRun == nil && !host.model.photos.contains { $0.relativePath == "IMG_1001.dng" }
         }
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 4)
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 4)
         let pairs = try XCTUnwrap(host.model.catalog).capturePairs(inLibrary: try libraryID(host))
         XCTAssertTrue(pairs.allSatisfy { $0.dngAssetID == nil })
     }
@@ -71,9 +71,9 @@ final class CapturePairLifecycleTests: XCTestCase {
         await host.open(photos: 2, displayed: 1)
         let first = try libraryID(host)
         await host.model.add(folder: host.other.root)
-        await host.waitUntil { host.model.libraries.count == 2 && host.model.activeRun == nil }
+        await host.waitUntil { host.model.libraryList.libraries.count == 2 && host.model.libraryRun.activeRun == nil }
         let catalog = try XCTUnwrap(host.model.catalog)
-        let second = try XCTUnwrap(host.model.libraries.map(\.id).first { $0 != first })
+        let second = try XCTUnwrap(host.model.libraryList.libraries.map(\.id).first { $0 != first })
         let left = try catalog.capturePairs(inLibrary: first)
         let right = try catalog.capturePairs(inLibrary: second)
         let leftIDs = Set(left.flatMap { [$0.jpegAssetID, $0.dngAssetID].compactMap { $0 } })
@@ -95,7 +95,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Choix")
         host.model.submitCollectionDraft()
-        let collection = try XCTUnwrap(host.model.manualCollections.first { $0.collection.name == "Choix" }?.id)
+        let collection = try XCTUnwrap(host.model.collectionLists.manualCollections.first { $0.collection.name == "Choix" }?.id)
         try XCTUnwrap(host.model.catalog).addPhotos([jpeg], toCollection: collection)
         host.model.selectManualCollection(id: collection)
         XCTAssertEqual(host.model.displayedPhotos.map(\.id), [jpeg])
@@ -106,7 +106,7 @@ final class CapturePairLifecycleTests: XCTestCase {
         await host.waitUntil { host.model.displayedPhotos.count == 1 }
         host.model.selectedPhotoID = jpeg
         host.model.beginPhotoDrag(PhotoDrag.Payload(libraryID: library, photoIDs: [jpeg]))
-        XCTAssertEqual(host.model.photoDragCount, 2 as Int?)
+        XCTAssertEqual(host.model.photoDrag.count, 2 as Int?)
         XCTAssertTrue(host.model.dropDraggedPhotos(on: collection))
         let members = try XCTUnwrap(host.model.catalog).photoIDs(inCollection: collection)
         XCTAssertEqual(Set(members), [jpeg, dng])

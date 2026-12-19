@@ -82,10 +82,10 @@ final class ContentSearchLayoutTests: XCTestCase {
         ]
         for (availability, failure, expected) in cases {
             host.model.applyContentSearchModelAvailability(availability)
-            host.model.contentSearchImportFailure = failure
+            host.model.semanticModel.setImportFailure(failure)
             host.model.refreshContentSearchPanelPresentation()
             if let expected {
-                XCTAssertEqual(host.model.contentSearchPanelPresentation, expected)
+                XCTAssertEqual(host.model.contentSearchState.contentSearchPanelPresentation, expected)
             }
             let size = NSSize(width: 1020, height: 640)
             let window = NSWindow(
@@ -123,10 +123,10 @@ final class ContentSearchLayoutTests: XCTestCase {
         defer { host.close() }
         host.model.setFilterSearchMode(.content)
         host.model.applyContentSearchModelAvailability(.absent)
-        host.model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.pairingMismatch)
+        host.model.semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(.pairingMismatch))
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .importFailed(ContentSearchText.importRefusalMessage(.pairingMismatch))
         )
     }

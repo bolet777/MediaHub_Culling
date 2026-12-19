@@ -10,18 +10,18 @@ extension AppModel: SemanticSessionHost {
     var semanticHostIsUsable: Bool { fatalError == nil }
 
     func semanticHostListsLibrary(_ id: Int64) -> Bool {
-        libraries.contains { $0.id == id }
+        libraryList.libraries.contains { $0.id == id }
     }
 
     var semanticHostModelIsReadyForIndexing: Bool {
         if semanticServices.configuration.activeVectorSpace.isSimulated { return true }
-        if case .ready = contentSearchModelAvailability { return true }
+        if case .ready = semanticModel.contentSearchModelAvailability { return true }
         if case .ready = semanticModelReadiness { return true }
         return false
     }
 
     func semanticHostClearStartBlocked() {
-        contentSearchAnalysisStartBlockedMessage = nil
+        contentSearchState.setAnalysisStartBlocked(nil)
     }
 
     func semanticHostFolderSession(_ id: Int64) -> FolderSession? {

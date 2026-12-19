@@ -119,7 +119,7 @@ final class SelectionModelTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Lot \(paths.count)")
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.last?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.last?.id)
         for path in paths {
             host.model.selectedPhotoID = try host.id(path)
             host.model.addSelectedPhoto(toCollection: id)

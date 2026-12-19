@@ -31,8 +31,8 @@ final class CapturePairTargetTests: XCTestCase {
         XCTAssertEqual(host.model.selection.order, [jpeg])
         XCTAssertEqual(host.model.actionTargetPhotoIDs(), [jpeg])
         host.model.decide(.keep)
-        await host.waitUntil { host.model.decisions[jpeg] == .keep }
-        XCTAssertNil(host.model.decisions[dng])
+        await host.waitUntil { host.model.decisionState.decisions[jpeg] == .keep }
+        XCTAssertNil(host.model.decisionState.decisions[dng])
     }
 
     func testAFilterThatKeepsOnlyTheDNGDoesNotKeepTheJPEGAsATarget() async throws {
@@ -79,13 +79,13 @@ final class CapturePairTargetTests: XCTestCase {
         host.model.rate(PhotoRating(2))
         host.model.selectedPhotoID = dng
         host.model.rate(PhotoRating(5))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 2 && host.model.ratings[dng]?.value == 5 }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 2 && host.model.notes.ratings[dng]?.value == 5 }
         host.model.regroup()
-        XCTAssertEqual(host.model.ratings[jpeg]?.value, 2)
-        XCTAssertEqual(host.model.ratings[dng]?.value, 5)
+        XCTAssertEqual(host.model.notes.ratings[jpeg]?.value, 2)
+        XCTAssertEqual(host.model.notes.ratings[dng]?.value, 5)
         host.model.selectedPhotoID = jpeg
         host.model.rate(PhotoRating(4))
-        await host.waitUntil { host.model.ratings[jpeg]?.value == 4 && host.model.ratings[dng]?.value == 4 }
+        await host.waitUntil { host.model.notes.ratings[jpeg]?.value == 4 && host.model.notes.ratings[dng]?.value == 4 }
     }
 
     func testSelectAllExpandsCouplesWithoutDuplicatingFiles() async throws {

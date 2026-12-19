@@ -230,7 +230,7 @@ private final class SemanticAppTestHost {
             try library.addImage("IMG_\(index).jpg", format: .jpeg, shade: Double(index) / 10)
         }
         await model.add(folder: library.root)
-        try await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
+        try await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
     }
 
     func addSecondLibrary(photoCount: Int) async throws {
@@ -240,7 +240,7 @@ private final class SemanticAppTestHost {
             try other.addImage("O_\(index).jpg", format: .jpeg, shade: Double(index) / 8)
         }
         await model.add(folder: other.root)
-        try await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
+        try await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
     }
 
     func assertLibraryReadyForSemanticIndexing(expectedPhotoCount: Int) throws {

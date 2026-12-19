@@ -56,8 +56,8 @@ final class PeopleLayoutTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),
             styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
@@ -178,7 +178,7 @@ final class PeopleLayoutTests: XCTestCase {
     }
 
     private func open(_ name: String) throws {
-        let person = try XCTUnwrap(model.people.first { $0.displayName == name }, name)
+        let person = try XCTUnwrap(model.peopleList.people.first { $0.displayName == name }, name)
         model.selectPerson(nameKey: person.nameKey, displayName: person.displayName)
     }
 
@@ -200,14 +200,14 @@ final class PeopleLayoutTests: XCTestCase {
         try addManyPeople()
         await mount()
         let reference = try XCTUnwrap(measure())
-        await waitUntil { self.model.people.count == 41 + 5 - 1 || self.model.people.count >= 45 }
-        XCTAssertGreaterThanOrEqual(model.people.count, 41)
-        XCTAssertEqual(model.visiblePeopleRows.count, 8, "huit lignes avant le dépliant")
+        await waitUntil { self.model.peopleList.people.count == 41 + 5 - 1 || self.model.peopleList.people.count >= 45 }
+        XCTAssertGreaterThanOrEqual(model.peopleList.people.count, 41)
+        XCTAssertEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 8, "huit lignes avant le dépliant")
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, repliées")
 
         let collapsedHeight = scrollContentHeights().sidebar
         model.togglePeopleList()
-        XCTAssertGreaterThanOrEqual(model.visiblePeopleRows.count, 41)
+        XCTAssertGreaterThanOrEqual(model.peopleList.visibleRows(keeping: model.viewScope.activePerson).count, 41)
         assertLayoutIsStable(await settle(), against: reference, "41 personnes aux noms très longs, dépliées")
         XCTAssertGreaterThan(scrollContentHeights().sidebar, collapsedHeight + 33 * 20, "les 33 lignes de plus sont rendues, la barre latérale défile")
         model.togglePeopleList()
@@ -217,7 +217,7 @@ final class PeopleLayoutTests: XCTestCase {
     func testTheSectionAndItsLimitLinesAreRenderedAndKeepTheLayout() async throws {
         await mount()
         let reference = try XCTUnwrap(measure())
-        await waitUntil { self.model.peopleReadLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
+        await waitUntil { self.model.peopleList.readLimits == PeopleReadLimits(photosUnread: 3, photosPotentiallyIncomplete: 4) }
         assertLayoutIsStable(await settle(), against: reference, "limites de lecture affichées")
         XCTAssertGreaterThan(scrollContentHeights().sidebar, 150, "la section et ses lignes de limite sont rendues")
     }
@@ -246,9 +246,9 @@ final class PeopleLayoutTests: XCTestCase {
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.9), to: "nom-complet.jpg", in: library)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: library.url("nom-complet.jpg").path)
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.model.displayedPhotos.isEmpty }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.model.displayedPhotos.isEmpty }
         let empty = await settle()
-        XCTAssertNotNil(model.activePerson)
+        XCTAssertNotNil(model.viewScope.activePerson)
         assertLayoutIsStable(empty, against: reference, "personne sans photo", checksGrid: false)
         model.leavePerson()
         assertLayoutIsStable(await settle(), against: reference, "personne sans photo quittée")

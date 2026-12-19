@@ -98,7 +98,7 @@ struct CollectionMembershipPanel: View {
             } else {
                 ForEach(model.manualCollectionChoices) { summary in
                     Button(summary.collection.name) {
-                        model.performFromInspector { model.addSelection(toCollection: summary.id) }
+                        model.inspectorFocus.perform { model.addSelection(toCollection: summary.id) }
                     }
                 }
             }
@@ -112,7 +112,7 @@ struct CollectionMembershipPanel: View {
             marker: "inspector-add"
         ) {
             ForEach(model.manualCollectionChoices) { summary in
-                let already = model.membershipCollectionIDs.contains(summary.id)
+                let already = model.collectionLists.membershipCollectionIDs.contains(summary.id)
                 Button {
                     model.addSelectedPhoto(toCollection: summary.id)
                 } label: {

@@ -32,9 +32,9 @@ final class ContentSearchLimitsLayoutTests: XCTestCase {
         XCTAssertNotNil(scene.marker("content-search-limits-field"))
         XCTAssertNil(scene.marker("content-search-limits"))
         let before = try scene.headerHeight()
-        host.model.isContentSearchLimitsPresented = true
+        host.model.contentSearchState.isContentSearchLimitsPresented = true
         try await scene.settle()
-        host.model.isContentSearchLimitsPresented = false
+        host.model.contentSearchState.isContentSearchLimitsPresented = false
         try await scene.settle()
         XCTAssertEqual(try scene.headerHeight(), before, accuracy: 1)
     }
@@ -53,9 +53,9 @@ final class ContentSearchLimitsLayoutTests: XCTestCase {
         defer { scene.close() }
         try await scene.settle()
         let before = try scene.snapshot()
-        host.model.isContentSearchLimitsPresented = true
+        host.model.contentSearchState.isContentSearchLimitsPresented = true
         try await scene.settle()
-        host.model.isContentSearchLimitsPresented = false
+        host.model.contentSearchState.isContentSearchLimitsPresented = false
         try await scene.settle()
         try scene.assertStable(before: before, label: "Limites ouverte puis fermée")
         try scene.assertGridVisible(label: "Limites fermée")
@@ -73,23 +73,23 @@ final class ContentSearchLimitsLayoutTests: XCTestCase {
         host.model.startSemanticIndexing()
         await host.waitUntil { host.model.semanticIndexingStatus.phase == .idle }
         try await prepareResultHeader(host: host)
-        try await host.waitUntil { host.model.contentSearchFrozenCorpusToken != nil }
+        try await host.waitUntil { host.model.contentSearchState.contentSearchFrozenCorpusToken != nil }
 
-        let frozen = try XCTUnwrap(host.model.contentSearchFrozenCorpusToken)
+        let frozen = try XCTUnwrap(host.model.contentSearchState.contentSearchFrozenCorpusToken)
         host.model.applySemanticIndexingStatus(SemanticIndexingStatus(phase: .running(completed: 12, total: 500)))
-        host.model.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
+        host.model.contentSearchState.contentSearchRanking.recordCorpusToken(SemanticIndex.CorpusInvalidationToken(
             vectorSpaceID: frozen.vectorSpaceID,
             encodingEpoch: frozen.encodingEpoch,
             validCount: frozen.validCount + 3,
             maxUpdatedAt: frozen.maxUpdatedAt + 1
         ))
-        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchRanking.latestCorpusToken!)
+        host.model.contentSearchObserveCorpusChange(current: host.model.contentSearchState.contentSearchRanking.latestCorpusToken!)
 
         let scene = LimitsLayoutScene(model: host.model, size: NSSize(width: 1020, height: 640))
         defer { scene.close() }
         try await scene.settle()
         let before = try scene.snapshot()
-        host.model.isContentSearchLimitsPresented = true
+        host.model.contentSearchState.isContentSearchLimitsPresented = true
         try await scene.settle()
         try scene.assertStable(before: before, label: "analyse + Actualiser + Limites")
         try scene.assertGridVisible(label: "combiné")
@@ -105,8 +105,8 @@ final class ContentSearchLimitsLayoutTests: XCTestCase {
         defer { scene.close() }
         try await scene.settle()
         let before = try scene.snapshot()
-        host.model.isContentSearchLimitsPresented = limitsSheet
-        host.model.isContentSearchDetailsPresented = detailsSheet
+        host.model.contentSearchState.isContentSearchLimitsPresented = limitsSheet
+        host.model.contentSearchState.isContentSearchDetailsPresented = detailsSheet
         try await scene.settle()
         let label = limitsSheet ? "Limites ouverte" : "Détails ouverte"
         try scene.assertStable(before: before, label: label)

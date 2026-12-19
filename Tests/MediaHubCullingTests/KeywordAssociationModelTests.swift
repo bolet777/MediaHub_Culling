@@ -35,7 +35,7 @@ final class KeywordAssociationModelTests: XCTestCase {
             self.relation($0, id: okID, key: "reportage") == "verified"
                 && self.relation($0, id: refuseID, key: "reportage") == "failed"
         }
-        XCTAssertEqual(box.model.keywordNotice, "1 écrits, 0 en attente, 1 en échec.")
+        XCTAssertEqual(box.model.keywordPicker.notice, "1 écrits, 0 en attente, 1 en échec.")
         XCTAssertNotEqual(try Data(contentsOf: okURL), okOriginal)
         XCTAssertEqual(try Data(contentsOf: refuseURL), refuseOriginal)
         XCTAssertEqual(try Data(contentsOf: aloneURL), aloneOriginal)
@@ -152,7 +152,7 @@ private final class MixedKeywordBox {
 
     func waitPhotos(_ model: AppModel) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.count < 3 || model.activeRun != nil, Date() < deadline {
+        while model.photos.count < 3 || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(model.photos.count, 3)
@@ -160,10 +160,10 @@ private final class MixedKeywordBox {
 
     func waitUntilCollections(count: Int) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.collections.count < count, Date() < deadline {
+        while model.collectionLists.collections.count < count, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(model.collections.count, count)
+        XCTAssertEqual(model.collectionLists.collections.count, count)
     }
 
     func wait(_ condition: @MainActor (AppModel) -> Bool) async {

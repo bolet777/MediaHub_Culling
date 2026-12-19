@@ -38,7 +38,7 @@ final class SelectionLayoutTests: XCTestCase {
     func testTheMinimumWindowHoldsTheCounterTheMixedStateAndTheResult() async throws {
         try host.select(Array(SelectionTestHost.paths.prefix(6)))
         host.model.decide(.reject)
-        await host.waitUntil { self.host.model.groupResult != nil }
+        await host.waitUntil { self.host.model.groupActions.groupResult != nil }
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         view.layoutSubtreeIfNeeded()
@@ -48,7 +48,7 @@ final class SelectionLayoutTests: XCTestCase {
         XCTAssertTrue(labels.contains { $0.contains("photo principale") }, "la principale est nommée : \(labels)")
         XCTAssertTrue(labels.contains { $0.hasSuffix("sélectionnée") }, "une autre photo est marquée sélectionnée : \(labels)")
         XCTAssertEqual(host.model.selectionCount, 6)
-        XCTAssertTrue(host.model.groupResult?.text.contains("rejetées") == true)
+        XCTAssertTrue(host.model.groupActions.groupResult?.text.contains("rejetées") == true)
     }
 
     private func visibleText(in view: NSView) -> [String] {

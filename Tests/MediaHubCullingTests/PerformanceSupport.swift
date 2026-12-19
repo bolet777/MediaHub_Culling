@@ -168,7 +168,7 @@ final class PerfWorld {
         await model.start()?.value
         await model.add(folder: library.root)
         try await PerfModel.wait("photos découvertes (\(count))", timeout: 300) {
-            model.photos.count == count && model.activeRun == nil
+            model.photos.count == count && model.libraryRun.activeRun == nil
         }
         guard let catalog = PerfModel.catalog(of: model), let libraryID = model.selectedLibraryID,
               let bibliotheque = try catalog.library(id: libraryID) else { throw PerfError.timeout("catalogue du modèle") }

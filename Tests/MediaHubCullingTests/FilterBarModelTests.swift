@@ -29,7 +29,7 @@ final class FilterBarModelTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.decide(action)
-        await host.waitUntil { self.model.decisions[id] == expecting }
+        await host.waitUntil { self.model.decisionState.decisions[id] == expecting }
     }
 
     private func rate(_ path: String, _ stars: Int) async throws {
@@ -38,7 +38,7 @@ final class FilterBarModelTests: XCTestCase {
         model.rate(PhotoRating(stars))
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
         let decision = try model.catalog?.decision(forPhoto: id)
-        await host.waitUntil { self.model.ratings[id]?.value == stars && self.model.decisions[id] == decision }
+        await host.waitUntil { self.model.notes.ratings[id]?.value == stars && self.model.decisionState.decisions[id] == decision }
         XCTAssertEqual(model.selectedPhotoID, id, "noter n'avance pas")
     }
 
@@ -63,7 +63,7 @@ final class FilterBarModelTests: XCTestCase {
         try await rate(a, 5)
         try await rate(b, 3)
         try await rate(c, 5)
-        XCTAssertEqual(model.decisions[try host.id(c)], .keep, "étoiler une photo À revoir la conserve")
+        XCTAssertEqual(model.decisionState.decisions[try host.id(c)], .keep, "étoiler une photo À revoir la conserve")
     }
 
     // MARK: - Combinaisons, compteurs, chips
@@ -71,7 +71,7 @@ final class FilterBarModelTests: XCTestCase {
     func testCombinationsCountersAndRemovableChips() async throws {
         try await prepare()
         XCTAssertEqual(model.libraryPhotoCount, 8)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.filterChips, [])
         XCTAssertFalse(model.canSaveCollection, "sans critère, rien à enregistrer")
 
@@ -93,7 +93,7 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(shown().count, 3 + 4, "conservées + sans décision (e, f, g, h)")
         model.toggleDecisionFilter(.undecided)
         model.toggleDecisionFilter(.keep)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertEqual(try host.decisions().count, 4, "filtrer n'écrit aucune décision")
     }
@@ -109,10 +109,10 @@ final class FilterBarModelTests: XCTestCase {
         model.toggleDecisionFilter(.keep)
         model.setFilterSearchText("  B.JPG ")
         XCTAssertEqual(shown(), [b], "nom (casse et espaces de bord ignorés) ET mot-clé")
-        XCTAssertEqual(model.filters.name, "B.JPG")
+        XCTAssertEqual(model.filterBar.filters.name, "B.JPG")
         XCTAssertEqual(model.filterChips, [.keyword, .name])
         model.removeFilterChip(.name)
-        XCTAssertEqual(model.filterSearchText, "", "le champ se vide avec la chip")
+        XCTAssertEqual(model.filterBar.filterSearchText, "", "le champ se vide avec la chip")
         XCTAssertEqual(shown(), [a, b, e])
         XCTAssertEqual(model.availableFormats, [.jpeg], "seuls les formats présents sont proposés")
         model.toggleFormatFilter(.png)
@@ -129,13 +129,13 @@ final class FilterBarModelTests: XCTestCase {
         model.toggleDecisionFilter(.keep)
         model.setFilterSearchText("a")
         XCTAssertEqual(shown(), [a], "les filtres s'appliquent dans la vue courante")
-        XCTAssertEqual(model.activePeriod, .year(2024))
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024))
         XCTAssertFalse(model.canSaveCollection, "hors bibliothèque entière, la combinaison n'est pas reproductible : pas de bouton")
 
         model.clearAllFilters()
-        XCTAssertTrue(model.filters.isEmpty)
-        XCTAssertEqual(model.filterSearchText, "")
-        XCTAssertEqual(model.activePeriod, .year(2024), "la vue n'a pas changé")
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
+        XCTAssertEqual(model.filterBar.filterSearchText, "")
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024), "la vue n'a pas changé")
         XCTAssertEqual(model.displayedPhotoCount, 4)
         XCTAssertEqual(model.libraryPhotoCount, 8)
     }
@@ -166,13 +166,13 @@ final class FilterBarModelTests: XCTestCase {
         let aID = try host.id(a), bID = try host.id(b)
         model.decide(.keep)
         XCTAssertEqual(model.selectedPhotoID, bID, "l'avance se fait dans la grille filtrée, avant que a ne la quitte")
-        await host.waitUntil { self.model.decisions[aID] == .keep && !self.shown().contains(self.a) }
+        await host.waitUntil { self.model.decisionState.decisions[aID] == .keep && !self.shown().contains(self.a) }
         XCTAssertEqual(model.selectedPhotoID, bID)
         XCTAssertEqual(model.displayedPhotoCount, 7)
 
         model.setAdvanceAfterDecision(false)
         model.decide(.reject)
-        await host.waitUntil { self.model.decisions[bID] == .reject && !self.shown().contains(self.b) }
+        await host.waitUntil { self.model.decisionState.decisions[bID] == .reject && !self.shown().contains(self.b) }
         XCTAssertNil(model.selectedPhotoID, "sans avance, la photo décidée sort et la sélection devient vide")
         XCTAssertEqual(model.displayedPhotoCount, 6)
         XCTAssertEqual(try host.decisions().count, 2)
@@ -191,9 +191,9 @@ final class FilterBarModelTests: XCTestCase {
         model.toggleDecisionFilter(.keep)
         XCTAssertEqual(model.gridFocusToken, token, "même un autre critère ne sort pas du champ en cours de saisie")
         model.leaveFilterSearch()
-        XCTAssertFalse(model.isFilterSearchFocused)
+        XCTAssertFalse(model.filterBar.isFilterSearchFocused)
         XCTAssertNotEqual(model.gridFocusToken, token, "Entrée ou Échap rend le clavier à la grille")
-        XCTAssertEqual(model.filters.name, "a.j", "le filtre reste")
+        XCTAssertEqual(model.filterBar.filters.name, "a.j", "le filtre reste")
     }
 
     /// Slice 026 : la recherche ne fait pas partie du brouillon. Elle écrit `filters.name` à chaque frappe, sans
@@ -203,7 +203,7 @@ final class FilterBarModelTests: XCTestCase {
         model.setFilterSearchFocused(true)
         for (text, expected) in [("b", "b"), ("b.j", "b.j"), ("  B.JPG ", "B.JPG")] {
             model.setFilterSearchText(text)
-            XCTAssertEqual(model.filters.name, expected, "le nom est écrit tout de suite, normalisé")
+            XCTAssertEqual(model.filterBar.filters.name, expected, "le nom est écrit tout de suite, normalisé")
             XCTAssertEqual(model.filterPanel.phase, .absent)
             XCTAssertNil(model.filterPanel.draft, "aucun brouillon n'existe pour la recherche")
         }
@@ -211,15 +211,15 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(model.filterChips, [.name])
 
         model.leaveFilterSearch()
-        XCTAssertEqual(model.filters.name, "B.JPG", "Entrée ou Échap gardent le texte")
-        XCTAssertEqual(model.filterSearchText, "  B.JPG ")
-        XCTAssertFalse(model.isFilterSearchFocused)
+        XCTAssertEqual(model.filterBar.filters.name, "B.JPG", "Entrée ou Échap gardent le texte")
+        XCTAssertEqual(model.filterBar.filterSearchText, "  B.JPG ")
+        XCTAssertFalse(model.filterBar.isFilterSearchFocused)
         XCTAssertEqual(shown(), [b])
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertNil(model.filterPanel.draft)
 
         model.setFilterSearchText("")
-        XCTAssertEqual(model.filters.name, "", "effacer le champ retire le critère tout de suite")
+        XCTAssertEqual(model.filterBar.filters.name, "", "effacer le champ retire le critère tout de suite")
         XCTAssertEqual(model.displayedPhotoCount, 8)
     }
 
@@ -230,7 +230,7 @@ final class FilterBarModelTests: XCTestCase {
     func testTheDraftChangesNothingUntilApplyAndApplyKeepsTheSearchName() async throws {
         try await prepare()
         model.setFilterSearchText("jpg")
-        XCTAssertEqual(model.filters.name, "jpg")
+        XCTAssertEqual(model.filterBar.filters.name, "jpg")
         XCTAssertEqual(model.displayedPhotoCount, 8)
 
         model.openFilterPanel()
@@ -239,17 +239,17 @@ final class FilterBarModelTests: XCTestCase {
         model.setDraftStars(.atLeast(4))
         model.toggleDraftFormat(.jpeg)
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.keep])
-        XCTAssertTrue(model.filters.decisions.isEmpty, "le brouillon n'est pas publié")
-        XCTAssertNil(model.filters.stars)
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty, "le brouillon n'est pas publié")
+        XCTAssertNil(model.filterBar.filters.stars)
         XCTAssertEqual(model.displayedPhotoCount, 8, "la grille ne bouge pas")
         XCTAssertEqual(model.filterChips, [.name], "aucune pastille pour le brouillon")
         XCTAssertEqual(model.appliedFilterCount, 1, "le badge compte les conditions appliquées")
 
         XCTAssertTrue(model.applyFilterDraft())
-        XCTAssertEqual(model.filters.decisions, [.keep])
-        XCTAssertEqual(model.filters.stars, .atLeast(4))
-        XCTAssertEqual(model.filters.formats, [.jpeg])
-        XCTAssertEqual(model.filters.name, "jpg", "Appliquer conserve le nom saisi")
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
+        XCTAssertEqual(model.filterBar.filters.stars, .atLeast(4))
+        XCTAssertEqual(model.filterBar.filters.formats, [.jpeg])
+        XCTAssertEqual(model.filterBar.filters.name, "jpg", "Appliquer conserve le nom saisi")
         XCTAssertEqual(shown(), [a, c])
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertFalse(model.isFilterPanelOpen)
@@ -265,8 +265,8 @@ final class FilterBarModelTests: XCTestCase {
         model.setDraftStars(.review)
         model.abandonFilterDraft()
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertEqual(model.filters.decisions, [.keep])
-        XCTAssertNil(model.filters.stars)
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
+        XCTAssertNil(model.filterBar.filters.stars)
         XCTAssertEqual(shown(), [a, b, c])
         model.openFilterPanel()
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.keep], "le brouillon rouvert est une copie des critères appliqués")
@@ -288,38 +288,38 @@ final class FilterBarModelTests: XCTestCase {
         model.openFilterPanel()
         model.toggleDraftDecision(.maybe)
         model.removeFilterChip(.stars)
-        XCTAssertNil(model.filters.stars, "l'effet de la pastille est écrit")
-        XCTAssertEqual(model.filters.decisions, [.keep], "le brouillon n'est pas appliqué par ce geste")
+        XCTAssertNil(model.filterBar.filters.stars, "l'effet de la pastille est écrit")
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep], "le brouillon n'est pas appliqué par ce geste")
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertFalse(model.applyFilterDraft(), "l'ancien brouillon n'existe plus")
-        XCTAssertEqual(model.filters.decisions, [.keep])
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
 
         // Tout effacer : la vue reste.
         model.openFilterPanel()
         model.setDraftStars(.atLeast(1))
         model.clearAllFilters()
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.filterPanel.phase, .absent)
         XCTAssertNil(model.filterPanel.draft)
-        XCTAssertEqual(model.activePeriod, .year(2024), "Tout effacer ne quitte pas la période")
+        XCTAssertEqual(model.viewScope.activePeriod, .year(2024), "Tout effacer ne quitte pas la période")
         XCTAssertFalse(model.applyFilterDraft())
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
 
         // La recherche : le nom saisi reste, la session prend fin, les autres champs ne bougent pas.
         model.toggleDecisionFilter(.keep)
         model.openFilterPanel()
         model.toggleDraftDecision(.reject)
         model.setFilterSearchText("b")
-        XCTAssertEqual(model.filters.name, "b")
-        XCTAssertEqual(model.filters.decisions, [.keep])
+        XCTAssertEqual(model.filterBar.filters.name, "b")
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertFalse(model.keywordList.isOpen)
 
         // Mettre le focus dans la recherche termine aussi la session.
         model.openFilterPanel()
         model.setFilterSearchFocused(true)
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertEqual(model.filters.name, "b")
+        XCTAssertEqual(model.filterBar.filters.name, "b")
     }
 
     /// Régression trouvée à l'essai : le champ de recherche réécrit parfois **le même texte** (focus pris ou perdu).
@@ -355,10 +355,10 @@ final class FilterBarModelTests: XCTestCase {
         model.openFilterPanel()
         model.setDraftKeyword(architecture)
         model.toggleDraftDecision(.keep)
-        XCTAssertNil(model.filters.keyword)
+        XCTAssertNil(model.filterBar.filters.keyword)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertTrue(model.applyFilterDraft())
-        XCTAssertEqual(model.filters.keyword, architecture)
+        XCTAssertEqual(model.filterBar.filters.keyword, architecture)
         XCTAssertEqual(shown(), [a])
         model.clearAllFilters()
 
@@ -367,7 +367,7 @@ final class FilterBarModelTests: XCTestCase {
         model.setDraftKeyword(architecture)
         model.toggleDraftDecision(.keep)
         XCTAssertFalse(model.applyFilterDraft())
-        XCTAssertTrue(model.filters.isEmpty, "aucun des quatre champs n'est écrit")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "aucun des quatre champs n'est écrit")
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertEqual(model.filterPanel.phase, .open, "le panneau reste ouvert")
         XCTAssertEqual(model.filterPanel.draft?.keyword, architecture, "avec son brouillon")
@@ -405,7 +405,7 @@ final class FilterBarModelTests: XCTestCase {
         model.requestSavingSmartCollection()
         XCTAssertTrue(model.isFilterSavePromptPresented)
         XCTAssertNil(model.collectionDraft, "une seule surface à la fois")
-        XCTAssertNil(model.filters.stars, "le dialogue n'applique rien")
+        XCTAssertNil(model.filterBar.filters.stars, "le dialogue n'applique rien")
         XCTAssertEqual(model.filterPanel.phase, .held)
         model.requestSavingSmartCollection()
         XCTAssertNil(model.collectionDraft, "pas de feuille tant que le dialogue est là")
@@ -422,7 +422,7 @@ final class FilterBarModelTests: XCTestCase {
         let applied = try XCTUnwrap(model.collectionDraft)
         XCTAssertEqual(applied.ruleText, "Décisions : Conserver")
         XCTAssertFalse(model.isFilterSavePromptPresented)
-        XCTAssertNil(model.filters.stars)
+        XCTAssertNil(model.filterBar.filters.stars)
         model.cancelCollectionDraft()
         XCTAssertEqual(model.filterPanel.phase, .open)
         XCTAssertEqual(model.filterPanel.draft?.stars, .atLeast(4), "le brouillon est réaffiché")
@@ -430,13 +430,13 @@ final class FilterBarModelTests: XCTestCase {
         // Appliquer puis enregistrer : la feuille porte la combinaison appliquée ; l'annuler laisse les filtres appliqués.
         model.requestSavingSmartCollection()
         model.resolveFilterSavePrompt(.applyThenSave)
-        XCTAssertEqual(model.filters.stars, .atLeast(4))
+        XCTAssertEqual(model.filterBar.filters.stars, .atLeast(4))
         let both = try XCTUnwrap(model.collectionDraft)
         XCTAssertEqual(both.ruleText, "Décisions : Conserver · Étoiles : Au moins 4 étoiles")
         model.cancelCollectionDraft()
-        XCTAssertEqual(model.filters.stars, .atLeast(4), "annuler la feuille ne défait pas l'application")
+        XCTAssertEqual(model.filterBar.filters.stars, .atLeast(4), "annuler la feuille ne défait pas l'application")
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
 
         // Succès : la session se termine, le brouillon ne recrée pas les pastilles.
         model.openFilterPanel()
@@ -447,9 +447,9 @@ final class FilterBarModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
         XCTAssertEqual(model.filterPanel.phase, .absent)
-        XCTAssertTrue(model.filters.isEmpty)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.filterChips, [])
-        XCTAssertEqual(model.collections.count, 1)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
     }
 
     /// Un échec du mot-clé pendant « Appliquer puis enregistrer » n'ouvre aucune feuille et n'écrit rien.
@@ -463,9 +463,9 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertTrue(model.isFilterSavePromptPresented)
         model.resolveFilterSavePrompt(.applyThenSave)
         XCTAssertNil(model.collectionDraft, "aucune feuille")
-        XCTAssertNil(model.filters.keyword, "aucun champ écrit")
-        XCTAssertEqual(model.filters.decisions, [.keep])
-        XCTAssertTrue(model.collections.isEmpty, "aucune collection créée")
+        XCTAssertNil(model.filterBar.filters.keyword, "aucun champ écrit")
+        XCTAssertEqual(model.filterBar.filters.decisions, [.keep])
+        XCTAssertTrue(model.collectionLists.collections.isEmpty, "aucune collection créée")
         XCTAssertEqual(model.filterPanel.phase, .open, "le panneau revient avec son brouillon")
         XCTAssertEqual(model.filterPanel.draft?.keyword, architecture)
         XCTAssertFalse(model.isFilterSavePromptPresented)
@@ -475,7 +475,7 @@ final class FilterBarModelTests: XCTestCase {
     /// Changer de bibliothèque termine la session et ferme le dialogue.
     func testChangingLibraryEndsTheSessionAndClosesTheSaveDialog() async throws {
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 }
         let first = try XCTUnwrap(model.selectedLibraryID)
         model.select(libraryID: first)
         model.toggleDecisionFilter(.keep)
@@ -483,13 +483,13 @@ final class FilterBarModelTests: XCTestCase {
         model.setDraftStars(.atLeast(2))
         model.requestSavingSmartCollection()
         XCTAssertTrue(model.isFilterSavePromptPresented)
-        let other = try XCTUnwrap(model.libraries.first { $0.id != first })
+        let other = try XCTUnwrap(model.libraryList.libraries.first { $0.id != first })
         model.select(libraryID: other.id)
         XCTAssertFalse(model.isFilterSavePromptPresented, "le dialogue est fermé")
         XCTAssertEqual(model.filterPanel.phase, .absent, "la session est terminée")
         XCTAssertNil(model.collectionDraft)
-        XCTAssertTrue(model.filters.isEmpty)
-        XCTAssertFalse(model.isKeywordListOpen)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
+        XCTAssertFalse(model.keywordList.isOpen)
         model.select(libraryID: first)
         XCTAssertEqual(model.filterPanel.phase, .absent, "l'ancien brouillon ne revient pas")
     }
@@ -551,28 +551,28 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("   ")
         model.submitCollectionDraft()
         XCTAssertNotNil(model.collectionDraft, "nom vide : la feuille reste ouverte, rien n'est créé")
-        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.collectionLists.collections.isEmpty)
         model.setCollectionDraftName("Archi à garder")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        let collection = try XCTUnwrap(model.collections.first)
+        let collection = try XCTUnwrap(model.collectionLists.collections.first)
         XCTAssertEqual(collection.collection.name, "Archi à garder")
         XCTAssertEqual(collection.photoCount, 1)
-        XCTAssertEqual(model.activeCollectionID, collection.id, "la collection est la vue")
-        XCTAssertTrue(model.filters.isEmpty, "la combinaison est devenue la règle : les chips s'effacent")
+        XCTAssertEqual(model.viewScope.activeCollectionID, collection.id, "la collection est la vue")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "la combinaison est devenue la règle : les chips s'effacent")
         XCTAssertEqual(shown(), [a])
 
         // Son contenu évolue avec les données : une photo qui remplit la règle l'ajoute, sans rien enregistrer.
         try await decide(b, .keep, expecting: .keep)
         try await rate(b, 4)
         await host.waitUntil { self.shown() == [self.a, self.b] }
-        await host.waitUntil { self.model.collections.first?.photoCount == 2 }
+        await host.waitUntil { self.model.collectionLists.collections.first?.photoCount == 2 }
 
         // Les filtres de la barre s'ajoutent dans la collection ; « Tout effacer » ne la quitte pas.
         model.setFilterSearchText("b.jpg")
         XCTAssertEqual(shown(), [b])
         model.clearAllFilters()
-        XCTAssertEqual(model.activeCollectionID, collection.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, collection.id)
         XCTAssertEqual(shown(), [a, b])
         XCTAssertFalse(model.canSaveCollection, "une collection affichée n'est pas ré-enregistrée telle quelle")
 
@@ -587,9 +587,9 @@ final class FilterBarModelTests: XCTestCase {
         )
         await again.start()?.value
         again.select(libraryID: libraryID)
-        await host.waitUntil { again.photos.count == SelectionTestHost.paths.count && again.collections.count == 1 }
-        XCTAssertTrue(again.filters.isEmpty, "les filtres de la barre ne se restaurent pas")
-        let reread = try XCTUnwrap(again.collections.first)
+        await host.waitUntil { again.photos.count == SelectionTestHost.paths.count && again.collectionLists.collections.count == 1 }
+        XCTAssertTrue(again.filterBar.filters.isEmpty, "les filtres de la barre ne se restaurent pas")
+        let reread = try XCTUnwrap(again.collectionLists.collections.first)
         XCTAssertEqual(CoreModelL10n.collectionRuleDisplayText(reread.collection.rule), "Décisions : Conserver · Étoiles : Au moins 4 étoiles · Mot-clé : Lieux › Architecture")
         XCTAssertEqual(reread.photoCount, 2)
         again.selectCollection(id: reread.id)
@@ -607,13 +607,13 @@ final class FilterBarModelTests: XCTestCase {
         defer { earlier.remove() }
         try earlier.addImage("only.jpg")
         await model.add(folder: earlier.root)
-        await host.waitUntil { self.model.libraries.count == 2 && self.model.selectedLibraryID != ownerID }
-        let firstListed = try XCTUnwrap(model.libraries.first)
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 && self.model.selectedLibraryID != ownerID }
+        let firstListed = try XCTUnwrap(model.libraryList.libraries.first)
         XCTAssertNotEqual(firstListed.id, ownerID, "la bibliothèque qui porte la collection n'est pas la première")
         model.select(libraryID: ownerID)
         await host.waitUntil {
             self.model.selectedLibraryID == ownerID && self.model.photos.count == SelectionTestHost.paths.count
-                && self.model.activeRun == nil
+                && self.model.libraryRun.activeRun == nil
         }
 
         // Bouton d'en-tête : le panneau est fermé.
@@ -624,8 +624,8 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("À garder")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(model.collections.map(\.collection.name), ["À garder"])
-        XCTAssertEqual(model.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["À garder"])
+        XCTAssertEqual(model.collectionLists.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
 
         // Bouton du panneau.
         model.leaveCollection()
@@ -637,13 +637,13 @@ final class FilterBarModelTests: XCTestCase {
         model.setCollectionDraftName("Rejetées")
         model.submitCollectionDraft()
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(Set(model.collections.map(\.collection.name)), ["À garder", "Rejetées"])
+        XCTAssertEqual(Set(model.collectionLists.collections.map(\.collection.name)), ["À garder", "Rejetées"])
 
         model.shutDown()
         let again = relaunchedModel()
         await again.start()?.value
         await host.waitUntil {
-            again.selectedLibraryID == ownerID && again.collections.count == 2
+            again.selectedLibraryID == ownerID && again.collectionLists.collections.count == 2
                 && again.photos.count == SelectionTestHost.paths.count
         }
         XCTAssertEqual(again.selectedLibraryID, ownerID, "la bibliothèque affichée revient, pas la première de la liste")
@@ -651,27 +651,27 @@ final class FilterBarModelTests: XCTestCase {
         XCTAssertEqual(Set(stored.map(\.name)), ["À garder", "Rejetées"])
         XCTAssertEqual(stored.first { $0.name == "À garder" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Conserver")
         XCTAssertEqual(stored.first { $0.name == "Rejetées" }.map(\.rule).map(CoreModelL10n.collectionRuleDisplayText), "Décisions : Rejeter")
-        let otherID = try XCTUnwrap(again.libraries.first { $0.id != ownerID }?.id)
+        let otherID = try XCTUnwrap(again.libraryList.libraries.first { $0.id != ownerID }?.id)
         XCTAssertEqual(try again.catalog?.collections(inLibrary: otherID), [])
-        let keep = try XCTUnwrap(again.collections.first { $0.collection.name == "À garder" })
+        let keep = try XCTUnwrap(again.collectionLists.collections.first { $0.collection.name == "À garder" })
         again.selectCollection(id: keep.id)
         await host.waitUntil { Set(again.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
 
         again.beginRenamingCollection(id: keep.id)
         again.setCollectionDraftName("Conservées")
         again.submitCollectionDraft()
-        let rejected = try XCTUnwrap(again.collections.first { $0.collection.name == "Rejetées" })
+        let rejected = try XCTUnwrap(again.collectionLists.collections.first { $0.collection.name == "Rejetées" })
         again.requestCollectionDeletion(id: rejected.id)
         again.confirmCollectionDeletion()
-        XCTAssertEqual(again.collections.map(\.collection.name), ["Conservées"])
+        XCTAssertEqual(again.collectionLists.collections.map(\.collection.name), ["Conservées"])
 
         again.shutDown()
         let third = relaunchedModel()
         await third.start()?.value
-        await host.waitUntil { third.selectedLibraryID == ownerID && third.collections.count == 1 }
-        XCTAssertEqual(third.collections.map(\.collection.name), ["Conservées"])
-        XCTAssertEqual(third.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
-        third.selectCollection(id: try XCTUnwrap(third.collections.first).id)
+        await host.waitUntil { third.selectedLibraryID == ownerID && third.collectionLists.collections.count == 1 }
+        XCTAssertEqual(third.collectionLists.collections.map(\.collection.name), ["Conservées"])
+        XCTAssertEqual(third.collectionLists.collections.first.map { CoreModelL10n.collectionRuleDisplayText($0.collection.rule) }, "Décisions : Conserver")
+        third.selectCollection(id: try XCTUnwrap(third.collectionLists.collections.first).id)
         await host.waitUntil { Set(third.displayedPhotos.map(\.relativePath)) == [self.a, self.b, self.c] }
         third.shutDown()
     }
@@ -689,10 +689,10 @@ final class FilterBarModelTests: XCTestCase {
         try tag(a, [path]); try tag(b, [path]); try tag(e, ["Portrait"])
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         let old = try XCTUnwrap(model.catalog?.createSmartCollection(libraryID: libraryID, name: "Archi", components: architecture))
-        await host.waitUntil { self.model.collections.contains { $0.id == old.id } }
+        await host.waitUntil { self.model.collectionLists.collections.contains { $0.id == old.id } }
         model.selectCollection(id: old.id)
         XCTAssertEqual(shown(), [a, b])
-        XCTAssertEqual(model.activeCollectionID, old.id)
+        XCTAssertEqual(model.viewScope.activeCollectionID, old.id)
         // Un filtre de la barre s'ajoute dans l'ancienne collection ; la règle enregistrée ne bouge pas.
         try await decide(a, .keep, expecting: .keep)
         model.toggleDecisionFilter(.keep)
@@ -703,7 +703,7 @@ final class FilterBarModelTests: XCTestCase {
 
         // Un mot-clé seul, depuis la barre, s'enregistre comme avant : une règle de la version 1.
         model.leaveCollection()
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         model.setKeywordCriterion(pathKey: KeywordNormalization.key(of: ["Portrait"]), components: ["Portrait"])
         XCTAssertEqual(shown(), [e])
         model.beginSavingCollection()
@@ -715,18 +715,18 @@ final class FilterBarModelTests: XCTestCase {
 
     func testChangingLibraryResetsTheFiltersAndTheirSearchText() async throws {
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 }
+        await host.waitUntil { self.model.libraryList.libraries.count == 2 }
         let first = try XCTUnwrap(model.selectedLibraryID)
         model.toggleDecisionFilter(.keep)
         model.setFilterSearchText("a")
-        XCTAssertFalse(model.filters.isEmpty)
-        let other = try XCTUnwrap(model.libraries.first { $0.id != first })
+        XCTAssertFalse(model.filterBar.filters.isEmpty)
+        let other = try XCTUnwrap(model.libraryList.libraries.first { $0.id != first })
         model.select(libraryID: other.id)
-        XCTAssertTrue(model.filters.isEmpty)
-        XCTAssertEqual(model.filterSearchText, "")
-        XCTAssertFalse(model.isFilterSearchFocused)
+        XCTAssertTrue(model.filterBar.filters.isEmpty)
+        XCTAssertEqual(model.filterBar.filterSearchText, "")
+        XCTAssertFalse(model.filterBar.isFilterSearchFocused)
         model.select(libraryID: first)
-        XCTAssertTrue(model.filters.isEmpty, "les filtres ne reviennent pas avec la bibliothèque")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "les filtres ne reviennent pas avec la bibliothèque")
     }
 
     func testFiltersLeaveCatalogAndFilesUntouched() async throws {

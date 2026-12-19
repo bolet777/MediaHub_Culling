@@ -19,13 +19,13 @@ final class StarKeepModelTests: XCTestCase {
         try host.select(["2024/03/a.jpg"])
         host.model.setAdvanceAfterDecision(true)
         host.model.rate(PhotoRating(2))
-        await host.waitUntil { self.host.model.decisions[id] == .keep && self.host.model.ratings[id]?.value == 2 }
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == .keep && self.host.model.notes.ratings[id]?.value == 2 }
         XCTAssertEqual(host.model.selectedPhotoID, id)
-        XCTAssertTrue(host.model.advanceAfterDecision)
+        XCTAssertTrue(host.model.presentation.advanceAfterDecision)
 
         host.model.rate(nil)
-        await host.waitUntil { self.host.model.ratings[id] == nil }
-        XCTAssertEqual(host.model.decisions[id], .keep)
+        await host.waitUntil { self.host.model.notes.ratings[id] == nil }
+        XCTAssertEqual(host.model.decisionState.decisions[id], .keep)
         XCTAssertEqual(host.model.selectedPhotoID, id)
     }
 
@@ -42,8 +42,8 @@ final class StarKeepModelTests: XCTestCase {
         host.model.openViewer()
         host.model.closeViewer()
         try host.select(["2024/03/c.jpg"])
-        XCTAssertNil(host.model.decisions[rated])
-        XCTAssertNil(host.model.decisions[read])
+        XCTAssertNil(host.model.decisionState.decisions[rated])
+        XCTAssertNil(host.model.decisionState.decisions[read])
         XCTAssertEqual(try host.model.catalog?.decision(forPhoto: rated), nil)
         XCTAssertEqual(try host.model.catalog?.decision(forPhoto: read), nil)
     }
@@ -55,39 +55,39 @@ final class StarKeepModelTests: XCTestCase {
         try host.model.catalog?.setDecision(.keep, forPhoto: ids[2])
         try host.model.catalog?.setDecision(.reject, forPhoto: ids[3])
         await host.waitUntil {
-            self.host.model.decisions[ids[1]] == .maybe && self.host.model.decisions[ids[3]] == .reject
+            self.host.model.decisionState.decisions[ids[1]] == .maybe && self.host.model.decisionState.decisions[ids[3]] == .reject
         }
         try host.select(paths)
         host.model.rate(PhotoRating(3))
         await host.waitUntil {
-            ids.allSatisfy { self.host.model.ratings[$0]?.value == 3 }
-                && self.host.model.decisions[ids[0]] == .keep
-                && self.host.model.decisions[ids[1]] == .keep
+            ids.allSatisfy { self.host.model.notes.ratings[$0]?.value == 3 }
+                && self.host.model.decisionState.decisions[ids[0]] == .keep
+                && self.host.model.decisionState.decisions[ids[1]] == .keep
         }
-        XCTAssertEqual(host.model.decisions[ids[2]], .keep)
-        XCTAssertEqual(host.model.decisions[ids[3]], .reject)
-        XCTAssertEqual(host.model.groupResult?.undoAvailable, true)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[2]], .keep)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[3]], .reject)
+        XCTAssertEqual(host.model.groupActions.groupResult?.undoAvailable, true)
         XCTAssertEqual(host.model.selectedPhotoID, ids[3])
 
-        host.model.undoManager.undo()
+        host.model.groupActions.undoManager.undo()
         await host.waitUntil {
-            ids.allSatisfy { self.host.model.ratings[$0] == nil }
-                && self.host.model.decisions[ids[0]] == nil
-                && self.host.model.decisions[ids[1]] == .maybe
+            ids.allSatisfy { self.host.model.notes.ratings[$0] == nil }
+                && self.host.model.decisionState.decisions[ids[0]] == nil
+                && self.host.model.decisionState.decisions[ids[1]] == .maybe
         }
-        XCTAssertEqual(host.model.decisions[ids[2]], .keep)
-        XCTAssertEqual(host.model.decisions[ids[3]], .reject)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[2]], .keep)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[3]], .reject)
 
         try host.select(paths)
         host.model.rate(PhotoRating(3))
-        await host.waitUntil { self.host.model.decisions[ids[0]] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[ids[0]] == .keep }
         try host.select([paths[0]])
         host.model.decide(.reject)
-        await host.waitUntil { self.host.model.decisions[ids[0]] == .reject }
-        host.model.undoManager.undo()
-        XCTAssertEqual(host.model.ratings[ids[1]]?.value, 3)
-        XCTAssertEqual(host.model.decisions[ids[0]], .reject)
-        XCTAssertEqual(host.model.decisions[ids[1]], .keep)
+        await host.waitUntil { self.host.model.decisionState.decisions[ids[0]] == .reject }
+        host.model.groupActions.undoManager.undo()
+        XCTAssertEqual(host.model.notes.ratings[ids[1]]?.value, 3)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[0]], .reject)
+        XCTAssertEqual(host.model.decisionState.decisions[ids[1]], .keep)
     }
 
     func testCatchUpCopyNamesEveryVisibleLibraryAndAnEmptyTotalDoesNotAskToKeep() {

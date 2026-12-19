@@ -14,7 +14,7 @@ final class HeaderCompactLayoutTests: XCTestCase {
         await host.open()
         defer { host.close() }
         host.model.selectPeriod(.month(year: 2024, month: 3))
-        await host.waitUntil { host.model.activePeriod != nil }
+        await host.waitUntil { host.model.viewScope.activePeriod != nil }
         let controller = makeWeakController(photos: host.model.photos)
         controller.validate(description: "eau", readiness: .ready, libraryOnline: true)
         let deadline = Date().addingTimeInterval(4)
@@ -55,7 +55,7 @@ final class HeaderCompactLayoutTests: XCTestCase {
                 + "clears=\(clears) contentClears=\(contentClears) "
                 + "banner=\(weak?.height ?? -1) period=\(periodFrame.height) "
                 + "search=\(searchFrame) chips=\(chipsFrame) filters=\(String(describing: filters)) weak=\(String(describing: weak)) "
-                + "panel=\(String(describing: host.model.contentSearchPanelPresentation))"
+                + "panel=\(String(describing: host.model.contentSearchState.contentSearchPanelPresentation))"
         )
         XCTAssertEqual(clears, 1, "un seul Tout effacer")
         XCTAssertEqual(contentClears, 0, "l'effacement de la recherche n'est plus sur la rangée nominale")
@@ -100,7 +100,7 @@ final class HeaderCompactLayoutTests: XCTestCase {
         await host.open()
         defer { host.close() }
         host.model.selectPeriod(.month(year: 2024, month: 3))
-        await host.waitUntil { host.model.activePeriod == .month(year: 2024, month: 3) }
+        await host.waitUntil { host.model.viewScope.activePeriod == .month(year: 2024, month: 3) }
         for language in [AppLanguage.fr, AppLanguage.en] {
             L10n.resetForTests()
             AppLanguage.apply(language)
@@ -192,7 +192,7 @@ private func captureModel() async throws -> SelectionTestHost {
     let host = try SelectionTestHost()
     await host.open()
     host.model.selectPeriod(.month(year: 2024, month: 3))
-    await host.waitUntil { host.model.activePeriod != nil }
+    await host.waitUntil { host.model.viewScope.activePeriod != nil }
     let controller = makeWeakController(photos: host.model.photos)
     controller.validate(description: "eau", readiness: .ready, libraryOnline: true)
     let deadline = Date().addingTimeInterval(4)

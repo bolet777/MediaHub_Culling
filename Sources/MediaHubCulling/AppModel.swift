@@ -24,8 +24,9 @@ private final class ProgressThrottle: @unchecked Sendable {
 /// principal ; ce modèle ne reçoit que des résultats.
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var libraries: [Bibliotheque] = []
-    @Published private(set) var photoCounts: [Int64: Int] = [:]
+    /// Chantier D2 : liste des bibliothèques et nombre de photos de chacune.
+    let libraryList = LibraryListModel()
+    private var libraryListSink: AnyCancellable?
     @Published private(set) var selectedLibraryID: Int64?
     /// **Toutes** les photos de la bibliothèque affichée, filtre ou pas. C'est le
     /// total de « n photos sur N ». La grille, la sélection, les flèches et
@@ -34,7 +35,7 @@ final class AppModel: ObservableObject {
         // Slice 090 : l'index des notes ne dépend que des identifiants ; une photo relue (taille, date) ne l'invalide pas.
         didSet {
             if !oldValue.elementsEqual(photos, by: { $0.id == $1.id }) {
-                noteIndexValid = false
+                notes.invalidateIndex()
                 photoPositionsStorage = nil
             }
         }
@@ -49,46 +50,23 @@ final class AppModel: ObservableObject {
             entryPositionsStorage = nil
         }
     }
-    /// Fichier consulté pour une entrée, pour cette session seulement. Absent : le JPEG.
-    @Published private(set) var consultedByEntry: [Int64: Int64] = [:]
-    /// Bilan par membre après un geste sur un couple. Jamais « le couple est écrit ».
-    @Published private(set) var memberWriteReport: String?
-    /// Catégorie du bilan : il reste associé à la note (FR-033). Une décision ou un geste sur les mots-clés
-    /// n'en produit pas, et un bilan de note n'est jamais affiché comme celui d'une autre catégorie.
-    @Published private(set) var memberWriteReportCategory: WriteReportCategory?
-    /// Ajouté aux confirmations existantes quand elles visent les deux fichiers d'un couple.
-    @Published private(set) var concernedFilesClause: String = ""
-    private var capturePairs: [StoredCapturePair] = []
+    /// Chantier D1 : bilan d'écriture d'un couple et clause des fichiers concernés.
+    let coupleWriteReport = CoupleWriteReportModel()
+    private var coupleWriteReportSink: AnyCancellable?
     private var resultFileCount = 0
-    /// Ce que dit un bilan d'écriture par fichier.
-    enum WriteReportCategory: Equatable, Sendable { case note }
-    private var coupleWriteJPEG: Int64?
-    private var coupleWriteDNG: Int64?
     @Published private(set) var photosLoaded = false
-    /// Filtre actif de la bibliothèque affichée (`nil` : bibliothèque entière).
-    @Published private(set) var keywordFilter: KeywordFilter?
+    /// Chantier C14 : portée de la grille (filtre, collection, personne, période, vue des notes) et ses observations.
+    let viewScope = ViewScopeModel()
+    private var viewScopeSink: AnyCancellable?
     /// Limites de lecture connues dans la bibliothèque affichée : la barre d'un
     /// filtre actif signale des résultats potentiellement incomplets.
     @Published private(set) var keywordReadLimits = KeywordReadLimits()
-    /// La liste des mots-clés est ouverte au-dessus de la grille.
-    @Published private(set) var isKeywordListOpen = false
-    /// Mots-clés de la bibliothèque, lus seulement tant que la liste est ouverte.
-    @Published private(set) var libraryKeywords: [LibraryKeyword] = []
-    /// Collections intelligentes de la bibliothèque affichée, avec leur nombre (slice 004).
-    /// Lues dans le catalogue ; jamais une copie de photos.
-    @Published private(set) var collections: [CollectionSummary] = []
-    /// Collection **sélectionnée** : son filtre est appliqué ET la personne l'a choisie dans la
-    /// barre latérale (ou vient de la créer). Un filtre ordinaire (liste des mots-clés) la
-    /// laisse à `nil`. Toute autre façon de changer ou de retirer le filtre l'efface.
-    @Published private(set) var activeCollectionID: Int64?
-    /// Collections **manuelles** de la bibliothèque affichée (slice 005) : nombre de photos
-    /// présentes (exact, jamais provisoire) et membres introuvables, lus dans le catalogue.
-    @Published private(set) var manualCollections: [ManualCollectionSummary] = []
-    /// Photos présentes de la collection **manuelle** affichée : la portée de la grille.
-    /// Non nil **seulement** quand la collection active est manuelle ; alors `keywordFilter == nil`.
-    @Published private(set) var memberPhotoIDs: Set<Int64>?
-    /// Collections manuelles qui contiennent la photo sélectionnée (jamais celles d'une autre photo).
-    @Published private(set) var membershipCollectionIDs: Set<Int64> = []
+    /// Chantier A1 : liste des mots-clés, son champ de recherche et son observation.
+    let keywordList = KeywordListModel()
+    private var keywordListSink: AnyCancellable?
+    /// Chantier C3 : listes de collections (intelligentes, manuelles) et collections de la photo sélectionnée.
+    let collectionLists = CollectionListsModel()
+    private var collectionListsSink: AnyCancellable?
     /// Oubli des membres introuvables en attente de confirmation (identifiant de la collection).
     @Published private(set) var pendingMissingForgetID: Int64?
     /// Feuille de nom ouverte (création ou renommage), `nil` sinon.
@@ -103,46 +81,21 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingCollectionDeletion: PhotoCollection?
     /// Retrait d'une bibliothèque en attente de confirmation, `nil` sinon. Rien n'est masqué avant.
     @Published private(set) var pendingLibraryWithdrawal: Bibliotheque?
-    /// Texte du champ de recherche de la liste : il réduit la liste, jamais la grille.
-    @Published private(set) var keywordSearchText = ""
-    /// Personnes de la bibliothèque affichée (slice 006) : une ligne par nom inscrit dans les fichiers,
-    /// nombre de photos, lues dans le catalogue ; jamais une copie de photos.
-    @Published private(set) var people: [LibraryPerson] = []
-    /// Limites de lecture des personnes (photos non lues, lecture potentiellement incomplète).
-    @Published private(set) var peopleReadLimits = PeopleReadLimits()
-    /// La section « Personnes » montre toutes ses lignes (dépliant sur place).
-    @Published private(set) var isPeopleListExpanded = false
-    /// Vue d'une personne : **exclusive** (ni filtre, ni collection). `nil` : aucune.
-    @Published private(set) var activePerson: ActivePerson?
-    /// Arbre des périodes (slice 007) : classement par **dossiers** de `photos`, reconstruit à chaque
-    /// émission de `photos` (en mémoire : aucune requête, aucun fichier lu).
-    @Published private(set) var periodIndex: PeriodIndex = .empty
-    /// Vue d'une période : **exclusive** (ni filtre, ni collection, ni personne). `nil` : aucune.
-    @Published private(set) var activePeriod: PeriodSelection?
-    /// Années dépliées dans l'arbre ; en mémoire, remises à zéro au changement de bibliothèque, jamais enregistrées.
-    @Published private(set) var expandedYears: Set<Int> = []
-    /// Tout l'arbre est replié sous la ligne de la bibliothèque (chevron de la ligne).
-    @Published private(set) var isPeriodTreeCollapsed = false
-    /// Décisions des photos de la bibliothèque affichée, telles que le
-    /// catalogue les contient. Une photo absente du dictionnaire est « Sans
-    /// décision ». Jamais une copie optimiste : elles viennent de l'observation.
-    @Published private(set) var decisions: [Int64: PhotoDecision] = [:]
-    /// Notes posées dans Culling. L'absence de clé n'est pas un effacement : voir `ratingClears`.
-    @Published private(set) var ratings: [Int64: PhotoRating] = [:] { didSet { noteIndexValid = false } }
-    /// Effacements explicites, par identité de la note externe observée au geste.
-    @Published private(set) var ratingClears: [Int64: String] = [:] { didSet { noteIndexValid = false } }
-    /// Notes lues dans les images. Elles ne sont pas des intentions.
-    @Published private(set) var fileRatings: [Int64: FileRatingRead] = [:] { didSet { noteIndexValid = false } }
-    /// Dernier accord de note. Un conflit y reste visible sans écraser la note locale.
-    @Published private(set) var ratingSync: [Int64: RatingSyncState] = [:]
-    /// État d'écriture dans le fichier. Distinct de `ratings` et de `ratingClears`.
-    @Published private(set) var fileWrites: [Int64: FileWriteRecord] = [:]
-    /// Slice 089 : note d'un clic montrée avant la relecture de la bibliothèque.
-    private var noteDisplayPins = NoteDisplayPins()
-    /// Slice 090 : clés de la grille et décomptes du filtre par note, calculés une fois par changement.
-    /// Toute modification de `photos` ou d'une source de la note l'invalide ; un geste le remet à jour par photo.
-    private var noteIndex = NoteDisplayIndex()
-    private var noteIndexValid = false
+    /// Chantier A2 : personnes de la bibliothèque affichée, leurs limites de lecture et le dépliant.
+    let peopleList = PeopleListModel()
+    private var peopleListSink: AnyCancellable?
+    /// Chantier A3 : arbre des périodes (index, années dépliées, repli), reconstruit à chaque émission de `photos`.
+    let periodTree = PeriodTreeModel()
+    private var periodTreeSink: AnyCancellable?
+    /// Mots-clés et personnes de la photo sélectionnée (chantier C1).
+    let selectedPhotoInfo = SelectedPhotoInfoModel()
+    private var selectedPhotoInfoSink: AnyCancellable?
+    /// Chantier W5 : décisions, étiquettes de choix (avancement, avis, attention), révision et message d'échec.
+    let decisionState = DecisionModel()
+    private var decisionStateSink: AnyCancellable?
+    /// Chantier W3 : les cinq sources de la note, les épingles d'un clic et l'index des notes de la grille.
+    let notes = NoteStateModel()
+    private var notesSink: AnyCancellable?
     /// Slice 090 : cible des gestes, lue plusieurs fois par dessin. Dépend de la sélection, des photos
     /// affichées et des entrées de la grille ; chacune l'invalide.
     private var actionTargetCache: [Int64]?
@@ -150,56 +103,26 @@ final class AppModel: ObservableObject {
     private var photoPositionsStorage: [Int64: Int]?
     /// Slice 090 : position d'une entrée de la grille par identité, puis par membre (première entrée qui le contient).
     private var entryPositionsStorage: (byIdentity: [Int64: Int], byMember: [Int64: Int])?
-    /// Détail technique du dernier échec, pour le message. Perdu au relancement : la raison classée reste.
-    private var writeDiagnostics: [Int64: String] = [:]
-    private var groupWriteLedger: GroupWriteLedger?
-    /// Signet d'écriture présent, mais macOS ne l'ouvre plus. L'avis et le menu de la bibliothèque proposent de redésigner le dossier.
-    private var writeGrantInvalid: Set<Int64> = []
-    /// Intention locale encore à recopier, y compris quand une écriture vérifiée précédente reste affichée.
-    private var deferredFileWrites: Set<Int64> = []
-    /// Posé avant la tâche, dès le clic. Un second clic ne lance rien.
-    /// Slice 090 : pas publié. Seul le menu de la note en dépend ; `applyNoteWriteActivity` ne prévient les vues
-    /// que si ce menu change.
-    private(set) var fileWriteInFlight = false
-    private(set) var fileWriteLaunches = 0
+    /// Chantier W4 : planification des écritures de note (coordinateur, registre d'un groupe, intentions différées).
+    let noteWriting = NoteWriteScheduling()
     /// Empêche de recalculer l'accord pendant que ce recalcul republie les notes.
     private var settlingNotes = false
-    /// File, époques et drainage des notes. Absent si le catalogue n'a pas pu s'ouvrir.
-    private var noteWrites: NoteWriteCoordinator?
     private let fileWriteBackups: URL?
-    /// Décisions visibles dans la grille, pour lire d'abord leur fichier.
-    let pickVisible = PickVisibleIDs()
-    private var visiblePickCache: [Int64] = []
     /// File, époques et tâche des écritures de décision. Absent si le catalogue n'a pas pu s'ouvrir.
     private var pickWrites: PickWriteCoordinator?
     /// Écriture des mots-clés dans les fichiers. Absent si le catalogue n'a pas pu s'ouvrir.
     private var keywordWrites: KeywordWriteCoordinator?
-    private var pickAttentionSubscription: CatalogSubscription?
-    @Published private(set) var pickSync: PickSyncStatus = .idle
-    @Published private(set) var pickNotice: PickNotice?
-    @Published private(set) var pickAttention = PickAttention()
-    /// Filtre de note en cours. Il n'est pas restauré au relancement.
-    @Published private(set) var activeNoteFilter: NoteFilterChoice?
-    /// Filtres combinables de la barre (slice 024) : **indépendants de la vue**, ils s'appliquent dans la vue
-    /// courante (bibliothèque, collection, personne, période…). Non restaurés au relancement.
-    @Published private(set) var filters = FilterCriteria()
-    /// Texte tapé dans le champ de recherche, tel quel ; `filters.name` en est la forme normalisée.
-    @Published private(set) var filterSearchText = ""
-    /// Mode du champ : nom (filtre immédiat) ou contenu (validation à l'Entrée). Non persisté.
-    @Published private(set) var filterSearchMode: ContentSearchFieldMode = .name
-    /// Brouillon du mode Contenu : ne lance pas de recherche à la frappe.
-    @Published private(set) var contentSearchDraftText = ""
-    /// Tri de session pendant une recherche active ; `nil` hors recherche.
-    @Published var contentSearchSessionSort: ContentSearchSessionSortOrder?
-    @Published var isContentSearchDetailsPresented = false
-    @Published var isContentSearchLimitsPresented = false
+    /// Chantier C12 : barre de filtres combinables et champ de recherche (critères, textes, mode, focus).
+    let filterBar = FilterBarModel()
+    private var filterBarSink: AnyCancellable?
+    /// Chantier C10 : état restant de la recherche par contenu (tri de session, volets, panneau, jeton figé, classement).
+    let contentSearchState = ContentSearchModel()
+    private var contentSearchStateModelSink: AnyCancellable?
     /// Incrémenté pour ouvrir la feuille Réglages de l'inspecteur (bandeau modèle 047).
     @Published var inspectorSettingsPresentRequest: UInt64 = 0
     #if DEBUG
     /// Tests : rejoue l'ancien `DisclosureGroup` inline dans l'en-tête (régression Limites).
     #endif
-    /// Le champ de recherche a le focus : la grille ne le lui reprend pas pendant la saisie.
-    @Published private(set) var isFilterSearchFocused = false
     /// Slice 065 : session du panneau « Filtres » (slice 026) et ses jetons de focus, dans un sous-modèle observé.
     /// Les critères appliqués restent `filters` ; le brouillon ne les touche qu'à « Appliquer ».
     let filterPanelModel = FilterPanelModel()
@@ -209,8 +132,6 @@ final class AppModel: ObservableObject {
     /// Jetons de focus : le panneau reçoit le clavier (ouverture, retour), le bouton « Filtres » le reçoit (abandon).
     var filterPanelFocusToken: Int { filterPanelModel.focusToken }
     var filtersButtonFocusToken: Int { filterPanelModel.filtersButtonFocusToken }
-    /// Règle de la collection intelligente combinée affichée (slice 024), `nil` sinon. C'est la vue, pas un filtre.
-    @Published private(set) var ruleCriteria: FilterCriteria?
     /// Slice 081 : la vue avant le critère de date (photos sans date, premier et dernier jour), `nil` tant que les
     /// jours ne sont pas observés.
     @Published private(set) var captureDayStats: CaptureDayStats?
@@ -223,12 +144,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var locationStats: LocationStats?
     /// Positions, observées seulement pendant qu'un critère de lieu est posé (FR-011).
     let locationSource = LocationFilterSource()
-    /// Lectures techniques de la bibliothèque affichée, séparées des décisions.
-    @Published private(set) var technicalReadings: [Int64: TechnicalRecord] = [:]
-    /// Demande en cours ou tout juste terminée. `nil` : aucune. Elle ne reprend pas au relancement.
-    @Published var technicalJob: TechnicalJobStatus?
-    /// Refus d'une demande qui n'a pas démarré.
-    @Published var technicalNotice: String?
     @Published var selectedPhotoID: Int64? {
         didSet {
             // Écriture directe (avance, comparaison, voisine, liaison) : la sélection redevient cette seule photo.
@@ -247,8 +162,8 @@ final class AppModel: ObservableObject {
                 if selectedPhotoID == nil { closeViewer() } else { syncViewer() }
                 // Slice 010 : la photo active de la comparaison EST la photo sélectionnée (C2). Une sélection vidée
                 // la ferme ; une autre sélection que celle de la comparaison elle-même est ramenée à une règle pure.
-                if isComparing { applyExternalSelectionToComparison() }
-                scheduleAutomaticReading()
+                if viewerSession.isComparing { applyExternalSelectionToComparison() }
+                technical.scheduleAutomatic()
                 refreshPickNotice()
             }
         }
@@ -258,82 +173,42 @@ final class AppModel: ObservableObject {
     private var isApplyingSelection = false
     /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
     private var pendingViewChange = false
-    /// Augmente à chaque écriture de décision réussie. Une annulation plus ancienne est refusée.
-    private(set) var decisionRevision = 0
-    /// Un seul niveau. Le menu le consulte sur la grille quand elle a le focus ; un champ a le sien.
-    let undoManager: UndoManager = {
-        let manager = UndoManager()
-        manager.levelsOfUndo = 1
-        return manager
-    }()
-    /// Message non modal de la dernière action groupée.
-    @Published private(set) var groupResult: GroupResult?
-    /// Nombre de photos du glissement en cours. `nil` : aucun glissement. La barre s'en sert pour laisser passer les clics.
-    @Published private(set) var photoDragCount: Int?
-    /// Collection sous le pointeur pendant le glissement.
-    @Published private(set) var photoDropCue: PhotoDropCue?
-    /// Photos figées au départ du glissement. L'annulation ne les écrit pas.
-    private var draggedPhotos: PhotoDrag.Payload?
-    /// Appelé entre la copie de la cible et l'écriture. Les tests s'en servent ; il est nul en usage normal.
-    var beforeGroupWrite: (() -> Void)?
-    private var pendingGroupUndo: PendingGroupUndo?
+    /// Chantier W6 : message de la dernière action groupée et son annulation.
+    let groupActions = GroupActionModel()
+    private var groupActionsSink: AnyCancellable?
+    /// Chantier C6 : glissement de photos en cours (photos figées, nombre, ligne survolée).
+    let photoDrag = PhotoDragModel()
+    private var photoDragSink: AnyCancellable?
+    /// Chantier C8 : lecture technique (lectures, demande, automatisme).
+    let technical = TechnicalReadingModel()
+    private var technicalSink: AnyCancellable?
+    /// Chantier W2 : avis d'autorisation d'écriture et signets devenus inutilisables.
+    let writeAccess = WriteAuthorizationModel()
+    private var writeAccessSink: AnyCancellable?
+    /// Chantier W1 : sélecteur d'ajout de mots-clés (requête, cibles figées, avis).
+    let keywordPicker = KeywordPickerModel()
+    private var keywordPickerSink: AnyCancellable?
+    /// Chantier C13 : couples enregistrés et fichier consulté par entrée.
+    let capturePairBrowsing = CapturePairBrowsing()
+    private var capturePairBrowsingSink: AnyCancellable?
 
     var selectedPhotoIDs: Set<Int64> { selection.ids }
     var selectionCount: Int { selection.count }
-    @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
     @Published var sessions: [Int64: FolderSession] = [:]
     @Published var notice: String?
-    /// Échec d'enregistrement d'une décision (FR-019). Affiché par une bannière
-    /// de la fenêtre, **non modale** : pas d'alerte, les raccourcis et les flèches
-    /// continuent d'agir. Effacé par la prochaine décision enregistrée, par un
-    /// changement de bibliothèque ou par la personne.
-    @Published private(set) var decisionError: String?
-    /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
-    @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
+    /// Chantier C15 : état de la découverte et de la lecture (avancement, relance, fraîcheur, bilan).
+    let libraryRun = LibraryRunModel()
+    private var libraryRunSink: AnyCancellable?
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
-    @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
-    @Published var contentSearchModelSource: SemanticModelActiveSource = .none
-    @Published var contentSearchMigrationNotice: EmbeddedSemanticMigration.Notice?
-    @Published var semanticModelImportProgress: Double?
-    @Published var contentSearchImportFailure: String?
-    /// Slice 093 : restauration ou retrait de copie du modèle qui n'a pas abouti. Effacé à l'action suivante.
-    @Published var semanticModelMaintenanceFailure: String?
-    /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
-    @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
-    @Published var contentSearchAnalysisStartBlockedMessage: String?
-    var contentSearchPanelRefreshGeneration = 0
-    @Published var pendingSemanticModelReplacement = false
-    @Published var pendingSemanticModelRestore = false
-    @Published var pendingRedundantImportRemoval = false
-    /// Racine embarquée injectée par les tests. Le chemin réel lit le bundle.
-    var testingEmbeddedSemanticRoot: URL?
-    /// Accepte une racine de test sans l'empreinte du modèle de production.
-    var testingTrustInjectedEmbeddedRoot = false
-    /// Ignore `MEDIAHUB_SEMANTIC_MODEL_ROOT` le temps d'un test.
-    var testingIgnoreDevelopmentSemanticRoot = false
-    var contentSearchAvailabilityTrace: [ContentSearchModelAvailability] = []
-    var semanticModelStore: SemanticModelStore?
-    var semanticModelImportScope: WorkScope?
-    var semanticModelImportCancelFlag: SemanticModelImportCancelFlag?
-    /// Travail d'import injectable (slice 093).
-    var semanticModelImportRunner = SemanticModelImportRunner.production
-    var contentSearchTextEncoder: (any SemanticTextEncoding)?
-    var contentSearchQueryTokenizer: (any ContentQueryTokenizing)?
-    var contentSearchBlockingPanelDismissed = false
-    /// Jeton du corpus au moment de la dernière validation ou « Actualiser » (résultat figé si l’analyse avance).
-    var contentSearchFrozenCorpusToken: SemanticIndex.CorpusInvalidationToken?
-    /// Cache du corpus, jeton, entrées classées et budget du classement immédiat (slice 094).
-    let contentSearchRanking = ContentSearchRanking()
-    var contentSearchCorpusTokenPollTask: Task<Void, Never>?
-    var contentSearchLastCorpusTokenPoll: CFAbsoluteTime = 0
-    private var contentSearchPanelLastRefresh: CFAbsoluteTime = 0
-    var contentSearchFrozenTokenCaptureGeneration: UInt64 = 0
+    /// Chantier C9 : état du modèle sémantique (disponibilité, source, import, maintenance, confirmations).
+    let semanticModel = SemanticModelManager()
+    private var semanticModelSink: AnyCancellable?
 
     func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
-        discovery = status
-        if filterSearchMode == .content, semanticSession.isRunning {
+        libraryRun.setDiscovery(status)
+        if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -343,15 +218,14 @@ final class AppModel: ObservableObject {
         switch status.phase {
         case let .running(_, total), let .encoding(_, _, total):
             if total > 0 {
-                contentSearchAnalysisStartBlockedMessage = nil
+                contentSearchState.setAnalysisStartBlocked(nil)
             }
         case .idle:
             break
         }
         contentSearchNoteCorpusAfterIndexingProgress()
         let now = CFAbsoluteTimeGetCurrent()
-        if now - contentSearchPanelLastRefresh >= 0.5 {
-            contentSearchPanelLastRefresh = now
+        if contentSearchState.panelRefreshDue(at: now) {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -361,52 +235,14 @@ final class AppModel: ObservableObject {
     }
     /// Échec d'écriture de la lecture des mots-clés : message non modal, jamais une alerte.
     @Published private(set) var keywordError: String?
-    /// Découverte et lecture de la bibliothèque affichée en cours, et d'où elles viennent
-    /// (`nil` : aucune). Posé **de façon synchrone** au lancement et levé à la toute fin,
-    /// entre la découverte et la lecture comprises : une demande d'actualisation qui
-    /// arrive entre les deux phases est donc ignorée, jamais doublée.
-    @Published private(set) var activeRun: LibraryRunKind? {
-        didSet { relocationModel?.updateCanMutate(canRefresh) }
-    }
-    /// Les mots-clés affichés viennent-ils de la dernière lecture réussie ?
-    /// Remis à « à jour » seulement par une lecture qui va au bout ; un échec le
-    /// marque « ancien » avec sa cause, jamais « aucun mot-clé ».
-    @Published private(set) var keywordFreshness: KeywordFreshness = .current
-    /// Bilan de la dernière actualisation (fermable). Effacé par la suivante et par un changement de bibliothèque.
-    @Published private(set) var refreshReport: KeywordRefreshReport?
     /// Ce que la découverte apprend des fichiers (un `stat`, jamais le contenu) ; remplacé dans les tests.
     var fileObserver: any FileObserving = SystemFileObserver()
-    /// Geste « Retirer quand même » : la prochaine découverte n'applique pas l'heuristique du dossier suspect.
-    private var bypassSuspectGuardOnce = false
-    /// Ce que le catalogue contient pour `keywordInfoPhotoID`, jamais pour une autre photo.
-    @Published private var keywordInfo: PhotoKeywordInfo = .pending
-    private var keywordInfoPhotoID: Int64?
-    /// Ce que le catalogue contient pour les personnes de `peopleInfoPhotoID`, jamais pour une autre photo.
-    @Published private var peopleInfo: PhotoPeopleInfo = .pending
-    private var peopleInfoPhotoID: Int64?
-    /// Option « Passer à la photo suivante après une décision » (FR-017).
-    /// Désactivée tant que la personne ne l'a pas activée elle-même ; lue dans
-    /// les préférences au démarrage, écrite seulement par `setAdvanceAfterDecision`.
-    @Published private(set) var advanceAfterDecision: Bool
-    /// Calcul automatique de la photo principale. Actif tant que la personne ne l'a pas coupé.
-    @Published private(set) var automaticTechnicalReading: Bool
-    /// Sens du résultat affiché. Préférence d'application, pas une donnée de photo.
-    @Published private(set) var sortDirection: LibrarySortDirection
-    /// Vignettes ou liste. La même préférence pour toutes les bibliothèques.
-    @Published private(set) var displayMode: LibraryDisplayMode
-    /// Noms sous les vignettes (grille). Préférence d'application ; absent = affiché.
-    @Published private(set) var showThumbnailFileNames: Bool
-    /// Inverse du menu « Cacher l'inspecteur sans sélection » : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
-    @Published private(set) var keepInspectorVisible: Bool
+    /// Chantier C2 : sens, mode, noms, inspecteur, avance, calcul automatique et menu Trier/Affichage.
+    let presentation: LibraryPresentationModel
+    private var presentationSink: AnyCancellable?
     /// Colonne inspecteur affichée : toujours si la préférence est cochée, sinon seulement avec une sélection.
-    var showsInspector: Bool { keepInspectorVisible || selectionCount > 0 }
-    /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
-    @Published private(set) var presentationRevealToken = 0
-    /// Menu Trier ou Affichage ouvert. Fermé : `nil`.
-    @Published private(set) var openPresentationMenu: LibraryPresentationMenu?
+    var showsInspector: Bool { presentation.keepInspectorVisible || selectionCount > 0 }
 
-    /// Clé de la préférence dans `UserDefaults` (un booléen : pas une donnée de tri).
-    static let advancePreferenceKey = "advanceAfterDecision"
     /// Bibliothèque affichée au dernier choix. Une préférence d'interface, pas une donnée de tri :
     /// les collections restent dans le catalogue, rattachées à leur bibliothèque. Au relancement, ouvrir
     /// la première de la liste les masquait sans les effacer.
@@ -416,16 +252,12 @@ final class AppModel: ObservableObject {
     let preview: PreviewController
     /// Vue agrandie (slice 009) : images et niveau affiché. Aucune décision ni écriture ne passe par elle.
     let viewer: ViewerController
-    /// La vue agrandie remplace la grille au centre de la fenêtre. Ouverte ⇔ `true` **et** une photo sélectionnée.
-    @Published private(set) var isViewerOpen = false
+    /// Chantier C7 : état de la vue agrandie et de la comparaison (ouverte, comparaison, marque `C`).
+    let viewerSession = ViewerSessionModel()
+    private var viewerSessionSink: AnyCancellable?
     /// Comparaison de deux photos (slice 010) : deux contrôleurs de la vue agrandie, le volet actif, les ressources
     /// partagées. L'`AppModel` n'y met **aucun état de rendu** ; il garde la marque et quelques points d'entrée.
     let comparison: CompareController
-    /// La comparaison remplace la grille ou la vue agrandie au centre. Ouverte ⇔ `true` **et** une photo sélectionnée.
-    @Published private(set) var isComparing = false
-    /// La première photo choisie avec `C`, en attente d'une seconde : **en mémoire seulement**, jamais enregistrée,
-    /// jamais une décision, une collection ni une sélection. Une seule à la fois.
-    @Published private(set) var compareMark: Int64?
     /// Change chaque fois que la grille doit reprendre le focus clavier :
     /// ouverture, changement de bibliothèque, retour du panneau d'ajout,
     /// retour dans l'application.
@@ -451,45 +283,11 @@ final class AppModel: ObservableObject {
     var similarPhotoSearchController: SimilarPhotoSearchController?
     var similarPhotoSearchStateSink: AnyCancellable?
     var similarPhotoRankedScope: (generation: UInt64, entryIDs: Set<Int64>)?
-    private var librarySubscription: CatalogSubscription?
-    private var countSubscription: CatalogSubscription?
     private var photoSubscription: CatalogSubscription?
-    private var decisionSubscription: CatalogSubscription?
     private var noteSourcesSubscription: CatalogSubscription?
     /// Invalide une vérification des photos affichées devenue périmée.
     private var displayedCheckToken = 0
-    private var technicalSubscription: CatalogSubscription?
-    var technicalTask: Task<Void, Never>?
-    var technicalGate: TechnicalRunGate?
-    var technicalJobIsAutomatic = false
-    var automaticWaitTask: Task<Void, Never>?
-    var automaticWaitID: Int64?
-    var automaticDelayElapsed = false
-    /// Photo dont l'automatisme vient d'être annulé : pas de relance tant que la principale ne change pas.
-    var automaticSuppressedID: Int64?
-    /// Remplace la mesure réelle dans les tests. Nil : `TechnicalReading.measure`.
-    var technicalMeasureHook: (@Sendable (URL) throws -> TechnicalReading.Indicators)?
-    var automaticStabilizationNanoseconds: UInt64 = TechnicalAutomaticRules.stabilizationNanoseconds
-    private var keywordSubscription: CatalogSubscription?
-    private var filterSubscription: CatalogSubscription?
     private var limitsSubscription: CatalogSubscription?
-    private var keywordListSubscription: CatalogSubscription?
-    private var collectionSubscription: CatalogSubscription?
-    private var manualCollectionSubscription: CatalogSubscription?
-    private var memberSubscription: CatalogSubscription?
-    private var membershipSubscription: CatalogSubscription?
-    private var membershipPhotoID: Int64?
-    private var peopleSubscription: CatalogSubscription?
-    private var peopleLimitsSubscription: CatalogSubscription?
-    private var personSubscription: CatalogSubscription?
-    private var peopleInfoSubscription: CatalogSubscription?
-    /// Photos de la bibliothèque qui portent le nom de la personne affichée.
-    private var personPhotoIDs: Set<Int64> = []
-    /// Photos de la bibliothèque qui portent le mot-clé du filtre actif.
-    private var filteredPhotoIDs: Set<Int64> = []
-    /// Photos qui portent le mot-clé du filtre de la barre (slice 024), tenues à jour par une observation.
-    private var filterKeywordIDs: Set<Int64> = []
-    private var filterKeywordSubscription: CatalogSubscription?
     private let makeKeywordIndexer: @Sendable (Catalog) -> any KeywordIndexing
     private var started = false
     private var observers: [NSObjectProtocol] = []
@@ -524,22 +322,7 @@ final class AppModel: ObservableObject {
         SemanticIndexErasure.installCoordinationIfNeeded()
         self.preferences = preferences
         semanticSession = SemanticSearchSession(preferences: preferences)
-        // `bool(forKey:)` vaut false quand rien n'a été écrit : jamais activée sans geste.
-        advanceAfterDecision = preferences.bool(forKey: Self.advancePreferenceKey)
-        automaticTechnicalReading = TechnicalAutomaticRules.preference(
-            stored: preferences.object(forKey: TechnicalAutomaticRules.preferenceKey),
-            boolValue: preferences.bool(forKey: TechnicalAutomaticRules.preferenceKey)
-        )
-        let presentation = LibraryPresentationPreference.read(
-            sortStored: preferences.object(forKey: LibraryPresentationPreference.sortDefaultsKey),
-            modeStored: preferences.object(forKey: LibraryPresentationPreference.displayDefaultsKey),
-            thumbnailNamesStored: preferences.object(forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey),
-            inspectorStored: preferences.object(forKey: LibraryPresentationPreference.inspectorDefaultsKey)
-        )
-        sortDirection = presentation.sortDirection
-        displayMode = presentation.displayMode
-        showThumbnailFileNames = presentation.showsThumbnailFileNames
-        keepInspectorVisible = presentation.keepInspectorVisible
+        presentation = LibraryPresentationModel(preferences: preferences)
         let cache = cacheDirectory
             ?? (try? ThumbnailLoader.defaultCacheDirectory())
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("MediaHubCulling-thumbnails")
@@ -562,24 +345,24 @@ final class AppModel: ObservableObject {
                 },
                 removeAnyway: { [weak self] in self?.applyRelocationSuspectFolderBypass() }
             )
-            noteWrites = NoteWriteCoordinator(
+            noteWriting.attach(NoteWriteCoordinator(
                 catalog: catalog,
                 access: access,
                 observer: { [weak self] in self?.fileObserver ?? SystemFileObserver() },
                 backupDirectory: fileWriteBackups,
                 notesWriteEnabled: { [weak self] id in
-                    self?.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
+                    self?.libraryList.libraries.first(where: { $0.id == id })?.notesWriteEnabled == true
                 },
                 onOutcome: { [weak self] outcome, target, valeur in
-                    self?.applyDirectOutcome(outcome, target: target, valeur: valeur)
+                    self?.noteWriting.apply(outcome, target: target, valeur: valeur)
                 },
                 onActivity: { [weak self] activity in
                     self?.applyNoteWriteActivity(activity)
                 },
                 onNotesWithdrawn: { [weak self] assetID, valeur in
-                    self?.rememberUnwritten(assetID, valeur: valeur)
+                    self?.noteWriting.rememberUnwritten(assetID, valeur: valeur)
                 }
-            )
+            ))
             pickWrites = PickWriteCoordinator(
                 catalog: catalog,
                 access: access,
@@ -589,22 +372,22 @@ final class AppModel: ObservableObject {
             )
             keywordWrites = KeywordWriteCoordinator(
                 catalog: catalog,
-                library: { [weak self] id in self?.libraries.first(where: { $0.id == id }) },
+                library: { [weak self] id in self?.libraryList.libraries.first(where: { $0.id == id }) },
                 photo: { [weak self] id in self?.photos.first(where: { $0.id == id }) },
                 root: { [weak self] library in
                     self?.sessions[library.id]?.url ?? URL(fileURLWithPath: library.lastPath)
                 },
                 onTally: { [weak self] tally in
-                    self?.keywordNotice = AppShellText.keywordWriteStatus(
+                    self?.keywordPicker.setNotice(AppShellText.keywordWriteStatus(
                         verified: tally.verified, pending: tally.pending, failed: tally.failed
-                    )
+                    ))
                 }
             )
         } catch {
             catalog = nil
             access = nil
             relocationModel = nil
-            noteWrites = nil
+            noteWriting.attach(nil)
             pickWrites = nil
             keywordWrites = nil
             fatalError = AppShellText.catalogOpenFailed(cause: error.localizedDescription)
@@ -613,6 +396,59 @@ final class AppModel: ObservableObject {
         // Les vues qui observent encore `AppModel` (superposition, voile de la barre latérale, dialogue) suivent la
         // session du panneau.
         filterPanelSink = filterPanelModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordListSink = keywordList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        peopleListSink = peopleList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        periodTreeSink = periodTree.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        selectedPhotoInfoSink = selectedPhotoInfo.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        presentationSink = presentation.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        collectionListsSink = collectionLists.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        photoDragSink = photoDrag.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        technical.connect(TechnicalReadingModel.Context(
+            libraryID: { [weak self] in self?.selectedLibraryID },
+            primaryID: { [weak self] in self?.selectedPhotoID },
+            selectedIDs: { [weak self] in self?.selection.order ?? [] },
+            photos: { [weak self] in self?.photos ?? [] },
+            root: { [weak self] in self?.selectedRoot },
+            catalog: { [weak self] in self?.catalog },
+            automaticEnabled: { [weak self] in self?.presentation.automaticTechnicalReading ?? false },
+            viewerIsDecoding: { [weak self] id in self?.viewerIsDecoding(id) ?? false }
+        ))
+        noteWriting.connect(NoteWriteScheduling.Context(
+            photo: { [weak self] id in self?.photos.first(where: { $0.id == id }) },
+            library: { [weak self] id in self?.libraryList.libraries.first(where: { $0.id == id }) },
+            catalog: { [weak self] in self?.catalog },
+            target: { [weak self] photo, library in self?.directTarget(for: photo, library: library) },
+            notesWritable: { [weak self] library in self?.notesWritable(library) ?? false },
+            showError: { [weak self] text in self?.decisionState.setDecisionError(text) },
+            publishGroupBalance: { [weak self] ledger, retry in
+                guard let self else { return }
+                self.groupActions.publishBalance(
+                    ledger, keepUndo: self.groupActions.groupResult?.undoAvailable ?? false, retry: retry
+                )
+            },
+            notes: notes,
+            writeAccess: writeAccess
+        ))
+        technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordPickerSink = keywordPicker.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        capturePairBrowsingSink = capturePairBrowsing.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        viewScopeSink = viewScope.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        notesSink = notes.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        decisionStateSink = decisionState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        groupActions.connect(performUndo: { [weak self] in self?.performGroupUndo() })
+        groupActionsSink = groupActions.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        libraryRun.connect(activeRunChanged: { [weak self] in
+            guard let self else { return }
+            self.relocationModel?.updateCanMutate(self.canRefresh)
+        })
+        libraryRunSink = libraryRun.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        semanticModelSink = semanticModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        contentSearchStateModelSink = contentSearchState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        viewerSessionSink = viewerSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        coupleWriteReportSink = coupleWriteReport.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        libraryListSink = libraryList.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -647,50 +483,26 @@ final class AppModel: ObservableObject {
     /// ouverte : la saisie du nom ne doit pas perdre son focus au profit de la grille.
     /// Slice 026 : et tant que le panneau « Filtres » est ouvert ou que le dialogue d'enregistrement est affiché.
     func requestGridFocus() {
-        guard !isKeywordListOpen, !isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
+        guard !keywordList.isOpen, !filterBar.isFilterSearchFocused, collectionDraft == nil, pendingCollectionDeletion == nil,
               pendingMissingForgetID == nil, pendingLibraryWithdrawal == nil,
               !filterPanelModel.isOpen, !filterPanelModel.isShowingPrompt else { return }
         gridFocusToken &+= 1
     }
 
-    // MARK: - Focus de l'inspecteur (specs/040, contracts/focus.md)
+    // MARK: - Inspecteur : focus après un geste (040), photo sélectionnée, sélecteur de mots-clés
 
-    /// Vrai pendant un geste de l'inspecteur fait au clavier ou par VoiceOver : la commande garde alors le focus.
-    private(set) var keepsInspectorFocus = false
-    /// Un clic de souris rend le clavier à la grille ; Espace, Retour ou VoiceOver laissent le focus sur la commande.
-    /// Remplaçable par les tests, qui ne peuvent pas poser `NSApp.currentEvent`.
-    var activationIsPointer: @MainActor () -> Bool = {
-        switch NSApp.currentEvent?.type {
-        case .leftMouseDown?, .leftMouseUp?, .rightMouseDown?, .rightMouseUp?, .otherMouseDown?, .otherMouseUp?:
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// Enrobe l'action d'une commande de l'inspecteur (décision, gomme, étoile, menu, réglage).
-    func performFromInspector(_ body: () -> Void) {
-        let before = keepsInspectorFocus
-        keepsInspectorFocus = !activationIsPointer()
-        defer { keepsInspectorFocus = before }
-        body()
-    }
-
-    /// Réglage de l'inspecteur : un clic de souris rend ensuite le clavier à la grille, une activation au clavier non.
-    /// Les réglages rendent le clavier à la grille eux-mêmes, sauf pendant une activation au clavier.
-    func performInspectorSetting(_ body: () -> Void) {
-        performFromInspector(body)
-    }
+    /// Chantier A4 : un geste de l'inspecteur fait au clavier ou par VoiceOver garde le focus sur la commande.
+    let inspectorFocus = InspectorFocusPolicy()
 
     /// Après un geste : la grille reprend le clavier, sauf si une activation au clavier ou par VoiceOver a laissé
     /// la commande en place. Si la photo a changé (avance automatique), la commande est recréée et la grille reprend.
     fileprivate func returnFocusAfterAction(selectionBefore: Int64?) {
-        if keepsInspectorFocus, selectedPhotoID == selectionBefore { return }
+        if inspectorFocus.keepsFocus, selectedPhotoID == selectionBefore { return }
         requestGridFocus()
     }
 
     var selectedLibrary: Bibliotheque? {
-        libraries.first { $0.id == selectedLibraryID }
+        libraryList.libraries.first { $0.id == selectedLibraryID }
     }
 
     var selectedPhoto: Photo? {
@@ -699,38 +511,38 @@ final class AppModel: ObservableObject {
 
     /// Décision de la photo sélectionnée ; `nil` : « Sans décision » (ou aucune photo).
     var selectedDecision: PhotoDecision? {
-        selectedPhotoID.flatMap { decisions[$0] }
+        selectedPhotoID.flatMap { decisionState.decisions[$0] }
     }
 
     /// Note de Culling de la photo sélectionnée. Distincte de la note affichée.
     var selectedRating: PhotoRating? {
-        selectedPhotoID.flatMap { ratings[$0] }
+        selectedPhotoID.flatMap { notes.ratings[$0] }
     }
 
     var selectedStarValue: PhotoRating? {
         guard let id = selectedPhotoID else { return nil }
-        if case let .stars(value, _, _, _) = displayedNote(for: id) { return PhotoRating(value) }
+        if case let .stars(value, _, _, _) = notes.displayedNote(for: id) { return PhotoRating(value) }
         return nil
     }
 
     var selectedNoteCaption: String {
         guard let id = selectedPhotoID else { return DecisionRatingCopy.state(nil) }
-        return NoteFilterText.caption(displayedNote(for: id))
+        return NoteFilterText.caption(notes.displayedNote(for: id))
     }
 
     var canReleaseSelectedNote: Bool {
         guard let id = selectedPhotoID else { return false }
-        return ratings[id] != nil || ratingClears[id] != nil
+        return notes.hasLocalNote(id)
     }
 
     var selectedPhotoWritingNow: Bool {
         guard let id = selectedPhotoID else { return false }
-        return noteWrites?.isWriting(id) ?? false
+        return noteWriting.isWriting(id)
     }
 
     var selectedPhotoWriteQueued: Bool {
         guard let id = selectedPhotoID else { return false }
-        return noteWrites?.hasPendingWrite(id) ?? false
+        return noteWriting.hasPendingWrite(id)
     }
 
     var noteCompactInput: NoteCompactInput {
@@ -741,9 +553,9 @@ final class AppModel: ObservableObject {
         )
         guard actionTargetPhotoIDs().count < 2, let id = selectedPhotoID else { return none }
         let ext = selectedPhoto?.fileExtension.lowercased() ?? ""
-        let record = fileWrites[id]
+        let record = notes.fileWrites[id]
         return NoteCompactInput(
-            hasSelection: true, displayed: displayedNote(for: id), record: record,
+            hasSelection: true, displayed: notes.displayedNote(for: id), record: record,
             detailCaption: selectedFileWriteCaption, extensionEcrivable: RatingFileWrite.extensionEcrivable(ext),
             needsGrant: needsWriteGrant, notesWriteEnabled: selectedLibrary?.notesWriteEnabled == true,
             failure: record?.failureReason, canWrite: canWriteSelectedFile,
@@ -759,17 +571,17 @@ final class AppModel: ObservableObject {
 
     var selectedFileWriteCaption: String {
         guard let id = selectedPhotoID, selectionCount < 2 else { return "" }
-        let stars = ratings[id]?.value
-        let clear = ratingClears[id] != nil
+        let stars = notes.ratings[id]?.value
+        let clear = notes.ratingClears[id] != nil
         let photo = selectedPhoto
-        if let photo, let record = fileWrites[id], record.kind == .failed, let reason = record.failureReason {
+        if let photo, let record = notes.fileWrites[id], record.kind == .failed, let reason = record.failureReason {
             return FileWriteCopy.blocked(
                 fileName: URL(fileURLWithPath: photo.relativePath).lastPathComponent,
-                reason: reason, detail: writeDiagnostics[id]
+                reason: reason, detail: noteWriting.diagnostic(for: id)
             )
         }
         var text = FileWriteCopy.caption(
-            fileWrites[id], localStars: stars, localClear: clear,
+            notes.fileWrites[id], localStars: stars, localClear: clear,
             photoSize: photo?.byteSize, photoMTime: photo?.modifiedAt.timeIntervalSince1970
         )
         if let photo {
@@ -777,10 +589,10 @@ final class AppModel: ObservableObject {
             if !RatingFileWrite.extensionEcrivable(ext) {
                 text += " " + FileWriteCopy.refusedFormat
             } else if needsWriteGrant,
-                      fileWrites[id] == nil || fileWrites[id]?.kind == .pending {
+                      notes.fileWrites[id] == nil || notes.fileWrites[id]?.kind == .pending {
                 text += " " + WriteAuthorizationText.noteNotice
             } else if selectedLibrary?.notesWriteEnabled != true,
-                      fileWrites[id] == nil || fileWrites[id]?.kind == .pending {
+                      notes.fileWrites[id] == nil || notes.fileWrites[id]?.kind == .pending {
                 text += " " + FileWriteCopy.notesLater
             }
         }
@@ -788,69 +600,27 @@ final class AppModel: ObservableObject {
     }
 
     var canWriteSelectedFile: Bool {
-        guard !fileWriteInFlight else { return false }
+        guard !noteWriting.fileWriteInFlight else { return false }
         guard selectionCount < 2, let photo = selectedPhoto, let library = selectedLibrary else { return false }
         guard library.writeBookmark != nil, library.notesWriteEnabled == true else { return false }
         let ext = photo.fileExtension.lowercased()
         guard RatingFileWrite.extensionEcrivable(ext) else { return false }
-        return valeurLocaleEcrite(for: photo.id) != nil
+        return noteWriting.localValue(for: photo.id) != nil
     }
 
     /// Faux quand cette valeur est déjà en cours, déjà en file, ou déjà vérifiée sur le fichier inchangé.
     func selectedWriteWouldReplaceFile() -> Bool {
-        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else {
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = noteWriting.localValue(for: photo.id) else {
             return false
         }
-        return writeWouldReplace(photo, valeur: valeur)
-    }
-
-    private func writeWouldReplace(_ photo: Photo, valeur: ValeurEcrite) -> Bool {
-        if sameWriteAlreadyQueued(photo.id, valeur) { return false }
-        guard let library = libraries.first(where: { $0.id == photo.libraryId }),
-              let target = directTarget(for: photo, library: library)
-        else { return true }
-        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target) { return false }
-        return !storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target)
-    }
-
-    /// La note déjà lue sur ce fichier est la valeur demandée. Un changement de taille
-    /// ou de date, à lui seul, ne justifie pas une écriture. Une lecture plus ancienne
-    /// que le fichier actuel ne compte pas : elle n'a pas vu la modification.
-    private func storedNoteMatchesCurrentFile(
-        _ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget
-    ) -> Bool {
-        guard let read = fileRatings[photoID], let readAt = read.readAt else { return false }
-        let live = Double(target.mtimeNs) / 1_000_000_000
-        guard readAt.timeIntervalSince1970 + 0.002 >= live else { return false }
-        if read.imageFailed { return false }
-        switch (read.imageToken, valeur.etoiles) {
-        case (.absent, nil), (.zero, nil):
-            return true
-        case let (.stars(count), stars?):
-            return count == stars
-        default:
-            return false
-        }
-    }
-
-    private func sameVerifiedUnchanged(_ photoID: Int64, valeur: ValeurEcrite, target: DirectFileTarget) -> Bool {
-        guard let record = fileWrites[photoID], record.kind == .verified,
-              let size = record.adoptedSize, let nanos = record.adoptedMTimeNs,
-              size == target.size, nanos == target.mtimeNs
-        else { return false }
-        if valeur.etoiles == nil { return record.requestedClear || record.stars == nil }
-        return record.stars == valeur.etoiles && !record.requestedClear
-    }
-
-    private func sameWriteAlreadyQueued(_ photoID: Int64, _ valeur: ValeurEcrite) -> Bool {
-        noteWrites?.sameWriteAlreadyQueued(photoID, valeur) ?? false
+        return noteWriting.wouldReplace(photo, valeur: valeur)
     }
 
     var canRestoreSelectedFile: Bool {
         guard selectionCount < 2, let id = selectedPhotoID else { return false }
-        if noteWrites?.hasPendingWrite(id) == true { return true }
-        if noteWrites?.isWriting(id) == true { return true }
-        guard let record = fileWrites[id] else { return false }
+        if noteWriting.hasPendingWrite(id) { return true }
+        if noteWriting.isWriting(id) { return true }
+        guard let record = notes.fileWrites[id] else { return false }
         return record.kind == .verified && record.backupName != nil && record.writtenSHA256 != nil
     }
 
@@ -860,7 +630,7 @@ final class AppModel: ObservableObject {
         let ext = photo.fileExtension.lowercased()
         guard RatingFileWrite.extensionEcrivable(ext) else { return false }
         return WriteAuthorizationRules.needsNotice(
-            setting: library.notesWriteEnabled, bookmarkUsable: writeBookmarkUsable(library)
+            setting: library.notesWriteEnabled, bookmarkUsable: writeAccess.bookmarkUsable(library)
         )
     }
 
@@ -876,7 +646,7 @@ final class AppModel: ObservableObject {
     }
 
     func canReleaseGroupNote(ids: [Int64]) -> Bool {
-        ids.contains { ratings[$0] != nil || ratingClears[$0] != nil }
+        ids.contains { notes.hasLocalNote($0) }
     }
 
     var displayedRatingKeys: [Int64: Int] { currentNoteIndex().keys }
@@ -884,99 +654,38 @@ final class AppModel: ObservableObject {
     var noteFilterCounts: (unrated: Int, atLeast: [Int: Int], review: Int) { currentNoteIndex().counts }
 
     private func currentNoteIndex() -> NoteDisplayIndex {
-        if !noteIndexValid {
-            noteIndex.rebuild(photos.map(\.id), note: displayedNote(for:))
-            noteIndexValid = true
-        }
-        return noteIndex
-    }
-
-    /// Met l'index à jour pour quelques photos, s'il était à jour avant le changement ; sinon il sera reconstruit.
-    private func refreshNoteIndex(_ ids: some Sequence<Int64>, wasValid: Bool) {
-        guard wasValid else { return }
-        for id in ids { noteIndex.update(id, to: displayedNote(for: id)) }
-        noteIndexValid = true
-    }
-
-    func displayedNote(for photoID: Int64) -> DisplayedNote {
-        let external = fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
-        return ExternalRatingRules.display(
-            stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: external
-        )
+        notes.currentIndex { photos.map(\.id) }
     }
 
     func displayedRatingKey(_ photoID: Int64) -> Int {
-        NoteDisplayIndex.key(for: displayedNote(for: photoID))
+        NoteDisplayIndex.key(for: notes.displayedNote(for: photoID))
     }
 
     /// Mots-clés de la photo sélectionnée. Jamais ceux d'une sélection
     /// précédente : tant que le catalogue n'a pas répondu pour CETTE photo, la
     /// réponse est « pas encore lus », quelle que soit la lenteur de la lecture.
-    var selectedKeywordInfo: PhotoKeywordInfo {
-        guard let selectedPhotoID, keywordInfoPhotoID == selectedPhotoID else { return .pending }
-        return keywordInfo
-    }
+    var selectedKeywordInfo: PhotoKeywordInfo { selectedPhotoInfo.keywords(of: selectedPhotoID) }
 
     /// Personnes de la photo sélectionnée. Jamais celles d'une sélection précédente : tant que le
     /// catalogue n'a pas répondu pour CETTE photo, la réponse est « pas encore lues ».
-    var selectedPeopleInfo: PhotoPeopleInfo {
-        guard let selectedPhotoID, peopleInfoPhotoID == selectedPhotoID else { return .pending }
-        return peopleInfo
-    }
+    var selectedPeopleInfo: PhotoPeopleInfo { selectedPhotoInfo.people(of: selectedPhotoID) }
 
     private func selectionChangedForKeywords() {
-        keywordSubscription = nil
-        keywordInfo = .pending
-        keywordInfoPhotoID = nil
-        peopleInfoSubscription = nil
-        peopleInfo = .pending
-        peopleInfoPhotoID = nil
-        if let catalog, let id = selectedPhotoID {
-            peopleInfoSubscription = catalog.observePeopleInfo(forPhoto: id) { [weak self] info in
-                guard let self, self.selectedPhotoID == id else { return }
-                self.peopleInfo = info
-                self.peopleInfoPhotoID = id
-            }
-        }
-        guard let catalog, let id = selectedPhotoID else { return }
-        keywordSubscription = catalog.observeKeywordInfo(forPhoto: id) { [weak self] info in
-            guard let self, self.selectedPhotoID == id else { return }
-            self.keywordInfo = info
-            self.keywordInfoPhotoID = id
-        }
+        selectedPhotoInfo.follow(selectedPhotoID, in: catalog) { [weak self] id in self?.selectedPhotoID == id }
     }
 
-    @Published var keywordPickerOpen = false
-    @Published var keywordPickerQuery = ""
-    @Published var keywordNotice: String?
-    private var keywordTargetIDs: [Int64] = []
-    private var keywordTargetLibrary: Int64?
-
     func toggleKeywordPicker() {
-        if keywordPickerOpen {
-            closeKeywordPicker()
+        if keywordPicker.isOpen {
+            keywordPicker.close()
             return
         }
         let ids = actionTargetPhotoIDs()
         guard !ids.isEmpty, let library = selectedLibraryID else { return }
-        keywordTargetIDs = ids
-        keywordTargetLibrary = library
-        keywordPickerQuery = ""
-        keywordNotice = nil
-        keywordPickerOpen = true
-    }
-
-    func closeKeywordPicker() {
-        keywordPickerOpen = false
-        keywordPickerQuery = ""
-        keywordTargetIDs = []
-        keywordTargetLibrary = nil
+        keywordPicker.open(targets: ids, libraryID: library)
     }
 
     func keywordPickerChoices() -> [LibraryKeyword] {
-        guard let catalog, let library = keywordTargetLibrary else { return [] }
-        let all = (try? catalog.keywords(inLibrary: library)) ?? []
-        return KeywordListSearch.filter(all, by: keywordPickerQuery)
+        keywordPicker.choices(in: catalog)
     }
 
     func keywordTargetCoverages() -> [String: KeywordCoverage] {
@@ -984,7 +693,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionKeywords() -> [PhotoKeyword] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
+        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return selectedKeywordInfo.keywords }
         if ids.count < 2 { return selectedKeywordInfo.keywords }
         var byKey: [String: PhotoKeyword] = [:]
@@ -1003,7 +712,7 @@ final class AppModel: ObservableObject {
     }
 
     func sectionPresences() -> [PresenceMotCle] {
-        let ids = keywordPickerOpen ? keywordTargetIDs : actionTargetPhotoIDs()
+        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
         guard let catalog, !ids.isEmpty else { return [] }
         let infos = ids.map { (try? catalog.keywordInfo(forPhoto: $0)) ?? .pending }
         let pending = infos.contains { $0.state == .pending || $0.state == .unread }
@@ -1013,40 +722,26 @@ final class AppModel: ObservableObject {
     }
 
     func addKnownKeyword(pathKey: String, displayPath: String, components: [String], askWrite: Bool = true) {
-        guard let catalog, let library = keywordTargetLibrary else { return }
-        let ids = keywordTargetIDs
-        do {
-            let outcome = try catalog.associateKeyword(
-                pathKey: pathKey, displayPath: displayPath, photoIDs: ids, libraryID: library
-            )
-            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
-            if askWrite { considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey) }
-        } catch {
-            keywordNotice = AppShellText.keywordAssociationNotSaved
-        }
+        guard let added = keywordPicker.addKnown(
+            pathKey: pathKey, displayPath: displayPath, components: components, in: catalog
+        ), askWrite else { return }
+        considerKeywordWrite(
+            libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
+        )
     }
 
     func createKeyword(from raw: String, askWrite: Bool = true) {
-        guard let catalog, let library = keywordTargetLibrary else { return }
-        do {
-            let outcome = try catalog.createAndAssociateKeyword(rawName: raw, photoIDs: keywordTargetIDs, libraryID: library)
-            let components = outcome.displayPath.components(separatedBy: KeywordNormalization.componentSeparator)
-            keywordNotice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
-            if askWrite {
-                considerKeywordWrite(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey)
-            }
-        } catch KeywordAssociationError.emptyName {
-            keywordNotice = nil
-        } catch {
-            keywordNotice = AppShellText.keywordAssociationNotSaved
-        }
+        guard let added = keywordPicker.create(from: raw, in: catalog), askWrite else { return }
+        considerKeywordWrite(
+            libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
+        )
     }
 
     /// Slice 091 : aucune fenêtre. Sans accord ou sans signet utilisable, l'association reste dans Culling.
     private func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
-        guard let library = libraries.first(where: { $0.id == libraryID }) else { return }
-        guard library.keywordsWriteEnabled == true, writeBookmarkUsable(library) else {
-            raiseWriteNotice(.keywords, library: library)
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
+        guard library.keywordsWriteEnabled == true, writeAccess.bookmarkUsable(library) else {
+            writeAccess.raise(.keywords, library: library)
             return
         }
         Task { await self.keywordWrites?.write(library: library, photoIDs: photoIDs, components: components, pathKey: pathKey) }
@@ -1083,14 +778,11 @@ final class AppModel: ObservableObject {
             applyContentSearchModelAvailability(.verifying)
         } else {
             refreshContentSearchModelAvailability()
-            if contentSearchModelAvailability != .ready {
+            if semanticModel.contentSearchModelAvailability != .ready {
                 reinstallRefusedContentSearchController()
             }
         }
-        librarySubscription = catalog.observeLibraries { [weak self] in self?.libraries = $0 }
-        countSubscription = catalog.observePhotoCounts { [weak self] in self?.photoCounts = $0 }
-        let known = (try? catalog.libraries()) ?? []
-        libraries = known
+        let known = libraryList.observe(catalog: catalog)
         return Task {
             if resolvesEmbeddedIntegrity {
                 await resolveContentSearchModelForLaunch()
@@ -1105,7 +797,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - Ajout
+    // MARK: - Ajout d'un dossier, autorisation d'écriture (avis, menu de la bibliothèque)
 
     /// Choix explicite d'un dossier. Annuler le panneau ne change rien (US1-4).
     func addFolder() {
@@ -1119,59 +811,30 @@ final class AppModel: ObservableObject {
 
     /// Ajoute (ou met à jour) la bibliothèque d'un dossier déjà choisi, ouvre
     /// l'accès et l'affiche.
-    /// Slice 091 : une valeur est restée dans Culling faute d'autorisation. Jamais pour un type désactivé par son menu.
-    @Published private(set) var writeNotice: WriteNotice?
-
     /// Bouton « Autoriser… » de l'avis : seul le type de l'avis est activé.
     func authorizeFromNotice() {
-        guard let notice = writeNotice else { return }
+        guard let notice = writeAccess.notice else { return }
         authorizeWrites(libraryID: notice.libraryID, kinds: notice.kind)
     }
 
     /// Menu de la bibliothèque : répare le signet et active les types jamais accordés.
     func authorizeFromLibraryMenu(libraryID: Int64) {
-        guard let library = libraries.first(where: { $0.id == libraryID }) else { return }
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
         authorizeWrites(libraryID: libraryID, kinds: WriteAuthorizationRules.menuKinds(library))
-    }
-
-    func libraryMenuOffersAuthorization(_ library: Bibliotheque) -> Bool {
-        WriteAuthorizationRules.menuOffered(library, bookmarkUsable: writeBookmarkUsable(library))
     }
 
     /// Un type à `false` n'est jamais activé ici. Les écritures en attente des types activés reprennent.
     private func authorizeWrites(libraryID: Int64, kinds: LibraryWriteKinds) {
-        guard let library = libraries.first(where: { $0.id == libraryID }), claimWriteBookmark(for: library) else { return }
-        let current = libraries.first { $0.id == libraryID } ?? library
+        guard let library = libraryList.libraries.first(where: { $0.id == libraryID }), claimWriteBookmark(for: library) else { return }
+        let current = libraryList.libraries.first { $0.id == libraryID } ?? library
         let requested = WriteAuthorizationRules.requested(kinds, library: current)
         try? catalog?.enableWrites(requested, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
-        guard let updated = libraries.first(where: { $0.id == libraryID }) else { return }
-        if updated.notesWriteEnabled == true { resumePendingFileWrites(in: libraryID) }
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
+        guard let updated = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
+        if updated.notesWriteEnabled == true { noteWriting.resumePending(in: libraryID) }
         if updated.decisionsWriteEnabled == true { resumePendingPickWrites(in: libraryID) }
         if updated.keywordsWriteEnabled == true { Task { await self.keywordWrites?.resumePending(libraryID: libraryID) } }
-    }
-
-    private func writeBookmarkUsable(_ library: Bibliotheque) -> Bool {
-        library.writeBookmark != nil && !writeGrantInvalid.contains(library.id)
-    }
-
-    /// Pose l'avis du type, seulement si la règle le veut (jamais accordé, ou signet perdu).
-    private func raiseWriteNotice(_ kind: LibraryWriteKinds, library: Bibliotheque) {
-        guard WriteAuthorizationRules.needsNotice(
-            setting: library.writeSetting(kind), bookmarkUsable: writeBookmarkUsable(library)
-        ) else { return }
-        writeNotice = WriteNotice(kind: kind, libraryID: library.id)
-    }
-
-    /// Retire l'avis devenu sans objet : autre bibliothèque, type accordé ou désactivé.
-    private func refreshWriteNotice() {
-        guard let notice = writeNotice else { return }
-        let stillNeeded = notice.libraryID == selectedLibraryID
-            && libraries.first(where: { $0.id == notice.libraryID }).map {
-                WriteAuthorizationRules.needsNotice(setting: $0.writeSetting(notice.kind), bookmarkUsable: writeBookmarkUsable($0))
-            } == true
-        if !stillNeeded { writeNotice = nil }
     }
 
     func add(folder url: URL, enablesWrites: Bool = false) async {
@@ -1183,7 +846,7 @@ final class AppModel: ObservableObject {
             }.value
             sessions[added.0.id]?.stop()
             sessions[added.0.id] = added.1
-            if let listed = try? catalog?.libraries() { libraries = listed }
+            libraryList.reload(from: catalog)
             select(libraryID: added.0.id, restart: true)
         } catch CatalogError.withdrawnOnDifferentVolume {
             notice = LibraryText.volumeRefusal
@@ -1202,57 +865,45 @@ final class AppModel: ObservableObject {
         relocationModel?.deactivate()
         displayedCheckToken &+= 1
         if libraryID != selectedLibraryID {
-            writeNotice = nil
+            writeAccess.dismiss()
             // Le filtre ne vaut que pour la bibliothèque affichée : jamais conservé
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
             resetKeywordFilterState()
-            expandedYears = []
-            isPeriodTreeCollapsed = false
-            keywordFreshness = .current
+            periodTree.resetFolding()
+            libraryRun.setFreshness(.current)
         }
         semanticSession.displayedLibraryWillChange()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
-        activeRun = nil
-        refreshReport = nil
-        discovery = .idle
-        keywordIndexing = .idle
-        pickSync = .idle
-        pickNotice = nil
-        pickAttention = PickAttention()
-        pickAttentionSubscription = nil
+        libraryRun.reset()
+        decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.dropDecisionObservation()
         noteSourcesSubscription = nil
-        technicalSubscription = nil
-        if libraryID != selectedLibraryID { abandonTechnicalReading() }
-        decisionError = nil
+        technical.stopObserving()
+        if libraryID != selectedLibraryID { technical.abandon() }
+        decisionState.setDecisionError(nil)
         if libraryID != selectedLibraryID {
             pendingViewChange = true
-            groupResult = nil
-            expireGroupUndo()
+            groupActions.show(nil)
+            groupActions.expireUndo()
         }
         limitsSubscription = nil
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
+        peopleList.stopObserving()
         // Slice 010 : la marque ne survit pas à ce qu'elle désigne (bibliothèque affichée ou relancée).
-        compareMark = nil
+        viewerSession.clearMark()
         selectedPhotoID = nil
         photos = []
-        periodIndex = .empty
+        periodTree.clearIndex()
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
-        decisions = [:]
-        ratings = [:]
-        ratingClears = [:]
-        fileRatings = [:]
-        ratingSync = [:]
-        fileWrites = [:]
-        technicalReadings = [:]
+        decisionState.clearDecisions()
+        notes.clear()
+        technical.clearReadings()
         selectedLibraryID = libraryID
         relocationModel?.activate(libraryID: libraryID, canMutate: canRefresh)
         rememberDisplayedLibrary(libraryID)
@@ -1260,7 +911,7 @@ final class AppModel: ObservableObject {
         photoSubscription = catalog.observePhotos(inLibrary: libraryID) { [weak self] photos in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.photos = photos
-            self.rebuildPeriodIndex()
+            self.periodTree.rebuild(from: self.photos)
             self.photosLoaded = true
             // Recalcule la grille et vide la sélection si sa photo n'y est plus.
             self.recomputeDisplayedPhotos()
@@ -1270,59 +921,45 @@ final class AppModel: ObservableObject {
             self.keywordReadLimits = limits
         }
         // Personnes de CETTE bibliothèque (slice 006) : liste, nombres et limites de lecture.
-        peopleSubscription = catalog.observePeople(inLibrary: libraryID) { [weak self] people in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.people = people
+        peopleList.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] people in
+            guard let self else { return }
             // La vue ouverte garde l'orthographe la plus fréquente ; une personne disparue garde la sienne.
-            if let active = self.activePerson, let current = people.first(where: { $0.nameKey == active.nameKey }),
+            if let active = self.viewScope.activePerson, let current = people.first(where: { $0.nameKey == active.nameKey }),
                current.displayName != active.displayName {
-                self.activePerson?.displayName = current.displayName
+                self.viewScope.setActivePersonDisplayName(current.displayName)
             }
         }
-        peopleLimitsSubscription = catalog.observePeopleReadLimits(inLibrary: libraryID) { [weak self] limits in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.peopleReadLimits = limits
-        }
-        // Collections intelligentes de CETTE bibliothèque : une seule observation pour la liste
-        // et les nombres. Une relance de la même bibliothèque la recrée sans vider la liste.
-        collectionSubscription = catalog.observeCollections(inLibrary: libraryID) { [weak self] summaries in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.collections = summaries
-        }
-        // Collections manuelles de CETTE bibliothèque : liste, nombres et introuvables en une observation.
-        manualCollectionSubscription = catalog.observeManualCollections(inLibrary: libraryID) { [weak self] summaries in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.manualCollections = summaries
+        collectionLists.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] summaries in
+            guard let self else { return }
             // Collection active supprimée ailleurs : on ne reste pas sur une portée sans collection.
-            if self.memberPhotoIDs != nil, let id = self.activeCollectionID,
+            if self.viewScope.memberPhotoIDs != nil, let id = self.viewScope.activeCollectionID,
                !summaries.contains(where: { $0.id == id }) {
                 self.leaveActiveScope()
             }
         }
-        // Les décisions se lisent sur les photos de la bibliothèque, quel que
-        // soit son état : une bibliothèque absente garde ses décisions lisibles.
-        decisionSubscription = catalog.observeDecisions(inLibrary: libraryID) { [weak self] decisions in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.decisions = decisions
+        decisionState.observe(
+            catalog: catalog, libraryID: libraryID,
+            isDisplayed: { [weak self] id in self?.selectedLibraryID == id }
+        ) { [weak self] in
+            guard let self else { return }
             // Slice 024 : un filtre de décision change ce que la grille montre. Sans lui, rien à recalculer.
             if self.displayDependsOnDecisions { self.recomputeDisplayedPhotos() }
             self.refreshPickNotice()
         }
-        pickAttentionSubscription = catalog.observePickAttention(inLibrary: libraryID) { [weak self] attention in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.pickAttention = attention
-        }
         // Slice 070 : les cinq sources de la note arrivent ensemble. Une écriture enregistrée
         // en une transaction (état et nouvelle lecture du fichier) n'est jamais vue à moitié.
-        noteDisplayPins.removeAll()
+        notes.removeAllPins()
         noteSourcesSubscription = catalog.observeNoteSources(inLibrary: libraryID) { [weak self] sources in
             guard let self, self.selectedLibraryID == libraryID else { return }
             self.applyNoteSources(sources)
         }
-        technicalSubscription = catalog.observeTechnicalReadings(inLibrary: libraryID) { [weak self] readings in
-            guard let self, self.selectedLibraryID == libraryID else { return }
-            self.technicalReadings = readings
-        }
+        technical.observe(catalog: catalog, libraryID: libraryID)
         refreshAccessAndDiscover(libraryID: libraryID, retryUnreadable: retryUnreadable, kind: .opening)
         scheduleSemanticAutoStartIfNeeded()
     }
@@ -1332,7 +969,7 @@ final class AppModel: ObservableObject {
     /// Une actualisation est possible : une bibliothèque est affichée et aucune
     /// découverte ni lecture n'est en cours.
     var canRefresh: Bool {
-        catalog != nil && fatalError == nil && selectedLibraryID != nil && activeRun == nil
+        catalog != nil && fatalError == nil && selectedLibraryID != nil && libraryRun.activeRun == nil
     }
 
     /// « Actualiser » (⌘R) : relance la découverte et la lecture de la bibliothèque
@@ -1350,7 +987,7 @@ final class AppModel: ObservableObject {
 
     /// Ferme le bilan de la dernière actualisation.
     func dismissRefreshReport() {
-        refreshReport = nil
+        libraryRun.dismissRefreshReport()
         requestGridFocus()
     }
 
@@ -1370,11 +1007,11 @@ final class AppModel: ObservableObject {
 
     private func applyRelocationSuspectFolderBypass() {
         guard canRefresh else { return }
-        bypassSuspectGuardOnce = true
+        libraryRun.armSuspectGuardBypass()
         refresh()
     }
 
-    // MARK: - Filtre par mot-clé
+    // MARK: - Projection de la grille affichée
 
     /// Recalcule la grille affichée. Si la photo sélectionnée n'y est plus, la
     /// sélection est vidée : elle ne passe jamais d'elle-même à une autre photo.
@@ -1407,7 +1044,7 @@ final class AppModel: ObservableObject {
         pendingViewChange = false
         applySelection(next)
         syncComparisonAfterGridChange()
-        if filterSearchMode == .content, !isContentSearchActive {
+        if filterBar.filterSearchMode == .content, !isContentSearchActive {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -1416,20 +1053,20 @@ final class AppModel: ObservableObject {
     /// Les couples sont ceux déjà en mémoire : l'appelant décide de les relire.
     private func projectionInput() -> LibraryProjection.Input {
         LibraryProjection.Input(
-            photos: photos, scope: currentScope, periodIndex: periodIndex,
-            filters: filters, filterKeywordIDs: filterKeywordIDs, decisions: decisions,
-            displayedNote: { self.displayedNote(for: $0) },
-            capturePairs: capturePairs, sortDirection: sortDirection,
+            photos: photos, scope: viewScope.current, periodIndex: periodTree.index,
+            filters: filterBar.filters, filterKeywordIDs: filterBar.filterKeywordIDs, decisions: decisionState.decisions,
+            displayedNote: { self.notes.displayedNote(for: $0) },
+            capturePairs: capturePairBrowsing.pairs, sortDirection: presentation.sortDirection,
             captureDays: captureDaySource.snapshot, locations: locationSource.snapshot
         )
     }
 
-    // MARK: - Filtre par date (slice 081)
+    // MARK: - Filtres date et lieu (slice 081) ; couples : entrées, consultation, séparation, bilan d'écriture
 
     /// Un critère de date est posé : filtre appliqué, brouillon du panneau, sous-partie « Date » visible, ou règle de
     /// la collection affichée.
     private var needsCaptureDays: Bool {
-        if filters.captureDays != nil || ruleCriteria?.captureDays != nil { return true }
+        if filterBar.filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil { return true }
         guard filterPanelModel.isPresent else { return false }
         if captureDaysRequestedByPanel { return true }
         return filterPanelModel.draft.map { $0.captureFrom != nil || $0.captureTo != nil } ?? false
@@ -1448,7 +1085,7 @@ final class AppModel: ObservableObject {
     /// recalcule la grille.
     func syncLocationObservation() {
         locationSource.update(
-            active: filters.nearby != nil, catalog: catalog, libraryID: selectedLibraryID
+            active: filterBar.filters.nearby != nil, catalog: catalog, libraryID: selectedLibraryID
         ) { [weak self] in self?.recomputeDisplayedPhotos() }
         if !locationSource.isObserving, locationStats != nil { locationStats = nil }
     }
@@ -1466,20 +1103,15 @@ final class AppModel: ObservableObject {
 
 
     private func reloadCapturePairs() {
-        guard let catalog, let libraryID = selectedLibraryID else {
-            capturePairs = []
-            return
-        }
-        capturePairs = (try? catalog.capturePairs(inLibrary: libraryID)) ?? []
+        capturePairBrowsing.reload(catalog: catalog, libraryID: selectedLibraryID)
     }
 
     private func clearBrowseSession() {
         browseEntries = []
-        consultedByEntry = [:]
-        capturePairs = []
+        capturePairBrowsing.clear()
         resultFileCount = 0
-        disarmCoupleWriteReport()
-        concernedFilesClause = ""
+        coupleWriteReport.disarm()
+        coupleWriteReport.setConcernedFilesClause("")
     }
 
     /// Fichiers visés par le geste, figés par l'appelant qui copie le tableau.
@@ -1504,13 +1136,13 @@ final class AppModel: ObservableObject {
             filesInResult: resultFileCount,
             libraryFiles: photos.count,
             couplePresent: browseEntries.contains { $0.kind == .couple },
-            filtersEmpty: filters.isEmpty
+            filtersEmpty: filterBar.filters.isEmpty
         )
     }
 
     func consultedFile(forEntry identity: Int64) -> Photo? {
         guard let entry = browseEntry(identity: identity) else { return photo(withID: identity) }
-        let fileID = BrowseConsultation.fileID(entry: entry, choice: consultedByEntry)
+        let fileID = capturePairBrowsing.consultedFileID(for: entry)
         return photo(withID: fileID)
     }
 
@@ -1520,12 +1152,7 @@ final class AppModel: ObservableObject {
 
     func pairContext(for identity: Int64) -> (pair: StoredCapturePair, entry: BrowseEntry?)? {
         let entry = browseEntry(identity: identity)
-        let pair = capturePairs.first { pair in
-            if let jpeg = pair.jpegAssetID, jpeg == identity || entry?.memberIDs.contains(jpeg) == true { return true }
-            if let dng = pair.dngAssetID, dng == identity || entry?.memberIDs.contains(dng) == true { return true }
-            return false
-        }
-        guard let pair else { return nil }
+        guard let pair = capturePairBrowsing.pair(for: identity, entry: entry) else { return nil }
         return (pair, entry)
     }
 
@@ -1536,14 +1163,12 @@ final class AppModel: ObservableObject {
         guard let entry = browseEntries.first(where: { $0.identity == selectedPhotoID }),
               entry.kind == .couple, entry.memberIDs.count == 2 else { return }
         let fileID = dng ? entry.memberIDs[1] : entry.memberIDs[0]
-        var next = consultedByEntry
-        next[entry.identity] = fileID
-        consultedByEntry = next
+        capturePairBrowsing.consult(fileID, forEntry: entry.identity)
         if let photo = photos.first(where: { $0.id == fileID }) {
             preview.show(photo: photo, library: selectedLibrary, root: selectedRoot, catalog: catalog)
         }
-        if isViewerOpen { syncViewer() }
-        if isComparing, let photo = photos.first(where: { $0.id == fileID }) {
+        if viewerSession.isViewerOpen { syncViewer() }
+        if viewerSession.isComparing, let photo = photos.first(where: { $0.id == fileID }) {
             replaceComparisonMember(of: entry, with: photo)
         }
     }
@@ -1568,17 +1193,12 @@ final class AppModel: ObservableObject {
 
     private func pairForSelection() -> StoredCapturePair? {
         guard let id = selectedPhotoID else { return nil }
-        return capturePairs.first { pair in
-            pair.jpegAssetID == id || pair.dngAssetID == id
-                || browseEntry(identity: id)?.memberIDs.contains { member in
-                    member == pair.jpegAssetID || member == pair.dngAssetID
-                } == true
-        }
+        return capturePairBrowsing.pair(forSelected: id) { browseEntry(identity: id) }
     }
 
     private func refreshOpenSurfaces() {
-        if isViewerOpen { syncViewer() }
-        if isComparing { syncComparisonConsultation() }
+        if viewerSession.isViewerOpen { syncViewer() }
+        if viewerSession.isComparing { syncComparisonConsultation() }
     }
 
     private func replaceComparisonMember(of entry: BrowseEntry, with photo: Photo) {
@@ -1592,7 +1212,7 @@ final class AppModel: ObservableObject {
     }
 
     private func syncComparisonConsultation() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         let active = comparison.active
         for pane in ViewerPane.allCases {
             guard let fileID = comparison.photoID(of: pane) else { continue }
@@ -1606,19 +1226,8 @@ final class AppModel: ObservableObject {
 
     /// Bilan de la **note** d'un couple, pour la sélection courante seulement.
     var noteWriteReportForSelection: String? {
-        guard memberWriteReportCategory == .note, let report = memberWriteReport,
-              let jpeg = coupleWriteJPEG,
-              let entry = browseEntry(identity: selectedPhotoID),
-              entry.kind == .couple, entry.memberIDs.contains(jpeg) else { return nil }
-        return report
-    }
-
-    /// Un geste de décision ou de mots-clés ne produit aucun bilan de note.
-    private func disarmCoupleWriteReport() {
-        coupleWriteJPEG = nil
-        coupleWriteDNG = nil
-        memberWriteReport = nil
-        memberWriteReportCategory = nil
+        guard let entry = browseEntry(identity: selectedPhotoID), entry.kind == .couple else { return nil }
+        return coupleWriteReport.noteReport(forCoupleMembers: entry.memberIDs)
     }
 
     private func armCoupleWriteReport(_ ids: [Int64]) {
@@ -1626,20 +1235,15 @@ final class AppModel: ObservableObject {
             entry.kind == .couple && entry.memberIDs.allSatisfy { ids.contains($0) }
         }
         guard let couple, couple.memberIDs.count == 2 else {
-            disarmCoupleWriteReport()
+            coupleWriteReport.disarm()
             return
         }
-        coupleWriteJPEG = couple.memberIDs[0]
-        coupleWriteDNG = couple.memberIDs[1]
-        publishMemberWriteReport()
+        coupleWriteReport.arm(couple: (couple.memberIDs[0], couple.memberIDs[1]), fileWrites: notes.fileWrites)
     }
 
     private func coupleFileNames(in ids: [Int64]) -> [String] {
-        let set = Set(ids)
         var names: [String] = []
-        for pair in capturePairs where pair.bothLinked {
-            guard let jpeg = pair.jpegAssetID, let dng = pair.dngAssetID,
-                  set.contains(jpeg), set.contains(dng) else { continue }
+        for (jpeg, dng) in capturePairBrowsing.linkedCouples(in: Set(ids)) {
             if let name = photo(withID: jpeg)?.fileName { names.append(name) }
             if let name = photo(withID: dng)?.fileName { names.append(name) }
         }
@@ -1647,33 +1251,19 @@ final class AppModel: ObservableObject {
     }
 
     func refreshConcernedFilesClause(photoIDs: [Int64]) {
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs))
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: photoIDs)))
     }
 
-    private func publishMemberWriteReport() {
-        guard let jpeg = coupleWriteJPEG, let dng = coupleWriteDNG else { return }
-        // Slice 071 : un bilan par fichier seulement si l'écriture du JPEG a échoué.
-        guard let record = fileWrites[jpeg], record.kind == .failed, record.failureReason != .formatRefused else {
-            memberWriteReport = nil
-            memberWriteReportCategory = nil
-            return
-        }
-        let jpegState = CoupleMemberFileState.refused(FileWriteCopy.failed(record.failureReason ?? .formatRefused))
-        let report = CoupleWriteReport.outcome(
-            jpegID: jpeg, jpeg: jpegState, dngID: dng, dng: .localOnly
-        )
-        memberWriteReport = CoreModelL10n.coupleWriteReport(report.reportKind)
-        memberWriteReportCategory = .note
-    }
+    // MARK: - Portée de la vue, filtre par mot-clé, liste des mots-clés
 
     /// Un critère de décision (filtre de la barre ou règle de la collection affichée) est posé.
     private var displayDependsOnDecisions: Bool {
-        !filters.decisions.isEmpty || !(ruleCriteria?.decisions.isEmpty ?? true)
+        !filterBar.filters.decisions.isEmpty || !(viewScope.ruleCriteria?.decisions.isEmpty ?? true)
     }
 
     /// Un critère d'étoiles est posé : la note affichée change ce que la grille montre.
     private var displayDependsOnNotes: Bool {
-        activeNoteFilter != nil || filters.stars != nil || ruleCriteria?.stars != nil
+        viewScope.activeNoteFilter != nil || filterBar.filters.stars != nil || viewScope.ruleCriteria?.stars != nil
     }
 
     /// Photos de la grille et photos de la bibliothèque : « n photos sur N ».
@@ -1683,14 +1273,14 @@ final class AppModel: ObservableObject {
     /// Le résultat du filtre peut encore changer : photos à trouver ou à lire.
     var isFilterResultPartial: Bool {
         // Slice 081 : une date dépend aussi de la lecture (jours pas encore lus, ou pas encore chargés).
-        let dated = filters.captureDays != nil || ruleCriteria?.captureDays != nil
+        let dated = filterBar.filters.captureDays != nil || viewScope.ruleCriteria?.captureDays != nil
         if dated, captureDaySource.snapshot == nil { return true }
         // Slice 087 : le lieu aussi (positions pas encore chargées).
-        if filters.nearby != nil, locationSource.snapshot == nil { return true }
-        guard keywordFilter != nil || activePerson != nil || filters.keyword != nil
-            || ruleCriteria?.keyword != nil || dated else { return false }
-        if case .running = discovery { return true }
-        if case .running = keywordIndexing { return true }
+        if filterBar.filters.nearby != nil, locationSource.snapshot == nil { return true }
+        guard viewScope.keywordFilter != nil || viewScope.activePerson != nil || filterBar.filters.keyword != nil
+            || viewScope.ruleCriteria?.keyword != nil || dated else { return false }
+        if case .running = libraryRun.discovery { return true }
+        if case .running = libraryRun.keywordIndexing { return true }
         return false
     }
 
@@ -1720,13 +1310,13 @@ final class AppModel: ObservableObject {
         // Vue exclusive : un filtre ou une collection intelligente remplace toute autre vue.
         replaceScope(with: .keyword(filter, ids: Set(ids), collectionID: collectionID))
         // Le filtre reste exact pendant que la lecture ou une actualisation avance.
-        filterSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
-            guard let self, self.selectedLibraryID == libraryID, self.keywordFilter == filter else { return }
+        viewScope.keepFilterObservation(catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.viewScope.keywordFilter == filter else { return }
             let updated = Set(ids)
-            guard updated != self.filteredPhotoIDs else { return }
-            self.filteredPhotoIDs = updated
+            guard updated != self.viewScope.filteredPhotoIDs else { return }
+            self.viewScope.setFilteredPhotoIDs(updated)
             self.recomputeDisplayedPhotos()
-        }
+        })
         closeKeywordList()
         return true
     }
@@ -1737,9 +1327,9 @@ final class AppModel: ObservableObject {
     func clearKeywordFilter() {
         // Sans filtre ni collection manuelle, il n'y a rien à retirer. Avec une collection
         // manuelle active (aucun filtre), la bibliothèque doit pourtant revenir (slice 005).
-        guard keywordFilter != nil || memberPhotoIDs != nil || activePerson != nil || activePeriod != nil
-            || activeNoteFilter != nil || ruleCriteria != nil else {
-            activeCollectionID = nil
+        guard viewScope.keywordFilter != nil || viewScope.memberPhotoIDs != nil || viewScope.activePerson != nil || viewScope.activePeriod != nil
+            || viewScope.activeNoteFilter != nil || viewScope.ruleCriteria != nil else {
+            viewScope.setActiveCollectionID(nil)
             return
         }
         leaveActiveScope()
@@ -1750,48 +1340,6 @@ final class AppModel: ObservableObject {
     /// sélection est conservée si sa photo y est (elle y est).
     private func leaveActiveScope() {
         replaceScope(with: .library)
-    }
-
-    /// La vue active, relue dans les propriétés publiées : **une seule source de vérité**, que seul
-    /// `replaceScope(with:)` remplace d'une vue à l'autre et que les observations tiennent à jour.
-    private var currentScope: ViewScope {
-        if let criteria = ruleCriteria, let id = activeCollectionID {
-            return .rule(id: id, criteria: criteria, keywordIDs: filteredPhotoIDs)
-        }
-        if let filter = keywordFilter {
-            return .keyword(filter, ids: filteredPhotoIDs, collectionID: activeCollectionID)
-        }
-        if let members = memberPhotoIDs, let id = activeCollectionID {
-            return .manualCollection(id: id, memberIDs: members)
-        }
-        if let person = activePerson {
-            return .person(person, ids: personPhotoIDs)
-        }
-        if let selection = activePeriod {
-            return .period(selection)
-        }
-        if let note = activeNoteFilter {
-            return .note(note)
-        }
-        return .library
-    }
-
-    /// Remet à zéro **tout** l'état de vue : observations annulées, filtre, collection, membres, personne.
-    /// Ne recalcule pas la grille (l'appelant le fait, en une fois). Partagé par `replaceScope` et par le
-    /// changement de bibliothèque.
-    private func clearScopeState() {
-        filterSubscription = nil
-        memberSubscription = nil
-        personSubscription = nil
-        keywordFilter = nil
-        filteredPhotoIDs = []
-        memberPhotoIDs = nil
-        activePerson = nil
-        personPhotoIDs = []
-        activePeriod = nil
-        activeNoteFilter = nil
-        ruleCriteria = nil
-        activeCollectionID = nil
     }
 
     /// **Le** point de passage de toute entrée et de toute sortie d'une vue (slice 007) : annule les
@@ -1805,135 +1353,75 @@ final class AppModel: ObservableObject {
         closeViewer()
         // Slice 010 : et ferme la comparaison, et efface la marque.
         closeComparison()
-        compareMark = nil
+        viewerSession.clearMark()
         pendingViewChange = true
-        clearScopeState()
-        switch scope {
-        case .library:
-            break
-        case let .keyword(filter, ids, collectionID):
-            keywordFilter = filter
-            filteredPhotoIDs = ids
-            activeCollectionID = collectionID
-        case let .manualCollection(id, members):
-            memberPhotoIDs = members
-            activeCollectionID = id
-        case let .person(person, ids):
-            activePerson = person
-            personPhotoIDs = ids
-        case let .period(selection):
-            activePeriod = selection
-        case let .note(choice):
-            activeNoteFilter = choice
-        case let .rule(id, criteria, keywordIDs):
-            ruleCriteria = criteria
-            filteredPhotoIDs = keywordIDs
-            activeCollectionID = id
-        }
+        viewScope.replace(with: scope)
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
     /// Retire filtre, liste, recherche et limites : changement de bibliothèque.
     private func resetKeywordFilterState() {
-        clearScopeState()
+        viewScope.clear()
         resetFilterBar()
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
-        people = []
-        peopleReadLimits = PeopleReadLimits()
-        isPeopleListExpanded = false
+        peopleList.reset()
         keywordReadLimits = KeywordReadLimits()
-        keywordListSubscription = nil
-        isKeywordListOpen = false
-        libraryKeywords = []
-        keywordSearchText = ""
+        keywordList.reset()
         resetCollectionState()
     }
 
     func toggleKeywordList() {
-        isKeywordListOpen ? closeKeywordList() : openKeywordList()
+        keywordList.isOpen ? closeKeywordList() : openKeywordList()
     }
 
     /// Ouvre la liste des mots-clés de la bibliothèque (lue maintenant, puis tenue
     /// à jour tant qu'elle est ouverte). Le clavier reste à la grille ; la saisie
     /// commence au clic dans le champ de recherche.
     func openKeywordList() {
-        guard !isKeywordListOpen else { return }
+        guard !keywordList.isOpen else { return }
         loadKeywordList()
         gridFocusToken &+= 1
     }
 
     /// Lit la liste et la tient à jour, sans toucher au focus. Slice 026 : la section « Mots-clés » du panneau.
     func loadKeywordList() {
-        guard let catalog, let libraryID = selectedLibraryID, !isKeywordListOpen else { return }
-        keywordSearchText = ""
-        libraryKeywords = (try? catalog.keywords(inLibrary: libraryID)) ?? []
-        isKeywordListOpen = true
-        keywordListSubscription = catalog.observeKeywords(inLibrary: libraryID) { [weak self] keywords in
-            guard let self, self.selectedLibraryID == libraryID, self.isKeywordListOpen else { return }
-            self.libraryKeywords = keywords
-        }
+        guard let catalog, let libraryID = selectedLibraryID else { return }
+        keywordList.open(catalog: catalog, libraryID: libraryID) { [weak self] id in self?.selectedLibraryID == id }
     }
 
     /// Ferme la liste et rend le clavier à la grille. Le texte de recherche est effacé.
     func closeKeywordList() {
-        guard isKeywordListOpen else { return }
-        releaseKeywordList()
+        guard keywordList.release() else { return }
         requestGridFocus()
     }
 
-    /// Ferme la liste sans toucher au focus : la section du panneau se replie, ou le panneau prend fin.
-    func releaseKeywordList() {
-        guard isKeywordListOpen else { return }
-        isKeywordListOpen = false
-        keywordListSubscription = nil
-        libraryKeywords = []
-        keywordSearchText = ""
-    }
-
-    func setKeywordSearchText(_ text: String) {
-        keywordSearchText = text
-    }
-
-    /// Lignes de la liste : tous les mots-clés, ou ceux dont un composant contient le texte.
-    var visibleLibraryKeywords: [LibraryKeyword] {
-        KeywordListSearch.filter(libraryKeywords, by: keywordSearchText)
-    }
-
-    // MARK: - Collections intelligentes (slice 004)
+    // MARK: - Collections intelligentes : brouillon, enregistrement, sélection (slice 004)
 
     private func resetCollectionState() {
-        collectionSubscription = nil
-        manualCollectionSubscription = nil
-        membershipSubscription = nil
-        membershipPhotoID = nil
-        collections = []
-        manualCollections = []
-        membershipCollectionIDs = []
-        clearScopeState()
+        collectionLists.reset()
+        viewScope.clear()
         collectionDraft = nil
         pendingCollectionDeletion = nil
         pendingMissingForgetID = nil
-        finishPhotoDrag()
+        photoDrag.finish()
     }
 
     /// La collection **intelligente** sélectionnée, telle que la barre latérale la montre.
     var activeCollection: CollectionSummary? {
-        activeCollectionID.flatMap { id in collections.first { $0.id == id } }
+        viewScope.activeCollectionID.flatMap { id in collectionLists.collections.first { $0.id == id } }
     }
 
     /// La collection **manuelle** affichée (slice 005). Au plus une des deux collections actives existe.
     var activeManualCollection: ManualCollectionSummary? {
-        guard memberPhotoIDs != nil else { return nil }
-        return activeCollectionID.flatMap { id in manualCollections.first { $0.id == id } }
+        guard viewScope.memberPhotoIDs != nil else { return nil }
+        return viewScope.activeCollectionID.flatMap { id in collectionLists.manualCollections.first { $0.id == id } }
     }
 
     /// Les nombres de la barre latérale peuvent encore changer : photos à trouver ou à lire.
     var areCollectionCountsProvisional: Bool {
-        if activeRun != nil { return true }
-        if case .running = discovery { return true }
-        if case .running = keywordIndexing { return true }
+        if libraryRun.activeRun != nil { return true }
+        if case .running = libraryRun.discovery { return true }
+        if case .running = libraryRun.keywordIndexing { return true }
         return false
     }
 
@@ -1948,10 +1436,10 @@ final class AppModel: ObservableObject {
 
     /// Les critères à enregistrer quand la vue le permet, enregistrables ou non.
     private var combinationCandidate: FilterCriteria? {
-        guard catalog != nil, selectedLibraryID != nil, activeCollectionID == nil, memberPhotoIDs == nil,
-              activePerson == nil, activePeriod == nil, activeNoteFilter == nil, ruleCriteria == nil else { return nil }
-        var criteria = filters
-        if let scoped = keywordFilter {
+        guard catalog != nil, selectedLibraryID != nil, viewScope.activeCollectionID == nil, viewScope.memberPhotoIDs == nil,
+              viewScope.activePerson == nil, viewScope.activePeriod == nil, viewScope.activeNoteFilter == nil, viewScope.ruleCriteria == nil else { return nil }
+        var criteria = filterBar.filters
+        if let scoped = viewScope.keywordFilter {
             if let own = criteria.keyword, KeywordNormalization.key(of: own) != scoped.pathKey { return nil }
             criteria.keyword = scoped.components
         }
@@ -1970,7 +1458,7 @@ final class AppModel: ObservableObject {
 
     var smartCollectionSaveHelp: String {
         if isContentSearchActive { return ContentSearchText.smartCollectionBlocked }
-        if filters.nearby != nil { return NearbyFilterText.smartCollectionBlocked }
+        if filterBar.filters.nearby != nil { return NearbyFilterText.smartCollectionBlocked }
         return CollectionText.createHelp
     }
 
@@ -1978,8 +1466,7 @@ final class AppModel: ObservableObject {
     /// pas l'observation pour montrer la collection créée, renommée ou supprimée.
     private func refreshCollectionsNow() {
         guard let catalog, let libraryID = selectedLibraryID else { return }
-        if let summaries = try? catalog.collectionSummaries(inLibrary: libraryID) { collections = summaries }
-        if let manual = try? catalog.manualCollectionSummaries(inLibrary: libraryID) { manualCollections = manual }
+        collectionLists.refreshNow(catalog: catalog, libraryID: libraryID)
     }
 
     /// Ouvre la feuille de création : nom proposé (dernier composant du chemin), règle rappelée.
@@ -2031,14 +1518,14 @@ final class AppModel: ObservableObject {
                 // Slice 026 : un enregistrement réussi termine la session ; le brouillon ne recrée pas les pastilles.
                 endFilterPanelSession()
                 refreshCollectionsNow()
-                if criteria.isKeywordOnly, keywordFilter?.pathKey == created.rule.pathKey {
+                if criteria.isKeywordOnly, viewScope.keywordFilter?.pathKey == created.rule.pathKey {
                     // Le filtre de la règle est déjà appliqué : la collection devient la vue active.
-                    activeCollectionID = created.id
+                    viewScope.setActiveCollectionID(created.id)
                 } else {
                     // Les filtres de la barre sont devenus la règle : la collection est la vue, les chips s'effacent.
                     discardFilters()
                     selectCollection(id: created.id)
-                    if activeCollectionID != created.id { recomputeDisplayedPhotos() }
+                    if viewScope.activeCollectionID != created.id { recomputeDisplayedPhotos() }
                 }
             case let .createManual(libraryID, photoID):
                 guard libraryID == selectedLibraryID else {
@@ -2063,13 +1550,13 @@ final class AppModel: ObservableObject {
                 collectionDraft = nil
                 refreshCollectionsNow()
                 refreshMembershipNow()
-                groupResult = GroupResult(
+                groupActions.show(GroupResult(
                     text: GroupActionText.addResult(
                         name: created.name, total: ids.count, added: result.added.count,
                         already: result.alreadyMember.count, missing: result.missing.count
                     ),
                     undoAvailable: false
-                )
+                ))
             case let .rename(id):
                 try catalog.renameCollection(id: id, to: draft.name)
                 collectionDraft = nil
@@ -2112,7 +1599,7 @@ final class AppModel: ObservableObject {
     /// même sélection, mêmes pastilles) et la marque active. Une règle non reconnue n'est
     /// jamais évaluée : rien ne se passe.
     func selectCollection(id: Int64) {
-        guard let summary = collections.first(where: { $0.id == id }) else { return }
+        guard let summary = collectionLists.collections.first(where: { $0.id == id }) else { return }
         switch summary.collection.rule {
         case let .keyword(components):
             guard let pathKey = summary.collection.rule.pathKey else { return }
@@ -2141,14 +1628,14 @@ final class AppModel: ObservableObject {
         }
         replaceScope(with: .rule(id: collectionID, criteria: criteria, keywordIDs: ids))
         if let pathKey {
-            filterSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
-                guard let self, self.selectedLibraryID == libraryID, self.activeCollectionID == collectionID,
-                      self.ruleCriteria == criteria else { return }
+            viewScope.keepFilterObservation(catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+                guard let self, self.selectedLibraryID == libraryID, self.viewScope.activeCollectionID == collectionID,
+                      self.viewScope.ruleCriteria == criteria else { return }
                 let updated = Set(ids)
-                guard updated != self.filteredPhotoIDs else { return }
-                self.filteredPhotoIDs = updated
+                guard updated != self.viewScope.filteredPhotoIDs else { return }
+                self.viewScope.setFilteredPhotoIDs(updated)
                 self.recomputeDisplayedPhotos()
-            }
+            })
         }
         closeKeywordList()
         return true
@@ -2157,11 +1644,11 @@ final class AppModel: ObservableObject {
     /// Quitte la collection : toute la bibliothèque, sélection conservée si sa photo y est.
     /// Sans collection active (un simple filtre, par exemple), ne fait rien.
     func leaveCollection() {
-        guard activeCollectionID != nil || activePerson != nil || activePeriod != nil else { return }
+        guard viewScope.activeCollectionID != nil || viewScope.activePerson != nil || viewScope.activePeriod != nil else { return }
         clearKeywordFilter()
     }
 
-    // MARK: - Filtres combinables (slice 024)
+    // MARK: - Filtres combinables (slice 024) : pastilles, grille en recherche par contenu, critères, champ
 
     /// Un critère de la barre, tel que la rangée de chips le montre. Chaque chip se retire seule.
     enum FilterChip: Hashable {
@@ -2178,13 +1665,13 @@ final class AppModel: ObservableObject {
 
     /// Chips des critères actifs, dans l'ordre fixe de la barre.
     var filterChips: [FilterChip] {
-        var chips: [FilterChip] = DecisionChoice.allCases.filter(filters.decisions.contains).map { .decision($0) }
-        if filters.stars != nil { chips.append(.stars) }
-        if filters.keyword != nil { chips.append(.keyword) }
-        if !filters.name.isEmpty { chips.append(.name) }
-        chips += FileFormat.allCases.filter(filters.formats.contains).map { .format($0) }
-        if filters.captureDays != nil { chips.append(.captureDays) }
-        if filters.nearby != nil { chips.append(.nearby) }
+        var chips: [FilterChip] = DecisionChoice.allCases.filter(filterBar.filters.decisions.contains).map { .decision($0) }
+        if filterBar.filters.stars != nil { chips.append(.stars) }
+        if filterBar.filters.keyword != nil { chips.append(.keyword) }
+        if !filterBar.filters.name.isEmpty { chips.append(.name) }
+        chips += FileFormat.allCases.filter(filterBar.filters.formats.contains).map { .format($0) }
+        if filterBar.filters.captureDays != nil { chips.append(.captureDays) }
+        if filterBar.filters.nearby != nil { chips.append(.nearby) }
         if contentSearchController?.isActive == true { chips.append(.content) }
         if isSimilarPhotoSearchActive { chips.append(.similarPhoto) }
         return chips
@@ -2235,28 +1722,27 @@ final class AppModel: ObservableObject {
     }
 
     private var discoveryIsRunning: Bool {
-        if case .running = discovery { return true }
+        if case .running = libraryRun.discovery { return true }
         return false
     }
 
     /// Les formats présents dans la bibliothèque, dans l'ordre fixe : « Plus de filtres » n'offre que ce qui existe.
     var availableFormats: [FileFormat] {
         let present = Set(photos.compactMap { FileFormat(extension: $0.fileExtension) })
-        return FileFormat.allCases.filter { present.contains($0) || filters.formats.contains($0) }
+        return FileFormat.allCases.filter { present.contains($0) || filterBar.filters.formats.contains($0) }
     }
 
     /// Remplace les filtres sans toucher au catalogue. Un filtre inchangé ne recalcule rien. `requestFocus` est faux
     /// pendant la saisie : la grille ne reprend jamais le focus au champ de recherche.
     private func updateFilters(requestFocus: Bool = true, _ change: (inout FilterCriteria) -> Void) {
         guard selectedLibraryID != nil else { return }
-        var next = filters
+        var next = filterBar.filters
         change(&next)
-        guard next != filters else { return }
+        guard next != filterBar.filters else { return }
         if next.keyword == nil {
-            filterKeywordSubscription = nil
-            filterKeywordIDs = []
+            filterBar.dropKeywordObservation()
         }
-        filters = next
+        filterBar.setFilters(next)
         recomputeDisplayedPhotos()
         if requestFocus { requestGridFocus() }
     }
@@ -2281,10 +1767,10 @@ final class AppModel: ObservableObject {
     /// Un mot-clé de la liste devient un critère de la barre (et non une vue) : il se combine avec les autres.
     func setKeywordCriterion(pathKey: String, components: [String]) {
         guard selectedLibraryID != nil else { return }
-        if filters.keywordPathKey == pathKey { closeKeywordList(); return }
+        if filterBar.filters.keywordPathKey == pathKey { closeKeywordList(); return }
         guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return }
         observeFilterKeyword(pathKey: pathKey, ids: ids)
-        filters.keyword = components
+        filterBar.setKeyword(components)
         recomputeDisplayedPhotos()
         closeKeywordList()
     }
@@ -2304,22 +1790,19 @@ final class AppModel: ObservableObject {
     /// Installe les photos du mot-clé et leur observation : le résultat reste exact pendant la lecture.
     private func observeFilterKeyword(pathKey: String, ids: Set<Int64>) {
         guard let catalog, let libraryID = selectedLibraryID else { return }
-        filterKeywordIDs = ids
-        filterKeywordSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
-            guard let self, self.selectedLibraryID == libraryID, self.filters.keywordPathKey == pathKey else { return }
+        filterBar.setKeywordIDs(ids)
+        filterBar.keepKeywordObservation(catalog.observePhotoIDs(inLibrary: libraryID, withKeyword: pathKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.filterBar.filters.keywordPathKey == pathKey else { return }
             let updated = Set(ids)
-            guard updated != self.filterKeywordIDs else { return }
-            self.filterKeywordIDs = updated
+            guard updated != self.filterBar.filterKeywordIDs else { return }
+            self.filterBar.setKeywordIDs(updated)
             self.recomputeDisplayedPhotos()
-        }
+        })
     }
 
     /// Texte du champ en mode Nom. La grille suit à chaque frappe ; le focus reste au champ.
     func setFilterSearchText(_ text: String) {
-        guard filterSearchMode == .name else { return }
-        // Le champ réécrit parfois le même texte (perte ou prise de focus) : ce n'est pas une saisie.
-        guard text != filterSearchText else { return }
-        filterSearchText = text
+        guard filterBar.takeSearchText(text) else { return }
         let normalized = FilterCriteria.normalizedName(text)
         updateFilters(requestFocus: false) { $0.name = normalized }
         // Slice 026 : la recherche est hors du panneau. Son effet est déjà écrit ; la session prend fin.
@@ -2327,33 +1810,30 @@ final class AppModel: ObservableObject {
     }
 
     func setContentSearchDraftText(_ text: String) {
-        guard filterSearchMode == .content else { return }
-        guard text != contentSearchDraftText else { return }
-        contentSearchDraftText = text
+        guard filterBar.takeDraftText(text) else { return }
         endFilterPanelSession()
     }
 
     func setFilterSearchMode(_ mode: ContentSearchFieldMode) {
-        guard mode != filterSearchMode else { return }
-        filterSearchMode = mode
+        guard filterBar.switchMode(mode) else { return }
         endFilterPanelSession()
         refreshContentSearchPanelPresentation()
     }
 
     func clearActiveSearchFieldDraft() {
-        switch filterSearchMode {
+        switch filterBar.filterSearchMode {
         case .name:
-            guard !filterSearchText.isEmpty else { return }
+            guard !filterBar.filterSearchText.isEmpty else { return }
             removeFilterChip(.name)
         case .content:
-            guard !contentSearchDraftText.isEmpty else { return }
-            contentSearchDraftText = ""
+            guard !filterBar.contentSearchDraftText.isEmpty else { return }
+            filterBar.setDraftText("")
         }
     }
 
     /// Entrée dans le champ de recherche : valide en mode Contenu, rend le clavier en mode Nom.
     func submitFilterSearchField() {
-        switch filterSearchMode {
+        switch filterBar.filterSearchMode {
         case .name:
             leaveFilterSearch()
         case .content:
@@ -2362,22 +1842,21 @@ final class AppModel: ObservableObject {
     }
 
     private func submitContentSearchFromField() {
-        let trimmed = contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = filterBar.contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if isSimilarPhotoSearchActive {
             similarPhotoSearchController?.removeActiveSearch()
             similarPhotoRankedScope = nil
         }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         validateContentSearch(description: trimmed)
-        contentSearchDraftText = trimmed
-        isFilterSearchFocused = false
+        filterBar.setDraftText(trimmed)
+        filterBar.unfocus()
         requestGridFocus()
     }
 
     func setFilterSearchFocused(_ focused: Bool) {
-        guard isFilterSearchFocused != focused else { return }
-        isFilterSearchFocused = focused
+        guard filterBar.focus(focused) else { return }
         // Entrer dans le champ est un geste hors du panneau : le brouillon des autres critères est abandonné. Une session
         // tenue (dialogue, feuille de nom, vue agrandie) ne l'est pas : le focus que le système rend au premier champ
         // pendant qu'une surface se ferme n'est pas un geste de la personne.
@@ -2386,7 +1865,7 @@ final class AppModel: ObservableObject {
 
     /// Entrée (mode Nom) ou Échap : le critère ou la recherche reste, le clavier revient à la grille.
     func leaveFilterSearch() {
-        isFilterSearchFocused = false
+        filterBar.unfocus()
         requestGridFocus()
     }
 
@@ -2396,7 +1875,7 @@ final class AppModel: ObservableObject {
         case .stars: updateFilters { $0.stars = nil }
         case .keyword: updateFilters { $0.keyword = nil }
         case .name:
-            filterSearchText = ""
+            filterBar.clearSearchText()
             updateFilters { $0.name = "" }
         case let .format(format): updateFilters { $0.formats.remove(format) }
         case .captureDays: updateFilters { $0.captureDays = nil }
@@ -2419,19 +1898,19 @@ final class AppModel: ObservableObject {
     func clearAllFilters() {
         let hadContentSearch = contentSearchController?.isActive == true
         let hadSimilarPhotoSearch = isSimilarPhotoSearchActive
-        guard !filters.isEmpty || !filterSearchText.isEmpty || hadContentSearch || hadSimilarPhotoSearch else { return }
+        guard !filterBar.filters.isEmpty || !filterBar.filterSearchText.isEmpty || hadContentSearch || hadSimilarPhotoSearch else { return }
         if hadContentSearch { contentSearchController?.removeActiveSearch() }
         if hadSimilarPhotoSearch {
             similarPhotoSearchController?.removeActiveSearch()
             similarPhotoRankedScope = nil
         }
-        contentSearchSessionSort = nil
+        contentSearchState.setSessionSort(nil)
         discardFilters()
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
-    // MARK: - Panneau « Filtres » (slice 026)
+    // MARK: - Panneau « Filtres » et menus de présentation : tri, affichage (slice 026)
 
     /// Le panneau est affiché : session ouverte (une vue agrandie ou une comparaison la tiennent, sans l'afficher).
     var isFilterPanelOpen: Bool { filterPanelModel.isOpen }
@@ -2445,10 +1924,10 @@ final class AppModel: ObservableObject {
     /// Ouvre le panneau : le brouillon est une copie des critères appliqués. Sans effet sans bibliothèque, pendant une
     /// vue agrandie ou une comparaison, ou si une session existe déjà.
     func openFilterPanel() {
-        openPresentationMenu = nil
-        guard selectedLibraryID != nil, !isViewerOpen, !isComparing,
-              filterPanelModel.open(from: filters) else { return }
-        if isFilterSearchFocused { isFilterSearchFocused = false }
+        presentation.closeMenu()
+        guard selectedLibraryID != nil, !viewerSession.isViewerOpen, !viewerSession.isComparing,
+              filterPanelModel.open(from: filterBar.filters) else { return }
+        if filterBar.isFilterSearchFocused { filterBar.unfocus() }
     }
 
     /// Le bouton « Filtres » : ouvre le panneau, ou l'abandonne (second clic).
@@ -2460,40 +1939,38 @@ final class AppModel: ObservableObject {
     /// `returnFocusToFiltersButton` reste faux quand un autre volet de l'en-tête s'ouvre à la place.
     func abandonFilterDraft(returnFocusToFiltersButton: Bool = true) {
         guard filterPanelModel.abandon(returnFocusToFiltersButton: returnFocusToFiltersButton) else { return }
-        releaseKeywordList()
+        keywordList.release()
         syncCaptureDayObservation()
     }
 
     /// Ouvre ou ferme le menu Trier ou Affichage. Ouvrir abandonne un brouillon de filtres non appliqué.
     func togglePresentationMenu(_ menu: LibraryPresentationMenu) {
-        if openPresentationMenu == menu {
+        if presentation.openMenu == menu {
             closePresentationMenu()
             return
         }
         if filterPanelModel.isOpen { abandonFilterDraft(returnFocusToFiltersButton: false) }
-        openPresentationMenu = menu
+        presentation.open(menu)
     }
 
     /// Échap ou clic à l'extérieur : le menu se ferme, le choix ne change pas, le clavier revient à la grille.
     func closePresentationMenu() {
-        guard openPresentationMenu != nil else { return }
-        openPresentationMenu = nil
+        guard presentation.openMenu != nil else { return }
+        presentation.closeMenu()
         requestGridFocus()
     }
 
     /// Choisit le sens de chemin. Pendant une recherche par contenu, reclasse les mêmes entrées affichées.
     func setSortDirection(_ direction: LibrarySortDirection) {
-        openPresentationMenu = nil
+        presentation.closeMenu()
         let sessionPath: ContentSearchSessionSortOrder =
             direction == .ascending ? .pathAscending : .pathDescending
         if isProximitySearchActive {
-            let orderChanged = contentSearchSessionSort != sessionPath
-            contentSearchSessionSort = sessionPath
-            let persistChanged = direction != sortDirection
+            let orderChanged = contentSearchState.contentSearchSessionSort != sessionPath
+            contentSearchState.setSessionSort(sessionPath)
+            let persistChanged = presentation.adoptSortDirection(direction)
             if persistChanged {
-                sortDirection = direction
-                preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
-                presentationRevealToken &+= 1
+                presentation.revealPrimary()
             }
             if orderChanged || persistChanged {
                 recomputeDisplayedPhotos()
@@ -2501,58 +1978,39 @@ final class AppModel: ObservableObject {
             requestGridFocus()
             return
         }
-        guard direction != sortDirection else {
+        guard presentation.adoptSortDirection(direction) else {
             requestGridFocus()
             return
         }
-        sortDirection = direction
-        preferences.set(direction.rawValue, forKey: LibraryPresentationPreference.sortDefaultsKey)
         recomputeDisplayedPhotos()
-        presentationRevealToken &+= 1
+        presentation.revealPrimary()
         requestGridFocus()
     }
 
     /// Premier choix du menu « Trier » pendant une recherche active. N'écrit pas `librarySortDirection`.
     func setContentSearchProximitySort() {
-        openPresentationMenu = nil
+        presentation.closeMenu()
         guard isProximitySearchActive else {
             requestGridFocus()
             return
         }
-        guard contentSearchSessionSort != .proximity else {
+        guard contentSearchState.contentSearchSessionSort != .proximity else {
             requestGridFocus()
             return
         }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         recomputeDisplayedPhotos()
         requestGridFocus()
     }
 
     /// Choisit vignettes ou liste. Le mode déjà actif ne révèle pas une autre photo.
     func setDisplayMode(_ mode: LibraryDisplayMode) {
-        openPresentationMenu = nil
-        guard mode != displayMode else {
+        presentation.closeMenu()
+        guard presentation.adoptDisplayMode(mode) else {
             requestGridFocus()
             return
         }
-        displayMode = mode
-        preferences.set(mode.rawValue, forKey: LibraryPresentationPreference.displayDefaultsKey)
-        presentationRevealToken &+= 1
         requestGridFocus()
-    }
-
-    /// Masque ou affiche les noms sous les vignettes. La liste et l'accessibilité des cellules gardent le nom.
-    func setShowThumbnailFileNames(_ visible: Bool) {
-        guard visible != showThumbnailFileNames else { return }
-        showThumbnailFileNames = visible
-        preferences.set(visible, forKey: LibraryPresentationPreference.thumbnailFileNamesDefaultsKey)
-    }
-
-    /// Menu « Cacher l'inspecteur sans sélection » (inverse de cette valeur) : décoché = colonne toujours visible ; coché = colonne masquée sans sélection.
-    func setKeepInspectorVisible(_ visible: Bool) {
-        guard visible != keepInspectorVisible else { return }
-        keepInspectorVisible = visible
-        preferences.set(visible, forKey: LibraryPresentationPreference.inspectorDefaultsKey)
     }
 
     /// Modifie le brouillon sans toucher aux critères appliqués, ni aux photos, ni aux pastilles.
@@ -2591,24 +2049,23 @@ final class AppModel: ObservableObject {
         guard filterPanelModel.isOpen || filterPanelModel.isShowingPrompt, let draft = filterPanelModel.draft else {
             return false
         }
-        let next = draft.replacingFields(of: filters)
+        let next = draft.replacingFields(of: filterBar.filters)
         var keywordIDs: Set<Int64>?
-        if next != filters, let pathKey = next.keywordPathKey, pathKey != filters.keywordPathKey {
+        if next != filterBar.filters, let pathKey = next.keywordPathKey, pathKey != filterBar.filters.keywordPathKey {
             // Résolution **avant** toute écriture : un échec n'en laisse aucune à moitié.
             guard let ids = resolveFilterKeywordIDs(pathKey: pathKey) else { return false }
             keywordIDs = ids
         }
-        var criteria = filters
+        var criteria = filterBar.filters
         let changed = filterPanelModel.apply(to: &criteria)
-        releaseKeywordList()
+        keywordList.release()
         if changed {
             if criteria.keyword == nil {
-                filterKeywordSubscription = nil
-                filterKeywordIDs = []
+                filterBar.dropKeywordObservation()
             } else if let pathKey = criteria.keywordPathKey, let keywordIDs {
                 observeFilterKeyword(pathKey: pathKey, ids: keywordIDs)
             }
-            filters = criteria
+            filterBar.setFilters(criteria)
             recomputeDisplayedPhotos()
         } else {
             syncCaptureDayObservation()
@@ -2620,24 +2077,24 @@ final class AppModel: ObservableObject {
     /// Fin de session après un geste immédiat ou une remise à zéro. Ne touche pas au focus.
     private func endFilterPanelSession() {
         guard filterPanelModel.finish() else { return }
-        releaseKeywordList()
+        keywordList.release()
         syncCaptureDayObservation()
     }
 
     /// La vue agrandie et la comparaison retirent l'en-tête : la session est tenue, pas vidée. Au retour, le panneau
     /// revient.
     private func syncFilterPanelWithSurface() {
-        filterPanelModel.follow(viewerOrComparisonOpen: isViewerOpen || isComparing)
+        filterPanelModel.follow(viewerOrComparisonOpen: viewerSession.isViewerOpen || viewerSession.isComparing)
     }
 
-    // MARK: - Enregistrer depuis l'en-tête ou le panneau (slice 026)
+    // MARK: - Enregistrer depuis l'en-tête ou le panneau, remise à zéro des filtres (slice 026)
 
     /// « Collection intelligente… » de l'en-tête et « Enregistrer comme collection intelligente… » du panneau : la
     /// même demande. Session absente ou brouillon identique : la feuille de nom actuelle, sur les critères appliqués.
     /// Brouillon différent : le dialogue à trois choix, sans rien appliquer ni abandonner.
     func requestSavingSmartCollection() {
         guard canSaveCollection, collectionDraft == nil else { return }
-        switch filterPanelModel.requestSave(applied: filters) {
+        switch filterPanelModel.requestSave(applied: filterBar.filters) {
         case .openSheet?: beginSavingCollection()
         case .askWhichCriteria?, nil: break
         }
@@ -2665,45 +2122,40 @@ final class AppModel: ObservableObject {
 
     /// Remet les filtres à zéro sans recalculer la grille (l'appelant le fait).
     private func discardFilters() {
-        filterKeywordSubscription = nil
-        filterKeywordIDs = []
-        filterSearchText = ""
-        filters = FilterCriteria()
+        filterBar.discard()
         endFilterPanelSession()
     }
 
     /// Changement de bibliothèque : les filtres ne valent que pour celle qui est affichée.
     private func resetFilterBar() {
         discardFilters()
-        filterSearchMode = .name
-        contentSearchDraftText = ""
-        contentSearchSessionSort = nil
-        isFilterSearchFocused = false
-        isContentSearchDetailsPresented = false
-        isContentSearchLimitsPresented = false
+        filterBar.resetMode()
+        contentSearchState.setSessionSort(nil)
+        filterBar.unfocus()
+        contentSearchState.closeDetailsAndLimits()
         refreshContentSearchPanelPresentation()
     }
 
-    // MARK: - Retrait d'une bibliothèque
+    // MARK: - Retrait d'une bibliothèque, bibliothèque mémorisée, suppression d'une collection
 
     /// Demande le retrait : une confirmation s'affiche, la liste ne change pas avant.
     func requestLibraryWithdrawal(id: Int64) {
-        guard fatalError == nil, let library = libraries.first(where: { $0.id == id }) else { return }
+        guard fatalError == nil, let library = libraryList.libraries.first(where: { $0.id == id }) else { return }
         let pairs = (try? catalog?.capturePairs(inLibrary: id)) ?? []
         let linked = pairs.flatMap { pair -> [Int64] in
             guard pair.bothLinked else { return [] }
             return [pair.jpegAssetID, pair.dngAssetID].compactMap { $0 }
         }
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(linked.compactMap { photoID in
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(linked.compactMap { photoID in
             photos.first { $0.id == photoID }?.fileName
-        })
+        }))
         pendingLibraryWithdrawal = library
     }
 
     func cancelLibraryWithdrawal() {
         guard pendingLibraryWithdrawal != nil else { return }
         pendingLibraryWithdrawal = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -2713,7 +2165,7 @@ final class AppModel: ObservableObject {
     func confirmLibraryWithdrawal() {
         guard let catalog, let library = pendingLibraryWithdrawal else { return }
         let removedID = library.id
-        let previous = libraries
+        let previous = libraryList.libraries
         pendingLibraryWithdrawal = nil
         do {
             try catalog.withdrawLibrary(id: removedID)
@@ -2727,14 +2179,14 @@ final class AppModel: ObservableObject {
         sessions[removedID]?.stop()
         sessions[removedID] = nil
         semanticSession.libraryWillBeWithdrawn(removedID)
-        libraries = (try? catalog.libraries()) ?? previous.filter { $0.id != removedID }
+        libraryList.replace(with: (try? catalog.libraries()) ?? previous.filter { $0.id != removedID })
         guard selectedLibraryID == removedID else {
             requestGridFocus()
             return
         }
         closeViewer()
         closeComparison()
-        if let next = Self.libraryToShow(afterRemoving: removedID, from: previous, now: libraries) {
+        if let next = Self.libraryToShow(afterRemoving: removedID, from: previous, now: libraryList.libraries) {
             select(libraryID: next.id)
         } else {
             clearDisplayedLibrary()
@@ -2788,43 +2240,32 @@ final class AppModel: ObservableObject {
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
-        activeRun = nil
-        refreshReport = nil
-        discovery = .idle
-        keywordIndexing = .idle
-        pickSync = .idle
-        pickNotice = nil
-        pickAttention = PickAttention()
-        pickAttentionSubscription = nil
+        libraryRun.reset()
+        decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
-        keywordFreshness = .current
+        libraryRun.setFreshness(.current)
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.dropDecisionObservation()
         noteSourcesSubscription = nil
-        technicalSubscription = nil
-        abandonTechnicalReading()
-        decisionError = nil
+        technical.stopObserving()
+        technical.abandon()
+        decisionState.setDecisionError(nil)
         pendingViewChange = true
-        groupResult = nil
-        expireGroupUndo()
+        groupActions.show(nil)
+        groupActions.expireUndo()
         limitsSubscription = nil
-        expandedYears = []
-        isPeriodTreeCollapsed = false
-        compareMark = nil
+        periodTree.resetFolding()
+        viewerSession.clearMark()
         selectedPhotoID = nil
         photos = []
-        periodIndex = .empty
+        periodTree.clearIndex()
         displayedPhotos = []
         clearBrowseSession()
         photosLoaded = false
-        decisions = [:]
-        ratings = [:]
-        ratingClears = [:]
-        fileRatings = [:]
-        ratingSync = [:]
-        fileWrites = [:]
-        technicalReadings = [:]
+        decisionState.clearDecisions()
+        notes.clear()
+        technical.clearReadings()
         selectedLibraryID = nil
         relocationModel?.updateCanMutate(false)
         forgetDisplayedLibrary()
@@ -2843,7 +2284,7 @@ final class AppModel: ObservableObject {
     func cancelCollectionDeletion() {
         guard pendingCollectionDeletion != nil else { return }
         pendingCollectionDeletion = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -2861,63 +2302,53 @@ final class AppModel: ObservableObject {
             requestGridFocus()
             return
         }
-        if activeCollectionID == collection.id { clearKeywordFilter() }
+        if viewScope.activeCollectionID == collection.id { clearKeywordFilter() }
         refreshCollectionsNow()
         requestGridFocus()
     }
 
-    // MARK: - Collections manuelles (slice 005)
+    // MARK: - Collections manuelles : appartenances, ajout, retrait, membres manquants (slice 005)
 
     /// La collection (intelligente ou manuelle) de cet identifiant : les identifiants viennent
     /// de la même table, sans collision.
     private func knownCollection(id: Int64) -> PhotoCollection? {
-        collections.first(where: { $0.id == id })?.collection
-            ?? manualCollections.first(where: { $0.id == id })?.collection
+        collectionLists.knownCollection(id: id)
     }
 
     /// La suppression demandée vise une collection manuelle (texte de confirmation).
     var isDeletionPendingForManualCollection: Bool {
         guard let id = pendingCollectionDeletion?.id else { return false }
-        return manualCollections.contains { $0.id == id }
+        return collectionLists.manualCollections.contains { $0.id == id }
     }
 
     /// Collections manuelles proposées dans le menu d'ajout : celles de la bibliothèque affichée,
     /// par nom. Jamais une collection intelligente.
-    var manualCollectionChoices: [ManualCollectionSummary] { manualCollections }
+    var manualCollectionChoices: [ManualCollectionSummary] { collectionLists.manualCollections }
 
     /// Collections manuelles qui contiennent la photo sélectionnée, par nom.
-    var selectedPhotoCollections: [ManualCollectionSummary] {
-        manualCollections.filter { membershipCollectionIDs.contains($0.id) }
-    }
+    var selectedPhotoCollections: [ManualCollectionSummary] { collectionLists.selectedPhotoCollections }
 
     /// Relit les collections qui contiennent la photo sélectionnée : seulement celles de CETTE
     /// photo, jamais celles de la sélection précédente.
     private func selectionChangedForMembership() {
-        membershipSubscription = nil
-        membershipCollectionIDs = []
-        membershipPhotoID = nil
-        guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
-        membershipCollectionIDs = Set((try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID)) ?? [])
-        membershipPhotoID = photoID
-        membershipSubscription = catalog.observeCollectionIDs(containingPhoto: photoID, inLibrary: libraryID) { [weak self] ids in
-            guard let self, self.selectedPhotoID == photoID, self.selectedLibraryID == libraryID else { return }
-            self.membershipCollectionIDs = Set(ids)
+        collectionLists.followMembership(of: selectedPhotoID, libraryID: selectedLibraryID, catalog: catalog) {
+            [weak self] photoID, libraryID in
+            guard let self else { return false }
+            return self.selectedPhotoID == photoID && self.selectedLibraryID == libraryID
         }
     }
 
     /// Relit tout de suite, après une écriture : l'interface n'attend pas l'observation.
     private func refreshMembershipNow() {
         guard let catalog, let libraryID = selectedLibraryID, let photoID = selectedPhotoID else { return }
-        if let ids = try? catalog.collectionIDs(containingPhoto: photoID, inLibrary: libraryID) {
-            membershipCollectionIDs = Set(ids)
-        }
+        collectionLists.refreshMembershipNow(catalog: catalog, libraryID: libraryID, photoID: photoID)
     }
 
     /// Relit les photos de la collection manuelle affichée et recalcule la grille.
     private func refreshMemberScopeNow() {
-        guard let catalog, memberPhotoIDs != nil, let id = activeCollectionID,
+        guard let catalog, viewScope.memberPhotoIDs != nil, let id = viewScope.activeCollectionID,
               let ids = try? catalog.photoIDs(inCollection: id) else { return }
-        memberPhotoIDs = Set(ids)
+        viewScope.setMemberPhotoIDs(Set(ids))
         recomputeDisplayedPhotos()
     }
 
@@ -2960,7 +2391,7 @@ final class AppModel: ObservableObject {
     /// de la bibliothèque. **Vue exclusive** : le filtre ou la collection intelligente affichés sont remplacés.
     func selectManualCollection(id: Int64) {
         guard let catalog, let libraryID = selectedLibraryID,
-              manualCollections.contains(where: { $0.id == id }) else { return }
+              collectionLists.manualCollections.contains(where: { $0.id == id }) else { return }
         let ids: [Int64]
         do {
             ids = try catalog.photoIDs(inCollection: id)
@@ -2970,13 +2401,13 @@ final class AppModel: ObservableObject {
             return
         }
         replaceScope(with: .manualCollection(id: id, memberIDs: Set(ids)))
-        memberSubscription = catalog.observeMemberPhotoIDs(inCollection: id) { [weak self] ids in
-            guard let self, self.selectedLibraryID == libraryID, self.activeCollectionID == id else { return }
+        viewScope.keepMemberObservation(catalog.observeMemberPhotoIDs(inCollection: id) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.viewScope.activeCollectionID == id else { return }
             let updated = Set(ids)
-            guard updated != self.memberPhotoIDs else { return }
-            self.memberPhotoIDs = updated
+            guard updated != self.viewScope.memberPhotoIDs else { return }
+            self.viewScope.setMemberPhotoIDs(updated)
             self.recomputeDisplayedPhotos()
-        }
+        })
         closeKeywordList()
     }
 
@@ -3010,7 +2441,7 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         let targets = ids.count >= 2 ? ids : [photoID]
         defer { requestGridFocus() }
-        let inActiveView = memberPhotoIDs != nil && activeCollectionID == collectionID
+        let inActiveView = viewScope.memberPhotoIDs != nil && viewScope.activeCollectionID == collectionID
         // La voisine se calcule AVANT l'écriture, sur la grille telle que la personne la voit.
         let neighbor = inActiveView ? neighborID(of: photoID) : nil
         var removed = false
@@ -3038,7 +2469,7 @@ final class AppModel: ObservableObject {
 
     /// « Retirer de la collection » de la barre : la photo sélectionnée, de la collection affichée.
     func removeSelectedPhotoFromActiveCollection() {
-        guard memberPhotoIDs != nil, let id = activeCollectionID, selectedPhotoID != nil else { return }
+        guard viewScope.memberPhotoIDs != nil, let id = viewScope.activeCollectionID, selectedPhotoID != nil else { return }
         removeSelectedPhoto(fromCollection: id)
     }
 
@@ -3059,14 +2490,14 @@ final class AppModel: ObservableObject {
         let paths = ((try? catalog?.missingMembers(inCollection: manual.id)) ?? [])
             .filter { !$0.awaitsRelocation }
             .map(\.relativePath)
-        concernedFilesClause = CoreModelL10n.capturePairFilesConcerned(CapturePairing.coupleBasenames(paths))
+        coupleWriteReport.setConcernedFilesClause(CoreModelL10n.capturePairFilesConcerned(CapturePairing.coupleBasenames(paths)))
         pendingMissingForgetID = manual.id
     }
 
     func cancelForgetMissingMembers() {
         guard pendingMissingForgetID != nil else { return }
         pendingMissingForgetID = nil
-        concernedFilesClause = ""
+        coupleWriteReport.setConcernedFilesClause("")
         requestGridFocus()
     }
 
@@ -3090,24 +2521,8 @@ final class AppModel: ObservableObject {
     /// Les nombres de la section peuvent encore changer : photos à trouver ou à lire.
     var arePeopleCountsProvisional: Bool { areCollectionCountsProvisional }
 
-    /// Lignes de la section : les personnes de la bibliothèque, plus la personne **affichée** si plus
-    /// aucune photo ne porte son nom (elle reste à « 0 » jusqu'à la sortie de sa vue).
-    var peopleRows: [LibraryPerson] {
-        guard let active = activePerson, !people.contains(where: { $0.nameKey == active.nameKey }) else { return people }
-        return LibraryPerson.sort(people + [LibraryPerson(nameKey: active.nameKey, displayName: active.displayName, photoCount: 0)])
-    }
-
-    /// Nombre de lignes montrées avant le dépliant.
-    static let collapsedPeopleRowCount = 8
-
-    /// Lignes réellement montrées : huit, ou toutes une fois la liste dépliée.
-    var visiblePeopleRows: [LibraryPerson] {
-        let rows = peopleRows
-        return isPeopleListExpanded ? rows : Array(rows.prefix(Self.collapsedPeopleRowCount))
-    }
-
     func togglePeopleList() {
-        isPeopleListExpanded.toggle()
+        peopleList.toggleExpanded()
         requestGridFocus()
     }
 
@@ -3124,78 +2539,52 @@ final class AppModel: ObservableObject {
             keywordError = AppShellText.personDisplayFailed(cause: error.localizedDescription)
             return
         }
-        let person = ActivePerson(nameKey: nameKey, displayName: people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
+        let person = ActivePerson(nameKey: nameKey, displayName: peopleList.people.first { $0.nameKey == nameKey }?.displayName ?? displayName)
         replaceScope(with: .person(person, ids: Set(ids)))
         // La vue reste exacte pendant que la lecture ou une actualisation avance.
-        personSubscription = catalog.observePhotoIDs(inLibrary: libraryID, withPerson: nameKey) { [weak self] ids in
-            guard let self, self.selectedLibraryID == libraryID, self.activePerson?.nameKey == nameKey else { return }
+        viewScope.keepPersonObservation(catalog.observePhotoIDs(inLibrary: libraryID, withPerson: nameKey) { [weak self] ids in
+            guard let self, self.selectedLibraryID == libraryID, self.viewScope.activePerson?.nameKey == nameKey else { return }
             let updated = Set(ids)
-            guard updated != self.personPhotoIDs else { return }
-            self.personPhotoIDs = updated
+            guard updated != self.viewScope.personPhotoIDs else { return }
+            self.viewScope.setPersonPhotoIDs(updated)
             self.recomputeDisplayedPhotos()
-        }
+        })
         closeKeywordList()
     }
 
     /// « Quitter la personne » : toute la bibliothèque, sélection conservée si sa photo y est (elle y est).
     /// Sans vue de personne, ne fait rien.
     func leavePerson() {
-        guard activePerson != nil else { return }
+        guard viewScope.activePerson != nil else { return }
         leaveActiveScope()
     }
 
     // MARK: - Périodes (slice 007)
 
     /// L'arbre existe : une année au moins est reconnue dans les dossiers de la bibliothèque affichée.
-    var hasPeriodTree: Bool { selectedLibraryID != nil && periodIndex.hasRecognizedYear }
+    var hasPeriodTree: Bool { selectedLibraryID != nil && periodTree.index.hasRecognizedYear }
 
     /// Les nombres de l'arbre peuvent encore changer : photos à trouver ou à lire.
     var arePeriodCountsProvisional: Bool { areCollectionCountsProvisional }
-
-    func isYearExpanded(_ year: Int) -> Bool { expandedYears.contains(year) }
-
-    /// Reconstruit l'arbre depuis `photos`. Une année qui n'a plus de photo sort des années dépliées.
-    private func rebuildPeriodIndex() {
-        let index = PeriodIndex.build(from: photos)
-        periodIndex = index
-        let present = Set(index.years.map(\.year))
-        if !expandedYears.isSubset(of: present) { expandedYears.formIntersection(present) }
-    }
 
     /// Affiche une période : la grille montre exactement les photos de son nombre. **Vue exclusive** : le
     /// filtre, la collection (intelligente ou manuelle) ou la personne affichés sont remplacés. Aucune requête,
     /// aucun fichier lu, rien d'écrit. La même période déjà affichée : aucun effet. L'année est dépliée.
     func selectPeriod(_ selection: PeriodSelection) {
-        guard selectedLibraryID != nil, activePeriod != selection else { return }
+        guard selectedLibraryID != nil, viewScope.activePeriod != selection else { return }
         replaceScope(with: .period(selection))
-        switch selection {
-        case let .year(year), let .yearWithoutMonth(year), let .month(year, _):
-            expandedYears.insert(year)
-            isPeriodTreeCollapsed = false
-        case .outside:
-            isPeriodTreeCollapsed = false
-        }
+        periodTree.reveal(selection)
         closeKeywordList()
     }
 
     /// « Toute la bibliothèque » : quitte la période, sélection conservée si sa photo y est (elle y est).
     /// Sans période affichée, ne fait rien.
     func leavePeriod() {
-        guard activePeriod != nil else { return }
+        guard viewScope.activePeriod != nil else { return }
         leaveActiveScope()
     }
 
-    /// Chevron d'une année : plie ou déplie ses mois. Ne choisit pas de période, ne déplace pas le clavier.
-    func toggleYear(_ year: Int) {
-        if expandedYears.contains(year) { expandedYears.remove(year) } else { expandedYears.insert(year) }
-    }
-
-    /// Chevron de la ligne de la bibliothèque : plie ou déplie tout l'arbre. Ne change pas la vue.
-    func togglePeriodTree() {
-        isPeriodTreeCollapsed.toggle()
-    }
-
-    // MARK: - Décisions
+    // MARK: - Décisions et notes : gestes, activation des écritures, signet, notes de groupe
 
     /// Applique une décision à la photo sélectionnée AU MOMENT DE L'APPEL
     /// (FR-008) : l'identifiant est capturé ici, avant toute écriture. La
@@ -3211,7 +2600,7 @@ final class AppModel: ObservableObject {
     /// réussie : la photo porte bien la décision demandée, on avance.
     func decide(_ action: DecisionAction) {
         // Une comparaison ou une vue agrandie n'agit jamais sur une ancienne sélection multiple.
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             decideGroup(action)
             return
         }
@@ -3221,7 +2610,7 @@ final class AppModel: ObservableObject {
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecision(action.decision, forPhoto: photoID)
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             switch result {
             case .photoNotFound:
                 // La photo a disparu entre la sélection et l'action : rien n'est écrit.
@@ -3229,21 +2618,21 @@ final class AppModel: ObservableObject {
             case .changed:
                 noteSuccessfulDecisionWrite()
                 schedulePickWrites([photoID])
-                if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !viewerSession.isComparing { selectPhoto(after: photoID) }
             case .unchanged:
                 noteSuccessfulDecisionWrite()
-                if advanceAfterDecision, action != .clear, !isComparing { selectPhoto(after: photoID) }
+                if presentation.advanceAfterDecision, action != .clear, !viewerSession.isComparing { selectPhoto(after: photoID) }
             }
         } catch {
             // Ni alerte, ni avance, ni changement de l'état affiché : la photo
             // garde la décision que le catalogue contient.
-            decisionError = AppShellText.decisionSaveFailed(cause: error.localizedDescription)
+            decisionState.setDecisionError(AppShellText.decisionSaveFailed(cause: error.localizedDescription))
         }
     }
 
     /// Ferme le message d'erreur de décision.
     func dismissDecisionError() {
-        decisionError = nil
+        decisionState.setDecisionError(nil)
         requestGridFocus()
     }
 
@@ -3251,7 +2640,7 @@ final class AppModel: ObservableObject {
     /// Aucune avance. La sélection ne change pas. Une note d'une seule photo
     /// n'enregistre pas d'annulation ; elle retire celle d'un groupe encore proposée.
     func rate(_ stars: PhotoRating?) {
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             rateGroup(stars)
             return
         }
@@ -3265,9 +2654,9 @@ final class AppModel: ObservableObject {
                 result = try catalog.assignStars(stars, forPhoto: photoID).rating
                 valeur = ValeurEcrite(etoiles: stars.value)
             } else if ExternalRatingRules.recordsClear(
-                stars: ratings[photoID], clearIdentity: ratingClears[photoID], external: externalNote(for: photoID)
+                stars: notes.ratings[photoID], clearIdentity: notes.ratingClears[photoID], external: notes.externalNote(for: photoID)
             ) {
-                result = try catalog.clearRating(forPhoto: photoID, identity: externalNote(for: photoID).identity)
+                result = try catalog.clearRating(forPhoto: photoID, identity: notes.externalNote(for: photoID).identity)
                 valeur = ValeurEcrite(etoiles: nil)
             } else {
                 result = try catalog.setRating(nil, forPhoto: photoID)
@@ -3275,19 +2664,19 @@ final class AppModel: ObservableObject {
             }
             switch result {
             case .photoNotFound:
-                decisionError = AppShellText.notePhotoGone
+                decisionState.setDecisionError(AppShellText.notePhotoGone)
             case .changed, .unchanged:
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 noteSuccessfulDecisionWrite()
                 if let valeur {
-                    scheduleDirectFileWrite(photoID: photoID, valeur: valeur)
+                    noteWriting.schedule(photoID: photoID, valeur: valeur)
                 } else {
-                    abandonUnstartedWrites([photoID])
+                    noteWriting.abandonUnstarted([photoID])
                 }
                 showCommittedNote(photoID)
             }
         } catch {
-            decisionError = AppShellText.noteSaveFailed
+            decisionState.setDecisionError(AppShellText.noteSaveFailed)
         }
     }
 
@@ -3295,18 +2684,7 @@ final class AppModel: ObservableObject {
     /// La relecture de toute la bibliothèque suit, en parallèle ; elle ne ramène pas l'ancienne note.
     private func showCommittedNote(_ photoID: Int64) {
         guard let catalog, let one = try? catalog.noteSources(forPhoto: photoID) else { return }
-        noteDisplayPins.pin(photoID, from: one, at: Date())
-        let indexWasValid = noteIndexValid
-        let notesChanged = ratings[photoID] != one.ratings[photoID]
-            || ratingClears[photoID] != one.clears[photoID]
-            || fileRatings[photoID] != one.fileRatings[photoID]
-        if ratings[photoID] != one.ratings[photoID] { ratings[photoID] = one.ratings[photoID] }
-        if ratingClears[photoID] != one.clears[photoID] { ratingClears[photoID] = one.clears[photoID] }
-        if fileRatings[photoID] != one.fileRatings[photoID] { fileRatings[photoID] = one.fileRatings[photoID] }
-        if ratingSync[photoID] != one.sync[photoID] { ratingSync[photoID] = one.sync[photoID] }
-        if fileWrites[photoID] != one.fileWrites[photoID] { fileWrites[photoID] = one.fileWrites[photoID] }
-        refreshNoteIndex([photoID], wasValid: indexWasValid)
-        if notesChanged { noteSourcesChanged() }
+        if notes.showCommitted(one, photoID: photoID) { noteSourcesChanged() }
     }
 
     func performNoteMenuAction(_ action: NoteMenuActionID) {
@@ -3321,44 +2699,8 @@ final class AppModel: ObservableObject {
 
     /// Reprend la note locale déjà enregistrée. Les étoiles d'un JPEG ou d'un HEIC autorisé passent par la file.
     func writeSelectedFileRating() {
-        guard let photo = selectedPhoto, selectionCount < 2, let valeur = valeurLocaleEcrite(for: photo.id) else { return }
-        scheduleDirectFileWrite(photoID: photo.id, valeur: valeur)
-    }
-
-    /// Pose l'intention figée. Le panneau accepté pour ce dossier poursuit cette intention.
-    /// Annulation ou autre dossier : la note locale reste, rien n'est mis en file.
-    @discardableResult
-    private func scheduleDirectFileWrite(photoID: Int64, valeur: ValeurEcrite) -> Bool {
-        guard let photo = photos.first(where: { $0.id == photoID }) else { return false }
-        let ext = photo.fileExtension.lowercased()
-        let title = URL(fileURLWithPath: photo.relativePath).lastPathComponent
-        guard photo.state == .present else {
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .missing, detail: nil, fileName: title)
-            return false
-        }
-        guard RatingFileWrite.extensionEcrivable(ext) else {
-            // Slice 071 : un format non écrit n'est pas un échec ; la note reste dans Culling, sans message.
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .formatRefused, detail: nil, fileName: title, announce: false)
-            return false
-        }
-        guard let library = libraries.first(where: { $0.id == photo.libraryId }) else { return false }
-        guard let target = directTarget(for: photo, library: library) else {
-            recordDirectFailure(assetID: photo.id, valeur: valeur, reason: .missing, detail: nil, fileName: title)
-            return false
-        }
-        if sameVerifiedUnchanged(photo.id, valeur: valeur, target: target)
-            || sameWriteAlreadyQueued(photo.id, valeur)
-            || storedNoteMatchesCurrentFile(photo.id, valeur: valeur, target: target) {
-            deferredFileWrites.remove(photo.id)
-            return true
-        }
-        guard notesWritable(library) else {
-            rememberUnwritten(photo.id, valeur: valeur)
-            return false
-        }
-        deferredFileWrites.remove(photo.id)
-        noteWrites?.stageWrite(target, valeur: valeur)
-        return true
+        guard let photo = selectedPhoto, selectionCount < 2, let valeur = noteWriting.localValue(for: photo.id) else { return }
+        noteWriting.schedule(photoID: photo.id, valeur: valeur)
     }
 
     /// Identité légère au geste. Le condensat du fichier n'est pas calculé ici.
@@ -3370,7 +2712,7 @@ final class AppModel: ObservableObject {
             fileAt: root.appendingPathComponent(photo.relativePath), root: identity, at: Date()
         ) else { return nil }
         // Slice 072 : la note de l'image connue au geste.
-        let known = fileRatings[photo.id].flatMap { read -> String? in
+        let known = notes.fileRatings[photo.id].flatMap { read -> String? in
             let note = ExternalRatingRules.external(from: read)
             return note.failed || note.review != nil ? nil : note.token.code
         }
@@ -3383,105 +2725,17 @@ final class AppModel: ObservableObject {
         )
     }
 
-    /// Retire les écritures pas encore remplacées. Une écriture dont les octets
-    /// ont déjà été remplacés n'est pas défaite.
-    private func abandonUnstartedWrites(_ ids: [Int64]) {
-        noteWrites?.abandonUnstarted(ids)
-    }
-
-    private func recordDirectFailure(
-        assetID: Int64, valeur: ValeurEcrite?, reason: FileWriteFailure,
-        detail: String? = nil, fileName: String? = nil, announce: Bool = true
-    ) {
-        if let detail { writeDiagnostics[assetID] = detail }
-        if announce {
-            let name = fileName ?? photos.first { $0.id == assetID }.map {
-                URL(fileURLWithPath: $0.relativePath).lastPathComponent
-            } ?? AppShellText.defaultPhotoName
-            decisionError = FileWriteCopy.blocked(fileName: name, reason: reason, detail: detail ?? writeDiagnostics[assetID])
-        }
-        guard let catalog else { return }
-        try? catalog.recordFileWrite(
-            assetID: assetID, kind: .failed, failure: reason,
-            stars: valeur?.etoiles, requestedClear: valeur.map { $0.etoiles == nil } ?? false,
-            backupName: nil, writtenSHA256: nil, contentSHA256: nil,
-            adoption: nil, imageToken: nil
-        )
-    }
-
-    private func applyDirectOutcome(
-        _ outcome: DirectFileOutcome, target: DirectFileTarget, valeur: ValeurEcrite?
-    ) {
-        let grouped = groupWriteLedger != nil
-        switch outcome {
-        case .skipped:
-            break
-        case let .superseded(read):
-            // Slice 072 : la note posée ailleurs après le geste gagne, sans message. Sa lecture est
-            // enregistrée et devient la note de Culling.
-            try? catalog?.adoptFileRatings([target.assetID: read], at: read.readAt ?? Date())
-            if !grouped { decisionError = nil }
-        case let .refused(_, detail) where detail == DirectFileWriteExecution.unusableWriteGrant:
-            // Slice 091 : signet perdu. Pas un échec : la note reste en attente dans Culling, l'avis propose de réparer.
-            writeGrantInvalid.insert(target.libraryID)
-            if let valeur { rememberUnwritten(target.assetID, valeur: valeur) }
-            if let library = libraries.first(where: { $0.id == target.libraryID }) {
-                raiseWriteNotice(.notes, library: library)
-            }
-        case let .refused(reason, detail):
-            absorbGroupOutcome(target, reason: reason)
-            recordDirectFailure(
-                assetID: target.assetID, valeur: valeur, reason: reason,
-                detail: visibleDiagnostic(detail, libraryID: target.libraryID), announce: !grouped
-            )
-        case let .completed(reason, _, detail, keptBackup):
-            let shown = visibleDiagnostic(detail, libraryID: target.libraryID)
-            if let reason {
-                absorbGroupOutcome(target, reason: reason)
-                if !grouped {
-                    decisionError = FileWriteCopy.blocked(
-                        fileName: URL(fileURLWithPath: target.relativePath).lastPathComponent,
-                        reason: reason, detail: shown, keptBackup: keptBackup
-                    )
-                }
-                if let shown { writeDiagnostics[target.assetID] = shown }
-            } else {
-                absorbGroupOutcome(target, reason: nil)
-                if !grouped { decisionError = nil }
-            }
-        }
-        if grouped {
-            groupWriteLedger?.pending -= 1
-            if groupWriteLedger?.pending ?? 1 <= 0 { publishGroupLedger() }
-        }
-    }
-
-    /// Un signet d'écriture qui ne s'ouvre plus fait réapparaître le choix de dossier. Le détail technique n'est pas ce marqueur.
-    private func visibleDiagnostic(_ detail: String?, libraryID: Int64) -> String? {
-        guard detail == DirectFileWriteExecution.unusableWriteGrant else {
-            return HEICNoteL10n.localizedDiagnostic(detail) ?? detail
-        }
-        writeGrantInvalid.insert(libraryID)
-        return nil
-    }
-
     private func applyNoteWriteActivity(_ activity: NoteWriteActivity) {
         let menuBefore = noteCompactPresentation.actions
-        switch activity {
-        case .started:
-            fileWriteLaunches += 1
-            fileWriteInFlight = true
-        case .idle:
-            fileWriteInFlight = false
-        }
+        noteWriting.recordActivity(activity)
         if noteCompactPresentation.actions != menuBefore { objectWillChange.send() }
     }
 
     /// Slice 091 : notes accordées et signet utilisable. Sinon l'avis, et aucune fenêtre.
     private func notesWritable(_ library: Bibliotheque) -> Bool {
-        let current = libraries.first { $0.id == library.id } ?? library
-        guard current.notesWriteEnabled == true, writeBookmarkUsable(current) else {
-            raiseWriteNotice(.notes, library: current)
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
+        guard current.notesWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
+            writeAccess.raise(.notes, library: current)
             return false
         }
         return true
@@ -3489,8 +2743,8 @@ final class AppModel: ObservableObject {
 
     private func storeNotesChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setNotesWriteEnabled(enabled, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Active les notes. Un signet absent ou inutilisable passe par le message, puis le sélecteur.
@@ -3498,12 +2752,12 @@ final class AppModel: ObservableObject {
         guard let library = selectedLibrary else { return }
         guard claimWriteBookmark(for: library) else { return }
         storeNotesChoice(true, libraryID: library.id)
-        resumePendingFileWrites(in: library.id)
+        noteWriting.resumePending(in: library.id)
     }
 
     /// Le signet d'écriture s'ouvre, ou le parcours de la slice 091 le reprend. « Pas maintenant » et Annuler s'arrêtent là.
     private func claimWriteBookmark(for library: Bibliotheque) -> Bool {
-        let current = libraries.first { $0.id == library.id } ?? library
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
         let outcome = writeAuthorization.ensureBookmark(
             for: current,
             opens: { writeBookmarkOpens(current) },
@@ -3515,14 +2769,14 @@ final class AppModel: ObservableObject {
         requestGridFocus()
         switch outcome {
         case .ready:
-            if let listed = try? catalog?.libraries() { libraries = listed }
-            writeGrantInvalid.remove(current.id)
-            decisionError = nil
-            return libraries.first { $0.id == library.id }?.writeBookmark != nil
+            libraryList.reload(from: catalog)
+            writeAccess.grantWorks(libraryID: current.id)
+            decisionState.setDecisionError(nil)
+            return libraryList.libraries.first { $0.id == library.id }?.writeBookmark != nil
         case .declined:
             return false
         case let .refused(text):
-            decisionError = text
+            decisionState.setDecisionError(text)
             return false
         }
     }
@@ -3532,8 +2786,8 @@ final class AppModel: ObservableObject {
         let opened = access.openWrite(library)
         guard case let .granted(session, _) = opened else { return false }
         session.stop()
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        writeGrantInvalid.remove(library.id)
+        libraryList.reload(from: catalog)
+        writeAccess.grantWorks(libraryID: library.id)
         return true
     }
 
@@ -3542,22 +2796,17 @@ final class AppModel: ObservableObject {
     func performNotesWriteMenu() {
         guard let library = selectedLibrary else { return }
         if library.notesWriteEnabled == true {
-            let ids = pendingNoteWriteIDs(in: library.id)
+            let ids = noteWriting.pendingWriteIDs(in: library.id)
             for id in ids {
-                if let valeur = valeurLocaleEcrite(for: id) { rememberUnwritten(id, valeur: valeur) }
+                if let valeur = noteWriting.localValue(for: id) { noteWriting.rememberUnwritten(id, valeur: valeur) }
             }
-            abandonUnstartedWrites(ids)
+            noteWriting.abandonUnstarted(ids)
             storeNotesChoice(false, libraryID: library.id)
             return
         }
         guard claimWriteBookmark(for: library) else { return }
         storeNotesChoice(true, libraryID: library.id)
-        resumePendingFileWrites(in: library.id)
-    }
-
-    /// Écritures de notes encore en file, et celle qui attend avant le remplacement.
-    private func pendingNoteWriteIDs(in libraryID: Int64) -> [Int64] {
-        noteWrites?.pendingWriteIDs(in: libraryID) ?? []
+        noteWriting.resumePending(in: library.id)
     }
 
     /// Commande du menu. Désactiver n'efface pas `digiKam:PickLabel` déjà écrit.
@@ -3575,8 +2824,8 @@ final class AppModel: ObservableObject {
 
     private func storeDecisionsChoice(_ enabled: Bool, libraryID: Int64) {
         try? catalog?.setDecisionsWriteEnabled(enabled, forLibrary: libraryID)
-        if let listed = try? catalog?.libraries() { libraries = listed }
-        refreshWriteNotice()
+        libraryList.reload(from: catalog)
+        writeAccess.refresh(libraries: libraryList.libraries, selectedLibraryID: selectedLibraryID)
     }
 
     /// Retire les décisions pas encore écrites. Celles déjà remplacées dans le fichier restent.
@@ -3587,131 +2836,23 @@ final class AppModel: ObservableObject {
 
     /// Reprend les décisions locales encore à écrire. Les notes ne sont pas concernées.
     private func resumePendingPickWrites(in libraryID: Int64, excluding: Set<Int64> = []) {
-        guard libraries.first(where: { $0.id == libraryID })?.decisionsWriteEnabled == true else { return }
+        guard libraryList.libraries.first(where: { $0.id == libraryID })?.decisionsWriteEnabled == true else { return }
         let waiting = (try? catalog?.photosAwaitingPickWrite(inLibrary: libraryID)) ?? []
         let ids = waiting.filter { !excluding.contains($0) }
         guard !ids.isEmpty else { return }
         schedulePickWrites(ids)
     }
 
-    /// Reprend les notes déjà posées dans Culling. Ne redemande pas de les noter.
-    /// Un fichier changé entre-temps, un format fermé ou une structure refusée n'est pas réécrit.
-    private func resumePendingFileWrites(in libraryID: Int64, excluding: Int64? = nil) {
-        let waiting = fileWrites.filter { id, record in
-            guard id != excluding else { return false }
-            let retryable = record.kind == .pending
-                || deferredFileWrites.contains(id)
-                || (record.kind == .failed && FileWriteCopy.retries(record.failureReason))
-            guard retryable else { return false }
-            guard let photo = photos.first(where: { $0.id == id }), photo.libraryId == libraryID else { return false }
-            return photo.state == .present && RatingFileWrite.extensionEcrivable(photo.fileExtension)
-        }
-        for id in waiting.keys {
-            guard let valeur = valeurLocaleEcrite(for: id) else { continue }
-            scheduleDirectFileWrite(photoID: id, valeur: valeur)
-        }
-    }
-
     /// Slice 091 : sans accord ou sans signet, l'avis remplace le sélecteur.
     func retryPendingFileWrites() {
         guard let library = selectedLibrary, notesWritable(library) else { return }
         let ids = SelectionRules.target(selection, displayed: displayedPhotos.map(\.id))
-        for id in ids {
-            let record = fileWrites[id]
-            let waiting = deferredFileWrites.contains(id)
-                || record?.kind == .pending
-                || (record?.kind == .failed && FileWriteCopy.retries(record?.failureReason))
-            guard waiting, let valeur = valeurLocaleEcrite(for: id) else { continue }
-            scheduleDirectFileWrite(photoID: id, valeur: valeur)
-        }
-    }
-
-    private func rememberUnwritten(_ photoID: Int64, valeur: ValeurEcrite) {
-        deferredFileWrites.insert(photoID)
-        if fileWrites[photoID]?.kind == .verified { return }
-        rememberPendingWrite(photoID, valeur: valeur)
-    }
-
-    private func rememberPendingWrite(_ photoID: Int64, valeur: ValeurEcrite) {
-        try? catalog?.recordFileWrite(
-            assetID: photoID, kind: .pending, failure: nil,
-            stars: valeur.etoiles, requestedClear: valeur.etoiles == nil,
-            backupName: nil, writtenSHA256: nil, contentSHA256: nil,
-            adoption: nil, imageToken: nil
-        )
-    }
-
-    private func scheduleGroupFileWrites(ids: [Int64], valeur: ValeurEcrite, library: Bibliotheque) {
-        var ledger = GroupWriteLedger()
-        var ready: [(Int64, ValeurEcrite)] = []
-        for id in ids {
-            guard let photo = photos.first(where: { $0.id == id }) else { continue }
-            let title = URL(fileURLWithPath: photo.relativePath).lastPathComponent
-            guard photo.state == .present else {
-                ledger.missing.append(title)
-                recordDirectFailure(assetID: id, valeur: valeur, reason: .missing, announce: false)
-                continue
-            }
-            guard RatingFileWrite.extensionEcrivable(photo.fileExtension) else {
-                ledger.unsupported.append(title)
-                recordDirectFailure(assetID: id, valeur: valeur, reason: .formatRefused, announce: false)
-                continue
-            }
-            ready.append((id, valeur))
-        }
-        guard !ready.isEmpty else {
-            publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false)
-            return
-        }
-        guard notesWritable(library) else {
-            // Slice 091 : l'accès manquant n'est pas un échec ; l'avis le dit, les notes restent dans Culling.
-            for (id, valeur) in ready { rememberUnwritten(id, valeur: valeur) }
-            publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false)
-            return
-        }
-        groupWriteLedger = ledger
-        var queued = 0
-        for (id, valeur) in ready where scheduleDirectFileWrite(photoID: id, valeur: valeur) {
-            queued += 1
-        }
-        groupWriteLedger?.pending = queued
-        if queued == 0 { publishGroupLedger() }
-    }
-
-    private func absorbGroupOutcome(_ target: DirectFileTarget, reason: FileWriteFailure?) {
-        guard groupWriteLedger != nil else { return }
-        let title = URL(fileURLWithPath: target.relativePath).lastPathComponent
-        if let reason { groupWriteLedger?.failed.append((title, reason)) }
-        else { groupWriteLedger?.written.append(title) }
-    }
-
-    private func publishGroupLedger() {
-        guard let ledger = groupWriteLedger else { return }
-        groupWriteLedger = nil
-        publishGroupBalance(ledger, keepUndo: groupResult?.undoAvailable ?? false, retry: ledger.failed.contains { FileWriteCopy.retries($0.1) })
-    }
-
-    /// Slice 071 : rien sur les écritures réussies, non prises en charge ou gardées dans Culling.
-    /// Un bilan seulement pour des échecs ou des fichiers absents.
-    private func publishGroupBalance(_ ledger: GroupWriteLedger, keepUndo: Bool, retry: Bool = false) {
-        guard !ledger.failed.isEmpty || !ledger.missing.isEmpty else { return }
-        let balance = FileWriteCopy.groupBalance(
-            written: [], failed: ledger.failed, unsupported: [], missing: ledger.missing
-        )
-        let prefix = groupResult?.text ?? ""
-        let text = prefix.isEmpty ? balance : "\(prefix) \(balance)"
-        groupResult = GroupResult(text: text, undoAvailable: keepUndo, retryFileWrite: retry)
-    }
-
-    private func valeurLocaleEcrite(for photoID: Int64) -> ValeurEcrite? {
-        if let stars = ratings[photoID] { return ValeurEcrite(etoiles: stars.value) }
-        if ratingClears[photoID] != nil { return ValeurEcrite(etoiles: nil) }
-        return nil
+        noteWriting.retry(ids)
     }
 
     /// Abandonne l'intention Culling. Aucun fichier n'est modifié.
     func releaseNote() {
-        if !isComparing, !isViewerOpen, actionTargetPhotoIDs().count >= 2 {
+        if !viewerSession.isComparing, !viewerSession.isViewerOpen, actionTargetPhotoIDs().count >= 2 {
             releaseGroup()
             return
         }
@@ -3720,14 +2861,14 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.releaseRatings([photoID])
             if result.missing.contains(photoID), result.changed.isEmpty {
-                decisionError = AppShellText.notePhotoGone
+                decisionState.setDecisionError(AppShellText.notePhotoGone)
             } else {
-                decisionError = nil
+                decisionState.setDecisionError(nil)
                 noteSuccessfulDecisionWrite()
-                abandonUnstartedWrites([photoID])
+                noteWriting.abandonUnstarted([photoID])
             }
         } catch {
-            decisionError = AppShellText.noteSaveFailed
+            decisionState.setDecisionError(AppShellText.noteSaveFailed)
         }
     }
 
@@ -3738,54 +2879,16 @@ final class AppModel: ObservableObject {
     }
 
     func clearNoteFilter() {
-        guard activeNoteFilter != nil else { return }
+        guard viewScope.activeNoteFilter != nil else { return }
         leaveActiveScope()
     }
 
     /// Applique un instantané des cinq sources de la note, puis recalcule une seule fois.
     private func applyNoteSources(_ published: NoteSourcesSnapshot) {
-        var sources = published
-        if !noteDisplayPins.isEmpty { noteDisplayPins.protect(&sources, now: Date()) }
-        let notesChanged = ratings != sources.ratings || ratingClears != sources.clears
-            || fileRatings != sources.fileRatings
-        let indexWasValid = noteIndexValid
-        let changedIDs = notesChanged && indexWasValid ? Self.changedNoteIDs(
-            ratings: (ratings, sources.ratings), clears: (ratingClears, sources.clears),
-            fileRatings: (fileRatings, sources.fileRatings), limit: 1_000
-        ) : nil
-        if ratings != sources.ratings { ratings = sources.ratings }
-        if ratingClears != sources.clears { ratingClears = sources.clears }
-        if fileRatings != sources.fileRatings { fileRatings = sources.fileRatings }
-        if let changedIDs { refreshNoteIndex(changedIDs, wasValid: indexWasValid) }
-        if ratingSync != sources.sync { ratingSync = sources.sync }
-        let writesChanged = fileWrites != sources.fileWrites
-        if writesChanged { fileWrites = sources.fileWrites }
+        let (notesChanged, writesChanged) = notes.apply(published)
         if notesChanged { noteSourcesChanged() }
         settleAgreedNotes()
-        if writesChanged { publishMemberWriteReport() }
-    }
-
-    /// Photos dont une source de la note diffère entre deux instantanés. `nil` au-delà de `limit` :
-    /// l'index sera alors reconstruit en entier.
-    private static func changedNoteIDs(
-        ratings: ([Int64: PhotoRating], [Int64: PhotoRating]), clears: ([Int64: String], [Int64: String]),
-        fileRatings: ([Int64: FileRatingRead], [Int64: FileRatingRead]), limit: Int
-    ) -> Set<Int64>? {
-        var changed = Set<Int64>()
-        func collect<V: Equatable>(_ pair: ([Int64: V], [Int64: V])) -> Bool {
-            guard pair.0 != pair.1 else { return true }
-            for (id, value) in pair.1 where pair.0[id] != value {
-                changed.insert(id)
-                if changed.count > limit { return false }
-            }
-            for id in pair.0.keys where pair.1[id] == nil {
-                changed.insert(id)
-                if changed.count > limit { return false }
-            }
-            return true
-        }
-        guard collect(ratings), collect(clears), collect(fileRatings) else { return nil }
-        return changed
+        if writesChanged { coupleWriteReport.publish(fileWrites: notes.fileWrites) }
     }
 
     private func noteSourcesChanged() {
@@ -3797,7 +2900,7 @@ final class AppModel: ObservableObject {
     /// On le recalcule sans relire ni réécrire le fichier. Une note locale encore différente reste en attente.
     private func settleAgreedNotes() {
         guard let catalog, !settlingNotes else { return }
-        let ids = fileRatings.keys.filter(agreedButNotRecorded)
+        let ids = notes.agreedButNotRecordedIDs()
         guard !ids.isEmpty else { return }
         settlingNotes = true
         defer { settlingNotes = false }
@@ -3806,44 +2909,30 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func agreedButNotRecorded(_ id: Int64) -> Bool {
-        guard ratingSync[id]?.relation == .needsWrite else { return false }
-        guard let read = fileRatings[id] else { return false }
-        let external = ExternalRatingRules.external(from: read)
-        if external.review != nil || external.failed { return false }
-        if let stars = ratings[id]?.value { return external.token == .stars(stars) }
-        if ratingClears[id] != nil { return external.token == .absent || external.token == .zero }
-        return false
-    }
-
-    private func externalNote(for photoID: Int64) -> ExternalNote {
-        fileRatings[photoID].map(ExternalRatingRules.external(from:)) ?? .none
-    }
-
     private func releaseGroup() {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.releaseRatings(ids)
-            decisionError = nil
-            abandonUnstartedWrites(ids)
+            decisionState.setDecisionError(nil)
+            noteWriting.abandonUnstarted(ids)
             if result.changed.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: nil, previous: result.previous, decisions: [])
+                groupActions.registerRatingUndo(stars: nil, previous: result.previous, decisions: [], revision: decisionState.decisionRevision)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: AppShellText.releaseRatingGroupResult(changed: result.changed.count),
                 undoAvailable: !result.changed.isEmpty
-            )
+            ))
         } catch {
-            decisionError = RatingText.groupError(count: ids.count)
+            decisionState.setDecisionError(RatingText.groupError(count: ids.count))
         }
     }
 
@@ -3853,7 +2942,7 @@ final class AppModel: ObservableObject {
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
         armCoupleWriteReport(ids)
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
@@ -3865,39 +2954,39 @@ final class AppModel: ObservableObject {
                 keptDecisions = assignment.decisions
             } else {
                 let requests = ids.compactMap { id -> (photoID: Int64, identity: String)? in
-                    let external = externalNote(for: id)
+                    let external = notes.externalNote(for: id)
                     guard ExternalRatingRules.recordsClear(
-                        stars: ratings[id], clearIdentity: ratingClears[id], external: external
+                        stars: notes.ratings[id], clearIdentity: notes.ratingClears[id], external: external
                     ) else { return nil }
                     return (id, external.identity)
                 }
                 result = try catalog.clearRatings(requests)
             }
-            decisionError = nil
-            abandonUnstartedWrites(ids)
+            decisionState.setDecisionError(nil)
+            noteWriting.abandonUnstarted(ids)
             let decisionIDs = Set(keptDecisions.map(\.photoID))
             let changedCount = result.changed.count + decisionIDs.subtracting(result.changed).count
             let alreadyCount = result.unchanged.filter { !decisionIDs.contains($0) }.count
             if result.changed.isEmpty, keptDecisions.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupRatingUndo(stars: stars, previous: result.previous, decisions: keptDecisions)
+                groupActions.registerRatingUndo(stars: stars, previous: result.previous, decisions: keptDecisions, revision: decisionState.decisionRevision)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: RatingText.groupResult(
                     stars: stars, total: ids.count, changed: changedCount,
                     already: alreadyCount, missing: result.missing.count
                 ),
                 undoAvailable: !result.changed.isEmpty || !keptDecisions.isEmpty
-            )
+            ))
             if let library = selectedLibrary, let valeur = ValeurEcrite(etoiles: stars?.value) {
-                scheduleGroupFileWrites(
+                noteWriting.scheduleGroup(
                     ids: result.changed + result.unchanged, valeur: valeur, library: library
                 )
             }
         } catch {
-            decisionError = RatingText.groupError(count: ids.count)
+            decisionState.setDecisionError(RatingText.groupError(count: ids.count))
         }
     }
 
@@ -3918,8 +3007,9 @@ final class AppModel: ObservableObject {
     /// est déjà ouverte. Le geste (Espace, double-clic) a déjà passé la garde du clavier.
     func openViewer() {
         if selectionCount >= 2 { reduceSelectionToPrimary() }
-        guard !isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
-        isViewerOpen = true
+        guard !viewerSession.isViewerOpen, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id })
+        else { return }
+        _ = viewerSession.openViewer()
         syncViewer()
         syncFilterPanelWithSurface()
     }
@@ -3927,8 +3017,7 @@ final class AppModel: ObservableObject {
     /// Ferme la vue agrandie : demandes annulées, images libérées, clavier rendu à la grille. La sélection est
     /// celle de la dernière photo vue. Sans effet si elle est fermée.
     func closeViewer() {
-        guard isViewerOpen else { return }
-        isViewerOpen = false
+        guard viewerSession.closeViewer() else { return }
         viewer.close()
         syncFilterPanelWithSurface()
         requestGridFocus()
@@ -3937,7 +3026,7 @@ final class AppModel: ObservableObject {
     /// Photo précédente (`-1`) ou suivante (`+1`) **de la grille affichée** ; s'arrête aux extrémités. La sélection
     /// suit, la vue agrandie s'ouvre sur la nouvelle photo en mode ajusté.
     func stepViewer(_ delta: Int) {
-        guard isViewerOpen, let id = selectedPhotoID,
+        guard viewerSession.isViewerOpen, let id = selectedPhotoID,
               let index = displayedPhotos.firstIndex(where: { $0.id == id })
         else { return }
         let target = index + delta
@@ -3953,35 +3042,28 @@ final class AppModel: ObservableObject {
 
     /// Aligne le contrôleur de la vue agrandie sur la sélection (idempotent : sans changement, rien ne se passe).
     func syncViewer() {
-        guard isViewerOpen else { return }
+        guard viewerSession.isViewerOpen else { return }
         let shown = selectedPhotoID.flatMap { consultedFile(forEntry: $0) } ?? selectedPhoto
         viewer.show(photo: shown, library: selectedLibrary, root: selectedRoot)
     }
 
-    // MARK: - Comparaison de deux photos (slice 010)
+    // MARK: - Comparaison de deux photos (slice 010) ; positions dans la grille
 
     /// `C` : marque la photo sélectionnée, retire la marque, ou ouvre la comparaison (`ComparePairRules.markAction`).
     /// Le geste a déjà passé la garde du clavier. Sans effet pendant la comparaison, sans photo sélectionnée dans la
     /// grille affichée, ou si la marque n'a plus de photo dans la grille.
     func markOrCompare() {
         guard selectionCount < 2 else { return }
-        guard !isComparing, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
-        switch ComparePairRules.markAction(mark: compareMark, selected: id) {
-        case let .mark(photo):
-            compareMark = photo
-        case .unmark:
-            compareMark = nil
-        case let .open(left, right):
-            openComparison(left: left, right: right)
+        guard !viewerSession.isComparing, let id = selectedPhotoID, displayedPhotos.contains(where: { $0.id == id }) else { return }
+        if let pair = viewerSession.markOrPair(selected: id) {
+            openComparison(left: pair.left, right: pair.right)
         }
     }
 
     /// Échap dans la grille : retire la marque, s'il y en a une ; sinon rien.
     @discardableResult
     func cancelCompareMark() -> Bool {
-        guard compareMark != nil, !isComparing else { return false }
-        compareMark = nil
-        return true
+        viewerSession.cancelMark()
     }
 
     /// Ouvre la comparaison (photo marquée à gauche, seconde photo à droite et **active**). Les deux photos doivent
@@ -3991,16 +3073,15 @@ final class AppModel: ObservableObject {
               let leftPhoto = consultedFile(forEntry: left) ?? displayedPhotos.first(where: { $0.id == left }),
               let rightPhoto = consultedFile(forEntry: right) ?? displayedPhotos.first(where: { $0.id == right })
         else {
-            compareMark = nil
+            viewerSession.clearMark()
             return
         }
-        compareMark = nil
-        if isViewerOpen {
-            isViewerOpen = false
+        viewerSession.clearMark()
+        if viewerSession.closeViewer() {
             viewer.close()
         }
         comparison.open(leftPhoto: leftPhoto, rightPhoto: rightPhoto, library: selectedLibrary, root: selectedRoot)
-        isComparing = true
+        viewerSession.beginComparing()
         syncFilterPanelWithSurface()
         // C2 : la photo active (la seconde) est la photo sélectionnée.
         if selectedPhotoID != right { selectedPhotoID = right }
@@ -4010,8 +3091,7 @@ final class AppModel: ObservableObject {
     /// Ferme la comparaison : demandes annulées, images et billets libérés, clavier rendu à la grille. **La photo
     /// active reste sélectionnée** (C2) et la grille la montre. Sans effet si elle est fermée.
     func closeComparison() {
-        guard isComparing else { return }
-        isComparing = false
+        guard viewerSession.endComparing() else { return }
         comparison.close()
         syncFilterPanelWithSurface()
         requestGridFocus()
@@ -4020,7 +3100,7 @@ final class AppModel: ObservableObject {
     /// Rend `pane` actif (Tab, clic) : **aucune image ne bouge**, la sélection suit (C2). Sans effet pour un volet
     /// dont la photo n'est plus dans la liste.
     func activateComparisonPane(_ pane: ViewerPane) {
-        guard isComparing, comparison.activate(pane), let id = comparison.photoID(of: pane) else { return }
+        guard viewerSession.isComparing, comparison.activate(pane), let id = comparison.photoID(of: pane) else { return }
         let entryID = entryIdentity(forFile: id)
         if selectedPhotoID != entryID { selectedPhotoID = entryID }
         requestGridFocus()
@@ -4028,7 +3108,7 @@ final class AppModel: ObservableObject {
 
     /// Tab / Maj + Tab : l'autre volet devient actif.
     func switchComparisonPane() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         activateComparisonPane(comparison.active.other)
     }
 
@@ -4036,7 +3116,7 @@ final class AppModel: ObservableObject {
     /// **sautant** la photo de l'autre volet ; s'arrête aux extrémités. S'il n'y a aucune autre photo, **rien ne se
     /// passe** : jamais la photo de l'autre volet en double. L'autre volet n'est pas touché.
     func stepComparison(_ delta: Int) {
-        guard isComparing, let activeFile = comparison.activePhotoID,
+        guard viewerSession.isComparing, let activeFile = comparison.activePhotoID,
               let otherFile = comparison.photoID(of: comparison.active.other)
         else { return }
         let activeID = entryIdentity(forFile: activeFile)
@@ -4093,13 +3173,13 @@ final class AppModel: ObservableObject {
 
     /// La photo marquée, si elle est toujours dans la grille affichée.
     var markedPhoto: Photo? {
-        guard let compareMark else { return nil }
+        guard let compareMark = viewerSession.compareMark else { return nil }
         return displayedPhotos.first { $0.id == compareMark }
     }
 
     /// Aligne les volets sur l'état des photos (idempotent), comme `syncViewer`.
     func syncComparison() {
-        guard isComparing else { return }
+        guard viewerSession.isComparing else { return }
         comparison.sync(photo: { [photos] id in photos.first { $0.id == id } }, library: selectedLibrary, root: selectedRoot)
     }
 
@@ -4130,35 +3210,26 @@ final class AppModel: ObservableObject {
         for entry in browseEntries where ids.contains(entry.identity) {
             ids.formUnion(entry.memberIDs)
         }
-        if let mark = compareMark, !ids.contains(mark) { compareMark = nil }
+        viewerSession.keepMark(in: ids)
         comparison.updateRemoved(displayedIDs: ids)
     }
 
+    // MARK: - Préférences de présentation ; découverte, relance et lecture des mots-clés
+
     /// Change l'option « Avance automatique » (geste de la personne) et la mémorise. Le clavier revient à la grille :
     /// un clic sur l'interrupteur ne doit pas priver les raccourcis de leur focus. Une activation au clavier depuis
-    /// l'inspecteur (`performInspectorSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
+    /// l'inspecteur (`inspectorFocus.performSetting`) laisse le focus sur l'interrupteur (specs/040, contracts/focus.md, F10).
     func setAdvanceAfterDecision(_ value: Bool) {
-        advanceAfterDecision = value
-        preferences.set(value, forKey: Self.advancePreferenceKey)
-        if !keepsInspectorFocus { requestGridFocus() }
+        presentation.setAdvanceAfterDecision(value)
+        if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
     /// Coupe ou reprend le calcul à la sélection. Les lectures déjà enregistrées restent.
     /// Une demande explicite en cours n'est pas annulée.
     func setAutomaticTechnicalReading(_ enabled: Bool) {
-        automaticTechnicalReading = enabled
-        preferences.set(enabled, forKey: TechnicalAutomaticRules.preferenceKey)
-        if enabled {
-            automaticSuppressedID = nil
-            scheduleAutomaticReading()
-        } else {
-            clearAutomaticWait()
-            if technicalJobIsAutomatic, technicalJob?.phase == .running {
-                technicalGate?.cancel()
-                technicalJob?.phase = .cancelled
-            }
-        }
-        if !keepsInspectorFocus { requestGridFocus() }
+        presentation.setAutomaticTechnicalReading(enabled)
+        technical.automaticSettingChanged(enabled)
+        if !inspectorFocus.keepsFocus { requestGridFocus() }
     }
 
     /// Réessaie d'ouvrir le dossier (disque rebranché, dossier remis en place).
@@ -4171,14 +3242,12 @@ final class AppModel: ObservableObject {
         guard let catalog, let access, let library = try? catalog.library(id: libraryID) else { return }
         let scope = WorkScope()
         self.scope = scope
-        activeRun = kind
-        refreshReport = nil
+        libraryRun.begin(kind)
         relocationModel?.discoveryStarted(libraryID: libraryID)
-        discovery = .running(found: 0)
+        libraryRun.setDiscovery(.running(found: 0))
         cancelSemanticAutoStartSchedule()
         let observer = fileObserver
-        let bypassSuspectGuard = bypassSuspectGuardOnce
-        bypassSuspectGuardOnce = false
+        let bypassSuspectGuard = libraryRun.takeSuspectGuardBypass()
         let model = self
         let indexer = makeKeywordIndexer(catalog)
         scope.launch(priority: .userInitiated) {
@@ -4234,31 +3303,19 @@ final class AppModel: ObservableObject {
     /// l'état de la suivante.
     private func keywordIndexingStarted(libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        keywordIndexing = .running(done: 0, total: 0)
+        libraryRun.keywordIndexingStarted()
     }
 
     private func keywordProgress(done: Int, total: Int, libraryID: Int64, scope: WorkScope) {
-        guard libraryID == selectedLibraryID, self.scope === scope, case .running = keywordIndexing else { return }
-        keywordIndexing = .running(done: done, total: total)
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
+        libraryRun.keywordProgress(done: done, total: total)
     }
 
     private func keywordIndexingEnded(libraryID: Int64, outcome: KeywordIndexOutcome, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        keywordIndexing = .idle
-        switch outcome {
-        case let .completed(read, failed, notReread):
-            // Une lecture qui va au bout rend les données à jour, sauf pour les photos
-            // dont le fichier n'était plus là : leurs mots-clés datent d'avant.
-            keywordFreshness = notReread > 0 ? .stale(.filesNotReread(notReread)) : .current
-            if activeRun == .refresh {
-                refreshReport = KeywordRefreshReport(reread: read, unreadablePhotos: failed, notReread: notReread)
-            }
-        case let .catalogFailed(read, message):
-            keywordFreshness = .stale(.readStopped(read: read))
+        libraryRun.keywordIndexingEnded(outcome)
+        if case let .catalogFailed(read, message) = outcome {
             keywordError = AppShellText.keywordReadStopped(message: message, read: read)
-        case .cancelled:
-            // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
-            keywordFreshness = .stale(.readStopped(read: 0))
         }
         semanticSession.scheduleAutoStartIfNeeded()
     }
@@ -4267,7 +3324,7 @@ final class AppModel: ObservableObject {
     /// (dossier introuvable, découverte échouée, lecture finie ou arrêtée).
     private func runFinished(libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        activeRun = nil
+        libraryRun.finish()
     }
 
     private func currentSession(_ id: Int64) -> FolderSession? { sessions[id] }
@@ -4278,9 +3335,8 @@ final class AppModel: ObservableObject {
     }
 
     private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
-        guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
-        discovery = .running(found: found)
-        if filterSearchMode == .content, semanticSession.isRunning {
+        guard libraryID == selectedLibraryID, self.scope === scope, libraryRun.discoveryProgress(found) else { return }
+        if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
     }
@@ -4291,18 +3347,18 @@ final class AppModel: ObservableObject {
     ) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
         if case .cancelled = outcome { return }
-        discovery = .idle
+        libraryRun.setDiscovery(.idle)
         switch outcome {
         case nil:
             let state = (try? catalog?.library(id: libraryID))?.state ?? .missing
-            keywordFreshness = .stale(.libraryUnavailable(state == .online ? .missing : state))
+            libraryRun.setFreshness(.stale(.libraryUnavailable(state == .online ? .missing : state)))
         case let .unavailable(state):
-            keywordFreshness = .stale(.libraryUnavailable(state))
+            libraryRun.setFreshness(.stale(.libraryUnavailable(state)))
             cancelSemanticIndexing(keepingModelReadiness: true)
             cancelSemanticAutoStartSchedule()
         case let .failed(reason):
             let message = ContentSearchL10n.discoveryFailureMessage(reason)
-            keywordFreshness = .stale(.discoveryFailed(message))
+            libraryRun.setFreshness(.stale(.discoveryFailed(message)))
             notice = AppShellText.discoveryFailed(message: message)
         case .completed:
             relocationModel?.discoveryCompleted(relocation, libraryID: libraryID)
@@ -4313,7 +3369,7 @@ final class AppModel: ObservableObject {
         semanticSession.scheduleAutoStartIfNeeded()
     }
 
-    // MARK: - Sélection multiple
+    // MARK: - Sélection multiple, décision de groupe
 
     /// Porte unique. Une écriture directe de `selectedPhotoID` ne passe pas ici : elle ramène à une seule photo.
     func applySelection(_ state: SelectionState) {
@@ -4341,94 +3397,55 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
-        disarmCoupleWriteReport()
-        beforeGroupWrite?()
+        coupleWriteReport.disarm()
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.setDecisions(ids.map { DecisionChange(photoID: $0, decision: action.decision) })
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             if result.changed.isEmpty {
-                expireGroupUndo()
+                groupActions.expireUndo()
             } else {
                 noteSuccessfulDecisionWrite()
-                registerGroupUndo(action: action, previous: result.previous)
+                groupActions.registerUndo(action: action, previous: result.previous, revision: decisionState.decisionRevision)
                 schedulePickWrites(result.changed)
             }
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.decisionResult(
                     action: action, total: ids.count, changed: result.changed.count,
                     already: result.unchanged.count, missing: result.missing.count
                 ),
                 undoAvailable: !result.changed.isEmpty
-            )
+            ))
         } catch {
-            decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count)
+            decisionState.setDecisionError(GroupActionText.decisionError(cause: error.localizedDescription, count: ids.count))
         }
     }
 
-    // MARK: - Glisser vers une collection
-
-    func photoDropChrome(manualID: Int64) -> PhotoDropChrome {
-        if case let .accept(id) = photoDropCue, id == manualID { return .accept }
-        return .none
-    }
-
-    func photoDropChrome(smartID: Int64) -> PhotoDropChrome {
-        if case let .refuseSmart(id) = photoDropCue, id == smartID { return .refuse }
-        return .none
-    }
+    // MARK: - Glisser vers une collection ; groupe (bilan, annulation) ; fichiers affichés ; étiquettes de choix
 
     func manualCollectionID(named name: String) -> Int64? {
-        manualCollections.first { $0.collection.name == name }?.id
+        collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
     func smartCollectionID(named name: String) -> Int64? {
-        collections.first { $0.collection.name == name }?.id
+        collectionLists.collections.first { $0.collection.name == name }?.id
     }
 
     /// Fige les photos transportées. N'écrit rien.
     func beginPhotoDrag(_ payload: PhotoDrag.Payload) {
         guard !payload.photoIDs.isEmpty else { return }
         let ids = BrowsePublication.expand(payload.photoIDs, entries: browseEntries)
-        let frozen = PhotoDrag.Payload(libraryID: payload.libraryID, photoIDs: ids)
-        draggedPhotos = frozen
-        photoDragCount = frozen.photoIDs.count
-        photoDropCue = nil
-    }
-
-    /// Fin du glissement sans dépôt, ou après le dépôt. N'écrit rien.
-    func finishPhotoDrag() {
-        guard draggedPhotos != nil || photoDragCount != nil || photoDropCue != nil else { return }
-        draggedPhotos = nil
-        photoDragCount = nil
-        photoDropCue = nil
-    }
-
-    func clearPhotoDropTarget() {
-        guard photoDropCue != nil else { return }
-        photoDropCue = nil
+        photoDrag.begin(PhotoDrag.Payload(libraryID: payload.libraryID, photoIDs: ids))
     }
 
     /// Surbrillance selon la ligne sous le pointeur. Une collection d'une autre bibliothèque est refusée.
     func setPhotoDropTarget(_ target: PhotoDropTarget) {
-        guard let payload = draggedPhotos else {
-            photoDropCue = nil
-            return
-        }
-        switch target {
-        case let .manual(id):
-            if manualCollections.contains(where: {
+        photoDrag.setTarget(target) { id, payload in
+            collectionLists.manualCollections.contains(where: {
                 $0.id == id && $0.collection.libraryID == payload.libraryID && payload.libraryID == selectedLibraryID
-            }) {
-                photoDropCue = .accept(id)
-            } else {
-                photoDropCue = .refuseIncompatible
-            }
-        case let .smart(id):
-            photoDropCue = .refuseSmart(id)
-        case .none:
-            photoDropCue = .refuseIncompatible
+            })
         }
     }
 
@@ -4436,63 +3453,63 @@ final class AppModel: ObservableObject {
     /// Ajout : les appartenances précédentes restent. Un échec n'écrit rien et n'est pas annoncé comme une réussite.
     @discardableResult
     func dropDraggedPhotos(on collectionID: Int64) -> Bool {
-        guard let payload = draggedPhotos, let catalog else { return false }
+        guard let payload = photoDrag.payload, let catalog else { return false }
         guard payload.libraryID == selectedLibraryID,
-              let summary = manualCollections.first(where: { $0.id == collectionID }),
+              let summary = collectionLists.manualCollections.first(where: { $0.id == collectionID }),
               summary.collection.kind == .manual,
               summary.collection.libraryID == payload.libraryID
         else {
-            groupResult = GroupResult(text: PhotoDragText.incompatibleRefusal, undoAvailable: false)
-            finishPhotoDrag()
+            groupActions.show(GroupResult(text: PhotoDragText.incompatibleRefusal, undoAvailable: false))
+            photoDrag.finish()
             return false
         }
         let name = summary.collection.name
         let ids = payload.photoIDs
         defer {
-            finishPhotoDrag()
+            photoDrag.finish()
             requestGridFocus()
         }
-        beforeGroupWrite?()
+        groupActions.beforeGroupWrite?()
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()
             refreshMembershipNow()
-            if memberPhotoIDs != nil, activeCollectionID == collectionID { refreshMemberScopeNow() }
-            groupResult = GroupResult(
+            if viewScope.memberPhotoIDs != nil, viewScope.activeCollectionID == collectionID { refreshMemberScopeNow() }
+            groupActions.show(GroupResult(
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
                 ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
-            )
+            ))
             return true
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: CollectionText.message(for: error)),
                 undoAvailable: false
-            )
+            ))
             return false
         } catch {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: error.localizedDescription),
                 undoAvailable: false
-            )
+            ))
             return false
         }
     }
 
     /// Dépôt refusé (collection intelligente ou zone incompatible). Aucune appartenance n'est écrite.
     func refusePhotoDrop(_ target: PhotoDropTarget) {
-        guard draggedPhotos != nil else { return }
+        guard photoDrag.payload != nil else { return }
         let text: String
         switch target {
         case .smart: text = PhotoDragText.smartRefusal
         case .manual, .none: text = PhotoDragText.incompatibleRefusal
         }
-        groupResult = GroupResult(text: text, undoAvailable: false)
-        finishPhotoDrag()
+        groupActions.show(GroupResult(text: text, undoAvailable: false))
+        photoDrag.finish()
     }
 
     /// Ajoute la cible copiée à une collection manuelle. Ni la sélection ni la vue ne changent.
@@ -4500,44 +3517,44 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         let ids = actionTargetPhotoIDs()
         guard ids.count >= 2 else { return }
-        let name = manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
-        beforeGroupWrite?()
+        let name = collectionLists.manualCollections.first { $0.id == collectionID }?.collection.name ?? ""
+        groupActions.beforeGroupWrite?()
         let selectionBefore = selectedPhotoID
         defer { returnFocusAfterAction(selectionBefore: selectionBefore) }
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,
                     already: result.alreadyMember.count, missing: result.missing.count
                 ) + CoreModelL10n.capturePairFilesConcerned(coupleFileNames(in: ids)),
                 undoAvailable: false
-            )
+            ))
         } catch let error as CollectionError {
             refreshCollectionsNow()
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: CollectionText.message(for: error)),
                 undoAvailable: false
-            )
+            ))
         } catch {
-            groupResult = GroupResult(
+            groupActions.show(GroupResult(
                 text: GroupActionText.addError(cause: error.localizedDescription),
                 undoAvailable: false
-            )
+            ))
         }
     }
 
     func dismissGroupResult() {
-        groupResult = nil
-        expireGroupUndo()
+        groupActions.show(nil)
+        groupActions.expireUndo()
         requestGridFocus()
     }
 
     /// Restaure les décisions d'avant le groupe. Refuse sans écrire si une décision a été enregistrée depuis.
     func performGroupUndo() {
-        guard let pending = pendingGroupUndo, pending.revision == decisionRevision, let catalog else {
-            expireGroupUndo()
+        guard let pending = groupActions.pendingUndo(atRevision: decisionState.decisionRevision), let catalog else {
+            groupActions.expireUndo()
             return
         }
         switch pending {
@@ -4545,69 +3562,39 @@ final class AppModel: ObservableObject {
             let changes = previous.map { DecisionChange(photoID: $0.photoID, decision: $0.decision) }
             do {
                 let result = try catalog.setDecisions(changes)
-                decisionRevision += 1
-                pendingGroupUndo = nil
-                decisionError = nil
-                groupResult = GroupResult(
+                decisionState.advanceRevision()
+                groupActions.forgetPendingUndo()
+                decisionState.setDecisionError(nil)
+                groupActions.show(GroupResult(
                     text: GroupActionText.restored(count: result.changed.count, missing: result.missing.count),
                     undoAvailable: false
-                )
+                ))
                 schedulePickWrites(result.changed)
                 requestGridFocus()
             } catch {
-                decisionError = GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count)
+                decisionState.setDecisionError(GroupActionText.decisionError(cause: error.localizedDescription, count: previous.count))
             }
         case let .rating(_, previous, decisions, _):
-            abandonUnstartedWrites(previous.map(\.photoID))
+            noteWriting.abandonUnstarted(previous.map(\.photoID))
             do {
                 let result = try catalog.restoreStarGesture(ratings: previous, decisions: decisions)
-                decisionRevision += 1
-                pendingGroupUndo = nil
-                decisionError = nil
-                groupResult = GroupResult(
+                decisionState.advanceRevision()
+                groupActions.forgetPendingUndo()
+                decisionState.setDecisionError(nil)
+                groupActions.show(GroupResult(
                     text: RatingText.restored(count: result.touchedCount, missing: result.ratings.missing.count),
                     undoAvailable: false
-                )
+                ))
                 requestGridFocus()
             } catch {
-                decisionError = RatingText.groupError(count: previous.count + decisions.count)
+                decisionState.setDecisionError(RatingText.groupError(count: previous.count + decisions.count))
             }
         }
     }
 
     private func noteSuccessfulDecisionWrite() {
-        decisionRevision += 1
-        expireGroupUndo()
-    }
-
-    private func expireGroupUndo() {
-        pendingGroupUndo = nil
-        undoManager.removeAllActions()
-        if var result = groupResult, result.undoAvailable {
-            result.undoAvailable = false
-            groupResult = result
-        }
-    }
-
-    private func registerGroupUndo(action: DecisionAction, previous: [PreviousDecision]) {
-        pendingGroupUndo = .decision(revision: decisionRevision, previous: previous, action: action)
-        undoManager.registerUndo(withTarget: self) { model in
-            model.performGroupUndo()
-        }
-        undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
-    }
-
-    private func registerGroupRatingUndo(
-        stars: PhotoRating?, previous: [PreviousRating], decisions: [PreviousDecision]
-    ) {
-        pendingGroupUndo = .rating(
-            revision: decisionRevision, previous: previous, decisions: decisions, stars: stars
-        )
-        undoManager.registerUndo(withTarget: self) { model in
-            model.performGroupUndo()
-        }
-        let count = Set(previous.map(\.photoID)).union(decisions.map(\.photoID)).count
-        undoManager.setActionName(RatingText.undoActionName(stars: stars, count: count))
+        decisionState.advanceRevision()
+        groupActions.expireUndo()
     }
 
     /// Rattrapage explicite. Le décompte est montré avant toute écriture.
@@ -4618,7 +3605,7 @@ final class AppModel: ObservableObject {
         do {
             counts = try catalog.starKeepCatchUpCounts()
         } catch {
-            decisionError = StarKeepText.notSaved
+            decisionState.setDecisionError(StarKeepText.notSaved)
             return
         }
         let alert = StarKeepCatchUpAlert.prepared(counts: counts)
@@ -4636,10 +3623,10 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         do {
             let changed = try catalog.applyStarKeepCatchUp()
-            decisionError = nil
+            decisionState.setDecisionError(nil)
             if changed > 0 { noteSuccessfulDecisionWrite() }
         } catch {
-            decisionError = StarKeepText.notSaved
+            decisionState.setDecisionError(StarKeepText.notSaved)
         }
     }
 
@@ -4647,18 +3634,18 @@ final class AppModel: ObservableObject {
     /// Le reste de la bibliothèque n'est pas parcouru.
     private func checkDisplayedFiles() {
         guard let catalog, let libraryID = selectedLibraryID, let root = selectedRoot else { return }
-        guard discovery == .idle else { return }
-        if case .running = keywordIndexing { return }
-        guard !fileWriteInFlight else { return }
+        guard libraryRun.discovery == .idle else { return }
+        if case .running = libraryRun.keywordIndexing { return }
+        guard !noteWriting.fileWriteInFlight else { return }
         var gatheredFocus: [Int64] = []
         if let id = selectedPhotoID { gatheredFocus.append(id) }
-        if isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
-        if isComparing {
+        if viewerSession.isViewerOpen, let id = viewer.photoID { gatheredFocus.append(id) }
+        if viewerSession.isComparing {
             if let id = comparison.photoID(of: .left) { gatheredFocus.append(id) }
             if let id = comparison.photoID(of: .right) { gatheredFocus.append(id) }
         }
         let focused = gatheredFocus
-        let ids = DisplayedFilePlan.identifiers(visible: visiblePickCache, focused: focused)
+        let ids = DisplayedFilePlan.identifiers(visible: decisionState.visiblePickCache, focused: focused)
         let wanted = Set(ids)
         let targets = photos.filter { wanted.contains($0.id) }
         guard !targets.isEmpty else { return }
@@ -4703,9 +3690,7 @@ final class AppModel: ObservableObject {
 
     /// Pose une lecture juste écrite, avant que l'observation du catalogue ne republie le dictionnaire.
     func noteVisiblePhotos(_ ids: [Int64]) {
-        guard ids != visiblePickCache else { return }
-        visiblePickCache = ids
-        pickVisible.set(ids)
+        decisionState.noteVisiblePhotos(ids)
     }
 
     func writeSelectedPick() {
@@ -4717,20 +3702,20 @@ final class AppModel: ObservableObject {
         guard let catalog else { return }
         await MainActor.run {
             guard libraryID == selectedLibraryID, self.scope === scope else { return }
-            pickSync = .running(done: 0, total: 0)
+            decisionState.setPickSync(.running(done: 0, total: 0))
         }
         let indexer = PickSyncIndexer(catalog: catalog)
-        let stats = await indexer.run(libraryID: libraryID, root: root, force: force, visible: { [pickVisible] in
+        let stats = await indexer.run(libraryID: libraryID, root: root, force: force, visible: { [pickVisible = decisionState.pickVisible] in
             pickVisible.get()
         }) { done, total in
             Task { @MainActor in
                 guard libraryID == self.selectedLibraryID, self.scope === scope else { return }
-                self.pickSync = .running(done: done, total: total)
+                self.decisionState.setPickSync(.running(done: done, total: total))
             }
         }
         await MainActor.run {
             guard libraryID == selectedLibraryID, self.scope === scope else { return }
-            pickSync = .idle
+            decisionState.setPickSync(.idle)
             refreshPickNotice()
             _ = stats
         }
@@ -4751,60 +3736,66 @@ final class AppModel: ObservableObject {
         refreshPickNotice()
         guard !candidates.isEmpty, let library = selectedLibrary else { return }
         // Slice 091 : aucune fenêtre. La décision reste en attente dans Culling, l'avis dit pourquoi.
-        let current = libraries.first { $0.id == library.id } ?? library
-        guard current.decisionsWriteEnabled == true, writeBookmarkUsable(current) else {
-            raiseWriteNotice(.decisions, library: current)
+        let current = libraryList.libraries.first { $0.id == library.id } ?? library
+        guard current.decisionsWriteEnabled == true, writeAccess.bookmarkUsable(current) else {
+            writeAccess.raise(.decisions, library: current)
             return
         }
         pickWrites?.enqueue(candidates, rebind: rebind)
     }
 
     private func refreshPickNotice() {
-        guard let catalog, let id = selectedPhotoID else {
-            pickNotice = nil
-            return
-        }
-        pickNotice = (try? catalog.pickStatus(forPhoto: id)).flatMap(PickNotice.make)
+        decisionState.refreshPickNotice(catalog: catalog, photoID: selectedPhotoID)
     }
 
-    func integrateTechnicalReading(_ record: TechnicalRecord) {
-        guard record.libraryID == selectedLibraryID else { return }
-        technicalReadings[record.assetID] = record
+    /// Avertit quand les deux photos de la comparaison n'ont pas été lues dans les mêmes conditions.
+    func technicalComparisonWarning() -> String? {
+        let ids = [comparison.photoID(of: .left), comparison.photoID(of: .right)].compactMap { $0 }
+        return technical.comparisonWarning(between: ids)
     }
+
+    /// La lecture automatique attend que la vue ait fini de décoder la photo.
+    private func viewerIsDecoding(_ assetID: Int64) -> Bool {
+        let loading: (ViewerController) -> Bool = { viewer in
+            guard viewer.photoID == assetID else { return false }
+            if case .loading = viewer.fitStatus { return true }
+            if case .loading = viewer.fullStatus { return true }
+            return false
+        }
+        if viewerSession.isComparing { return loading(comparison.activeViewer) }
+        if viewerSession.isViewerOpen { return loading(viewer) }
+        return false
+    }
+
 
     // MARK: - Fermeture
 
     func shutDown() {
-        noteWrites?.shutDown()
+        noteWriting.shutDown()
         pickWrites?.shutDown()
-        expireGroupUndo()
+        groupActions.expireUndo()
         closeViewer()
         closeComparison()
-        compareMark = nil
+        viewerSession.clearMark()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         semanticSession.shutDown()
         scope?.cancelAll()
         scope = nil
         photoSubscription = nil
-        decisionSubscription = nil
+        decisionState.stopObserving()
         noteSourcesSubscription = nil
-        pickAttentionSubscription = nil
-        technicalSubscription = nil
-        abandonTechnicalReading()
+        technical.stopObserving()
+        technical.abandon()
         relocationModel?.shutDown()
-        keywordSubscription = nil
-        filterSubscription = nil
+        selectedPhotoInfo.stopObserving()
+        viewScope.keepFilterObservation(nil)
         limitsSubscription = nil
-        keywordListSubscription = nil
-        collectionSubscription = nil
-        manualCollectionSubscription = nil
-        memberSubscription = nil
-        membershipSubscription = nil
-        peopleSubscription = nil
-        peopleLimitsSubscription = nil
-        personSubscription = nil
-        peopleInfoSubscription = nil
+        keywordList.stopObserving()
+        collectionLists.stopObserving()
+        viewScope.keepMemberObservation(nil)
+        peopleList.stopObserving()
+        viewScope.keepPersonObservation(nil)
         sessions.values.forEach { $0.stop() }
         sessions.removeAll()
     }
@@ -4815,7 +3806,7 @@ final class AppModel: ObservableObject {
         self.access = access
     }
 
-    // MARK: - Recherche par contenu (slice 042)
+    // MARK: - Recherche par contenu : contrôleur, pastille, classement de la grille (slice 042)
 
     func replaceContentSearchControllerForTests(_ controller: ContentSearchController) {
         wireContentSearchController(controller)
@@ -4856,7 +3847,7 @@ final class AppModel: ObservableObject {
         }
         installContentSearchController()
         guard let controller = contentSearchController else { return }
-        contentSearchSessionSort = .proximity
+        contentSearchState.setSessionSort(.proximity)
         controller.validate(
             description: description, readiness: contentSearchReadiness, libraryOnline: contentSearchLibraryOnline
         )
@@ -4881,9 +3872,8 @@ final class AppModel: ObservableObject {
 
     func removeContentSearchChip() {
         contentSearchController?.removeActiveSearch()
-        contentSearchSessionSort = nil
-        isContentSearchDetailsPresented = false
-        isContentSearchLimitsPresented = false
+        contentSearchState.setSessionSort(nil)
+        contentSearchState.closeDetailsAndLimits()
         contentSearchClearFrozenCorpusToken()
         contentSearchClearCorpusRuntimeState()
         recomputeDisplayedPhotos()
@@ -4904,7 +3894,7 @@ final class AppModel: ObservableObject {
         contentSearchClearCorpusRuntimeState()
         contentSearchController?.libraryWillChange()
         similarPhotoSearchWillChangeLibrary()
-        contentSearchSessionSort = nil
+        contentSearchState.setSessionSort(nil)
     }
 
     func rankContentSearch(input: ContentSearchRankingInput) async throws -> ContentSearchRankingOutput {
@@ -4914,7 +3904,7 @@ final class AppModel: ObservableObject {
         ContentSearchDebugTrace.end("browseSnapshot", started: snapshotStart)
         guard let context = try contentSearchRankingContext() else { throw CancellationError() }
         guard let token = try await currentContentSearchCorpusToken() else { throw CancellationError() }
-        return try await contentSearchRanking.rank(
+        return try await contentSearchState.contentSearchRanking.rank(
             entries: snapshot.entries, vector: input.queryVector, context: context, token: token
         )
     }
@@ -4930,7 +3920,7 @@ final class AppModel: ObservableObject {
             libraryID: libraryID,
             space: semanticServices.configuration.activeVectorSpace,
             photos: photos,
-            pairs: capturePairs,
+            pairs: capturePairBrowsing.pairs,
             serveContext: serveContext,
             scanEntryLimit: contentSearchController?.scanEntryLimit ?? SearchCut.limit
         )
@@ -4939,7 +3929,7 @@ final class AppModel: ObservableObject {
     var contentSearchReadiness: SemanticModelReadiness {
         ContentSearchRanking.readiness(
             isSimulated: semanticServices.configuration.activeVectorSpace.isSimulated,
-            availability: contentSearchModelAvailability,
+            availability: semanticModel.contentSearchModelAvailability,
             whileImporting: semanticModelReadiness
         )
     }
@@ -4952,7 +3942,7 @@ final class AppModel: ObservableObject {
               controller.isActive else { return }
         if contentSearchCorpusIsStaleForFrozenResult() { return }
         guard catalog != nil, selectedLibraryID != nil else { return }
-        let outcome = contentSearchRanking.reconcile(
+        let outcome = contentSearchState.contentSearchRanking.reconcile(
             entries: entries,
             phase: ContentSearchRanking.Phase(controller.state),
             discoveryIsRunning: discoveryIsRunning,
@@ -4973,7 +3963,7 @@ final class AppModel: ObservableObject {
 
     func rankContentSearchSynchronously(entries: [BrowseEntry], vector: [Float]) throws -> ContentSearchRankingOutput {
         guard let context = try contentSearchRankingContext() else { throw CancellationError() }
-        return try contentSearchRanking.rankSynchronously(entries: entries, vector: vector, context: context)
+        return try contentSearchState.contentSearchRanking.rankSynchronously(entries: entries, vector: vector, context: context)
     }
 
     /// Même calcul que la grille, sans relire les couples (slice 063).
@@ -4981,7 +3971,7 @@ final class AppModel: ObservableObject {
         let entries = LibraryProjection.base(projectionInput()).entries
         return BrowseSnapshot(
             entries: entries,
-            capturePairs: capturePairs,
+            capturePairs: capturePairBrowsing.pairs,
             displayedPhotoIDs: entries.map(\.identity)
         )
     }
@@ -4999,7 +3989,7 @@ final class AppModel: ObservableObject {
         let visible = controller.displayWindow.visibleCount
         let order = controller.rankedEntries.prefix(visible).map(\.entryIdentity)
         let ranked = LibraryProjection.ranked(
-            entries, order: order, pathSort: contentSearchSessionSort, photos: photos
+            entries, order: order, pathSort: contentSearchState.contentSearchSessionSort, photos: photos
         )
         // Aucune entrée classée dans ce résultat : la grille non classée reste.
         guard !ranked.entries.isEmpty else { return }

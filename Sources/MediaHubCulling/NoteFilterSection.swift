@@ -146,7 +146,7 @@ struct NoteFilterSection: View {
     }
 
     private func line(_ choice: NoteFilterChoice, count: Int) -> some View {
-        let selected = model.activeNoteFilter == choice
+        let selected = model.viewScope.activeNoteFilter == choice
         let title = NoteFilterText.choiceTitle(choice)
         return Button {
             model.applyNoteFilter(choice)

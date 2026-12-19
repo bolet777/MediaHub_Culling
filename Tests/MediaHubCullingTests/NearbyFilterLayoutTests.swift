@@ -54,7 +54,7 @@ final class NearbyFilterLayoutTests: XCTestCase {
 
         try await host.click("preview-location-line")
         XCTAssertEqual(opened.map(\.absoluteString), ["maps://?ll=48.85837,2.29448&q=48.85837,2.29448"], "le clic ouvre toujours Plans")
-        XCTAssertNil(host.model.filters.nearby, "ouvrir Plans ne pose aucun filtre")
+        XCTAssertNil(host.model.filterBar.filters.nearby, "ouvrir Plans ne pose aucun filtre")
     }
 
     // MARK: - Barre

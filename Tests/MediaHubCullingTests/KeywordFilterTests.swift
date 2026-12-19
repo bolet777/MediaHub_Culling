@@ -74,10 +74,10 @@ final class KeywordFilterTests: XCTestCase {
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
         model.openKeywordList()
         await waitUntil {
-            model.libraryKeywords.first { $0.pathKey == Self.lieuxArchitecture.pathKey }?.photoCount == 8
-                && model.libraryKeywords.first { $0.pathKey == Self.architecture.pathKey }?.photoCount == 6
-                && model.libraryKeywords.first { $0.pathKey == Self.stylesArchitecture.pathKey }?.photoCount == 2
-                && model.keywordIndexing == .idle && model.discovery == .idle
+            model.keywordList.keywords.first { $0.pathKey == Self.lieuxArchitecture.pathKey }?.photoCount == 8
+                && model.keywordList.keywords.first { $0.pathKey == Self.architecture.pathKey }?.photoCount == 6
+                && model.keywordList.keywords.first { $0.pathKey == Self.stylesArchitecture.pathKey }?.photoCount == 2
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle
         }
         model.closeKeywordList()
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
@@ -99,7 +99,7 @@ final class KeywordFilterTests: XCTestCase {
     func testTheListHasOneRowPerDistinctPathWithCountsThatIncludeDescendants() async {
         let model = await readyModel()
         model.openKeywordList()
-        let rows = Dictionary(uniqueKeysWithValues: model.libraryKeywords.map { ($0.displayText, $0.photoCount) })
+        let rows = Dictionary(uniqueKeysWithValues: model.keywordList.keywords.map { ($0.displayText, $0.photoCount) })
 
         XCTAssertEqual(rows["Architecture"], 6)
         XCTAssertEqual(rows["Lieux › Architecture"], 8)
@@ -107,41 +107,41 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertNotNil(rows["Lieux"], "les ancêtres ont leur ligne")
         XCTAssertNotNil(rows["Styles"])
         XCTAssertGreaterThanOrEqual(rows["Lieux"] ?? 0, 8, "le nombre d'un parent inclut ses descendants")
-        XCTAssertEqual(model.libraryKeywords.filter { $0.components.last == "Architecture" }.count, 3,
+        XCTAssertEqual(model.keywordList.keywords.filter { $0.components.last == "Architecture" }.count, 3,
                        "Architecture et les deux chemins hiérarchiques restent trois mots-clés distincts")
-        XCTAssertEqual(model.libraryKeywords.map(\.displayText).count, Set(model.libraryKeywords.map(\.pathKey)).count)
+        XCTAssertEqual(model.keywordList.keywords.map(\.displayText).count, Set(model.keywordList.keywords.map(\.pathKey)).count)
     }
 
     func testTheSearchReducesTheListAndNeverTheGrid() async {
         let model = await readyModel()
         model.openKeywordList()
-        let all = model.libraryKeywords.count
+        let all = model.keywordList.keywords.count
 
-        model.setKeywordSearchText("arch")
-        let found = model.visibleLibraryKeywords.map(\.displayText)
+        model.keywordList.setSearchText("arch")
+        let found = model.keywordList.visibleKeywords.map(\.displayText)
         XCTAssertTrue(found.contains("Architecture") && found.contains("Lieux › Architecture") && found.contains("Styles › Architecture"))
         XCTAssertLessThan(found.count, all)
         XCTAssertEqual(model.displayedPhotos.count, KeywordFixtures.photoCount, "la recherche ne filtre pas la grille")
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
 
-        model.setKeywordSearchText("zzz-rien")
-        XCTAssertEqual(model.visibleLibraryKeywords, [])
+        model.keywordList.setSearchText("zzz-rien")
+        XCTAssertEqual(model.keywordList.visibleKeywords, [])
         XCTAssertEqual(model.displayedPhotos.count, KeywordFixtures.photoCount)
 
-        model.setKeywordSearchText("")
-        XCTAssertEqual(model.visibleLibraryKeywords.count, all)
+        model.keywordList.setSearchText("")
+        XCTAssertEqual(model.keywordList.visibleKeywords.count, all)
     }
 
     func testClosingTheListClearsTheSearchAndTheListIsReadOnlyWhileOpen() async {
         let model = await readyModel()
         model.openKeywordList()
-        model.setKeywordSearchText("arch")
+        model.keywordList.setSearchText("arch")
         model.closeKeywordList()
-        XCTAssertEqual(model.keywordSearchText, "")
-        XCTAssertEqual(model.libraryKeywords, [], "la liste n'est lue que tant qu'elle est ouverte")
+        XCTAssertEqual(model.keywordList.searchText, "")
+        XCTAssertEqual(model.keywordList.keywords, [], "la liste n'est lue que tant qu'elle est ouverte")
         model.openKeywordList()
-        XCTAssertEqual(model.keywordSearchText, "")
-        XCTAssertFalse(model.libraryKeywords.isEmpty)
+        XCTAssertEqual(model.keywordList.searchText, "")
+        XCTAssertFalse(model.keywordList.keywords.isEmpty)
     }
 
     // MARK: - Filtrer la grille
@@ -165,7 +165,7 @@ final class KeywordFilterTests: XCTestCase {
 
         // Le nombre de la liste et le nombre de la barre veulent dire la même chose.
         model.openKeywordList()
-        XCTAssertEqual(model.libraryKeywords.first { $0.pathKey == Self.lieuxArchitecture.pathKey }?.photoCount, model.displayedPhotoCount)
+        XCTAssertEqual(model.keywordList.keywords.first { $0.pathKey == Self.lieuxArchitecture.pathKey }?.photoCount, model.displayedPhotoCount)
     }
 
     func testArchitectureAndTheHierarchicalPathsFilterDifferentPhotos() async throws {
@@ -176,7 +176,7 @@ final class KeywordFilterTests: XCTestCase {
             XCTAssertEqual(Set(names(model.displayedPhotos)), expectation.photos, expectation.keyword.joined(separator: " › "))
             model.openKeywordList()
             XCTAssertEqual(
-                model.libraryKeywords.first { $0.pathKey == filter.pathKey }?.photoCount, expectation.photos.count,
+                model.keywordList.keywords.first { $0.pathKey == filter.pathKey }?.photoCount, expectation.photos.count,
                 "compteur de la liste = photos affichées"
             )
             model.closeKeywordList()
@@ -195,7 +195,7 @@ final class KeywordFilterTests: XCTestCase {
         let expectation = try XCTUnwrap(KeywordFixtures.filterExpectations.first { $0.keyword == ["Lieux", "Architecture"] })
         XCTAssertTrue(expectation.photos.isSubset(of: Set(names(model.displayedPhotos))))
         model.openKeywordList()
-        XCTAssertEqual(model.libraryKeywords.first { $0.pathKey == lieux.pathKey }?.photoCount, model.displayedPhotoCount)
+        XCTAssertEqual(model.keywordList.keywords.first { $0.pathKey == lieux.pathKey }?.photoCount, model.displayedPhotoCount)
     }
 
     func testASecondFilterReplacesTheFirstAndThereIsNeverMoreThanOne() async {
@@ -203,18 +203,18 @@ final class KeywordFilterTests: XCTestCase {
         apply(Self.lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         apply(Self.stylesArchitecture, in: model)
-        XCTAssertEqual(model.keywordFilter, Self.stylesArchitecture)
+        XCTAssertEqual(model.viewScope.keywordFilter, Self.stylesArchitecture)
         XCTAssertEqual(Set(names(model.displayedPhotos)), ["branche-b.jpg", "architecture-ambigue.jpg"])
     }
 
     func testChoosingAKeywordClosesTheListAndHandsTheKeyboardBackToTheGrid() async {
         let model = await readyModel()
         model.openKeywordList()
-        model.setKeywordSearchText("arch")
+        model.keywordList.setSearchText("arch")
         let token = model.gridFocusToken
         apply(Self.architecture, in: model)
-        XCTAssertFalse(model.isKeywordListOpen)
-        XCTAssertEqual(model.keywordSearchText, "")
+        XCTAssertFalse(model.keywordList.isOpen)
+        XCTAssertEqual(model.keywordList.searchText, "")
         XCTAssertGreaterThan(model.gridFocusToken, token)
     }
 
@@ -229,7 +229,7 @@ final class KeywordFilterTests: XCTestCase {
 
         model.clearKeywordFilter()
 
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotos, model.photos)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
         XCTAssertEqual(model.selectedPhotoID, selected, "la photo reste visible : la sélection est conservée")
@@ -270,7 +270,7 @@ final class KeywordFilterTests: XCTestCase {
         await waitUntil { !model.selectedKeywordInfo.keywords.isEmpty }
         let keyword = try XCTUnwrap(model.selectedKeywordInfo.keywords.first { $0.displayText == "Lieux › Architecture" })
         model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
-        XCTAssertEqual(model.keywordFilter, Self.lieuxArchitecture)
+        XCTAssertEqual(model.viewScope.keywordFilter, Self.lieuxArchitecture)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertNotNil(model.selectedPhotoID, "la photo du bloc porte ce mot-clé : elle reste sélectionnée")
     }
@@ -294,7 +294,7 @@ final class KeywordFilterTests: XCTestCase {
         let nothing = KeywordFilter(pathKey: KeywordNormalization.key(of: ["Disparu"]), components: ["Disparu"])
         apply(nothing, in: model)
 
-        XCTAssertEqual(model.keywordFilter, nothing, "le filtre n'est pas retiré seul")
+        XCTAssertEqual(model.viewScope.keywordFilter, nothing, "le filtre n'est pas retiré seul")
         XCTAssertEqual(model.displayedPhotos, [])
         XCTAssertEqual(model.displayedPhotoCount, 0)
         XCTAssertEqual(model.libraryPhotoCount, KeywordFixtures.photoCount)
@@ -306,7 +306,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertEqual(KeywordFilterText.noResult, "Aucune photo ne porte plus ce mot-clé.")
 
         model.clearKeywordFilter()
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
 
@@ -317,32 +317,32 @@ final class KeywordFilterTests: XCTestCase {
         let firstID = try XCTUnwrap(model.selectedLibraryID)
         apply(Self.lieuxArchitecture, in: model)
         model.openKeywordList()
-        model.setKeywordSearchText("arch")
+        model.keywordList.setSearchText("arch")
 
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 && model.selectedLibraryID != firstID }
-        XCTAssertNil(model.keywordFilter, "le filtre ne passe pas à l'autre bibliothèque")
-        XCTAssertFalse(model.isKeywordListOpen)
-        XCTAssertEqual(model.keywordSearchText, "")
+        XCTAssertNil(model.viewScope.keywordFilter, "le filtre ne passe pas à l'autre bibliothèque")
+        XCTAssertFalse(model.keywordList.isOpen)
+        XCTAssertEqual(model.keywordList.searchText, "")
         XCTAssertEqual(names(model.displayedPhotos), ["z1.jpg", "z2.jpg"])
         XCTAssertEqual(model.keywordReadLimits, KeywordReadLimits(), "les limites sont celles de la nouvelle bibliothèque")
 
         model.select(libraryID: firstID)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
-        XCTAssertNil(model.keywordFilter, "il n'est pas conservé au retour")
+        XCTAssertNil(model.viewScope.keywordFilter, "il n'est pas conservé au retour")
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
 
     func testTheListOfTheNewLibraryIsNeverTheOldOne() async throws {
         let model = await readyModel()
         model.openKeywordList()
-        XCTAssertTrue(model.libraryKeywords.contains { $0.displayText == "Lieux › Architecture" })
+        XCTAssertTrue(model.keywordList.keywords.contains { $0.displayText == "Lieux › Architecture" })
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
         model.openKeywordList()
-        await waitUntil { model.libraryKeywords.map(\.displayText) == ["Autre"] && model.keywordIndexing == .idle }
-        XCTAssertEqual(model.libraryKeywords.map(\.displayText), ["Autre"])
-        XCTAssertEqual(model.libraryKeywords.first?.photoCount, 1)
+        await waitUntil { model.keywordList.keywords.map(\.displayText) == ["Autre"] && model.libraryRun.keywordIndexing == .idle }
+        XCTAssertEqual(model.keywordList.keywords.map(\.displayText), ["Autre"])
+        XCTAssertEqual(model.keywordList.keywords.first?.photoCount, 1)
     }
 
     // MARK: - Résultats potentiellement incomplets
@@ -370,8 +370,8 @@ final class KeywordFilterTests: XCTestCase {
         let model = makeModel(indexer: { _ in GatedKeywordIndexer(gate: gate) })
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.keywordIndexing != .idle }
-        XCTAssertNotEqual(model.keywordIndexing, .idle)
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.keywordIndexing != .idle }
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle)
 
         apply(Self.architecture, in: model)
         XCTAssertTrue(model.isFilterResultPartial)
@@ -380,7 +380,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertNil(KeywordFilterText.incomplete(model.keywordReadLimits), "la limite IPTC est une autre mention")
 
         await gate.open()
-        await waitUntil { model.keywordIndexing == .idle }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle }
         XCTAssertFalse(model.isFilterResultPartial)
         XCTAssertFalse(KeywordFilterText.bar(Self.architecture, shown: 0, total: 29, partial: model.isFilterResultPartial).contains("partiel"))
     }
@@ -407,14 +407,14 @@ final class KeywordFilterTests: XCTestCase {
         model.selectedPhotoID = target.id
 
         model.decide(.keep)
-        await waitUntil { model.decisions[target.id] == .keep }
-        XCTAssertEqual(model.decisions, [target.id: .keep], "une seule décision, sur la photo sélectionnée")
+        await waitUntil { model.decisionState.decisions[target.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions, [target.id: .keep], "une seule décision, sur la photo sélectionnée")
         XCTAssertEqual(model.displayedPhotos, displayed, "la décision ne retire aucune photo")
         XCTAssertEqual(model.selectedPhotoID, target.id, "sans avance, la sélection reste en place")
 
         // Le filtre ne tient pas compte des décisions : retirer puis remettre le filtre.
         model.clearKeywordFilter()
-        XCTAssertEqual(model.decisions[target.id], .keep)
+        XCTAssertEqual(model.decisionState.decisions[target.id], .keep)
         apply(Self.lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotos, displayed)
     }
@@ -435,14 +435,14 @@ final class KeywordFilterTests: XCTestCase {
         model.decide(.keep)
         await waitUntil { model.selectedPhotoID == displayed[1].id }
         XCTAssertEqual(model.selectedPhotoID, displayed[1].id, "la photo suivante affichée, jamais une photo masquée")
-        await waitUntil { model.decisions[first.id] == .keep }
-        XCTAssertEqual(model.decisions[first.id], .keep)
+        await waitUntil { model.decisionState.decisions[first.id] == .keep }
+        XCTAssertEqual(model.decisionState.decisions[first.id], .keep)
 
         model.decide(.reject)
         await waitUntil { model.selectedPhotoID == displayed[2].id }
         XCTAssertEqual(model.selectedPhotoID, displayed[2].id)
-        await waitUntil { model.decisions[displayed[1].id] == .reject }
-        XCTAssertEqual(model.decisions[displayed[1].id], .reject)
+        await waitUntil { model.decisionState.decisions[displayed[1].id] == .reject }
+        XCTAssertEqual(model.decisionState.decisions[displayed[1].id], .reject)
     }
 
     func testAtTheEndOfTheFilteredGridTheDecisionIsSavedAndTheSelectionStays() async throws {
@@ -454,8 +454,8 @@ final class KeywordFilterTests: XCTestCase {
         model.selectedPhotoID = last.id
 
         model.decide(.maybe)
-        await waitUntil { model.decisions[last.id] == .maybe }
-        XCTAssertEqual(model.decisions[last.id], .maybe)
+        await waitUntil { model.decisionState.decisions[last.id] == .maybe }
+        XCTAssertEqual(model.decisionState.decisions[last.id], .maybe)
         XCTAssertEqual(model.selectedPhotoID, last.id, "dernière photo affichée : la sélection reste, rien d'autre n'est choisi")
     }
 
@@ -479,11 +479,11 @@ final class KeywordFilterTests: XCTestCase {
                 position += 1
                 await waitUntil { model.selectedPhotoID == displayed[position] }
             }
-            await waitUntil { model.decisions == expected }
-            XCTAssertEqual(model.decisions, expected, "décision \(step + 1)")
+            await waitUntil { model.decisionState.decisions == expected }
+            XCTAssertEqual(model.decisionState.decisions, expected, "décision \(step + 1)")
         }
         XCTAssertEqual(model.selectedPhotoID, displayed.last, "la sélection reste sur la dernière photo affichée")
-        XCTAssertTrue(hidden.allSatisfy { model.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
+        XCTAssertTrue(hidden.allSatisfy { model.decisionState.decisions[$0] == nil }, "aucune photo masquée n'a reçu de décision")
         XCTAssertEqual(model.displayedPhotos.map(\.id), displayed, "les décisions ne retirent rien de la grille filtrée")
     }
 
@@ -492,23 +492,23 @@ final class KeywordFilterTests: XCTestCase {
         let model = makeModel(indexer: { _ in GatedKeywordIndexer(gate: gate) })
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.keywordIndexing != .idle }
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "la lecture est en cours")
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.keywordIndexing != .idle }
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "la lecture est en cours")
         XCTAssertEqual(model.displayedPhotos.count, KeywordFixtures.photoCount, "la grille n'a pas attendu la lecture")
 
         let photo = model.displayedPhotos[3]
         model.selectedPhotoID = photo.id
         model.decide(.reject)
-        await waitUntil { model.decisions[photo.id] == .reject }
-        XCTAssertEqual(model.decisions[photo.id], .reject, "décision enregistrée pendant la lecture, sans attendre")
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "...et la lecture n'a pas fini pour autant")
+        await waitUntil { model.decisionState.decisions[photo.id] == .reject }
+        XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "décision enregistrée pendant la lecture, sans attendre")
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "...et la lecture n'a pas fini pour autant")
 
         // Filtre posé pendant la lecture : la sélection et la décision déjà prises ne bougent pas.
         apply(Self.architecture, in: model)
         XCTAssertTrue(model.isFilterResultPartial)
         await gate.open()
-        await waitUntil { model.keywordIndexing == .idle }
-        XCTAssertEqual(model.decisions[photo.id], .reject, "la fin de la lecture ne touche pas aux décisions")
+        await waitUntil { model.libraryRun.keywordIndexing == .idle }
+        XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "la fin de la lecture ne touche pas aux décisions")
         // Le changement de bibliothèque arrête la lecture : testLeavingALibraryStopsItsReading (KeywordPanelTests).
     }
 

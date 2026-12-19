@@ -39,7 +39,7 @@ struct KeywordPanel: View {
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             }
-            if model.keywordPickerOpen {
+            if model.keywordPicker.isOpen {
                 KeywordAssociationPicker(model: model)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
@@ -83,7 +83,7 @@ struct KeywordPanel: View {
         case .empty:
             EmptyView()
         case .status:
-            let text = Self.statusText(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            let text = Self.statusText(info, indexing: model.libraryRun.keywordIndexing, discovering: model.libraryRun.discovery)
             Text(text)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
@@ -114,7 +114,7 @@ struct KeywordPanel: View {
     private var content: some View {
         switch info.state {
         case .pending, .noKeyword, .unread:
-            let text = Self.statusText(info, indexing: model.keywordIndexing, discovering: model.discovery)
+            let text = Self.statusText(info, indexing: model.libraryRun.keywordIndexing, discovering: model.libraryRun.discovery)
             Text(text)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)

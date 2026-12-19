@@ -62,7 +62,7 @@ struct GroupResultBanner: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if let result = model.groupResult {
+        if let result = model.groupActions.groupResult {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "checkmark.circle")
                     .foregroundStyle(Theme.peach)
@@ -79,10 +79,10 @@ struct GroupResultBanner: View {
                         .focusable(false)
                 }
                 if result.undoAvailable {
-                    Button(GroupActionText.undoButton) { model.undoManager.undo() }
+                    Button(GroupActionText.undoButton) { model.groupActions.undoManager.undo() }
                         .buttonStyle(QuietButtonStyle())
                         .focusable(false)
-                        .accessibilityLabel(L10n.text("GroupResultBanner.undoAccessibility", GroupActionText.undoButton, model.undoManager.undoActionName))
+                        .accessibilityLabel(L10n.text("GroupResultBanner.undoAccessibility", GroupActionText.undoButton, model.groupActions.undoManager.undoActionName))
                 }
                 Button { model.dismissGroupResult() } label: {
                     Image(systemName: "xmark")
@@ -123,16 +123,16 @@ struct GroupActionPanel: View {
             DecisionCommandBar(
                 state: DecisionPanelState.group(
                     ids: ids,
-                    decisions: model.decisions,
+                    decisions: model.decisionState.decisions,
                     ratingKeys: model.displayedRatingKeys,
                     coupleIdentity: singleCoupleIdentity,
                     writeReport: model.noteWriteReportForSelection
                 ),
                 actions: DecisionPanelActions(
-                    perform: { action in model.performFromInspector { model.decide(action) } },
-                    rate: { stars in model.performFromInspector { model.rate(stars) } },
+                    perform: { action in model.inspectorFocus.perform { model.decide(action) } },
+                    rate: { stars in model.inspectorFocus.perform { model.rate(stars) } },
                     noteMenu: { action in
-                        model.performFromInspector {
+                        model.inspectorFocus.perform {
                             if action == .clearNote { model.rate(nil) }
                         }
                     }

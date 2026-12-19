@@ -30,7 +30,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.beginContentSearchLibraryAnalysis()
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "2 photos trouvées")
         )
 
@@ -38,7 +38,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.testingSetDiscoveryStatusForContentSearch(.running(found: 8))
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "8 photos trouvées")
         )
 
@@ -59,7 +59,7 @@ final class ContentSearchExplorationIndexingTests: XCTestCase {
         host.model.beginContentSearchLibraryAnalysis()
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
-            host.model.contentSearchPanelPresentation,
+            host.model.contentSearchState.contentSearchPanelPresentation,
             .analysisWaitingForExploration(photosFound: "1 photo trouvée")
         )
         await BackgroundWorkAdmission.shared.discoveryEnded()
@@ -98,7 +98,7 @@ private struct Host {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == initialPhotos && model.activeRun == nil }
+        try await waitUntil { model.photos.count == initialPhotos && model.libraryRun.activeRun == nil }
         guard let libraryID = model.selectedLibraryID else { throw XCTSkip("bibliothèque absente") }
         return Host(support: support, library: library, model: model, libraryID: libraryID)
     }

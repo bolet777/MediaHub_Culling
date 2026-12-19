@@ -70,8 +70,8 @@ final class ManualCollectionModelTests: XCTestCase {
         let model = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
         return model
     }
@@ -82,7 +82,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName(name)
         model.submitCollectionDraft()
-        return model.manualCollections.first { $0.collection.name == name }?.id
+        return model.collectionLists.manualCollections.first { $0.collection.name == name }?.id
     }
 
     private func select(_ path: String, in model: AppModel) throws {
@@ -99,7 +99,7 @@ final class ManualCollectionModelTests: XCTestCase {
     }
 
     private func summary(_ id: Int64, in model: AppModel) -> ManualCollectionSummary? {
-        model.manualCollections.first { $0.id == id }
+        model.collectionLists.manualCollections.first { $0.id == id }
     }
 
     private func shown(_ model: AppModel) -> [String] { model.displayedPhotos.map(\.relativePath) }
@@ -140,10 +140,10 @@ final class ManualCollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
 
         XCTAssertNil(model.collectionDraft)
-        XCTAssertEqual(model.manualCollections.map(\.collection.name), ["À imprimer"])
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 0)
-        XCTAssertNil(model.activeCollectionID, "créée, pas affichée d'office")
-        XCTAssertNil(model.memberPhotoIDs)
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.collection.name), ["À imprimer"])
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 0)
+        XCTAssertNil(model.viewScope.activeCollectionID, "créée, pas affichée d'office")
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
         XCTAssertGreaterThan(model.gridFocusToken, token, "feuille fermée : le clavier revient à la grille")
         XCTAssertEqual(try dump(), before, "ni photo, ni décision, ni mot-clé touchés")
@@ -159,10 +159,10 @@ final class ManualCollectionModelTests: XCTestCase {
         model.setCollectionDraftName("Favoris")
         model.submitCollectionDraft()
 
-        let created = try XCTUnwrap(model.manualCollections.first { $0.collection.name == "Favoris" })
+        let created = try XCTUnwrap(model.collectionLists.manualCollections.first { $0.collection.name == "Favoris" })
         XCTAssertEqual(created.presentCount, 1)
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT asset_id FROM cull_member", at: catalogFile), [[String(captured)]])
-        XCTAssertNil(model.activeCollectionID, "la vue ne change pas")
+        XCTAssertNil(model.viewScope.activeCollectionID, "la vue ne change pas")
     }
 
     func testNewCollectionFromAPhotoNeedsASelectedPhotoAndIsRefusedAtomicallyWhenThePhotoIsGone() async throws {
@@ -180,7 +180,7 @@ final class ManualCollectionModelTests: XCTestCase {
 
         XCTAssertNil(model.collectionDraft)
         XCTAssertNotNil(model.keywordError, "message non modal")
-        XCTAssertTrue(model.manualCollections.isEmpty, "rien n'est créé quand l'ajout échoue")
+        XCTAssertTrue(model.collectionLists.manualCollections.isEmpty, "rien n'est créé quand l'ajout échoue")
         XCTAssertEqual(try rows("cull_collection"), [])
         XCTAssertEqual(try rows("cull_member"), [])
     }
@@ -195,7 +195,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.cancelCollectionDraft()
 
         createManual("Architecture", in: model)
-        XCTAssertEqual(model.manualCollections.count, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.count, 1)
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("architecture")
         model.submitCollectionDraft()
@@ -207,7 +207,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Bâtiments")
         model.submitCollectionDraft()
-        XCTAssertEqual(model.collections.map(\.collection.name), ["Bâtiments"])
+        XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Bâtiments"])
         model.leaveCollection()
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("bâtiments")
@@ -221,8 +221,8 @@ final class ManualCollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertNotNil(model.collectionDraft?.message, "nom pris par une collection manuelle")
         model.cancelCollectionDraft()
-        XCTAssertEqual(model.collections.count, 1)
-        XCTAssertEqual(model.manualCollections.count, 1)
+        XCTAssertEqual(model.collectionLists.collections.count, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.count, 1)
     }
 
     func testClosingTheSheetOrChangingLibraryCreatesNothing() async throws {
@@ -230,7 +230,7 @@ final class ManualCollectionModelTests: XCTestCase {
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
         let secondID = try XCTUnwrap(model.selectedLibraryID)
-        model.select(libraryID: try XCTUnwrap(model.libraries.first { $0.id != secondID }).id)
+        model.select(libraryID: try XCTUnwrap(model.libraryList.libraries.first { $0.id != secondID }).id)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
 
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
@@ -255,9 +255,9 @@ final class ManualCollectionModelTests: XCTestCase {
 
         model.addSelectedPhoto(toCollection: id)
         XCTAssertEqual(model.selectedPhotoID, selected, "la sélection ne change pas")
-        XCTAssertNil(model.activeCollectionID, "la vue ne change pas")
+        XCTAssertNil(model.viewScope.activeCollectionID, "la vue ne change pas")
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
-        XCTAssertEqual(model.membershipCollectionIDs, [id])
+        XCTAssertEqual(model.collectionLists.membershipCollectionIDs, [id])
         XCTAssertEqual(model.selectedPhotoCollections.map(\.collection.name), ["À imprimer"])
         XCTAssertEqual(summary(id, in: model)?.presentCount, 1)
         XCTAssertGreaterThan(model.gridFocusToken, token, "le clavier revient à la grille")
@@ -281,7 +281,7 @@ final class ManualCollectionModelTests: XCTestCase {
 
         let different = try XCTUnwrap(model.photos.first { $0.id != model.selectedPhotoID })
         model.selectedPhotoID = different.id
-        XCTAssertTrue(model.membershipCollectionIDs.isEmpty, "les collections de la photo précédente ne restent pas")
+        XCTAssertTrue(model.collectionLists.membershipCollectionIDs.isEmpty, "les collections de la photo précédente ne restent pas")
         XCTAssertTrue(model.selectedPhotoCollections.isEmpty)
     }
 
@@ -291,10 +291,10 @@ final class ManualCollectionModelTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Bâtiments")
         model.submitCollectionDraft()
-        let smart = try XCTUnwrap(model.activeCollectionID)
+        let smart = try XCTUnwrap(model.viewScope.activeCollectionID)
         model.leaveCollection()
         XCTAssertTrue(model.manualCollectionChoices.isEmpty)
-        XCTAssertTrue(model.manualCollections.isEmpty)
+        XCTAssertTrue(model.collectionLists.manualCollections.isEmpty)
 
         try select("sans-mot-cle.jpg", in: model)
         model.addSelectedPhoto(toCollection: smart)
@@ -328,7 +328,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectManualCollection(id: id)
         XCTAssertEqual(shown(model), paths, "exactement les membres, dans l'ordre de la bibliothèque")
         XCTAssertEqual(shown(model), model.photos.map(\.relativePath).filter(Set(paths).contains))
-        XCTAssertNil(model.keywordFilter, "vue exclusive : le filtre est remplacé")
+        XCTAssertNil(model.viewScope.keywordFilter, "vue exclusive : le filtre est remplacé")
         XCTAssertEqual(model.activeManualCollection?.id, id)
         XCTAssertNil(model.activeCollection)
         XCTAssertEqual(model.displayedPhotoCount, summary(id, in: model)?.presentCount, "grille == nombre")
@@ -336,7 +336,7 @@ final class ManualCollectionModelTests: XCTestCase {
         // Un filtre ordinaire remplace la collection manuelle (qui n'est pas modifiée).
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
         XCTAssertNil(model.activeManualCollection)
-        XCTAssertNil(model.memberPhotoIDs)
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertEqual(model.displayedPhotoCount, 8)
         XCTAssertEqual(summary(id, in: model)?.presentCount, 3)
 
@@ -346,10 +346,10 @@ final class ManualCollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
         model.selectManualCollection(id: id)
         XCTAssertNil(model.activeCollection)
-        let smart = try XCTUnwrap(model.collections.first)
+        let smart = try XCTUnwrap(model.collectionLists.collections.first)
         model.selectCollection(id: smart.id)
-        XCTAssertEqual(model.activeCollectionID, smart.id)
-        XCTAssertNil(model.memberPhotoIDs, "la collection intelligente remplace la manuelle")
+        XCTAssertEqual(model.viewScope.activeCollectionID, smart.id)
+        XCTAssertNil(model.viewScope.memberPhotoIDs, "la collection intelligente remplace la manuelle")
         XCTAssertEqual(model.displayedPhotoCount, 8)
     }
 
@@ -366,13 +366,13 @@ final class ManualCollectionModelTests: XCTestCase {
         let model = await readyModel()
         let (id, paths) = try fillThree(model)
         model.selectManualCollection(id: id)
-        XCTAssertNil(model.keywordFilter, "cas du piège : aucun filtre")
+        XCTAssertNil(model.viewScope.keywordFilter, "cas du piège : aucun filtre")
         model.selectedPhotoID = try photoID(paths[1], in: model)
 
         model.leaveCollection()
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount, "toute la bibliothèque revient")
-        XCTAssertNil(model.activeCollectionID)
-        XCTAssertNil(model.memberPhotoIDs)
+        XCTAssertNil(model.viewScope.activeCollectionID)
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[1], in: model), "sélection conservée : sa photo est visible")
 
         model.selectManualCollection(id: id)
@@ -389,7 +389,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectManualCollection(id: id)
         XCTAssertTrue(model.displayedPhotos.isEmpty)
         XCTAssertNotNil(model.activeManualCollection)
-        XCTAssertEqual(model.manualCollections.count, 1)
+        XCTAssertEqual(model.collectionLists.manualCollections.count, 1)
         model.leaveCollection()
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
     }
@@ -403,9 +403,9 @@ final class ManualCollectionModelTests: XCTestCase {
 
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
-        XCTAssertNil(model.activeCollectionID)
-        XCTAssertNil(model.memberPhotoIDs)
-        XCTAssertTrue(model.manualCollections.isEmpty, "les collections sont celles de la bibliothèque affichée")
+        XCTAssertNil(model.viewScope.activeCollectionID)
+        XCTAssertNil(model.viewScope.memberPhotoIDs)
+        XCTAssertTrue(model.collectionLists.manualCollections.isEmpty, "les collections sont celles de la bibliothèque affichée")
         XCTAssertTrue(model.selectedPhotoCollections.isEmpty)
 
         let foreign = try XCTUnwrap(model.photos.first)
@@ -416,8 +416,8 @@ final class ManualCollectionModelTests: XCTestCase {
 
         model.select(libraryID: firstLibrary)
         await waitUntil { model.photos.count == KeywordFixtures.photoCount }
-        XCTAssertEqual(model.manualCollections.map(\.id), [id])
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.id), [id])
+        XCTAssertNil(model.viewScope.activeCollectionID)
     }
 
     // MARK: - Retirer
@@ -449,7 +449,7 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertNil(model.selectedPhotoID, "à défaut de voisine, aucune")
         XCTAssertNotNil(model.activeManualCollection, "la collection vide reste affichée, jamais supprimée d'office")
         XCTAssertEqual(try dump(), before, "aucune décision n'est écrite, aucune photo touchée")
-        XCTAssertTrue(model.decisions.isEmpty)
+        XCTAssertTrue(model.decisionState.decisions.isEmpty)
     }
 
     func testRemovingFromTheBlockOfAnotherCollectionOrFromAnotherViewChangesNeitherSelectionNorView() async throws {
@@ -484,7 +484,7 @@ final class ManualCollectionModelTests: XCTestCase {
 
         model.removeSelectedPhoto(fromCollection: id)
         XCTAssertEqual(model.selectedDecision, .maybe)
-        XCTAssertEqual(model.membershipCollectionIDs, [other])
+        XCTAssertEqual(model.collectionLists.membershipCollectionIDs, [other])
         XCTAssertEqual(try dump(), before)
     }
 
@@ -501,7 +501,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.beginRenamingCollection(id: id)
         model.setCollectionDraftName("Tirages")
         model.submitCollectionDraft()
-        XCTAssertEqual(model.manualCollections.map(\.collection.name), ["Tirages"])
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.collection.name), ["Tirages"])
         model.selectManualCollection(id: id)
         XCTAssertEqual(shown(model), paths)
 
@@ -529,9 +529,9 @@ final class ManualCollectionModelTests: XCTestCase {
 
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
-        XCTAssertNil(model.activeCollectionID)
+        XCTAssertNil(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount, "toute la bibliothèque revient")
-        XCTAssertEqual(model.manualCollections.map(\.id), [other])
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.id), [other])
         XCTAssertEqual(summary(other, in: model)?.presentCount, 2, "les autres collections sont intactes")
         XCTAssertEqual(try rows("cull_member").count, 2)
         XCTAssertEqual(try dump(), photosBefore)
@@ -550,7 +550,7 @@ final class ManualCollectionModelTests: XCTestCase {
 
         model.requestCollectionDeletion(id: other)
         model.confirmCollectionDeletion()
-        XCTAssertEqual(model.activeCollectionID, shownID)
+        XCTAssertEqual(model.viewScope.activeCollectionID, shownID)
         XCTAssertEqual(shown(model), paths)
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[1], in: model))
 
@@ -559,7 +559,7 @@ final class ManualCollectionModelTests: XCTestCase {
         let third = try XCTUnwrap(createManual("Troisième", in: model))
         model.requestCollectionDeletion(id: third)
         model.confirmCollectionDeletion()
-        XCTAssertNotNil(model.keywordFilter)
+        XCTAssertNotNil(model.viewScope.keywordFilter)
         XCTAssertEqual(model.displayedPhotoCount, 8)
     }
 
@@ -570,7 +570,7 @@ final class ManualCollectionModelTests: XCTestCase {
         let id = try XCTUnwrap(createManual("Existante", in: model))
         try select("sans-mot-cle.jpg", in: model)
         let selected = model.selectedPhotoID
-        let decisions = model.decisions
+        let decisions = model.decisionState.decisions
         let before = try dump(Self.untouched + ["cull_collection", "cull_member"])
 
         // Création + ajout : l'ajout échoue, la collection n'est pas laissée vide.
@@ -581,15 +581,15 @@ final class ManualCollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertNotNil(model.collectionDraft?.message ?? model.keywordError, "message, jamais d'alerte modale")
         model.cancelCollectionDraft()
-        XCTAssertFalse(model.manualCollections.contains { $0.collection.name == "Échec" }, "aucune collection vide laissée")
+        XCTAssertFalse(model.collectionLists.manualCollections.contains { $0.collection.name == "Échec" }, "aucune collection vide laissée")
 
         // Ajout simple refusé.
         model.addSelectedPhoto(toCollection: id)
         XCTAssertNotNil(model.keywordError)
         XCTAssertEqual(summary(id, in: model)?.presentCount, 0)
-        XCTAssertEqual(model.membershipCollectionIDs, [])
+        XCTAssertEqual(model.collectionLists.membershipCollectionIDs, [])
         XCTAssertEqual(model.selectedPhotoID, selected)
-        XCTAssertEqual(model.decisions, decisions)
+        XCTAssertEqual(model.decisionState.decisions, decisions)
         try TestCatalog.rawExecute("DROP TRIGGER test_block_member", at: catalogFile)
         XCTAssertEqual(try dump(Self.untouched + ["cull_collection", "cull_member"]), before, "rien n'a été écrit")
 
@@ -615,7 +615,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectManualCollection(id: id)
         try FileManager.default.removeItem(at: library.url(paths[1]))
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.count == KeywordFixtures.photoCount - 1 }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.count == KeywordFixtures.photoCount - 1 }
         await waitUntil { self.summary(id, in: model)?.missingCount == 1 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -663,7 +663,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try KeywordFixtures.writeDemoMarker(in: library)
         try KeywordFixtures.vanishForMembership(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
         await waitUntil { self.summary(id, in: model)?.missingCount == 2 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -674,7 +674,7 @@ final class ManualCollectionModelTests: XCTestCase {
         let renamed = try photoID(renamedTo, in: model)
         XCTAssertFalse(ids.values.contains(renamed), "le fichier renommé est une NOUVELLE photo")
         model.selectedPhotoID = renamed
-        XCTAssertTrue(model.membershipCollectionIDs.isEmpty, "le fichier renommé n'est dans aucune collection : aucun rapprochement")
+        XCTAssertTrue(model.collectionLists.membershipCollectionIDs.isEmpty, "le fichier renommé n'est dans aucune collection : aucun rapprochement")
         let notice = try XCTUnwrap(ManualCollectionText.missingNotice(collection.missing))
         XCTAssertTrue(notice.contains("ne rapproche pas"))
         XCTAssertEqual(try dump(["cull_decision"]), before, "aucune décision touchée")
@@ -684,11 +684,11 @@ final class ManualCollectionModelTests: XCTestCase {
             KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Autre"]), shade: 0.2), to: deleted, in: library
         )
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == deleted } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == deleted } }
         let recreated = try photoID(deleted, in: model)
         XCTAssertNotEqual(recreated, ids[deleted], "identifiant jamais réutilisé")
         model.selectedPhotoID = recreated
-        XCTAssertTrue(model.membershipCollectionIDs.isEmpty, "le fichier recréé n'hérite d'aucune appartenance")
+        XCTAssertTrue(model.collectionLists.membershipCollectionIDs.isEmpty, "le fichier recréé n'hérite d'aucune appartenance")
         XCTAssertEqual(summary(id, in: model)?.missingCount, 2, "l'ancien membre reste introuvable")
         XCTAssertEqual(summary(id, in: model)?.presentCount, 1)
     }
@@ -707,7 +707,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try KeywordFixtures.writeDemoMarker(in: library)
         try KeywordFixtures.vanishForMembership(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
         await waitUntil { self.summary(id, in: model)?.missingCount == 1 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -716,7 +716,7 @@ final class ManualCollectionModelTests: XCTestCase {
         XCTAssertEqual(try photoID(renamedTo, in: model), ids[renamedFrom], "renommée : la même photo, à son nouvel emplacement")
         XCTAssertEqual(try photoID(rewritten, in: model), ids[rewritten], "réécrite sur place : même identifiant de fichier, même photo")
         model.selectedPhotoID = ids[renamedFrom]
-        XCTAssertEqual(model.membershipCollectionIDs, [id], "l'appartenance a suivi la photo")
+        XCTAssertEqual(model.collectionLists.membershipCollectionIDs, [id], "l'appartenance a suivi la photo")
         XCTAssertEqual(try dump(["cull_decision"]), decisionsBefore, "aucune décision touchée")
 
         let relocation = try XCTUnwrap(model.relocationModel)
@@ -745,7 +745,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try FileManager.default.moveItem(at: library.root, to: moved)
         defer { try? FileManager.default.moveItem(at: moved, to: library.root) }
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
 
         XCTAssertEqual(summary(id, in: model)?.missingCount, 0, "dossier introuvable : aucun membre introuvable")
         XCTAssertEqual(summary(id, in: model)?.presentCount, 3, "membres conservés et comptés")
@@ -777,10 +777,10 @@ final class ManualCollectionModelTests: XCTestCase {
 
         let relaunched = makeModel()
         await relaunched.start()?.value
-        await waitUntil { relaunched.manualCollections.count == 1 && relaunched.photos.count == KeywordFixtures.photoCount }
-        XCTAssertEqual(relaunched.manualCollections.map(\.id), [id])
-        XCTAssertEqual(relaunched.manualCollections.first?.presentCount, 3)
-        XCTAssertNil(relaunched.activeCollectionID, "aucune collection active au relancement")
+        await waitUntil { relaunched.collectionLists.manualCollections.count == 1 && relaunched.photos.count == KeywordFixtures.photoCount }
+        XCTAssertEqual(relaunched.collectionLists.manualCollections.map(\.id), [id])
+        XCTAssertEqual(relaunched.collectionLists.manualCollections.first?.presentCount, 3)
+        XCTAssertNil(relaunched.viewScope.activeCollectionID, "aucune collection active au relancement")
         relaunched.selectManualCollection(id: id)
         XCTAssertEqual(shown(relaunched), paths)
     }
@@ -810,16 +810,16 @@ final class ManualCollectionModelTests: XCTestCase {
         model.beginSavingCollection()
         model.setCollectionDraftName("Bâtiments")
         model.submitCollectionDraft()
-        let smart = try XCTUnwrap(model.activeCollectionID)
+        let smart = try XCTUnwrap(model.viewScope.activeCollectionID)
         XCTAssertEqual(model.displayedPhotoCount, 8)
-        XCTAssertEqual(model.collections.map(\.id), [smart], "la liste intelligente ne contient jamais une manuelle")
-        XCTAssertEqual(model.manualCollections.map(\.id), [manual], "la liste manuelle ne contient jamais une intelligente")
+        XCTAssertEqual(model.collectionLists.collections.map(\.id), [smart], "la liste intelligente ne contient jamais une manuelle")
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.id), [manual], "la liste manuelle ne contient jamais une intelligente")
         XCTAssertNil(model.activeManualCollection)
-        XCTAssertEqual(model.collections.first?.photoCount, 8)
+        XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 8)
 
         model.leaveCollection()
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount)
-        XCTAssertNil(model.keywordFilter)
+        XCTAssertNil(model.viewScope.keywordFilter)
         XCTAssertFalse(model.canSaveCollection)
         model.applyKeywordFilter(pathKey: lieuxArchitecture.pathKey, components: lieuxArchitecture.components)
         XCTAssertTrue(model.canSaveCollection, "un filtre ordinaire peut toujours être enregistré")
@@ -829,8 +829,8 @@ final class ManualCollectionModelTests: XCTestCase {
         model.requestCollectionDeletion(id: smart)
         XCTAssertFalse(model.isDeletionPendingForManualCollection)
         model.confirmCollectionDeletion()
-        XCTAssertEqual(model.manualCollections.map(\.id), [manual], "supprimer une intelligente ne touche pas les manuelles")
-        XCTAssertEqual(model.manualCollections.first?.presentCount, 3)
+        XCTAssertEqual(model.collectionLists.manualCollections.map(\.id), [manual], "supprimer une intelligente ne touche pas les manuelles")
+        XCTAssertEqual(model.collectionLists.manualCollections.first?.presentCount, 3)
     }
 
     func testAutomaticAdvanceAndDecisionsInsideAManualCollectionBehaveAsElsewhere() async throws {
@@ -841,12 +841,12 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectedPhotoID = try photoID(paths[0], in: model)
 
         model.decide(.keep)
-        await waitUntil { model.decisions[try! self.photoID(paths[0], in: model)] == .keep }
+        await waitUntil { model.decisionState.decisions[try! self.photoID(paths[0], in: model)] == .keep }
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[1], in: model), "l'avance reste dans la collection affichée")
         model.decide(.reject)
-        await waitUntil { model.decisions[try! self.photoID(paths[1], in: model)] == .reject }
+        await waitUntil { model.decisionState.decisions[try! self.photoID(paths[1], in: model)] == .reject }
         XCTAssertEqual(model.selectedPhotoID, try photoID(paths[2], in: model))
-        XCTAssertEqual(model.decisions.count, 2)
+        XCTAssertEqual(model.decisionState.decisions.count, 2)
         XCTAssertEqual(summary(id, in: model)?.presentCount, 3, "décider ne change aucune appartenance")
     }
 

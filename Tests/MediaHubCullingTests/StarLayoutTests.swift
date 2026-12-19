@@ -39,8 +39,8 @@ final class StarLayoutTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
 
-        XCTAssertFalse(host.model.isKeywordListOpen)
-        XCTAssertEqual(host.model.activeNoteFilter, .unrated)
+        XCTAssertFalse(host.model.keywordList.isOpen)
+        XCTAssertEqual(host.model.viewScope.activeNoteFilter, .unrated)
         // Règle changée (slice 024) : la vue « Note » n'est pas un critère de la barre : aucune pastille, aucun badge.
         XCTAssertNil(marker("filters-badge", in: view))
         XCTAssertNil(marker("filter-chip", in: view))
@@ -58,7 +58,7 @@ final class StarLayoutTests: XCTestCase {
         host.model.clearNoteFilter()
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertNil(host.model.activeNoteFilter)
+        XCTAssertNil(host.model.viewScope.activeNoteFilter)
         XCTAssertNotNil(find(PhotoGridView.self, in: view).first, "retirer le filtre ne rend pas la grille")
 
         // Le critère de la barre : le bouton se lit, la fenêtre ne bouge pas, rien ne sort.
@@ -68,7 +68,7 @@ final class StarLayoutTests: XCTestCase {
         let chip = try XCTUnwrap(marker("filter-chip", in: view), "le critère de la barre est une pastille")
         XCTAssertEqual(chip.accessibilityLabel(), "Au moins 5 étoiles")
         XCTAssertEqual(marker("filters-button", in: view)?.accessibilityValue() as? String, "1 filtre appliqué")
-        XCTAssertNil(host.model.activeNoteFilter, "un critère de la barre n'est pas une vue")
+        XCTAssertNil(host.model.viewScope.activeNoteFilter, "un critère de la barre n'est pas une vue")
         // Le panneau montre la section « Étoiles » active, qui se lit sans la couleur.
         host.model.openFilterPanel()
         view.layoutSubtreeIfNeeded()

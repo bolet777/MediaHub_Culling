@@ -191,10 +191,10 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: view), .button, "le groupe n'est pas le bouton")
         XCTAssertTrue(press(DecisionCommandID.star(3), in: view), outline(view))
         // Slice 089 : l'étoile est visible au retour du clic ; la décision suit par son observation.
-        await host.waitUntil { self.host.model.ratings[id]?.value == 3 && self.host.model.decisions[id] == .keep }
+        await host.waitUntil { self.host.model.notes.ratings[id]?.value == 3 && self.host.model.decisionState.decisions[id] == .keep }
         settle(view)
         XCTAssertEqual(untouched, [])
-        XCTAssertEqual(host.model.decisions[id], .keep, "la première étoile conserve la photo")
+        XCTAssertEqual(host.model.decisionState.decisions[id], .keep, "la première étoile conserve la photo")
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
         XCTAssertEqual(host.model.selectedPhotoID, id, "la note n'avance pas")
         XCTAssertEqual(value(DecisionCommandID.star(3), in: view), DecisionChoiceCopy.selected)
@@ -208,13 +208,13 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"])
 
         XCTAssertTrue(press(DecisionCommandID.choice(.maybe), in: view), outline(view))
-        await host.waitUntil { self.host.model.decisions[id] == .maybe }
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == .maybe }
         settle(view)
         assertChoiceRow(in: view, marked: .maybe)
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["maybe"])
 
         XCTAssertTrue(press(DecisionCommandID.choice(.reject), in: view), outline(view))
-        await host.waitUntil { self.host.model.decisions[id] == .reject }
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == .reject }
         settle(view)
         assertChoiceRow(in: view, marked: .reject)
         let rejectLabel = text(DecisionCommandID.choice(.reject), in: view)
@@ -223,7 +223,7 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["reject"])
 
         XCTAssertTrue(press(DecisionCommandID.choice(.clear), in: view), outline(view))
-        await host.waitUntil { self.host.model.decisions[id] == nil }
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == nil }
         settle(view)
         assertChoiceRow(in: view, marked: nil)
         XCTAssertEqual(try host.decisions(), [])
@@ -243,7 +243,7 @@ final class DecisionPresentationTests: XCTestCase {
         }
         let ids = try paths.map { try host.id($0) }
         await host.waitUntil {
-            ids.indices.allSatisfy { self.host.model.decisions[ids[$0]] == expected[$0].decision }
+            ids.indices.allSatisfy { self.host.model.decisionState.decisions[ids[$0]] == expected[$0].decision }
         }
         for _ in 0..<2 {
             for (path, action) in zip(paths, expected) {
@@ -263,7 +263,7 @@ final class DecisionPresentationTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         host.model.decide(.keep)
-        await host.waitUntil { self.host.model.decisions[id] == .keep }
+        await host.waitUntil { self.host.model.decisionState.decisions[id] == .keep }
         view.rootView = AnyView(library(accessible: true))
         window.setContentSize(NSSize(width: 1020, height: 640))
         settle(view)
@@ -283,7 +283,7 @@ final class DecisionPresentationTests: XCTestCase {
         host.model.decide(.maybe)
         let ids = try mixed.map { try host.id($0) }
         await host.waitUntil {
-            self.host.model.decisions[ids[0]] == .keep && self.host.model.decisions[ids[1]] == .maybe
+            self.host.model.decisionState.decisions[ids[0]] == .keep && self.host.model.decisionState.decisions[ids[1]] == .maybe
         }
         let before = try host.decisions()
         try host.select(mixed)
@@ -299,7 +299,7 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertTrue(strings(in: view).contains { $0.contains("Avance automatique") })
 
         XCTAssertTrue(press(DecisionCommandID.choice(.reject), in: view), outline(view))
-        await host.waitUntil { ids.allSatisfy { self.host.model.decisions[$0] == .reject } }
+        await host.waitUntil { ids.allSatisfy { self.host.model.decisionState.decisions[$0] == .reject } }
         settle(view)
         XCTAssertEqual(host.model.selectionCount, 3)
         assertChoiceRow(in: view, marked: .reject)

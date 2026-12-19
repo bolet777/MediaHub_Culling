@@ -16,7 +16,7 @@ struct ContentSearchSettingsRow: View {
                     .accessibilityLabel(sourceLine)
                     .background(LayoutMarker(name: "content-search-model-source", label: sourceLine))
             }
-            if let notice = model.contentSearchMigrationNotice {
+            if let notice = model.semanticModel.contentSearchMigrationNotice {
                 Text(ContentSearchText.migrationNotice(notice))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
@@ -28,7 +28,7 @@ struct ContentSearchSettingsRow: View {
                         )
                     )
             }
-            if let failure = model.semanticModelMaintenanceFailure {
+            if let failure = model.semanticModel.semanticModelMaintenanceFailure {
                 Text(failure)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
@@ -37,7 +37,7 @@ struct ContentSearchSettingsRow: View {
                     .background(LayoutMarker(name: "content-search-model-maintenance-failure", label: failure))
             }
             replaceButton
-            if model.contentSearchModelSource == .userReplacement {
+            if model.semanticModel.contentSearchModelSource == .userReplacement {
                 restoreButton
             }
             if showsDuplicateRemoval {
@@ -53,7 +53,7 @@ struct ContentSearchSettingsRow: View {
         .confirmationDialog(
             ContentSearchText.Settings.replaceConfirmationTitle,
             isPresented: Binding(
-                get: { model.pendingSemanticModelReplacement },
+                get: { model.semanticModel.pendingSemanticModelReplacement },
                 set: { if !$0 { model.cancelSemanticModelReplacement() } }
             ),
             titleVisibility: .visible
@@ -67,7 +67,7 @@ struct ContentSearchSettingsRow: View {
         .confirmationDialog(
             ContentSearchText.Settings.restoreConfirmationTitle,
             isPresented: Binding(
-                get: { model.pendingSemanticModelRestore },
+                get: { model.semanticModel.pendingSemanticModelRestore },
                 set: { if !$0 { model.cancelSemanticModelRestore() } }
             ),
             titleVisibility: .visible
@@ -85,7 +85,7 @@ struct ContentSearchSettingsRow: View {
                 ? ContentSearchText.Settings.removeDuplicate
                 : ContentSearchText.Settings.removePrevious,
             isPresented: Binding(
-                get: { model.pendingRedundantImportRemoval },
+                get: { model.semanticModel.pendingRedundantImportRemoval },
                 set: { if !$0 { model.cancelRedundantImportRemoval() } }
             ),
             titleVisibility: .visible
@@ -116,7 +116,7 @@ struct ContentSearchSettingsRow: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(QuietButtonStyle())
-        .disabled(model.contentSearchModelAvailability == .verifying || isImporting)
+        .disabled(model.semanticModel.contentSearchModelAvailability == .verifying || isImporting)
         .accessibilityLabel(ContentSearchText.Settings.replaceAccessibility)
         .background(
             LayoutMarker(
@@ -178,7 +178,7 @@ struct ContentSearchSettingsRow: View {
     }
 
     private var sourceLine: String {
-        switch model.contentSearchModelAvailability {
+        switch model.semanticModel.contentSearchModelAvailability {
         case .verifying:
             return ContentSearchText.Panel.verifyingTitle
         case let .invalid(notice):
@@ -188,7 +188,7 @@ struct ContentSearchSettingsRow: View {
         case let .importing(step):
             return step
         case .ready:
-            switch model.contentSearchModelSource {
+            switch model.semanticModel.contentSearchModelSource {
             case .embedded:
                 return ContentSearchText.Settings.embedded
             case .userReplacement:
@@ -200,17 +200,17 @@ struct ContentSearchSettingsRow: View {
     }
 
     private var isImporting: Bool {
-        if case .importing = model.contentSearchModelAvailability { return true }
+        if case .importing = model.semanticModel.contentSearchModelAvailability { return true }
         return false
     }
 
     private var showsDuplicateRemoval: Bool {
-        model.contentSearchModelSource == .embedded && model.contentSearchMigrationNotice == .redundantImport
+        model.semanticModel.contentSearchModelSource == .embedded && model.semanticModel.contentSearchMigrationNotice == .redundantImport
     }
 
     private var showsPreviousRemoval: Bool {
-        guard model.contentSearchModelSource == .embedded else { return false }
-        switch model.contentSearchMigrationNotice {
+        guard model.semanticModel.contentSearchModelSource == .embedded else { return false }
+        switch model.semanticModel.contentSearchMigrationNotice {
         case .importedPackageLeftInPlace, .reimportRequired:
             return true
         case .redundantImport, .none:

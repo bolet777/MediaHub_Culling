@@ -123,8 +123,8 @@ struct KeywordRefreshStatusLine: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        let stale = KeywordRefreshText.stale(model.keywordFreshness)
-        let report = model.refreshReport.map(KeywordRefreshText.report)
+        let stale = KeywordRefreshText.stale(model.libraryRun.keywordFreshness)
+        let report = model.libraryRun.refreshReport.map(KeywordRefreshText.report)
         if stale != nil || report != nil {
             VStack(alignment: .leading, spacing: 4) {
                 if let stale {
@@ -137,9 +137,9 @@ struct KeywordRefreshStatusLine: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onChange(of: model.refreshReport) { _, new in
+            .onChange(of: model.libraryRun.refreshReport) { _, new in
                 guard let new else { return }
-                Self.announce(KeywordRefreshText.announcement(new, stale: model.keywordFreshness))
+                Self.announce(KeywordRefreshText.announcement(new, stale: model.libraryRun.keywordFreshness))
             }
         }
     }

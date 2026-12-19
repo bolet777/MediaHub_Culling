@@ -55,7 +55,7 @@ final class InspectorSnapshotTests: XCTestCase {
         defer { model.shutDown() }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == 3 && model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        try await waitUntil { model.photos.count == 3 && model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),

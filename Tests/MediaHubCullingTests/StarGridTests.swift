@@ -84,7 +84,7 @@ final class StarGridTests: XCTestCase {
         grid.layoutSubtreeIfNeeded()
         select(0)
         model.decide(.keep)
-        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        await waitUntil { self.model.decisionState.decisions[ids[0]] == .keep }
         render(keys: keys)
         grid.layoutSubtreeIfNeeded()
 
@@ -146,13 +146,13 @@ final class StarGridTests: XCTestCase {
         keys[ids[2]] = 5
         select(0)
         model.decide(.keep)
-        await waitUntil { self.model.decisions[ids[0]] == .keep }
+        await waitUntil { self.model.decisionState.decisions[ids[0]] == .keep }
         select(1)
         model.decide(.maybe)
-        await waitUntil { self.model.decisions[ids[1]] == .maybe }
+        await waitUntil { self.model.decisionState.decisions[ids[1]] == .maybe }
         select(2)
         model.decide(.reject)
-        await waitUntil { self.model.decisions[ids[2]] == .reject }
+        await waitUntil { self.model.decisionState.decisions[ids[2]] == .reject }
 
         for width in [CGFloat(190), 300, 760] {
             let view = NoteCellView(
@@ -283,9 +283,9 @@ final class StarGridTests: XCTestCase {
         XCTAssertEqual(cell(0)?.noteBand, .stars(4))
 
         try writeRating(.stars(5), for: id)
-        await waitUntil { self.model.fileRatings[id]?.imageToken == .stars(5) }
+        await waitUntil { self.model.notes.fileRatings[id]?.imageToken == .stars(5) }
         model.releaseNote()
-        await waitUntil { self.model.ratings[id] == nil && self.model.displayedRatingKey(id) == 5 }
+        await waitUntil { self.model.notes.ratings[id] == nil && self.model.displayedRatingKey(id) == 5 }
         render(keys: model.displayedRatingKeys)
         XCTAssertEqual(cell(0)?.noteBand, .stars(5))
         XCTAssertEqual(cell(0)?.noteBand.accessibilityLabel, "5 étoiles")
@@ -303,7 +303,7 @@ final class StarGridTests: XCTestCase {
         grid.apply(
             photos: model.photos, libraryID: libraryID, rootURL: model.selectedRoot,
             thumbnails: model.thumbnails, selectedID: model.selectedPhotoID,
-            focusToken: model.gridFocusToken, decisions: model.decisions, noteKeys: keys
+            focusToken: model.gridFocusToken, decisions: model.decisionState.decisions, noteKeys: keys
         )
     }
 

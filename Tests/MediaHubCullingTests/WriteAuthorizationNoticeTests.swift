@@ -17,14 +17,14 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
-        XCTAssertEqual(box.model.writeNotice?.text, WriteAuthorizationText.noteNotice)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.text, WriteAuthorizationText.noteNotice)
         XCTAssertEqual(box.model.noteCompactPresentation.status?.detailText, WriteAuthorizationText.noteNotice)
-        XCTAssertNil(box.model.decisionError)
+        XCTAssertNil(box.model.decisionState.decisionError)
     }
 
     func testADecisionInANeverAuthorizedLibraryOpensNothingAndShowsTheDecisionNotice() async throws {
@@ -36,12 +36,12 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         try await box.open()
         let id = try box.select("a.jpg")
         box.model.decide(.maybe)
-        await box.wait { $0.decisions[id] == .maybe }
+        await box.wait { $0.decisionState.decisions[id] == .maybe }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
-        XCTAssertEqual(box.model.writeNotice?.kind, .decisions)
-        XCTAssertEqual(box.model.writeNotice?.text, WriteAuthorizationText.decisionNotice)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .decisions)
+        XCTAssertEqual(box.model.writeAccess.notice?.text, WriteAuthorizationText.decisionNotice)
     }
 
     func testAKeywordInANeverAuthorizedLibraryOpensNothingAndShowsTheKeywordNotice() async throws {
@@ -58,8 +58,8 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
-        XCTAssertEqual(box.model.writeNotice?.kind, .keywords)
-        XCTAssertEqual(box.model.writeNotice?.text, WriteAuthorizationText.keywordNotice)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .keywords)
+        XCTAssertEqual(box.model.writeAccess.notice?.text, WriteAuthorizationText.keywordNotice)
         XCTAssertNil(box.stored()?.keywordsWriteEnabled)
     }
 
@@ -75,11 +75,11 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         await box.relaunch()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(2))
-        await box.wait { $0.ratings[id]?.value == 2 }
+        await box.wait { $0.notes.ratings[id]?.value == 2 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
 
         box.model.retryPendingFileWrites()
         await box.settle()
@@ -99,12 +99,12 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         await box.relaunch()
         let id = try box.select("a.jpg")
         box.model.rate(PhotoRating(5))
-        await box.wait { $0.ratings[id]?.value == 5 }
+        await box.wait { $0.notes.ratings[id]?.value == 5 }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes)
-        XCTAssertNil(box.model.decisionError, "le signet perdu n'est pas présenté comme un échec")
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes)
+        XCTAssertNil(box.model.decisionState.decisionError, "le signet perdu n'est pas présenté comme un échec")
         XCTAssertNotEqual(box.model.noteCompactPresentation.status?.id, .writeFailed)
     }
 
@@ -123,19 +123,19 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         XCTAssertNil(box.stored()?.notesWriteEnabled)
 
         box.model.decide(.keep)
-        await box.wait { $0.decisions[id] == .keep }
+        await box.wait { $0.decisionState.decisions[id] == .keep }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
-        XCTAssertNil(box.model.writeNotice, "décisions désactivées par leur menu : aucun avis")
+        XCTAssertNil(box.model.writeAccess.notice, "décisions désactivées par leur menu : aucun avis")
         XCTAssertEqual(try Data(contentsOf: jpeg), original)
 
         box.model.rate(PhotoRating(3))
-        await box.wait { $0.ratings[id]?.value == 3 }
+        await box.wait { $0.notes.ratings[id]?.value == 3 }
         await box.settle()
-        XCTAssertEqual(box.model.writeNotice?.kind, .notes, "les notes jamais accordées gardent leur avis")
+        XCTAssertEqual(box.model.writeAccess.notice?.kind, .notes, "les notes jamais accordées gardent leur avis")
 
         box.model.performNotesWriteMenu()
-        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.fileWriteInFlight == false }
+        await box.wait { RatingFileWrite.relectureApplication(jpeg) == .stars(3) && $0.noteWriting.fileWriteInFlight == false }
         box.model.performNotesWriteMenu()
         XCTAssertEqual(box.stored()?.notesWriteEnabled, false)
         let written = try Data(contentsOf: jpeg)
@@ -146,12 +146,12 @@ final class WriteAuthorizationNoticeTests: XCTestCase {
         let again = try box.select("a.jpg")
         box.model.rate(PhotoRating(1))
         box.model.decide(.reject)
-        await box.wait { $0.ratings[again]?.value == 1 && $0.decisions[again] == .reject }
+        await box.wait { $0.notes.ratings[again]?.value == 1 && $0.decisionState.decisions[again] == .reject }
         await box.settle()
         XCTAssertEqual(box.windows.total, 0)
-        XCTAssertNil(box.model.writeNotice, "signet invalide, types désactivés : aucun avis")
+        XCTAssertNil(box.model.writeAccess.notice, "signet invalide, types désactivés : aucun avis")
         XCTAssertEqual(box.model.noteCompactPresentation.status?.detailText, FileWriteCopy.notesLater)
-        XCTAssertFalse(box.model.libraryMenuOffersAuthorization(try XCTUnwrap(box.stored())))
+        XCTAssertFalse(box.model.writeAccess.menuOffersAuthorization(try XCTUnwrap(box.stored())))
         XCTAssertEqual(try Data(contentsOf: jpeg), written)
     }
 

@@ -112,7 +112,7 @@ final class SelectAllTests: XCTestCase {
         model.openFilterPanel()
         model.toggleDraftDecision(.reject)
         XCTAssertEqual(model.filterPanel.draft?.decisions, [.reject])
-        XCTAssertTrue(model.filters.isEmpty, "le brouillon n'est pas appliqué")
+        XCTAssertTrue(model.filterBar.filters.isEmpty, "le brouillon n'est pas appliqué")
         XCTAssertEqual(model.displayedPhotos.map(\.id), displayed)
         XCTAssertEqual(model.selection, selection)
         model.selectAllDisplayed()
@@ -143,10 +143,10 @@ final class SelectAllTests: XCTestCase {
         assertSelectionEqualsDisplayed()
         model.decide(.reject)
         let aID = try host.id(a), bID = try host.id(b), cID = try host.id(c)
-        await host.waitUntil { self.model.decisions[aID] == .reject && self.model.decisions[bID] == .reject }
-        XCTAssertEqual(model.decisions[cID], .keep, "c est masquée par le seuil d'étoiles : sa conservation ne change pas")
-        XCTAssertNil(model.decisions[try host.id(e)], "e était sélectionnée, puis masquée : sa décision ne change pas")
-        XCTAssertNil(model.decisions[try host.id(d)])
+        await host.waitUntil { self.model.decisionState.decisions[aID] == .reject && self.model.decisionState.decisions[bID] == .reject }
+        XCTAssertEqual(model.decisionState.decisions[cID], .keep, "c est masquée par le seuil d'étoiles : sa conservation ne change pas")
+        XCTAssertNil(model.decisionState.decisions[try host.id(e)], "e était sélectionnée, puis masquée : sa décision ne change pas")
+        XCTAssertNil(model.decisionState.decisions[try host.id(d)])
         XCTAssertFalse(model.selection.ids.contains(cID))
         XCTAssertEqual(try SelectionFixtures.fingerprint(of: host.library.root), folder)
     }
@@ -216,14 +216,14 @@ final class SelectAllTests: XCTestCase {
         try host.select([path])
         let id = try host.id(path)
         model.decide(action)
-        await host.waitUntil { self.model.decisions[id] == expecting }
+        await host.waitUntil { self.model.decisionState.decisions[id] == expecting }
     }
 
     private func rate(_ path: String, _ stars: Int) async throws {
         try host.select([path])
         let id = try host.id(path)
         model.rate(PhotoRating(stars))
-        await host.waitUntil { self.model.ratings[id]?.value == stars }
+        await host.waitUntil { self.model.notes.ratings[id]?.value == stars }
     }
 
     private func tagPerson(_ path: String, _ name: String) throws {
@@ -242,7 +242,7 @@ final class SelectAllTests: XCTestCase {
         model.beginCreatingManualCollection(addingSelectedPhoto: false)
         model.setCollectionDraftName("Lot \(paths.count)")
         model.submitCollectionDraft()
-        let id = try XCTUnwrap(model.manualCollections.last?.id)
+        let id = try XCTUnwrap(model.collectionLists.manualCollections.last?.id)
         for path in paths {
             model.selectedPhotoID = try host.id(path)
             model.addSelectedPhoto(toCollection: id)

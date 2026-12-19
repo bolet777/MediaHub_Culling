@@ -33,9 +33,9 @@ final class LibraryPresentationModelTests: XCTestCase {
         let target = SelectionRules.target(host.model.selection, displayed: host.model.displayedPhotos.map(\.id))
         XCTAssertEqual(target, [primary, try host.id("2024/03/a.jpg")], "l'action groupée suit le nouvel ordre")
 
-        let token = host.model.presentationRevealToken
+        let token = host.model.presentation.revealToken
         host.model.setSortDirection(.descending)
-        XCTAssertEqual(host.model.presentationRevealToken, token, "le choix déjà actif ne réordonne rien")
+        XCTAssertEqual(host.model.presentation.revealToken, token, "le choix déjà actif ne réordonne rien")
         XCTAssertEqual(paths, Array(SelectionTestHost.paths.reversed()))
     }
 
@@ -70,7 +70,7 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.beginSavingCollection()
         host.model.setCollectionDraftName("Formats")
         host.model.submitCollectionDraft()
-        let smart = try XCTUnwrap(host.model.collections.first { $0.collection.name == "Formats" })
+        let smart = try XCTUnwrap(host.model.collectionLists.collections.first { $0.collection.name == "Formats" })
         host.model.selectCollection(id: smart.id)
         XCTAssertEqual(paths, Array(SelectionTestHost.paths.reversed()))
 
@@ -99,12 +99,12 @@ final class LibraryPresentationModelTests: XCTestCase {
         XCTAssertEqual(host.model.selectedPhotoID, primary)
 
         host.model.setDisplayMode(.list)
-        XCTAssertEqual(host.model.displayMode, .list)
+        XCTAssertEqual(host.model.presentation.displayMode, .list)
         XCTAssertEqual(paths, inside)
         XCTAssertEqual(host.model.selection.ids, selected)
         XCTAssertEqual(host.model.selectedPhotoID, primary)
         host.model.setDisplayMode(.thumbnails)
-        XCTAssertEqual(host.model.displayMode, .thumbnails)
+        XCTAssertEqual(host.model.presentation.displayMode, .thumbnails)
         XCTAssertEqual(host.model.selection.ids, selected)
         XCTAssertEqual(host.model.selectedPhotoID, primary)
 
@@ -133,8 +133,8 @@ final class LibraryPresentationModelTests: XCTestCase {
         let first = try XCTUnwrap(host.model.selectedLibraryID)
         await host.model.add(folder: host.other.root)
         await host.waitUntil { self.host.model.selectedLibraryID != first && self.host.model.photos.count == 2 }
-        XCTAssertEqual(host.model.sortDirection, .descending)
-        XCTAssertEqual(host.model.displayMode, .list)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.displayMode, .list)
         XCTAssertEqual(paths, ["z2.jpg", "z1.jpg"])
         host.model.select(libraryID: first)
         await host.waitUntil { self.host.model.photos.count == SelectionTestHost.paths.count }
@@ -142,8 +142,8 @@ final class LibraryPresentationModelTests: XCTestCase {
 
         await host.reopen()
         await host.waitUntil { self.host.model.photos.count == SelectionTestHost.paths.count }
-        XCTAssertEqual(host.model.sortDirection, .descending)
-        XCTAssertEqual(host.model.displayMode, .list)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.displayMode, .list)
         XCTAssertEqual(paths, Array(SelectionTestHost.paths.reversed()))
     }
 
@@ -154,8 +154,8 @@ final class LibraryPresentationModelTests: XCTestCase {
         defaults.set("mosaic", forKey: LibraryPresentationPreference.displayDefaultsKey)
         await fresh.open()
         defer { fresh.close() }
-        XCTAssertEqual(fresh.model.sortDirection, .ascending)
-        XCTAssertEqual(fresh.model.displayMode, .thumbnails)
+        XCTAssertEqual(fresh.model.presentation.sortDirection, .ascending)
+        XCTAssertEqual(fresh.model.presentation.displayMode, .thumbnails)
         XCTAssertEqual(defaults.string(forKey: LibraryPresentationPreference.sortDefaultsKey), "sideways")
         XCTAssertEqual(defaults.string(forKey: LibraryPresentationPreference.displayDefaultsKey), "mosaic")
         XCTAssertEqual(fresh.model.displayedPhotos.map(\.relativePath), SelectionTestHost.paths)
@@ -171,13 +171,13 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.togglePresentationMenu(.sort)
         XCTAssertFalse(host.model.isFilterPanelOpen)
         XCTAssertEqual(host.model.filtersButtonFocusToken, token)
-        XCTAssertTrue(host.model.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
-        XCTAssertEqual(host.model.openPresentationMenu, .sort)
+        XCTAssertTrue(host.model.filterBar.filters.decisions.isEmpty, "le brouillon n'est pas appliqué")
+        XCTAssertEqual(host.model.presentation.openMenu, .sort)
         XCTAssertEqual(paths, SelectionTestHost.paths)
 
         host.model.openFilterPanel()
-        XCTAssertNil(host.model.openPresentationMenu, "ouvrir Filtres ferme le menu sans changer l'ordre")
-        XCTAssertEqual(host.model.sortDirection, .ascending)
+        XCTAssertNil(host.model.presentation.openMenu, "ouvrir Filtres ferme le menu sans changer l'ordre")
+        XCTAssertEqual(host.model.presentation.sortDirection, .ascending)
     }
 
     private func tagPerson(_ path: String, _ name: String) throws {
@@ -196,7 +196,7 @@ final class LibraryPresentationModelTests: XCTestCase {
         host.model.beginCreatingManualCollection(addingSelectedPhoto: false)
         host.model.setCollectionDraftName("Lot")
         host.model.submitCollectionDraft()
-        let id = try XCTUnwrap(host.model.manualCollections.last?.id)
+        let id = try XCTUnwrap(host.model.collectionLists.manualCollections.last?.id)
         for name in names {
             host.model.selectedPhotoID = try host.id(name)
             host.model.addSelectedPhoto(toCollection: id)

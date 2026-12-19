@@ -46,7 +46,7 @@ final class ContentSearchModelTests: XCTestCase {
             await model.start()?.value
             await model.add(folder: library.root)
             try await waitUntil {
-                model.photos.count == photoCount && model.activeRun == nil
+                model.photos.count == photoCount && model.libraryRun.activeRun == nil
             }
             return Host(support: support, library: library, model: model, preferences: preferences)
         }
@@ -140,7 +140,7 @@ final class ContentSearchModelTests: XCTestCase {
         try await Host.waitUntil { if case .result = host.model.contentSearch { return true }; return false }
         host.model.setContentSearchProximitySort()
         XCTAssertEqual(host.preferences.string(forKey: key), storedAfterDescending)
-        XCTAssertEqual(host.model.contentSearchSessionSort, .proximity)
+        XCTAssertEqual(host.model.contentSearchState.contentSearchSessionSort, .proximity)
         host.model.setSortDirection(.ascending)
         XCTAssertEqual(host.preferences.string(forKey: key), LibrarySortDirection.ascending.rawValue)
     }
@@ -208,9 +208,9 @@ final class ContentSearchModelTests: XCTestCase {
         host.model.setSortDirection(.descending)
         host.model.validateContentSearch(description: "tri")
         try await Host.waitUntil { if case .result = host.model.contentSearch { return true }; return false }
-        XCTAssertEqual(host.model.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
         host.model.removeContentSearchChip()
-        XCTAssertEqual(host.model.sortDirection, .descending)
+        XCTAssertEqual(host.model.presentation.sortDirection, .descending)
     }
 
     /// Slice 063 : filtre appliqué + recherche par contenu + sélection, caractérisés avant l'extraction.
@@ -226,7 +226,7 @@ final class ContentSearchModelTests: XCTestCase {
         let rejected = [sorted[2].id, sorted[3].id]
         model.applySelection(SelectionState(order: rejected, anchor: rejected[0]))
         model.decideGroup(.reject)
-        try await Host.waitUntil { rejected.allSatisfy { model.decisions[$0] == .reject } }
+        try await Host.waitUntil { rejected.allSatisfy { model.decisionState.decisions[$0] == .reject } }
 
         model.validateContentSearch(description: "filtre-selection")
         try await Host.waitUntil { if case .result = model.contentSearch { return true }; return false }

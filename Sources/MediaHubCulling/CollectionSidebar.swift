@@ -100,15 +100,15 @@ struct CollectionSection: View {
         VStack(alignment: .leading, spacing: 2) {
             SidebarSectionHeader(title: CollectionText.sectionTitle) { EmptyView() }
 
-            if model.collections.isEmpty {
+            if model.collectionLists.collections.isEmpty {
                 SidebarEmptyLine(text: CollectionText.emptyState, marker: "sidebar-empty-smart")
             } else {
-                ForEach(model.collections) { summary in
+                ForEach(model.collectionLists.collections) { summary in
                     CollectionRowView(
                         summary: summary,
-                        isActive: summary.id == model.activeCollectionID,
+                        isActive: summary.id == model.viewScope.activeCollectionID,
                         provisional: model.areCollectionCountsProvisional,
-                        dropChrome: model.photoDropChrome(smartID: summary.id),
+                        dropChrome: model.photoDrag.chrome(smartID: summary.id),
                         select: { model.selectCollection(id: summary.id) },
                         rename: { model.beginRenamingCollection(id: summary.id) },
                         delete: { model.requestCollectionDeletion(id: summary.id) }
@@ -343,7 +343,7 @@ struct CollectionDialogs: ViewModifier {
                 Button(CollectionText.cancelButton, role: .cancel) { model.cancelCollectionDeletion() }
             } message: {
                 Text((model.isDeletionPendingForManualCollection
-                     ? ManualCollectionText.deletionMessage : CollectionText.deletionMessage) + model.concernedFilesClause)
+                     ? ManualCollectionText.deletionMessage : CollectionText.deletionMessage) + model.coupleWriteReport.concernedFilesClause)
             }
             // Deux confirmations sur la même vue : la seconde est attachée à un support distinct,
             // sinon SwiftUI n'en présenterait qu'une.
@@ -359,7 +359,7 @@ struct CollectionDialogs: ViewModifier {
                     Button(ManualCollectionText.forget, role: .destructive) { model.confirmForgetMissingMembers() }
                     Button(CollectionText.cancelButton, role: .cancel) { model.cancelForgetMissingMembers() }
                 } message: {
-                    Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0) + model.concernedFilesClause)
+                    Text(ManualCollectionText.forgetMessage(awaitingRelocation: model.activeManualCollection?.awaitingRelocationCount ?? 0) + model.coupleWriteReport.concernedFilesClause)
                 }
             )
             // Slice 026 : « Quels critères souhaitez-vous enregistrer ? ». Un support de plus : jamais en même temps que la

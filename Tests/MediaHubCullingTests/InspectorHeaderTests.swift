@@ -60,9 +60,9 @@ final class InspectorHeaderTests: XCTestCase {
         try await host.select(["portrait.jpg", "paysage.jpg"])
         XCTAssertEqual(host.label("inspector-header-subtitle"), "Photo principale · 2 photos sélectionnées")
         XCTAssertEqual(host.label("preview-open-viewer"), "Agrandir")
-        XCTAssertFalse(host.model.isViewerOpen)
+        XCTAssertFalse(host.model.viewerSession.isViewerOpen)
         try await host.click("preview-open-viewer")
-        XCTAssertTrue(host.model.isViewerOpen)
+        XCTAssertTrue(host.model.viewerSession.isViewerOpen)
         XCTAssertEqual(host.model.selectionCount, 1, "l'agrandissement réduit la sélection à la photo principale")
     }
 

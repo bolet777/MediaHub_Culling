@@ -453,7 +453,7 @@ final class ViewerLayoutTests: XCTestCase {
         let named = try XCTUnwrap(model.photos.first { $0.fileName == longName })
         model.selectedPhotoID = named.id
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         func settle() async {
             var last = host.fittingSize
             for _ in 0..<20 {
@@ -502,7 +502,11 @@ final class ViewerLayoutTests: XCTestCase {
         }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil("les trois photos", timeout: 8) { model.photos.count == 3 }
+        // La ligne d'état (lecture des mots-clés, synchronisation des choix) n'apparaît que pendant l'ouverture :
+        // la grille de départ est mesurée après elle, sinon sa hauteur dépend de la vitesse de la lecture.
+        try await waitUntil("les trois photos, ouverture finie", timeout: 8) {
+            model.photos.count == 3 && model.libraryRun.activeRun == nil && model.decisionState.pickSync == .idle
+        }
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
@@ -536,7 +540,7 @@ final class ViewerLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5)
 
         model.openViewer()
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         XCTAssertEqual(model.selectedPhotoID, first.id)
         XCTAssertFalse(window.styleMask.contains(.fullScreen), "ouvrir une photo ne passe pas en plein écran")
         try await waitUntil("image ajustée dans la zone libérée") {
@@ -633,7 +637,7 @@ final class ViewerLayoutTests: XCTestCase {
         XCTAssertEqual(model.selectedPhotoID, next.id, "la flèche avance dans la grille affichée")
         XCTAssertEqual(model.viewerPosition?.position, 2)
         XCTAssertEqual(model.viewerPosition?.count, 3)
-        XCTAssertTrue(model.isViewerOpen)
+        XCTAssertTrue(model.viewerSession.isViewerOpen)
         XCTAssertNil(identified("library-header", in: host))
         XCTAssertNil(identified("keyword-filter-bar", in: host))
         XCTAssertEqual(model.viewer.photoID, next.id)
@@ -643,7 +647,7 @@ final class ViewerLayoutTests: XCTestCase {
         model.closeViewer()
         try await waitUntil("retour à la grille") {
             host.layoutSubtreeIfNeeded()
-            return !model.isViewerOpen
+            return !model.viewerSession.isViewerOpen
                 && self.identified("library-header", in: host) != nil
                 && self.identified("keyword-filter-bar", in: host) != nil
                 && self.find(PhotoGridView.self, in: host).first != nil
@@ -662,7 +666,7 @@ final class ViewerLayoutTests: XCTestCase {
         model.loadKeywordList()
         model.toggleDraftDecision(.keep)
         XCTAssertTrue(model.isFilterPanelOpen)
-        XCTAssertTrue(model.isKeywordListOpen)
+        XCTAssertTrue(model.keywordList.isOpen)
         try await waitUntil("panneau et liste des mots-clés") {
             host.layoutSubtreeIfNeeded()
             return self.identified("filter-panel", in: host) != nil
@@ -672,27 +676,27 @@ final class ViewerLayoutTests: XCTestCase {
         model.openViewer()
         try await waitUntil("panneau masqué avec l'en-tête") {
             host.layoutSubtreeIfNeeded()
-            return model.isViewerOpen && self.identified("filter-panel", in: host) == nil
+            return model.viewerSession.isViewerOpen && self.identified("filter-panel", in: host) == nil
                 && self.identified("filters-button", in: host) == nil
                 && self.identified("filter-panel-veil", in: host) == nil
                 && self.find(ViewerCanvasView.self, in: host).first != nil
         }
         XCTAssertTrue(model.filterPanel.isPresent, "la session est tenue, pas vidée")
         XCTAssertFalse(model.isFilterPanelOpen)
-        XCTAssertTrue(model.isKeywordListOpen, "la liste reste ouverte dans le modèle")
+        XCTAssertTrue(model.keywordList.isOpen, "la liste reste ouverte dans le modèle")
         XCTAssertEqual(model.filterPanel.draft, draftBefore)
-        XCTAssertTrue(model.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
+        XCTAssertTrue(model.filterBar.filters.decisions.isEmpty, "rien n'est appliqué par la vue agrandie")
         XCTAssertNil(identified("library-header", in: host))
         XCTAssertLessThanOrEqual(host.fittingSize.height, 640.5, "le panneau masqué n'exige pas une fenêtre plus haute")
         model.closeViewer()
         try await waitUntil("panneau revenu avec l'en-tête") {
             host.layoutSubtreeIfNeeded()
-            return !model.isViewerOpen && self.identified("library-header", in: host) != nil
+            return !model.viewerSession.isViewerOpen && self.identified("library-header", in: host) != nil
                 && self.identified("filter-panel", in: host) != nil
         }
         XCTAssertTrue(model.isFilterPanelOpen)
         XCTAssertEqual(model.filterPanel.draft, draftBefore)
-        XCTAssertTrue(model.isKeywordListOpen)
+        XCTAssertTrue(model.keywordList.isOpen)
         XCTAssertEqual(model.selectedPhotoID, next.id)
         model.abandonFilterDraft()
     }
