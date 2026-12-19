@@ -36,7 +36,7 @@ final class NoteCompactMenuTests: XCTestCase {
     await model.add(folder: library.root)
     let deadline = Date().addingTimeInterval(8)
     while Date() < deadline {
-      if model.photos.count == 1 && model.activeRun == nil { break }
+      if model.photos.count == 1 && model.libraryRun.activeRun == nil { break }
       await Task.yield()
       try await Task.sleep(nanoseconds: 50_000_000)
     }

@@ -54,7 +54,7 @@ final class ContentSearchNoWriteTests: XCTestCase {
             await model.start()?.value
             await model.add(folder: library.root)
             try await waitUntil {
-                model.photos.count == 4 && model.activeRun == nil
+                model.photos.count == 4 && model.libraryRun.activeRun == nil
             }
             return Host(support: support, library: library, model: model, preferences: preferences)
         }

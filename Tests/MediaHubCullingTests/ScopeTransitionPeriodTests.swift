@@ -90,7 +90,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
     }
 
     private func settled(_ model: AppModel) async {
-        await waitUntil { model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     /// Modèle prêt : 11 photos lues, une collection intelligente (« Archi »), une collection manuelle (« Choix »).
@@ -111,7 +111,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         await settled(model)
         await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
@@ -404,7 +404,7 @@ final class ScopeTransitionPeriodTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 100_000_000)
             } else {
                 model.refresh()
-                await waitUntil { model.activeRun == nil }
+                await waitUntil { model.libraryRun.activeRun == nil }
                 await settled(model)
                 try await Task.sleep(nanoseconds: 100_000_000)
             }

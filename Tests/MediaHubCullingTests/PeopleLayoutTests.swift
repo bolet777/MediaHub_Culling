@@ -56,8 +56,8 @@ final class PeopleLayoutTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),
             styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
@@ -246,7 +246,7 @@ final class PeopleLayoutTests: XCTestCase {
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.9), to: "nom-complet.jpg", in: library)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: library.url("nom-complet.jpg").path)
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.model.displayedPhotos.isEmpty }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.model.displayedPhotos.isEmpty }
         let empty = await settle()
         XCTAssertNotNil(model.viewScope.activePerson)
         assertLayoutIsStable(empty, against: reference, "personne sans photo", checksGrid: false)

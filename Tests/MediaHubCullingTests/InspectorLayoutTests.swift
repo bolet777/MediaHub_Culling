@@ -226,7 +226,7 @@ final class InspectorLayoutTests: XCTestCase {
             await model.add(folder: library.root)
             let deadline = Date().addingTimeInterval(20)
             while Date() < deadline {
-                if model.photos.count == 4, model.activeRun == nil, model.keywordIndexing == .idle, model.discovery == .idle {
+                if model.photos.count == 4, model.libraryRun.activeRun == nil, model.libraryRun.keywordIndexing == .idle, model.libraryRun.discovery == .idle {
                     break
                 }
                 try await Task.sleep(nanoseconds: 20_000_000)

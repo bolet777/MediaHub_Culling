@@ -89,7 +89,7 @@ final class ScopeTransitionTests: XCTestCase {
     }
 
     private func settled(_ model: AppModel) async {
-        await waitUntil { model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     /// Modèle prêt : 11 photos lues, une collection intelligente (« Archi »), une collection manuelle (« Choix »).
@@ -110,7 +110,7 @@ final class ScopeTransitionTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         await settled(model)
         await waitUntil { model.peopleList.people.count == 2 }
         XCTAssertEqual(model.photos.count, ScopeLibraryFixtures.photoCount)
@@ -411,7 +411,7 @@ final class ScopeTransitionTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 100_000_000)
             } else {
                 model.refresh()
-                await waitUntil { model.activeRun == nil }
+                await waitUntil { model.libraryRun.activeRun == nil }
                 await settled(model)
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
@@ -434,7 +434,7 @@ final class ScopeTransitionTests: XCTestCase {
             let before = state(model)
             model.selectedPhotoID = try photoID(expected(scope)[0], in: model)
             model.refresh()
-            await waitUntil { model.activeRun == nil }
+            await waitUntil { model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(state(model), before, "\(scope) : l'actualisation ne change ni la vue ni la grille")
             XCTAssertEqual(model.selectedPhotoID, try photoID(expected(scope)[0], in: model), "\(scope) : la sélection reste")
@@ -454,14 +454,14 @@ final class ScopeTransitionTests: XCTestCase {
         try KeywordFixtures.write(KeywordFixtures.jpeg(shade: 0.3), to: "z2.jpg", in: other)
         let firstID = try XCTUnwrap(model.selectedLibraryID)
         await model.add(folder: other.root)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
         await settled(model)
         let otherID = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertNotEqual(otherID, firstID)
 
         for scope in Scope.allCases {
             model.select(libraryID: firstID)
-            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
             await settled(model)
             await waitUntil { model.collectionLists.collections.count == 1 && model.collectionLists.manualCollections.count == 1 && model.peopleList.people.count == 2 }
             enter(scope, rig)
@@ -476,12 +476,12 @@ final class ScopeTransitionTests: XCTestCase {
             XCTAssertNil(model.viewScope.activePerson)
             XCTAssertNil(model.selectedPhotoID)
             XCTAssertFalse(model.canSaveCollection)
-            await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+            await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(model.displayedPhotos.map(\.relativePath), ["z1.jpg", "z2.jpg"], "\(scope) : l'autre bibliothèque est entière")
 
             model.select(libraryID: firstID)
-            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.activeRun == nil }
+            await waitUntil { model.photos.count == ScopeLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
             await settled(model)
             XCTAssertEqual(state(model), libraryState(), "\(scope) : au retour, la vue n'est pas restaurée")
         }

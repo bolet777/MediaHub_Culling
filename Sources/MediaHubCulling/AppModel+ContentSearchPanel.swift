@@ -94,12 +94,12 @@ extension AppModel {
     }
 
     private var contentSearchDiscoveryRunning: Bool {
-        if case .running = discovery { return true }
+        if case .running = libraryRun.discovery { return true }
         return false
     }
 
     private var contentSearchDiscoveryPhotosFound: Int {
-        if case let .running(found) = discovery { return max(found, photos.count) }
+        if case let .running(found) = libraryRun.discovery { return max(found, photos.count) }
         return photos.count
     }
 

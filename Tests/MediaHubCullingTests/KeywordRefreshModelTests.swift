@@ -165,11 +165,11 @@ final class KeywordRefreshModelTests: XCTestCase {
         model.openKeywordList()
         await waitUntil {
             model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
-                && model.keywordIndexing == .idle && model.discovery == .idle && model.activeRun == nil
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle && model.libraryRun.activeRun == nil
         }
         model.closeKeywordList()
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
-        XCTAssertNil(model.activeRun)
+        XCTAssertNil(model.libraryRun.activeRun)
         return (model, runs)
     }
 
@@ -192,7 +192,7 @@ final class KeywordRefreshModelTests: XCTestCase {
     /// Lance une actualisation et attend qu'elle soit finie ; rend ce qu'elle a vu de la grille pendant qu'elle tournait.
     private func refreshAndWait(_ model: AppModel) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
     }
 
     /// Enregistre ces décisions par les actions du modèle, une photo après l'autre, puis vide la sélection.
@@ -235,9 +235,9 @@ final class KeywordRefreshModelTests: XCTestCase {
         let folderBefore = try library.snapshot()
 
         model.refresh()
-        XCTAssertEqual(model.activeRun, .refresh)
+        XCTAssertEqual(model.libraryRun.activeRun, .refresh)
         XCTAssertFalse(model.canRefresh, "une seule actualisation à la fois")
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         await waitUntil { self.names(model).count == 7 }
 
         XCTAssertEqual(smallestGrid, KeywordFixtures.photoCount, "la grille n'a jamais été vidée, même un instant")
@@ -266,10 +266,10 @@ final class KeywordRefreshModelTests: XCTestCase {
 
         XCTAssertEqual(try decisionRows(), decisions, "décisions identiques à l'octet près, `updated_at` compris")
         XCTAssertEqual(try library.snapshot(), folderBefore, "l'actualisation n'écrit rien dans le dossier de photos, sidecars compris")
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
         XCTAssertNil(model.keywordError)
-        XCTAssertEqual(model.keywordIndexing, .idle)
-        XCTAssertEqual(model.discovery, .idle)
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
+        XCTAssertEqual(model.libraryRun.discovery, .idle)
         XCTAssertTrue(model.canRefresh)
     }
 
@@ -278,14 +278,14 @@ final class KeywordRefreshModelTests: XCTestCase {
         let (model, runs) = await readyModel(behavior: { _ in .real })
         XCTAssertEqual(runs.rereadAll, [false])
         model.refresh()
-        await waitUntil { runs.count == 2 && model.activeRun == nil }
+        await waitUntil { runs.count == 2 && model.libraryRun.activeRun == nil }
         XCTAssertEqual(runs.rereadAll, [false, true])
-        XCTAssertEqual(model.refreshReport?.reread, KeywordFixtures.photoCount)
+        XCTAssertEqual(model.libraryRun.refreshReport?.reread, KeywordFixtures.photoCount)
     }
 
     func testTheReportSaysWhatWasReadAndWhatCouldNotBe() async throws {
         let (model, runs) = await readyModel { _ in .real }
-        XCTAssertNil(model.refreshReport, "l'ouverture n'a pas de bilan d'actualisation")
+        XCTAssertNil(model.libraryRun.refreshReport, "l'ouverture n'a pas de bilan d'actualisation")
         try KeywordFixtures.mutateForRefresh(library)
 
         await refreshAndWait(model)
@@ -294,20 +294,20 @@ final class KeywordRefreshModelTests: XCTestCase {
         // Slice 084 : « Actualiser » relit toutes les photos, modifiées ou non (avant : les 5 modifiées et les 2
         // illisibles). Les deux images illisibles (F16, F17) le restent.
         XCTAssertEqual(
-            model.refreshReport,
+            model.libraryRun.refreshReport,
             KeywordRefreshReport(reread: KeywordFixtures.photoCount, unreadablePhotos: 2, notReread: 0)
         )
-        let text = KeywordRefreshText.report(try XCTUnwrap(model.refreshReport))
+        let text = KeywordRefreshText.report(try XCTUnwrap(model.libraryRun.refreshReport))
         XCTAssertTrue(text.hasPrefix("Actualisation terminée : \(KeywordFixtures.photoCount) photos relues."), text)
         XCTAssertTrue(text.contains("2 photos ont une image illisible"), text)
 
         model.dismissRefreshReport()
-        XCTAssertNil(model.refreshReport)
+        XCTAssertNil(model.libraryRun.refreshReport)
 
         // Rien n'a changé depuis : tout est encore relu.
         await refreshAndWait(model)
         XCTAssertEqual(
-            model.refreshReport,
+            model.libraryRun.refreshReport,
             KeywordRefreshReport(reread: KeywordFixtures.photoCount, unreadablePhotos: 2, notReread: 0)
         )
     }
@@ -389,25 +389,25 @@ final class KeywordRefreshModelTests: XCTestCase {
         model.refresh()
         model.refresh()
         model.refresh()
-        XCTAssertEqual(model.activeRun, .refresh)
-        await waitUntil { runs.count == 2 && model.keywordIndexing != .idle }
+        XCTAssertEqual(model.libraryRun.activeRun, .refresh)
+        await waitUntil { runs.count == 2 && model.libraryRun.keywordIndexing != .idle }
         XCTAssertEqual(runs.count, 2, "trois demandes d'affilée : une seule lecture lancée")
 
         // Entre la découverte et la lecture, ou pendant la lecture : toujours ignorée.
-        XCTAssertEqual(model.discovery, .idle)
-        XCTAssertNotEqual(model.keywordIndexing, .idle)
+        XCTAssertEqual(model.libraryRun.discovery, .idle)
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle)
         XCTAssertFalse(model.canRefresh)
         model.refresh()
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertEqual(runs.count, 2)
 
         // La progression est compréhensible.
-        let progress = try XCTUnwrap(KeywordRefreshText.progress(model.activeRun, discovery: model.discovery, indexing: model.keywordIndexing))
+        let progress = try XCTUnwrap(KeywordRefreshText.progress(model.libraryRun.activeRun, discovery: model.libraryRun.discovery, indexing: model.libraryRun.keywordIndexing))
         XCTAssertTrue(progress.hasPrefix("Actualisation : lecture des mots-clés"), progress)
         XCTAssertEqual(model.displayedPhotoCount, KeywordFixtures.photoCount, "la grille reste affichée et utilisable pendant l'actualisation")
 
         await gate.open()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         XCTAssertTrue(model.canRefresh)
         XCTAssertEqual(runs.count, 2)
 
@@ -423,16 +423,16 @@ final class KeywordRefreshModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         await waitUntil { runs.count == 1 }
-        XCTAssertEqual(model.activeRun, .opening)
+        XCTAssertEqual(model.libraryRun.activeRun, .opening)
         XCTAssertFalse(model.canRefresh)
         model.refresh()
         try await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertEqual(runs.count, 1, "l'ouverture est déjà en train de lire")
-        XCTAssertNil(model.refreshReport)
+        XCTAssertNil(model.libraryRun.refreshReport)
 
         await gate.open()
-        await waitUntil { model.activeRun == nil }
-        XCTAssertNil(model.refreshReport, "l'ouverture n'est pas une actualisation : pas de bilan")
+        await waitUntil { model.libraryRun.activeRun == nil }
+        XCTAssertNil(model.libraryRun.refreshReport, "l'ouverture n'est pas une actualisation : pas de bilan")
     }
 
     func testNothingHappensWithoutALibraryOrAfterTheCatalogFailed() async throws {
@@ -442,7 +442,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         await model.start()?.value
         model.refresh()
         XCTAssertFalse(model.canRefresh)
-        XCTAssertNil(model.activeRun)
+        XCTAssertNil(model.libraryRun.activeRun)
         XCTAssertEqual(runs.count, 0)
     }
 
@@ -456,16 +456,16 @@ final class KeywordRefreshModelTests: XCTestCase {
         }
         let libraryA = try XCTUnwrap(model.selectedLibraryID)
         model.refresh()
-        await waitUntil { runs.count == 2 && model.keywordIndexing != .idle }
-        XCTAssertEqual(model.activeRun, .refresh)
+        await waitUntil { runs.count == 2 && model.libraryRun.keywordIndexing != .idle }
+        XCTAssertEqual(model.libraryRun.activeRun, .refresh)
 
         await model.add(folder: second.root)
         let libraryB = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertNotEqual(libraryA, libraryB)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil && model.keywordIndexing == .idle }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle }
         XCTAssertEqual(runs.count, 3)
-        XCTAssertNil(model.refreshReport, "le bilan de A n'est pas montré avec B")
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertNil(model.libraryRun.refreshReport, "le bilan de A n'est pas montré avec B")
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
         let before = (model.photos, model.decisionState.decisions, model.displayedPhotos)
 
         // La lecture de A, arrêtée par le changement de bibliothèque, se termine après coup, en échec.
@@ -474,10 +474,10 @@ final class KeywordRefreshModelTests: XCTestCase {
 
         XCTAssertEqual(model.selectedLibraryID, libraryB)
         XCTAssertNil(model.keywordError, "l'échec tardif de A n'apparaît pas dans B")
-        XCTAssertEqual(model.keywordFreshness, .current)
-        XCTAssertNil(model.refreshReport)
-        XCTAssertEqual(model.keywordIndexing, .idle, "la progression tardive de A n'a pas rallumé la lecture de B")
-        XCTAssertNil(model.activeRun)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
+        XCTAssertNil(model.libraryRun.refreshReport)
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle, "la progression tardive de A n'a pas rallumé la lecture de B")
+        XCTAssertNil(model.libraryRun.activeRun)
         XCTAssertEqual(model.photos, before.0)
         XCTAssertEqual(model.decisionState.decisions, before.1)
         XCTAssertEqual(model.displayedPhotos, before.2)
@@ -492,22 +492,22 @@ final class KeywordRefreshModelTests: XCTestCase {
         }
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         model.refresh()
-        await waitUntil { runs.count == 2 && model.keywordIndexing != .idle }
+        await waitUntil { runs.count == 2 && model.libraryRun.keywordIndexing != .idle }
 
         // La personne relance la bibliothèque : l'actualisation suspendue est arrêtée et remplacée.
         model.retry(libraryID: libraryID)
-        await waitUntil { runs.count == 3 && model.activeRun == nil && model.keywordIndexing == .idle }
+        await waitUntil { runs.count == 3 && model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle }
         XCTAssertEqual(runs.count, 3)
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
 
         // Le résultat de la lecture arrêtée arrive après celui de la plus récente.
         await gate.open()
         try await Task.sleep(nanoseconds: 300_000_000)
 
-        XCTAssertEqual(model.keywordFreshness, .current, "un résultat ancien ne rend pas les données « anciennes »")
-        XCTAssertNil(model.refreshReport, "ni bilan inventé : les 99 photos relues d'une lecture arrêtée ne sont pas les nôtres")
-        XCTAssertEqual(model.keywordIndexing, .idle)
-        XCTAssertNil(model.activeRun)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current, "un résultat ancien ne rend pas les données « anciennes »")
+        XCTAssertNil(model.libraryRun.refreshReport, "ni bilan inventé : les 99 photos relues d'une lecture arrêtée ne sont pas les nôtres")
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
+        XCTAssertNil(model.libraryRun.activeRun)
         XCTAssertNil(model.keywordError)
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
     }
@@ -525,10 +525,10 @@ final class KeywordRefreshModelTests: XCTestCase {
 
         let banner = try XCTUnwrap(model.keywordError)
         XCTAssertTrue(banner.contains("disque plein") && banner.contains("vos décisions ne sont pas touchées"), banner)
-        XCTAssertEqual(model.keywordFreshness, .stale(.readStopped(read: 3)))
-        let warning = try XCTUnwrap(KeywordRefreshText.stale(model.keywordFreshness))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.readStopped(read: 3)))
+        let warning = try XCTUnwrap(KeywordRefreshText.stale(model.libraryRun.keywordFreshness))
         XCTAssertTrue(warning.hasPrefix("Données en partie anciennes"), warning)
-        XCTAssertNil(model.refreshReport, "pas de bilan « terminé » pour une lecture qui s'est arrêtée")
+        XCTAssertNil(model.libraryRun.refreshReport, "pas de bilan « terminé » pour une lecture qui s'est arrêtée")
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
         XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]"], "les mots-clés déjà lus restent affichés, jamais « aucun mot-clé »")
 
@@ -536,8 +536,8 @@ final class KeywordRefreshModelTests: XCTestCase {
         await refreshAndWait(model)
         XCTAssertEqual(runs.count, 3)
         XCTAssertNil(model.keywordError)
-        XCTAssertEqual(model.keywordFreshness, .current)
-        XCTAssertNotNil(model.refreshReport)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
+        XCTAssertNotNil(model.libraryRun.refreshReport)
     }
 
     func testACatalogWriteFailureDuringARefreshShowsANonModalBannerAndKeepsGridAndDecisions() async throws {
@@ -559,16 +559,16 @@ final class KeywordRefreshModelTests: XCTestCase {
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount, "grille inchangée")
         XCTAssertEqual(model.selectedPhoto?.relativePath, "archi-racine.jpg")
         XCTAssertEqual(try decisionRows(), decisions, "décisions inchangées")
-        XCTAssertEqual(model.keywordFreshness, .stale(.readStopped(read: 0)))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.readStopped(read: 0)))
         XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]"], "photos déjà lues conservées")
-        XCTAssertEqual(model.keywordIndexing, .idle)
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
         XCTAssertTrue(model.canRefresh)
 
         // Le catalogue redevient disponible : l'actualisation suivante va au bout.
         try TestCatalog.rawExecute("DROP TRIGGER test_block", at: catalogFile)
         await refreshAndWait(model)
         XCTAssertNil(model.keywordError)
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
         XCTAssertEqual(try decisionRows(), decisions)
     }
 
@@ -581,18 +581,18 @@ final class KeywordRefreshModelTests: XCTestCase {
         library.remove()
         await refreshAndWait(model)
 
-        XCTAssertEqual(model.keywordFreshness, .stale(.libraryUnavailable(.missing)))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.libraryUnavailable(.missing)))
         XCTAssertEqual(
-            KeywordRefreshText.stale(model.keywordFreshness),
+            KeywordRefreshText.stale(model.libraryRun.keywordFreshness),
             "Données anciennes : le dossier est introuvable. Les mots-clés affichés datent de la dernière lecture."
         )
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount, "les photos connues restent")
         XCTAssertEqual(model.selectedKeywordInfo.summary, ["Architecture [image]"], "jamais « Aucun mot-clé » : rien n'a pu être relu")
         apply(lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotoCount, 8, "les mots-clés déjà lus restent filtrables")
-        XCTAssertNil(model.refreshReport)
-        XCTAssertEqual(model.keywordIndexing, .idle)
-        XCTAssertNil(model.activeRun)
+        XCTAssertNil(model.libraryRun.refreshReport)
+        XCTAssertEqual(model.libraryRun.keywordIndexing, .idle)
+        XCTAssertNil(model.libraryRun.activeRun)
     }
 
     func testAFileGoneBetweenDiscoveryAndReadingMakesTheDataPartlyOld() async throws {
@@ -600,15 +600,15 @@ final class KeywordRefreshModelTests: XCTestCase {
             call == 2 ? .outcome(.completed(read: 2, failedPhotos: 0, notReread: 1)) : .real
         }
         await refreshAndWait(model)
-        XCTAssertEqual(model.keywordFreshness, .stale(.filesNotReread(1)))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.filesNotReread(1)))
         XCTAssertEqual(
-            KeywordRefreshText.stale(model.keywordFreshness),
+            KeywordRefreshText.stale(model.libraryRun.keywordFreshness),
             "Données en partie anciennes : 1 photo n'a pas pu être relue (fichier introuvable). Leurs mots-clés affichés datent de la lecture précédente."
         )
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 2, unreadablePhotos: 0, notReread: 1))
+        XCTAssertEqual(model.libraryRun.refreshReport, KeywordRefreshReport(reread: 2, unreadablePhotos: 0, notReread: 1))
         // La lecture suivante qui va au bout les rend à jour.
         await refreshAndWait(model)
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
     }
 
     // MARK: - Clavier, état
@@ -619,7 +619,7 @@ final class KeywordRefreshModelTests: XCTestCase {
         let token = model.gridFocusToken
         model.refresh()
         XCTAssertGreaterThan(model.gridFocusToken, token)
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         // Pendant et après l'actualisation, une décision s'enregistre sur la photo sélectionnée.
         model.decide(.keep)
         let id = try XCTUnwrap(model.selectedPhotoID)

@@ -57,7 +57,7 @@ final class StarClickMeasureTests: XCTestCase {
         defer { model.shutDown() }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitFor(seconds: 60) { !model.photos.isEmpty && model.activeRun == nil }
+        try await waitFor(seconds: 60) { !model.photos.isEmpty && model.libraryRun.activeRun == nil }
         let id = try XCTUnwrap(model.photos.first).id
         let catalog = try XCTUnwrap(model.catalog)
         let libraryID = try XCTUnwrap(model.selectedLibraryID)

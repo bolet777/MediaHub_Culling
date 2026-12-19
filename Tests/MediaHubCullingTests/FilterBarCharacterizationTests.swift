@@ -63,14 +63,14 @@ final class FilterBarCharacterizationTests: XCTestCase {
         XCTAssertEqual(model.filterBar.filters.formats, [.jpeg])
         let library = try XCTUnwrap(model.selectedLibraryID)
         await model.add(folder: host.other.root)
-        await host.waitUntil { model.selectedLibraryID != library && model.activeRun == nil }
+        await host.waitUntil { model.selectedLibraryID != library && model.libraryRun.activeRun == nil }
         XCTAssertTrue(model.filterBar.filters.isEmpty)
         XCTAssertEqual(model.filterBar.filterSearchText, "")
         XCTAssertEqual(model.filterBar.filterSearchMode, .name)
         XCTAssertEqual(model.filterBar.contentSearchDraftText, "")
         XCTAssertFalse(model.filterBar.isFilterSearchFocused)
         model.select(libraryID: library)
-        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count && model.activeRun == nil }
+        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count && model.libraryRun.activeRun == nil }
         XCTAssertTrue(model.filterBar.filters.isEmpty, "rien n'est restauré au retour")
         XCTAssertEqual(model.displayedPhotos.count, SelectionTestHost.paths.count)
     }

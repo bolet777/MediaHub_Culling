@@ -357,7 +357,7 @@ private final class KeywordBox {
 
     func waitPhotos(_ model: AppModel) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)

@@ -202,13 +202,13 @@ final class AppModel: ObservableObject {
 
     var selectedPhotoIDs: Set<Int64> { selection.ids }
     var selectionCount: Int { selection.count }
-    @Published private(set) var discovery: DiscoveryStatus = .idle
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
     @Published var sessions: [Int64: FolderSession] = [:]
     @Published var notice: String?
-    /// Avancement de la lecture des mots-clés de la bibliothèque affichée.
-    @Published private(set) var keywordIndexing: KeywordIndexingStatus = .idle
+    /// Chantier C15 : état de la découverte et de la lecture (avancement, relance, fraîcheur, bilan).
+    let libraryRun = LibraryRunModel()
+    private var libraryRunSink: AnyCancellable?
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
     @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
     @Published var contentSearchModelSource: SemanticModelActiveSource = .none
@@ -249,7 +249,7 @@ final class AppModel: ObservableObject {
     var contentSearchFrozenTokenCaptureGeneration: UInt64 = 0
 
     func testingSetDiscoveryStatusForContentSearch(_ status: DiscoveryStatus) {
-        discovery = status
+        libraryRun.setDiscovery(status)
         if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
@@ -278,23 +278,8 @@ final class AppModel: ObservableObject {
     }
     /// Échec d'écriture de la lecture des mots-clés : message non modal, jamais une alerte.
     @Published private(set) var keywordError: String?
-    /// Découverte et lecture de la bibliothèque affichée en cours, et d'où elles viennent
-    /// (`nil` : aucune). Posé **de façon synchrone** au lancement et levé à la toute fin,
-    /// entre la découverte et la lecture comprises : une demande d'actualisation qui
-    /// arrive entre les deux phases est donc ignorée, jamais doublée.
-    @Published private(set) var activeRun: LibraryRunKind? {
-        didSet { relocationModel?.updateCanMutate(canRefresh) }
-    }
-    /// Les mots-clés affichés viennent-ils de la dernière lecture réussie ?
-    /// Remis à « à jour » seulement par une lecture qui va au bout ; un échec le
-    /// marque « ancien » avec sa cause, jamais « aucun mot-clé ».
-    @Published private(set) var keywordFreshness: KeywordFreshness = .current
-    /// Bilan de la dernière actualisation (fermable). Effacé par la suivante et par un changement de bibliothèque.
-    @Published private(set) var refreshReport: KeywordRefreshReport?
     /// Ce que la découverte apprend des fichiers (un `stat`, jamais le contenu) ; remplacé dans les tests.
     var fileObserver: any FileObserving = SystemFileObserver()
-    /// Geste « Retirer quand même » : la prochaine découverte n'applique pas l'heuristique du dossier suspect.
-    private var bypassSuspectGuardOnce = false
     /// Chantier C2 : sens, mode, noms, inspecteur, avance, calcul automatique et menu Trier/Affichage.
     let presentation: LibraryPresentationModel
     private var presentationSink: AnyCancellable?
@@ -503,6 +488,11 @@ final class AppModel: ObservableObject {
         decisionStateSink = decisionState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         groupActions.connect(performUndo: { [weak self] in self?.performGroupUndo() })
         groupActionsSink = groupActions.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        libraryRun.connect(activeRunChanged: { [weak self] in
+            guard let self else { return }
+            self.relocationModel?.updateCanMutate(self.canRefresh)
+        })
+        libraryRunSink = libraryRun.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -927,16 +917,13 @@ final class AppModel: ObservableObject {
             // pour une autre, ni au retour. Une relance de la même bibliothèque le garde.
             resetKeywordFilterState()
             periodTree.resetFolding()
-            keywordFreshness = .current
+            libraryRun.setFreshness(.current)
         }
         semanticSession.displayedLibraryWillChange()
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
-        activeRun = nil
-        refreshReport = nil
-        discovery = .idle
-        keywordIndexing = .idle
+        libraryRun.reset()
         decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
@@ -1029,7 +1016,7 @@ final class AppModel: ObservableObject {
     /// Une actualisation est possible : une bibliothèque est affichée et aucune
     /// découverte ni lecture n'est en cours.
     var canRefresh: Bool {
-        catalog != nil && fatalError == nil && selectedLibraryID != nil && activeRun == nil
+        catalog != nil && fatalError == nil && selectedLibraryID != nil && libraryRun.activeRun == nil
     }
 
     /// « Actualiser » (⌘R) : relance la découverte et la lecture de la bibliothèque
@@ -1047,7 +1034,7 @@ final class AppModel: ObservableObject {
 
     /// Ferme le bilan de la dernière actualisation.
     func dismissRefreshReport() {
-        refreshReport = nil
+        libraryRun.dismissRefreshReport()
         requestGridFocus()
     }
 
@@ -1067,7 +1054,7 @@ final class AppModel: ObservableObject {
 
     private func applyRelocationSuspectFolderBypass() {
         guard canRefresh else { return }
-        bypassSuspectGuardOnce = true
+        libraryRun.armSuspectGuardBypass()
         refresh()
     }
 
@@ -1366,8 +1353,8 @@ final class AppModel: ObservableObject {
         if filterBar.filters.nearby != nil, locationSource.snapshot == nil { return true }
         guard viewScope.keywordFilter != nil || viewScope.activePerson != nil || filterBar.filters.keyword != nil
             || viewScope.ruleCriteria?.keyword != nil || dated else { return false }
-        if case .running = discovery { return true }
-        if case .running = keywordIndexing { return true }
+        if case .running = libraryRun.discovery { return true }
+        if case .running = libraryRun.keywordIndexing { return true }
         return false
     }
 
@@ -1506,9 +1493,9 @@ final class AppModel: ObservableObject {
 
     /// Les nombres de la barre latérale peuvent encore changer : photos à trouver ou à lire.
     var areCollectionCountsProvisional: Bool {
-        if activeRun != nil { return true }
-        if case .running = discovery { return true }
-        if case .running = keywordIndexing { return true }
+        if libraryRun.activeRun != nil { return true }
+        if case .running = libraryRun.discovery { return true }
+        if case .running = libraryRun.keywordIndexing { return true }
         return false
     }
 
@@ -1809,7 +1796,7 @@ final class AppModel: ObservableObject {
     }
 
     private var discoveryIsRunning: Bool {
-        if case .running = discovery { return true }
+        if case .running = libraryRun.discovery { return true }
         return false
     }
 
@@ -2328,14 +2315,11 @@ final class AppModel: ObservableObject {
         contentSearchWillChangeLibrary()
         scope?.cancelAll()
         scope = nil
-        activeRun = nil
-        refreshReport = nil
-        discovery = .idle
-        keywordIndexing = .idle
+        libraryRun.reset()
         decisionState.resetPicks()
         pickWrites?.forgetPending()
         keywordError = nil
-        keywordFreshness = .current
+        libraryRun.setFreshness(.current)
         photoSubscription = nil
         decisionState.dropDecisionObservation()
         noteSourcesSubscription = nil
@@ -3340,14 +3324,12 @@ final class AppModel: ObservableObject {
         guard let catalog, let access, let library = try? catalog.library(id: libraryID) else { return }
         let scope = WorkScope()
         self.scope = scope
-        activeRun = kind
-        refreshReport = nil
+        libraryRun.begin(kind)
         relocationModel?.discoveryStarted(libraryID: libraryID)
-        discovery = .running(found: 0)
+        libraryRun.setDiscovery(.running(found: 0))
         cancelSemanticAutoStartSchedule()
         let observer = fileObserver
-        let bypassSuspectGuard = bypassSuspectGuardOnce
-        bypassSuspectGuardOnce = false
+        let bypassSuspectGuard = libraryRun.takeSuspectGuardBypass()
         let model = self
         let indexer = makeKeywordIndexer(catalog)
         scope.launch(priority: .userInitiated) {
@@ -3403,31 +3385,19 @@ final class AppModel: ObservableObject {
     /// l'état de la suivante.
     private func keywordIndexingStarted(libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        keywordIndexing = .running(done: 0, total: 0)
+        libraryRun.keywordIndexingStarted()
     }
 
     private func keywordProgress(done: Int, total: Int, libraryID: Int64, scope: WorkScope) {
-        guard libraryID == selectedLibraryID, self.scope === scope, case .running = keywordIndexing else { return }
-        keywordIndexing = .running(done: done, total: total)
+        guard libraryID == selectedLibraryID, self.scope === scope else { return }
+        libraryRun.keywordProgress(done: done, total: total)
     }
 
     private func keywordIndexingEnded(libraryID: Int64, outcome: KeywordIndexOutcome, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        keywordIndexing = .idle
-        switch outcome {
-        case let .completed(read, failed, notReread):
-            // Une lecture qui va au bout rend les données à jour, sauf pour les photos
-            // dont le fichier n'était plus là : leurs mots-clés datent d'avant.
-            keywordFreshness = notReread > 0 ? .stale(.filesNotReread(notReread)) : .current
-            if activeRun == .refresh {
-                refreshReport = KeywordRefreshReport(reread: read, unreadablePhotos: failed, notReread: notReread)
-            }
-        case let .catalogFailed(read, message):
-            keywordFreshness = .stale(.readStopped(read: read))
+        libraryRun.keywordIndexingEnded(outcome)
+        if case let .catalogFailed(read, message) = outcome {
             keywordError = AppShellText.keywordReadStopped(message: message, read: read)
-        case .cancelled:
-            // Arrêtée avant la fin : ce qui est affiché peut dater d'avant.
-            keywordFreshness = .stale(.readStopped(read: 0))
         }
         semanticSession.scheduleAutoStartIfNeeded()
     }
@@ -3436,7 +3406,7 @@ final class AppModel: ObservableObject {
     /// (dossier introuvable, découverte échouée, lecture finie ou arrêtée).
     private func runFinished(libraryID: Int64, scope: WorkScope) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
-        activeRun = nil
+        libraryRun.finish()
     }
 
     private func currentSession(_ id: Int64) -> FolderSession? { sessions[id] }
@@ -3447,8 +3417,7 @@ final class AppModel: ObservableObject {
     }
 
     private func discoveryProgress(_ found: Int, libraryID: Int64, scope: WorkScope) {
-        guard libraryID == selectedLibraryID, self.scope === scope, case .running = discovery else { return }
-        discovery = .running(found: found)
+        guard libraryID == selectedLibraryID, self.scope === scope, libraryRun.discoveryProgress(found) else { return }
         if filterBar.filterSearchMode == .content, semanticSession.isRunning {
             refreshContentSearchPanelPresentation()
         }
@@ -3460,18 +3429,18 @@ final class AppModel: ObservableObject {
     ) {
         guard libraryID == selectedLibraryID, self.scope === scope else { return }
         if case .cancelled = outcome { return }
-        discovery = .idle
+        libraryRun.setDiscovery(.idle)
         switch outcome {
         case nil:
             let state = (try? catalog?.library(id: libraryID))?.state ?? .missing
-            keywordFreshness = .stale(.libraryUnavailable(state == .online ? .missing : state))
+            libraryRun.setFreshness(.stale(.libraryUnavailable(state == .online ? .missing : state)))
         case let .unavailable(state):
-            keywordFreshness = .stale(.libraryUnavailable(state))
+            libraryRun.setFreshness(.stale(.libraryUnavailable(state)))
             cancelSemanticIndexing(keepingModelReadiness: true)
             cancelSemanticAutoStartSchedule()
         case let .failed(reason):
             let message = ContentSearchL10n.discoveryFailureMessage(reason)
-            keywordFreshness = .stale(.discoveryFailed(message))
+            libraryRun.setFreshness(.stale(.discoveryFailed(message)))
             notice = AppShellText.discoveryFailed(message: message)
         case .completed:
             relocationModel?.discoveryCompleted(relocation, libraryID: libraryID)
@@ -3747,8 +3716,8 @@ final class AppModel: ObservableObject {
     /// Le reste de la bibliothèque n'est pas parcouru.
     private func checkDisplayedFiles() {
         guard let catalog, let libraryID = selectedLibraryID, let root = selectedRoot else { return }
-        guard discovery == .idle else { return }
-        if case .running = keywordIndexing { return }
+        guard libraryRun.discovery == .idle else { return }
+        if case .running = libraryRun.keywordIndexing { return }
         guard !noteWriting.fileWriteInFlight else { return }
         var gatheredFocus: [Int64] = []
         if let id = selectedPhotoID { gatheredFocus.append(id) }

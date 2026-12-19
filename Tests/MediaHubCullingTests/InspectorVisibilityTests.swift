@@ -109,7 +109,7 @@ final class InspectorVisibilityTests: XCTestCase {
         let firstLibrary = try XCTUnwrap(host.model.selectedLibraryID)
         await host.model.add(folder: host.other.root)
         await host.waitUntil {
-            self.host.model.selectedLibraryID != firstLibrary && self.host.model.photosLoaded && self.host.model.activeRun == nil
+            self.host.model.selectedLibraryID != firstLibrary && self.host.model.photosLoaded && self.host.model.libraryRun.activeRun == nil
         }
         XCTAssertGreaterThan(host.model.photos.count, 0)
         XCTAssertNil(host.model.selectedPhotoID, "changer de bibliothèque ne sélectionne rien")
@@ -119,7 +119,7 @@ final class InspectorVisibilityTests: XCTestCase {
         await host.waitUntil {
             self.host.model.selectedLibraryID == firstLibrary
                 && self.host.model.photos.count == SelectionTestHost.paths.count
-                && self.host.model.activeRun == nil
+                && self.host.model.libraryRun.activeRun == nil
         }
         XCTAssertNil(host.model.selectedPhotoID)
         try await assertColumnEmpty("retour à la première bibliothèque")

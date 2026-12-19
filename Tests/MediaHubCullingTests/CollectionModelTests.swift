@@ -130,7 +130,7 @@ final class CollectionModelTests: XCTestCase {
         model.openKeywordList()
         await waitUntil {
             model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
-                && model.keywordIndexing == .idle && model.discovery == .idle && model.activeRun == nil
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle && model.libraryRun.activeRun == nil
         }
         model.closeKeywordList()
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
@@ -424,11 +424,11 @@ final class CollectionModelTests: XCTestCase {
         let model = await readyModel()
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
-        await waitUntil { model.keywordIndexing == .idle && model.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.activeRun == nil }
         let secondID = try XCTUnwrap(model.selectedLibraryID)
         let firstID = try XCTUnwrap(model.libraries.first { $0.id != secondID }?.id)
         model.select(libraryID: firstID)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.activeRun == nil }
 
         save(lieuxArchitecture, in: model)
         await waitUntil { model.collectionLists.collections.count == 1 }
@@ -466,7 +466,7 @@ final class CollectionModelTests: XCTestCase {
         let model = await readyModel()
         save(lieuxArchitecture, in: model)
         await model.add(folder: second.root)   // z2 porte aussi « Lieux › Architecture »
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
         XCTAssertEqual(model.collectionLists.collections, [])
         apply(lieuxArchitecture, in: model)
         XCTAssertEqual(model.displayedPhotoCount, 1)
@@ -496,7 +496,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertEqual(relaunched.collectionLists.collections, expected, "mêmes collections, mêmes règles, mêmes nombres")
         XCTAssertNil(relaunched.viewScope.activeCollectionID, "aucun filtre actif au relancement")
         XCTAssertNil(relaunched.viewScope.keywordFilter)
-        await waitUntil { relaunched.activeRun == nil && relaunched.photos.count == KeywordFixtures.photoCount }
+        await waitUntil { relaunched.libraryRun.activeRun == nil && relaunched.photos.count == KeywordFixtures.photoCount }
         XCTAssertEqual(reads.all, [0], "0 fichier relu au relancement")
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT asset_id, read_at FROM src_meta ORDER BY asset_id", at: catalogFile), metaBefore,
                        "aucune photo relue : `read_at` de chacune est inchangé")
@@ -517,7 +517,7 @@ final class CollectionModelTests: XCTestCase {
         model.submitCollectionDraft()
         XCTAssertEqual(try library.snapshot(), before, "renommer")
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         XCTAssertEqual(try library.snapshot(), before, "actualiser")
         model.requestCollectionDeletion(id: id)
         model.confirmCollectionDeletion()
@@ -597,7 +597,7 @@ final class CollectionModelTests: XCTestCase {
 
         try KeywordFixtures.mutateForRefresh(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         await waitUntil { model.collectionLists.collections.first?.photoCount == 7 && model.displayedPhotoCount == 7 }
 
         XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 7, "8 → 7, sans autre geste")
@@ -626,7 +626,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertNotNil(model.selectedPhoto)
         try KeywordFixtures.mutateForRefresh(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         await waitUntil { model.displayedPhotoCount == 7 }
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, aperçu vidé, aucune autre photo choisie")
         XCTAssertNil(model.selectedPhoto)
@@ -644,7 +644,7 @@ final class CollectionModelTests: XCTestCase {
         let gate = Gate()
         reads.hold(gate)
         model.refresh()
-        await waitUntil { model.keywordIndexing != .idle }
+        await waitUntil { model.libraryRun.keywordIndexing != .idle }
         XCTAssertTrue(model.areCollectionCountsProvisional, "une lecture est en cours")
         XCTAssertEqual(CollectionText.count(row.photoCount, provisional: model.areCollectionCountsProvisional), "8…")
         XCTAssertEqual(CollectionText.rowLabel(row, provisional: true),
@@ -653,7 +653,7 @@ final class CollectionModelTests: XCTestCase {
 
         await gate.open()
         reads.hold(nil)
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         XCTAssertFalse(model.areCollectionCountsProvisional, "définitif")
         XCTAssertEqual(CollectionText.count(model.collectionLists.collections.first?.photoCount, provisional: false), "8")
     }
@@ -664,7 +664,7 @@ final class CollectionModelTests: XCTestCase {
         XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 2)
         try KeywordFixtures.mutateForRefresh(library)   // plus aucune photo ne porte « Styles › Architecture »
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
         await waitUntil { model.displayedPhotoCount == 0 }
 
         XCTAssertEqual(model.collectionLists.collections.map(\.collection.name), ["Styles"], "rien ne se supprime en silence")

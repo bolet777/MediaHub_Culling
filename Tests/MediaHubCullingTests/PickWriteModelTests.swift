@@ -37,7 +37,7 @@ final class PickWriteModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.count < 2 || model.activeRun != nil, Date() < deadline {
+        while model.photos.count < 2 || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(model.photos.count, 2)
@@ -102,7 +102,7 @@ final class PickWriteModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.count < 2 || model.activeRun != nil, Date() < deadline {
+        while model.photos.count < 2 || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let listed = try XCTUnwrap(model.selectedLibrary)
@@ -154,7 +154,7 @@ final class PickWriteModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let listed = try XCTUnwrap(model.selectedLibrary)
@@ -208,7 +208,7 @@ final class PickWriteModelTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let listed = try XCTUnwrap(model.selectedLibrary)

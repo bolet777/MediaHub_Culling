@@ -57,7 +57,7 @@ final class NoteWriteMeasureTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(30)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let id = try XCTUnwrap(model.photos.first).id

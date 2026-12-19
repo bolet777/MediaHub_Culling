@@ -204,16 +204,16 @@ final class NearbyFilterModelTests: XCTestCase {
         try await sameLocation(a, .km10)
         XCTAssertTrue(model.isObservingLocations)
         await model.add(folder: host.other.root)
-        await host.waitUntil { self.model.libraries.count == 2 && self.model.activeRun == nil }
+        await host.waitUntil { self.model.libraries.count == 2 && self.model.libraryRun.activeRun == nil }
         if model.selectedLibraryID == first {
             model.select(libraryID: try XCTUnwrap(model.libraries.first { $0.id != first }).id)
         }
-        await host.waitUntil { self.model.selectedLibraryID != first && self.model.activeRun == nil }
+        await host.waitUntil { self.model.selectedLibraryID != first && self.model.libraryRun.activeRun == nil }
         XCTAssertNil(model.filterBar.filters.nearby)
         XCTAssertFalse(model.isObservingLocations)
         XCTAssertNil(model.locationStats)
         model.select(libraryID: first)
-        await host.waitUntil { self.model.selectedLibraryID == first && self.model.activeRun == nil }
+        await host.waitUntil { self.model.selectedLibraryID == first && self.model.libraryRun.activeRun == nil }
         XCTAssertNil(model.filterBar.filters.nearby, "jamais restauré au retour")
     }
 

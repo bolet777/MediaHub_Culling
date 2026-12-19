@@ -50,7 +50,7 @@ final class CollectionListsCharacterizationTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == 2 && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         return model
     }
 

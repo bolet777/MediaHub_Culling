@@ -145,11 +145,11 @@ final class IndexingResponsivenessTests: XCTestCase {
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[notYetRead], .reject)
 
         gate.release()
-        try await PerfModel.wait("lecture terminée", timeout: 60) { model.activeRun == nil && model.keywordIndexing == .idle }
+        try await PerfModel.wait("lecture terminée", timeout: 60) { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle }
         XCTAssertEqual(try metaRows(catalog, library: libraryID), 60, "aucune photo perdue")
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[readOne], .keep, "relue identique après la lecture")
         XCTAssertEqual(try catalog.decisions(inLibrary: libraryID)[notYetRead], .reject)
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
         XCTAssertNil(model.keywordError)
         XCTAssertNil(model.decisionState.decisionError)
     }
@@ -175,11 +175,11 @@ final class IndexingResponsivenessTests: XCTestCase {
         gate.release()                                  // la lecture bloquée de l'ancienne portée reprend, annulée
 
         try await PerfModel.wait("seconde bibliothèque lue", timeout: 60) {
-            model.photos.count == 20 && model.activeRun == nil && model.keywordIndexing == .idle
+            model.photos.count == 20 && model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle
         }
         XCTAssertEqual(try metaRows(catalog, library: secondID), 20, "la nouvelle bibliothèque est lue en entier")
         XCTAssertEqual(try metaRows(catalog, library: firstID), 10, "aucune transaction ne commence après l'annulation : les 2 photos en attente sont abandonnées")
-        XCTAssertEqual(model.keywordFreshness, .current, "le bilan de l'ancienne portée n'a aucun effet sur la nouvelle")
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current, "le bilan de l'ancienne portée n'a aucun effet sur la nouvelle")
         XCTAssertNil(model.keywordError)
     }
 
@@ -209,7 +209,7 @@ final class IndexingResponsivenessTests: XCTestCase {
         }
 
         gate.release()
-        try await PerfModel.wait("découverte terminée", timeout: 60) { model.photos.count == 100 && model.activeRun == nil }
+        try await PerfModel.wait("découverte terminée", timeout: 60) { model.photos.count == 100 && model.libraryRun.activeRun == nil }
         let stored = try catalog.decisions(inLibrary: libraryID)
         XCTAssertEqual(stored[single], .keep)
         for id in group { XCTAssertEqual(stored[id], .reject) }
@@ -238,7 +238,7 @@ final class IndexingResponsivenessTests: XCTestCase {
         XCTAssertNil(model.decisionState.decisions[model.photos[0].id], "rien n'est affiché qui ne soit au catalogue")
 
         gate.release()
-        try await PerfModel.wait("lecture terminée", timeout: 60) { model.activeRun == nil && model.keywordIndexing == .idle }
+        try await PerfModel.wait("lecture terminée", timeout: 60) { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle }
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertEqual(try metaRows(catalog, library: libraryID), 40, "la lecture par lots n'est pas arrêtée par un échec de décision")
     }

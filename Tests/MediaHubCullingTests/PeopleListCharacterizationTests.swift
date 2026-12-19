@@ -49,7 +49,7 @@ final class PeopleListCharacterizationTests: XCTestCase {
         models.append(model)
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil && model.peopleList.people.count == 2 }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil && model.peopleList.people.count == 2 }
         return model
     }
 
@@ -64,7 +64,7 @@ final class PeopleListCharacterizationTests: XCTestCase {
             try KeywordFixtures.write(ScopeLibraryFixtures.image(architecture: false, people: ["Thomas"]), to: name, in: library)
         }
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.peopleList.people.first { $0.nameKey == thomas.nameKey }?.photoCount == 5 }
+        await waitUntil { model.libraryRun.activeRun == nil && model.peopleList.people.first { $0.nameKey == thomas.nameKey }?.photoCount == 5 }
 
         XCTAssertEqual(model.peopleList.people.first { $0.nameKey == thomas.nameKey }?.displayName, "Thomas", "la liste suit le catalogue")
         XCTAssertEqual(model.viewScope.activePerson?.displayName, "Thomas", "la vue ouverte prend l'orthographe la plus fréquente")
@@ -80,7 +80,7 @@ final class PeopleListCharacterizationTests: XCTestCase {
         try KeywordFixtures.write(ScopeLibraryFixtures.image(architecture: false, people: ["thomas"]), to: "b.jpg", in: library)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: library.url("b.jpg").path)
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.peopleList.people.count == 1 }
+        await waitUntil { model.libraryRun.activeRun == nil && model.peopleList.people.count == 1 }
 
         XCTAssertEqual(model.peopleList.people.map(\.displayName), ["thomas"])
         XCTAssertEqual(model.peopleList.rows(keeping: model.viewScope.activePerson).map(\.displayName), LibraryPerson.sort(model.peopleList.people + [

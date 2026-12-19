@@ -72,16 +72,16 @@ final class RelocationModelTests: XCTestCase {
         model = made
         await made.start()?.value
         await made.add(folder: library.root)
-        await waitUntil { made.photos.count == count && made.activeRun == nil }
-        await waitUntil { made.keywordIndexing == .idle && made.discovery == .idle }
+        await waitUntil { made.photos.count == count && made.libraryRun.activeRun == nil }
+        await waitUntil { made.libraryRun.keywordIndexing == .idle && made.libraryRun.discovery == .idle }
         XCTAssertEqual(made.photos.count, count)
         return made
     }
 
     private func refreshAndWait(_ model: AppModel) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     private func photoID(_ path: String) throws -> Int64 {
@@ -104,13 +104,13 @@ final class RelocationModelTests: XCTestCase {
         // Le geste est sans effet sur un autre avis.
         relocation.dismissRelocationNotice()
         relocation.removeAnywayAfterSuspectFolder()
-        XCTAssertEqual(model.activeRun, nil)
+        XCTAssertEqual(model.libraryRun.activeRun, nil)
         XCTAssertEqual(model.photos.count, 30, "sans avis affiché, le geste ne fait rien")
 
         await refreshAndWait(model)
         XCTAssertEqual(relocation.relocationNotice, .skipped(.suspectFolder(seen: 10, known: 30)), "l'avertissement revient tant que le dossier reste ainsi")
         relocation.removeAnywayAfterSuspectFolder()
-        await waitUntil { model.photos.count == 10 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 10 && model.libraryRun.activeRun == nil }
         XCTAssertEqual(model.photos.count, 10)
         XCTAssertNil(relocation.relocationNotice, "plus rien à signaler")
     }
@@ -128,7 +128,7 @@ final class RelocationModelTests: XCTestCase {
         XCTAssertEqual(model.photos.count, 30)
 
         relocation.useCurrentVolume()
-        await waitUntil { model.activeRun == nil && model.libraries.first?.volumeUUID == "AUTRE-VOLUME" }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraries.first?.volumeUUID == "AUTRE-VOLUME" }
         XCTAssertEqual(model.libraries.first?.volumeUUID, "AUTRE-VOLUME")
         XCTAssertNil(relocation.relocationNotice)
     }
@@ -345,7 +345,7 @@ final class RelocationModelTests: XCTestCase {
         // Rapprochement : avis, ligne de la barre latérale.
         relocation.dismissRelocationNotice()
         relocation.removeAnywayAfterSuspectFolder()
-        await waitUntil { model.photos.count == 10 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 10 && model.libraryRun.activeRun == nil }
         let id = try photoID("p/img25.jpg")
         model.selectedPhotoID = id
         model.decide(.maybe)

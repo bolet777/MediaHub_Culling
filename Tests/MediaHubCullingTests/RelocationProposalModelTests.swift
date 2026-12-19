@@ -111,8 +111,8 @@ final class RelocationProposalModelTests: XCTestCase {
         model = made
         await made.start()?.value
         await made.add(folder: library.root)
-        await waitUntil { made.photos.count == 12 && made.activeRun == nil }
-        await waitUntil { made.keywordIndexing == .idle && made.discovery == .idle }
+        await waitUntil { made.photos.count == 12 && made.libraryRun.activeRun == nil }
+        await waitUntil { made.libraryRun.keywordIndexing == .idle && made.libraryRun.discovery == .idle }
         try XCTSkipUnless(
             made.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
             "volume non identifié ou hors APFS sur cette machine : rapprochement non pris en charge ici"
@@ -122,8 +122,8 @@ final class RelocationProposalModelTests: XCTestCase {
 
     private func refreshAndWait(_ model: AppModel) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     private func photoID(_ path: String) throws -> Int64 {
@@ -273,13 +273,13 @@ final class RelocationProposalModelTests: XCTestCase {
         XCTAssertNotNil(relocation.relocationDraft)
 
         model.refresh()
-        XCTAssertNotNil(model.activeRun, "une lecture est en cours (le test n'a pas rendu la main)")
+        XCTAssertNotNil(model.libraryRun.activeRun, "une lecture est en cours (le test n'a pas rendu la main)")
         relocation.confirmRelocationDraft()
         relocation.refuseRelocationProposal(departureID: group.departure.id, candidatePhotoID: copy)
         XCTAssertEqual(relocation.relocationOverview.entries, [], "rien n'est écrit pendant une lecture")
         XCTAssertNotNil(relocation.relocationDraft)
-        await waitUntil { model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         XCTAssertEqual(relocation.relocationOverview.entries, [])
         XCTAssertEqual(relocation.relocationProposals.count, 1, "la proposition n'a été ni appliquée ni refusée")
     }
@@ -405,7 +405,7 @@ final class RelocationProposalModelTests: XCTestCase {
         let secondLibraryID = try XCTUnwrap(model.selectedLibraryID)
         XCTAssertNotEqual(secondLibraryID, firstLibraryID, "le test change réellement de bibliothèque")
         await gate.release()
-        await waitUntil { model.activeRun == nil && model.photos.count == 1 }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.count == 1 }
         await gate.waitUntilFinished()
 
         XCTAssertFalse(relocation.isRelocationSheetPresented)

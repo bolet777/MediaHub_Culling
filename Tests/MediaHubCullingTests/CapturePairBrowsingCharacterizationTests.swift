@@ -44,11 +44,11 @@ final class CapturePairBrowsingCharacterizationTests: XCTestCase {
 
         let library = try XCTUnwrap(host.model.selectedLibraryID)
         await host.model.add(folder: host.other.root)
-        await host.waitUntil { host.model.selectedLibraryID != library && host.model.activeRun == nil }
+        await host.waitUntil { host.model.selectedLibraryID != library && host.model.libraryRun.activeRun == nil }
         XCTAssertTrue(host.model.capturePairBrowsing.consultedByEntry.isEmpty)
         XCTAssertNil(host.model.pairContext(for: first), "les couples d'une autre bibliothèque ne valent plus")
         host.model.select(libraryID: library)
-        await host.waitUntil { host.model.photos.count == 5 && host.model.activeRun == nil }
+        await host.waitUntil { host.model.photos.count == 5 && host.model.libraryRun.activeRun == nil }
         XCTAssertEqual(host.model.consultedFile(forEntry: first)?.id, first, "le retour repart du JPEG")
     }
 

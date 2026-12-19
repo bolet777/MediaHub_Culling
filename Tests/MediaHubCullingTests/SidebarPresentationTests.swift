@@ -145,8 +145,8 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         await waitUntil {
             self.model.collectionLists.manualCollections.contains { $0.collection.name == longManual }
                 && self.model.collectionLists.collections.contains { $0.collection.name == longSmart }
-                && self.model.activeRun == nil && self.model.keywordIndexing == .idle
-                && self.model.discovery == .idle
+                && self.model.libraryRun.activeRun == nil && self.model.libraryRun.keywordIndexing == .idle
+                && self.model.libraryRun.discovery == .idle
         }
         _ = await settleMarkers()
         narrowSidebar()
@@ -271,8 +271,8 @@ final class SidebarPresentationLayoutTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 640),
             styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false

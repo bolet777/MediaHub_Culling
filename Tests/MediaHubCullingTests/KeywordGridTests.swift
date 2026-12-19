@@ -60,7 +60,7 @@ final class KeywordGridTests: XCTestCase {
         model.openKeywordList()
         await waitUntil {
             model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
-                && model.keywordIndexing == .idle && model.discovery == .idle
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle
         }
         model.closeKeywordList()
         render()
@@ -295,7 +295,7 @@ final class KeywordGridTests: XCTestCase {
         try KeywordFixtures.mutateForRefresh(library)
 
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.grid.photos.count == 7 }
         await settle()
 
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id), "la grille montre les photos affichées après actualisation")
@@ -318,7 +318,7 @@ final class KeywordGridTests: XCTestCase {
         try KeywordFixtures.mutateForRefresh(library)
 
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.grid.photos.count == 7 }
         await settle()
 
         XCTAssertNil(model.selectedPhotoID)
@@ -345,7 +345,7 @@ final class KeywordGridTests: XCTestCase {
         try KeywordFixtures.mutateForRefresh(library)
 
         model.refresh()
-        await waitUntil { self.model.activeRun == nil }
+        await waitUntil { self.model.libraryRun.activeRun == nil }
         await settle()
 
         XCTAssertEqual(grid.photos.count, KeywordFixtures.photoCount, "grille pleine, jamais vidée")
@@ -441,7 +441,7 @@ final class KeywordGridTests: XCTestCase {
         try KeywordFixtures.mutateForRefresh(library)
 
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.grid.photos.count == 7 }
         await settle()
         XCTAssertEqual(grid.photos.map(\.id), model.displayedPhotos.map(\.id))
         XCTAssertEqual(model.collectionLists.collections.first?.photoCount, 7)

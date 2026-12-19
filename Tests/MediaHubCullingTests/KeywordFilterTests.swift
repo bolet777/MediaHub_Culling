@@ -77,7 +77,7 @@ final class KeywordFilterTests: XCTestCase {
             model.keywordList.keywords.first { $0.pathKey == Self.lieuxArchitecture.pathKey }?.photoCount == 8
                 && model.keywordList.keywords.first { $0.pathKey == Self.architecture.pathKey }?.photoCount == 6
                 && model.keywordList.keywords.first { $0.pathKey == Self.stylesArchitecture.pathKey }?.photoCount == 2
-                && model.keywordIndexing == .idle && model.discovery == .idle
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle
         }
         model.closeKeywordList()
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
@@ -340,7 +340,7 @@ final class KeywordFilterTests: XCTestCase {
         await model.add(folder: second.root)
         await waitUntil { model.photos.count == 2 }
         model.openKeywordList()
-        await waitUntil { model.keywordList.keywords.map(\.displayText) == ["Autre"] && model.keywordIndexing == .idle }
+        await waitUntil { model.keywordList.keywords.map(\.displayText) == ["Autre"] && model.libraryRun.keywordIndexing == .idle }
         XCTAssertEqual(model.keywordList.keywords.map(\.displayText), ["Autre"])
         XCTAssertEqual(model.keywordList.keywords.first?.photoCount, 1)
     }
@@ -370,8 +370,8 @@ final class KeywordFilterTests: XCTestCase {
         let model = makeModel(indexer: { _ in GatedKeywordIndexer(gate: gate) })
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.keywordIndexing != .idle }
-        XCTAssertNotEqual(model.keywordIndexing, .idle)
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.keywordIndexing != .idle }
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle)
 
         apply(Self.architecture, in: model)
         XCTAssertTrue(model.isFilterResultPartial)
@@ -380,7 +380,7 @@ final class KeywordFilterTests: XCTestCase {
         XCTAssertNil(KeywordFilterText.incomplete(model.keywordReadLimits), "la limite IPTC est une autre mention")
 
         await gate.open()
-        await waitUntil { model.keywordIndexing == .idle }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle }
         XCTAssertFalse(model.isFilterResultPartial)
         XCTAssertFalse(KeywordFilterText.bar(Self.architecture, shown: 0, total: 29, partial: model.isFilterResultPartial).contains("partiel"))
     }
@@ -492,8 +492,8 @@ final class KeywordFilterTests: XCTestCase {
         let model = makeModel(indexer: { _ in GatedKeywordIndexer(gate: gate) })
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.keywordIndexing != .idle }
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "la lecture est en cours")
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.keywordIndexing != .idle }
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "la lecture est en cours")
         XCTAssertEqual(model.displayedPhotos.count, KeywordFixtures.photoCount, "la grille n'a pas attendu la lecture")
 
         let photo = model.displayedPhotos[3]
@@ -501,13 +501,13 @@ final class KeywordFilterTests: XCTestCase {
         model.decide(.reject)
         await waitUntil { model.decisionState.decisions[photo.id] == .reject }
         XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "décision enregistrée pendant la lecture, sans attendre")
-        XCTAssertNotEqual(model.keywordIndexing, .idle, "...et la lecture n'a pas fini pour autant")
+        XCTAssertNotEqual(model.libraryRun.keywordIndexing, .idle, "...et la lecture n'a pas fini pour autant")
 
         // Filtre posé pendant la lecture : la sélection et la décision déjà prises ne bougent pas.
         apply(Self.architecture, in: model)
         XCTAssertTrue(model.isFilterResultPartial)
         await gate.open()
-        await waitUntil { model.keywordIndexing == .idle }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle }
         XCTAssertEqual(model.decisionState.decisions[photo.id], .reject, "la fin de la lecture ne touche pas aux décisions")
         // Le changement de bibliothèque arrête la lecture : testLeavingALibraryStopsItsReading (KeywordPanelTests).
     }

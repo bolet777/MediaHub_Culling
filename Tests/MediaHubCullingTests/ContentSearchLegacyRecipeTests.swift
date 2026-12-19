@@ -94,7 +94,7 @@ final class ContentSearchLegacyRecipeAutoStartTests: XCTestCase {
         try library.addImage("2024/01/p.jpg", format: .jpeg, shade: 0.4)
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(10)
-        while model.photos.count != 1 || model.activeRun != nil, Date() < deadline {
+        while model.photos.count != 1 || model.libraryRun.activeRun != nil, Date() < deadline {
             await Task.yield()
         }
         XCTAssertEqual(model.photos.count, 1)

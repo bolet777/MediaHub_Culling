@@ -51,11 +51,11 @@ final class ViewScopeCharacterizationTests: XCTestCase {
         XCTAssertEqual(model.displayedPhotos.map(\.relativePath), ["vrac/e.jpg", "vrac/f.jpg", "vrac/g.jpg", "vrac/h.jpg"])
         let library = try XCTUnwrap(model.selectedLibraryID)
         await model.add(folder: host.other.root)
-        await host.waitUntil { model.selectedLibraryID != library && model.activeRun == nil }
+        await host.waitUntil { model.selectedLibraryID != library && model.libraryRun.activeRun == nil }
         XCTAssertNil(model.viewScope.activePeriod)
         XCTAssertNil(model.viewScope.activeNoteFilter)
         model.select(libraryID: library)
-        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count && model.activeRun == nil }
+        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count && model.libraryRun.activeRun == nil }
         XCTAssertNil(model.viewScope.activePeriod, "la période n'est pas restaurée")
         XCTAssertEqual(model.displayedPhotos.count, SelectionTestHost.paths.count)
     }

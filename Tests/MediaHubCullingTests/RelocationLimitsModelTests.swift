@@ -80,8 +80,8 @@ final class RelocationLimitsModelTests: XCTestCase {
         model = made
         await made.start()?.value
         await made.add(folder: library.root)
-        await waitUntil { made.photos.count == 12 && made.activeRun == nil }
-        await waitUntil { made.keywordIndexing == .idle && made.discovery == .idle }
+        await waitUntil { made.photos.count == 12 && made.libraryRun.activeRun == nil }
+        await waitUntil { made.libraryRun.keywordIndexing == .idle && made.libraryRun.discovery == .idle }
         if requireApfs {
             try XCTSkipUnless(
                 made.libraries.first?.volumeUUID != nil && SystemFileObserver().rootIdentity(of: library.root).fsKind == .apfs,
@@ -93,8 +93,8 @@ final class RelocationLimitsModelTests: XCTestCase {
 
     private func refreshAndWait(_ model: AppModel) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     private func photoID(_ path: String) throws -> Int64 {
@@ -192,7 +192,7 @@ final class RelocationLimitsModelTests: XCTestCase {
             VALUES (\(collection), 900001, 1, 'Lieux/ancien.jpg')
             """, at: catalogFile)
         model.select(libraryID: try XCTUnwrap(model.selectedLibraryID), restart: true)
-        await waitUntil { self.summary(collection)?.missingCount == 1 && self.model.activeRun == nil }
+        await waitUntil { self.summary(collection)?.missingCount == 1 && self.model.libraryRun.activeRun == nil }
 
         try copyKeepingDate("p/img03.jpg", to: "p/copy03.jpg")
         try FileManager.default.removeItem(at: library.url("p/img03.jpg"))

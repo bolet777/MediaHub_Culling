@@ -62,7 +62,7 @@ final class NoteStateCharacterizationTests: XCTestCase {
         await host.waitUntil { model.notes.ratings[id]?.value == 5 && (model.notes.fileWrites[id] != nil || model.notes.ratingSync[id] != nil) }
         let library = try XCTUnwrap(model.selectedLibraryID)
         await model.add(folder: host.other.root)
-        await host.waitUntil { model.selectedLibraryID != library && model.activeRun == nil }
+        await host.waitUntil { model.selectedLibraryID != library && model.libraryRun.activeRun == nil }
         XCTAssertTrue(model.notes.ratings.isEmpty)
         XCTAssertTrue(model.notes.ratingClears.isEmpty)
         XCTAssertNil(model.notes.fileRatings[id])
@@ -97,7 +97,7 @@ final class NoteStateCharacterizationTests: XCTestCase {
         let unrated = model.noteFilterCounts.unrated
         try host.library.addImage("2024/04/z.jpg", shade: 0.9)
         model.refresh()
-        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count + 1 && model.activeRun == nil }
+        await host.waitUntil { model.photos.count == SelectionTestHost.paths.count + 1 && model.libraryRun.activeRun == nil }
         XCTAssertEqual(model.noteFilterCounts.unrated, unrated + 1, "une photo arrivée entre dans l'index")
         XCTAssertNil(model.notes.fileRatings[try host.id("2024/04/z.jpg")], "aucune note n'a changé : seul l'index suit les photos")
     }

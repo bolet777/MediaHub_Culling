@@ -613,7 +613,7 @@ final class FilterBarModelTests: XCTestCase {
         model.select(libraryID: ownerID)
         await host.waitUntil {
             self.model.selectedLibraryID == ownerID && self.model.photos.count == SelectionTestHost.paths.count
-                && self.model.activeRun == nil
+                && self.model.libraryRun.activeRun == nil
         }
 
         // Bouton d'en-tête : le panneau est fermé.

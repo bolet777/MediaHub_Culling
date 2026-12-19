@@ -50,8 +50,8 @@ final class PeriodTreeCharacterizationTests: XCTestCase {
         await model.start()?.value
         await model.add(folder: library.root)
         await waitUntil {
-            model.photos.count == PeriodLibraryFixtures.photoCount && model.activeRun == nil
-                && model.keywordIndexing == .idle && model.discovery == .idle
+            model.photos.count == PeriodLibraryFixtures.photoCount && model.libraryRun.activeRun == nil
+                && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle
         }
         return model
     }
@@ -67,7 +67,7 @@ final class PeriodTreeCharacterizationTests: XCTestCase {
         XCTAssertEqual(model.periodTree.index, .empty, "l'arbre est vidé avec les photos pendant la relance")
         XCTAssertTrue(model.periodTree.isYearExpanded(2023), "une relance de la même bibliothèque garde le dépliage")
         XCTAssertTrue(model.periodTree.isCollapsed)
-        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         XCTAssertEqual(model.periodTree.index.years.map(\.year), years)
         XCTAssertTrue(model.hasPeriodTree)
         XCTAssertEqual(model.periodTree.expandedYears, [2023])

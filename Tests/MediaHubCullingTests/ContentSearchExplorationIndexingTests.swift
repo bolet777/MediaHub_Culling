@@ -98,7 +98,7 @@ private struct Host {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == initialPhotos && model.activeRun == nil }
+        try await waitUntil { model.photos.count == initialPhotos && model.libraryRun.activeRun == nil }
         guard let libraryID = model.selectedLibraryID else { throw XCTSkip("bibliothèque absente") }
         return Host(support: support, library: library, model: model, libraryID: libraryID)
     }

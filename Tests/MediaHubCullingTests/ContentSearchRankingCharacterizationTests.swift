@@ -248,7 +248,7 @@ private final class RankingHost {
         let host = RankingHost(support: support, library: library, model: model)
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
+        try await waitUntil { model.photos.count == photoCount && model.libraryRun.activeRun == nil }
         try await ContentSearchTestSupport.indexLibrary(model)
         if syntheticCount > 0 {
             let catalog = try XCTUnwrap(model.catalog)

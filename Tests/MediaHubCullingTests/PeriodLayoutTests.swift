@@ -55,8 +55,8 @@ final class PeriodLayoutTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == self.expectedPhotos && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         mountWindow()
         await settle()
     }
@@ -288,7 +288,7 @@ final class PeriodLayoutTests: XCTestCase {
         model.selectPeriod(.month(year: 2024, month: 11))
         try FileManager.default.removeItem(at: library.url("2024/11/n1.jpg"))
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.model.displayedPhotos.isEmpty }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.model.displayedPhotos.isEmpty }
         let empty = await settle()
         XCTAssertNotNil(model.viewScope.activePeriod)
         assertLayoutIsStable(empty, against: reference, "période vide", checksGrid: false)

@@ -70,8 +70,8 @@ final class ManualCollectionModelTests: XCTestCase {
         let model = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == KeywordFixtures.photoCount && model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         XCTAssertEqual(model.photos.count, KeywordFixtures.photoCount)
         return model
     }
@@ -615,7 +615,7 @@ final class ManualCollectionModelTests: XCTestCase {
         model.selectManualCollection(id: id)
         try FileManager.default.removeItem(at: library.url(paths[1]))
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.count == KeywordFixtures.photoCount - 1 }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.count == KeywordFixtures.photoCount - 1 }
         await waitUntil { self.summary(id, in: model)?.missingCount == 1 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -663,7 +663,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try KeywordFixtures.writeDemoMarker(in: library)
         try KeywordFixtures.vanishForMembership(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
         await waitUntil { self.summary(id, in: model)?.missingCount == 2 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -684,7 +684,7 @@ final class ManualCollectionModelTests: XCTestCase {
             KeywordFixtures.jpeg(xmp: XMPFields(dcSubject: ["Autre"]), shade: 0.2), to: deleted, in: library
         )
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == deleted } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == deleted } }
         let recreated = try photoID(deleted, in: model)
         XCTAssertNotEqual(recreated, ids[deleted], "identifiant jamais réutilisé")
         model.selectedPhotoID = recreated
@@ -707,7 +707,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try KeywordFixtures.writeDemoMarker(in: library)
         try KeywordFixtures.vanishForMembership(library)
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.contains { $0.relativePath == renamedTo } }
         await waitUntil { self.summary(id, in: model)?.missingCount == 1 }
 
         let collection = try XCTUnwrap(summary(id, in: model))
@@ -745,7 +745,7 @@ final class ManualCollectionModelTests: XCTestCase {
         try FileManager.default.moveItem(at: library.root, to: moved)
         defer { try? FileManager.default.moveItem(at: moved, to: library.root) }
         model.refresh()
-        await waitUntil { model.activeRun == nil }
+        await waitUntil { model.libraryRun.activeRun == nil }
 
         XCTAssertEqual(summary(id, in: model)?.missingCount, 0, "dossier introuvable : aucun membre introuvable")
         XCTAssertEqual(summary(id, in: model)?.presentCount, 3, "membres conservés et comptés")

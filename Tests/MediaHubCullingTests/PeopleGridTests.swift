@@ -52,8 +52,8 @@ final class PeopleGridTests: XCTestCase {
         }
 
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == PeopleLibraryFixtures.photoCount && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == PeopleLibraryFixtures.photoCount && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         await waitUntil { self.model.peopleList.people.count == PeopleLibraryFixtures.expectedPeople.count }
         render()
         grid.layoutSubtreeIfNeeded()
@@ -223,7 +223,7 @@ final class PeopleGridTests: XCTestCase {
         let selected = try XCTUnwrap(model.selectedPhoto)
         try FileManager.default.removeItem(at: library.url(selected.relativePath))
         model.refresh()
-        await waitUntil { self.model.activeRun == nil && self.grid.photos.count == 7 }
+        await waitUntil { self.model.libraryRun.activeRun == nil && self.grid.photos.count == 7 }
         XCTAssertEqual(grid.photos.count, 7, "la photo disparue quitte la vue")
         XCTAssertNil(model.selectedPhotoID, "sélection vidée, sans en choisir une autre")
         XCTAssertNil(grid.selectedID)

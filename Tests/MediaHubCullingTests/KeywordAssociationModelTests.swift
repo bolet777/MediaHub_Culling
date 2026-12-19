@@ -152,7 +152,7 @@ private final class MixedKeywordBox {
 
     func waitPhotos(_ model: AppModel) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.count < 3 || model.activeRun != nil, Date() < deadline {
+        while model.photos.count < 3 || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(model.photos.count, 3)

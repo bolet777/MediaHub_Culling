@@ -41,12 +41,12 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
     func testCancelKeepsTheLibraryAndConfirmShowsTheOneBelowThenTheOneAbove() async throws {
         let model = try await makeModel(count: 3)
-        await waitUntil { model.libraries.count == 3 && model.activeRun == nil && model.discovery == .idle }
+        await waitUntil { model.libraries.count == 3 && model.libraryRun.activeRun == nil && model.libraryRun.discovery == .idle }
         let ordered = model.libraries
         let middle = ordered[1]
 
         model.select(libraryID: middle.id)
-        await waitUntil { model.selectedLibraryID == middle.id && model.activeRun == nil }
+        await waitUntil { model.selectedLibraryID == middle.id && model.libraryRun.activeRun == nil }
         let token = model.gridFocusToken
         model.requestLibraryWithdrawal(id: middle.id)
         XCTAssertEqual(model.pendingLibraryWithdrawal?.id, middle.id)
@@ -69,7 +69,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         XCTAssertEqual(model.libraries.map(\.id), [ordered[0].id, ordered[2].id])
         XCTAssertEqual(model.selectedLibraryID, ordered[2].id, "la bibliothèque d'en dessous s'affiche")
         await waitUntil {
-            model.activeRun == nil && model.photos.contains { $0.libraryId == ordered[2].id }
+            model.libraryRun.activeRun == nil && model.photos.contains { $0.libraryId == ordered[2].id }
         }
 
         model.requestLibraryWithdrawal(id: ordered[2].id)
@@ -83,8 +83,8 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         XCTAssertNil(model.selectedLibraryID)
         XCTAssertEqual(model.photos, [])
         XCTAssertNil(model.viewScope.activeCollectionID)
-        XCTAssertEqual(model.discovery, .idle)
-        XCTAssertNil(model.activeRun)
+        XCTAssertEqual(model.libraryRun.discovery, .idle)
+        XCTAssertNil(model.libraryRun.activeRun)
         try? await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertEqual(model.libraries, [])
         XCTAssertNil(model.selectedLibraryID)
@@ -98,7 +98,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         let model = makeModel(folders: OpenFolderAccess())
         await model.start()?.value
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 1 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 1 && model.libraryRun.activeRun == nil }
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         let photoID = try XCTUnwrap(model.photos.first).id
         model.selectedPhotoID = photoID
@@ -117,7 +117,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         await waitUntil {
             model.selectedLibraryID == libraryID && model.decisionState.decisions[photoID] == .keep
                 && model.collectionLists.manualCollections.contains { $0.collection.name == "Tirage" }
-                && model.activeRun == nil
+                && model.libraryRun.activeRun == nil
         }
         XCTAssertEqual(model.photos.map(\.id), [photoID])
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT hidden FROM src_root", at: catalogFile), [["0"]])
@@ -134,12 +134,12 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         }
         await model.start()?.value
         await model.add(folder: first.root)
-        await waitUntil { model.photos.contains { $0.relativePath == "alpha.jpg" } && model.activeRun == nil }
+        await waitUntil { model.photos.contains { $0.relativePath == "alpha.jpg" } && model.libraryRun.activeRun == nil }
         let firstID = try XCTUnwrap(model.selectedLibraryID)
 
         await model.add(folder: second.root)
         await waitUntil {
-            if case .running(_, 1) = model.keywordIndexing { return true }
+            if case .running(_, 1) = model.libraryRun.keywordIndexing { return true }
             return false
         }
         let secondID = try XCTUnwrap(model.selectedLibraryID)
@@ -149,7 +149,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         model.confirmLibraryWithdrawal()
         XCTAssertEqual(model.selectedLibraryID, firstID)
         XCTAssertFalse(model.libraries.contains { $0.id == secondID })
-        await waitUntil { model.photos.map(\.relativePath) == ["alpha.jpg"] && model.activeRun == nil }
+        await waitUntil { model.photos.map(\.relativePath) == ["alpha.jpg"] && model.libraryRun.activeRun == nil }
         XCTAssertNil(model.keywordError)
 
         await gate.open()
@@ -157,7 +157,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         XCTAssertNil(model.keywordError, "le résultat tardif de la bibliothèque retirée est ignoré")
         XCTAssertEqual(model.selectedLibraryID, firstID)
         XCTAssertEqual(model.photos.map(\.relativePath), ["alpha.jpg"])
-        XCTAssertEqual(model.discovery, .idle)
+        XCTAssertEqual(model.libraryRun.discovery, .idle)
         XCTAssertEqual(try TestCatalog.rawQuery("SELECT hidden FROM src_root WHERE id = \(secondID)", at: catalogFile), [["1"]])
     }
 
@@ -168,7 +168,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
         let model = makeModel(folders: access)
         await model.start()?.value
         await model.add(folder: folder.root)
-        await waitUntil { model.photos.count == 1 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 1 && model.libraryRun.activeRun == nil }
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         let photoID = try XCTUnwrap(model.photos.first).id
         model.selectedPhotoID = photoID
@@ -189,7 +189,7 @@ final class LibraryWithdrawalModelTests: XCTestCase {
 
     func testDeletingTheDisplayedCollectionRemovesOnlyTheGrouping() async throws {
         let model = try await makeModel(count: 1)
-        await waitUntil { model.photos.count == 1 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 1 && model.libraryRun.activeRun == nil }
         let photoID = try XCTUnwrap(model.photos.first).id
         model.selectedPhotoID = photoID
         model.decide(.keep)

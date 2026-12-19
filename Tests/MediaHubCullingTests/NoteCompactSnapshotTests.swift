@@ -38,7 +38,7 @@ final class NoteCompactSnapshotTests: XCTestCase {
     await model.start()?.value
     await model.add(folder: library.root)
     let deadline = Date().addingTimeInterval(10)
-    while Date() < deadline, model.photos.count < 2 || model.activeRun != nil {
+    while Date() < deadline, model.photos.count < 2 || model.libraryRun.activeRun != nil {
       await Task.yield()
       try await Task.sleep(nanoseconds: 50_000_000)
     }

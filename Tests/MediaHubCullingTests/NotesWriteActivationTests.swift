@@ -149,7 +149,7 @@ final class NotesWriteActivationTests: XCTestCase {
         let foreign = try KeywordFixtures.jpeg(shade: 0.91)
         try foreign.write(to: jpeg)
         box.model.refresh()
-        await box.wait { $0.photos.first?.byteSize == Int64(foreign.count) && $0.activeRun == nil }
+        await box.wait { $0.photos.first?.byteSize == Int64(foreign.count) && $0.libraryRun.activeRun == nil }
         XCTAssertTrue(box.model.selectedFileWriteCaption.contains("Le fichier a changé depuis cette écriture."))
         XCTAssertEqual(try Data(contentsOf: jpeg), foreign, "le constat ne réécrit pas la modification externe")
     }
@@ -636,7 +636,7 @@ private final class NotesBox {
 
     func waitPhotos(_ model: AppModel) async {
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)

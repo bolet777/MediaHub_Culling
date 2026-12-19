@@ -75,7 +75,7 @@ final class FileWriteModelTests: XCTestCase {
         defer { model.shutDown() }
         await model.start()?.value
         await model.add(folder: library.root)
-        await wait(model) { $0.photos.count == 1 && $0.activeRun == nil }
+        await wait(model) { $0.photos.count == 1 && $0.libraryRun.activeRun == nil }
         let id = try XCTUnwrap(model.photos.first).id
         model.applySelection(SelectionState(order: [id], anchor: id))
         model.rate(PhotoRating(4))
@@ -399,7 +399,7 @@ final class FileWriteModelTests: XCTestCase {
         try model.catalog?.setRating(PhotoRating(4), forPhoto: id)
         await wait(model) { $0.notes.ratings[id]?.value == 4 }
         model.refresh()
-        await wait(model) { $0.activeRun == nil && $0.noteWriting.fileWriteInFlight == false }
+        await wait(model) { $0.libraryRun.activeRun == nil && $0.noteWriting.fileWriteInFlight == false }
         XCTAssertEqual(RatingFileWrite.relectureApplication(jpeg), .absent)
         XCTAssertEqual(model.notes.ratings[id]?.value, 4)
     }
@@ -891,7 +891,7 @@ final class FileWriteModelTests: XCTestCase {
 
         await model.start()?.value
         await model.add(folder: firstLibrary.root)
-        await wait(model) { $0.photos.count == 1 && $0.activeRun == nil }
+        await wait(model) { $0.photos.count == 1 && $0.libraryRun.activeRun == nil }
         let firstLibraryID = try XCTUnwrap(model.selectedLibraryID)
         let firstPhotoID = try XCTUnwrap(model.photos.first).id
         let listed = try XCTUnwrap(model.selectedLibrary)
@@ -900,14 +900,14 @@ final class FileWriteModelTests: XCTestCase {
         await wait(model) { $0.selectedLibrary?.notesWriteEnabled == true && $0.selectedLibrary?.writeBookmark != nil }
 
         await model.add(folder: secondLibrary.root)
-        await wait(model) { $0.selectedLibraryID != firstLibraryID && $0.photos.count == 1 && $0.activeRun == nil }
+        await wait(model) { $0.selectedLibraryID != firstLibraryID && $0.photos.count == 1 && $0.libraryRun.activeRun == nil }
         let secondLibraryID = try XCTUnwrap(model.selectedLibraryID)
         let secondPhotoID = try XCTUnwrap(model.photos.first).id
         XCTAssertNotEqual(firstPhotoID, secondPhotoID)
 
         model.select(libraryID: firstLibraryID)
         await wait(model) {
-            $0.selectedLibraryID == firstLibraryID && $0.photos.contains { $0.id == firstPhotoID } && $0.activeRun == nil
+            $0.selectedLibraryID == firstLibraryID && $0.photos.contains { $0.id == firstPhotoID } && $0.libraryRun.activeRun == nil
         }
         DirectFileWriteProbe.shared.setHook { await gate.enter() }
         model.applySelection(SelectionState(order: [firstPhotoID], anchor: firstPhotoID))
@@ -971,11 +971,11 @@ private final class DirectWriteBox {
         await model.start()?.value
         await model.add(folder: library.root)
         let deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertFalse(model.photos.isEmpty)
-        XCTAssertNil(model.activeRun)
+        XCTAssertNil(model.libraryRun.activeRun)
     }
 
     func authorize() async throws {

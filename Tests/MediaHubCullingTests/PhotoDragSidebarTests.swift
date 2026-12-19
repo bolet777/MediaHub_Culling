@@ -120,7 +120,7 @@ final class PhotoDragSidebarTests: XCTestCase {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == 3 && self.model.activeRun == nil }
+        await waitUntil { self.model.photos.count == 3 && self.model.libraryRun.activeRun == nil }
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         _ = try model.catalog?.createSmartCollection(libraryID: libraryID, name: "Intelligente", components: ["Aucun"])
         for index in 0..<collections {

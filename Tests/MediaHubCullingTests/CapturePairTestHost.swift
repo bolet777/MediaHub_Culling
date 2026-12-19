@@ -30,7 +30,7 @@ final class CapturePairTestHost {
         await model.start()?.value
         await model.add(folder: library.root)
         await waitUntil {
-            self.model.photos.count == photos && self.model.activeRun == nil
+            self.model.photos.count == photos && self.model.libraryRun.activeRun == nil
                 && (displayed == nil || self.model.displayedPhotos.count == displayed!)
         }
         opened = true
@@ -40,7 +40,7 @@ final class CapturePairTestHost {
         model.shutDown()
         model = makeModel()
         await model.start()?.value
-        await waitUntil { self.model.photos.count == photos && self.model.activeRun == nil }
+        await waitUntil { self.model.photos.count == photos && self.model.libraryRun.activeRun == nil }
     }
 
     func close() {

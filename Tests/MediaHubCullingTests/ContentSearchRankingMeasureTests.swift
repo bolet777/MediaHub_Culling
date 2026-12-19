@@ -62,7 +62,7 @@ final class ContentSearchRankingMeasureTests: XCTestCase {
         defer { model.shutDown() }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitFor(seconds: 60) { model.photos.count == 1 && model.activeRun == nil }
+        try await waitFor(seconds: 60) { model.photos.count == 1 && model.libraryRun.activeRun == nil }
 
         let catalog = try XCTUnwrap(model.catalog)
         let libraryID = try XCTUnwrap(model.selectedLibraryID)

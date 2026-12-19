@@ -148,7 +148,7 @@ private final class BalanceBox {
         await model.start()?.value
         await model.add(folder: library.root)
         var deadline = Date().addingTimeInterval(8)
-        while model.photos.isEmpty || model.activeRun != nil, Date() < deadline {
+        while model.photos.isEmpty || model.libraryRun.activeRun != nil, Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         let listed = try XCTUnwrap(model.selectedLibrary)

@@ -1759,3 +1759,95 @@ décision isolée (le bandeau perd « Annuler ») ; note groupée puis ⌘Z ; �
 un champ de texte (annule la saisie, pas le groupe) ; fermer le bandeau.
 
 **Bloc W terminé** (W1 à W8).
+
+## Plan C15 — état de la découverte et de la relance (écrit avant la slice)
+
+**Écart au plan, justifié.** Le plan prévoyait un `LibraryRunCoordinator`
+qui emporterait le lancement (`refreshAccessAndDiscover`). Relu : ce
+lancement ne fait que coordonner (sessions de dossier, catalogue, découverte,
+synchronisation des étiquettes, lecture des mots-clés, portée de travail), et
+le §4 du plan laisse précisément « découverte et actualisation » à
+`AppModel`. Le déplacer demanderait un contexte d'une dizaine de fermetures
+pour quelques dizaines de lignes. Ce qui sort est l'**état** de la relance,
+que les vues affichent, et ses transitions.
+
+**Type** : `LibraryRunModel` (`@MainActor final class`, `ObservableObject`,
+**observé** : barre d'état, panneaux des mots-clés et des personnes, bandeau
+d'actualisation), propriété `libraryRun`.
+
+**Sort** : `discovery`, `keywordIndexing`, `activeRun` (son `didSet` prévient
+le rapprochement par une fermeture posée dans l'`init`), `keywordFreshness`,
+`refreshReport`, la garde « Retirer quand même » (`bypassSuspectGuardOnce`).
+Transitions : lancement, remise à zéro, progrès de la découverte et de la
+lecture (avec leur garde « en cours »), fin de la lecture des mots-clés
+(fraîcheur et bilan), fin de la tâche.
+
+**Reste dans `AppModel`** : `refreshAccessAndDiscover`, `refresh`,
+`retry`, les rappels et leur garde de portée (bibliothèque affichée, même
+portée de travail), la fin de la découverte (rapprochement, grille, message,
+session sémantique), `keywordError` (message de nombreux gestes),
+`canRefresh`, `dismissRefreshReport` (focus).
+
+**Tests** : caractérisation d'abord (ouverture, actualisation et son bilan,
+demande ignorée pendant une relance, bilan fermé, bibliothèque introuvable,
+changement de bibliothèque ; comptes de `objectWillChange`). Accès renommés :
+`model.discovery`, `keywordIndexing`, `activeRun`, `keywordFreshness`,
+`refreshReport` → `model.libraryRun.…`.
+
+## C15 — état de la découverte et de la relance (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : `discovery`,
+`keywordIndexing`, `activeRun`, `keywordFreshness`, `refreshReport`
+(`@Published private(set)`) et la garde `bypassSuspectGuardOnce` →
+`LibraryRunModel` (110 lignes, **observé** : relais `libraryRunSink`, ajouté
+après `groupActionsSink`), propriété `libraryRun`. Le `didSet` de
+`activeRun` appelle une fermeture posée dans l'`init` (rapprochement :
+`updateCanMutate(canRefresh)`, lu après l'affectation comme avant).
+Transitions : `begin`, `reset` (les deux remises à zéro identiques),
+`setDiscovery`, `discoveryProgress` (garde « en cours » déplacée avec lui),
+`setFreshness`, `dismissRefreshReport`, `armSuspectGuardBypass`,
+`takeSuspectGuardBypass`, `keywordIndexingStarted`, `keywordProgress`
+(garde « en cours »), `keywordIndexingEnded` (fraîcheur et bilan ; le message
+`keywordError` d'un arrêt du catalogue reste posé par `AppModel`, juste après,
+dans le même ordre), `finish`. `AppModel` garde le lancement, les rappels et
+leur garde de portée, la fin de la découverte, `canRefresh`.
+Vues : 5 fichiers, une extension (`AppModel+ContentSearchPanel`), accès
+seulement. Tests : 307 lignes d'accès renommées dans 77 fichiers (les
+récepteurs autres que `model` — `relaunched`, `second`, `made`… — repris
+ligne par ligne d'après le compilateur). Plafond des textes : le nouveau
+fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 113 → 4 082 ; `LibraryRunModel` 110.
+**Membres non privés d'`AppModel`** : 454 → 450.
+
+**Caractérisation** : `LibraryRunCharacterizationTests` (3 tests ; nom
+vérifié libre). Deux verts avant extraction, stables sur 3 passes :
+actualisation posée de façon synchrone, seconde demande ignorée, bilan puis
+fermeture, comptes [5, 0, 2] ; changement de bibliothèque (bilan effacé),
+dossier introuvable (dossier de test déplacé puis remis) → mots-clés
+« anciens », compte [77]. Le troisième ajouté après le sabotage 4 (non
+repéré), **vérifié vert sur le code d'avant** (`git stash`, test seul lancé
+deux fois, retiré, changements rendus) : « Retirer quand même » ne lève la
+garde du dossier suspect que pour une découverte (dossier de test vidé, puis
+une photo ajoutée et retirée : l'avis revient).
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais absent → caractérisation (2 tests) ;
+2. rapprochement non prévenu du changement de relance →
+   `RelocationProposalModelTests.testNoWriteGestureActsWhileAReadIsRunning` ;
+3. bilan précédent gardé au lancement → caractérisation (2 tests) ;
+4. garde du dossier suspect levée pour toujours → d'abord **non repéré**,
+   puis caractérisation (test 3) ;
+5. bilan à l'ouverture au lieu de l'actualisation → `KeywordRefreshModelTests`
+   (6).
+
+**Passe complète** : verte, 2 756 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** : étoile 81 102 méd 28, 12 374 méd 22 ; recherche 10 000 : 412,
+30 000 : 1 193. Pas de régression.
+
+**Contrôles manuels** (bibliothèque de test seulement). Ouverture (barre
+d'état : exploration puis lecture des mots-clés) ; ⌘R deux fois de suite (une
+seule relance) et bilan fermé ; changer de bibliothèque pendant une lecture ;
+dossier renommé dans le Finder (mots-clés « anciens ») ; dossier vidé (avis
+« dossier suspect », « Retirer quand même »).

@@ -56,8 +56,8 @@ final class PeriodGridTests: XCTestCase {
         }
 
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == PeriodLibraryFixtures.photoCount && self.model.activeRun == nil }
-        await waitUntil { self.model.keywordIndexing == .idle && self.model.discovery == .idle }
+        await waitUntil { self.model.photos.count == PeriodLibraryFixtures.photoCount && self.model.libraryRun.activeRun == nil }
+        await waitUntil { self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle }
         render()
         grid.layoutSubtreeIfNeeded()
         await waitUntil { !self.grid.collectionView.indexPathsForVisibleItems().isEmpty }

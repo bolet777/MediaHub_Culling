@@ -47,7 +47,7 @@ final class ContentSearchAnalysisTests: XCTestCase {
             try library.addImage("2024/01/p-\(index).jpg", format: .jpeg, shade: Double(index) / 9)
         }
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
+        try await waitUntil { model.photos.count == photoCount && model.libraryRun.activeRun == nil }
         model.applySemanticModelReadiness(.ready)
         model.applyContentSearchModelAvailability(.ready)
         if attachContentSearch {

@@ -178,7 +178,7 @@ final class PerformanceMeasureTests: XCTestCase {
         }
         await model.start()?.value
         await model.add(folder: library.root)
-        try await PerfModel.wait("dossier vide découvert", timeout: 30) { model.activeRun == nil && model.photosLoaded }
+        try await PerfModel.wait("dossier vide découvert", timeout: 30) { model.libraryRun.activeRun == nil && model.photosLoaded }
         let catalog = try XCTUnwrap(PerfModel.catalog(of: model))
         let libraryID = try XCTUnwrap(model.selectedLibraryID)
         // Ajoute les photos après la découverte du dossier vide : la découverte ne les retire donc pas.

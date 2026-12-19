@@ -53,15 +53,15 @@ final class PeriodRefreshModelTests: XCTestCase {
         let model = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.activeRun == nil }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         return model
     }
 
     private func refreshAndWait(_ model: AppModel, expecting count: Int) async {
         model.refresh()
-        await waitUntil { model.activeRun == nil && model.photos.count == count }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.count == count }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     private func tree(_ model: AppModel) -> [PeriodExpectedYear] {
@@ -109,8 +109,8 @@ final class PeriodRefreshModelTests: XCTestCase {
         try PeriodLibraryFixtures.addRefreshFiles(library)
         model.refresh()
         XCTAssertTrue(model.arePeriodCountsProvisional, "pendant l'actualisation : « … »")
-        await waitUntil { model.activeRun == nil && model.photos.count == PeriodLibraryFixtures.refreshedPhotoCount }
-        await waitUntil { model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.photos.count == PeriodLibraryFixtures.refreshedPhotoCount }
+        await waitUntil { model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
         XCTAssertFalse(model.arePeriodCountsProvisional)
     }
 

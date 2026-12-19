@@ -283,10 +283,10 @@ final class DecisionSelectionTests: XCTestCase {
         try folders[0].addImage("p/IMG_30.jpg", shade: 0.95)
 
         let second = await relaunch(first)
-        await waitUntil { second.photos.count == 31 && second.discovery == .idle }
+        await waitUntil { second.photos.count == 31 && second.libraryRun.discovery == .idle }
 
         XCTAssertEqual(second.photos.count, 31, "la découverte complète a tourné")
-        XCTAssertEqual(second.discovery, .idle)
+        XCTAssertEqual(second.libraryRun.discovery, .idle)
         XCTAssertEqual(rawRows, before, "aucune ligne de décision modifiée, pas même updated_at")
         XCTAssertEqual(second.decisionState.decisions.count, 3)
     }

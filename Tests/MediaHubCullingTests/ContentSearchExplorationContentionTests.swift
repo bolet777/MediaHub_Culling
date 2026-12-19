@@ -194,7 +194,7 @@ private struct Host {
         await model.start()?.value
         await model.add(folder: library.root)
         try await waitUntil {
-            model.photosLoaded && model.activeRun == nil && model.selectedLibraryID != nil
+            model.photosLoaded && model.libraryRun.activeRun == nil && model.selectedLibraryID != nil
         }
         guard let libraryID = model.selectedLibraryID else {
             throw XCTSkip("bibliothèque absente")
@@ -400,7 +400,7 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         defer { hold.release() }
         host.model.refresh()
         try await SmallHost.waitUntil {
-            if case .running = host.model.discovery { return true }
+            if case .running = host.model.libraryRun.discovery { return true }
             return false
         }
         guard let catalog = host.model.catalog, let libraryID = host.model.selectedLibraryID else {
@@ -423,7 +423,7 @@ final class ContentSearchExplorationBehaviorTests: XCTestCase {
         XCTAssertNil(host.model.contentSearchGridExplanation)
         hold.release()
         _ = await exploration.value
-        try await SmallHost.waitUntil { host.model.activeRun == nil }
+        try await SmallHost.waitUntil { host.model.libraryRun.activeRun == nil }
     }
 }
 
@@ -504,7 +504,7 @@ private struct SmallHost {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
+        try await waitUntil { model.photos.count == photoCount && model.libraryRun.activeRun == nil }
         return SmallHost(support: support, library: library, model: model)
     }
 

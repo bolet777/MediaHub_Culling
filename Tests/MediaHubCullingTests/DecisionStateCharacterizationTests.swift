@@ -92,7 +92,7 @@ final class DecisionStateCharacterizationTests: XCTestCase {
         let library = try XCTUnwrap(model.selectedLibraryID)
 
         await model.add(folder: host.other.root)
-        await host.waitUntil { model.selectedLibraryID != library && model.activeRun == nil }
+        await host.waitUntil { model.selectedLibraryID != library && model.libraryRun.activeRun == nil }
         XCTAssertNil(model.decisionState.decisions[e])
         XCTAssertNil(model.decisionState.pickNotice)
         XCTAssertNil(model.decisionState.decisionError)
@@ -115,7 +115,7 @@ final class DecisionStateCharacterizationTests: XCTestCase {
         model.select(libraryID: library, restart: true)
         XCTAssertNil(model.decisionState.pickNotice, "l'avis ne survit pas à la relance")
         XCTAssertTrue(model.decisionState.decisions.isEmpty, "les décisions reviennent par l'observation")
-        await host.waitUntil { model.decisionState.decisions[g] == .keep && model.activeRun == nil }
+        await host.waitUntil { model.decisionState.decisions[g] == .keep && model.libraryRun.activeRun == nil }
     }
 
     func testVisiblePhotosAreHandedToThePickReading() throws {

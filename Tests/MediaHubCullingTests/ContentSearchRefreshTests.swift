@@ -33,7 +33,7 @@ final class ContentSearchRefreshTests: XCTestCase {
                 try library.addImage(String(format: "2024/01/img-%02d.jpg", index + 1), format: .jpeg, shade: Double(index) / 10)
             }
             await model.add(folder: library.root)
-            try await waitUntil { model.photos.count == photoCount && model.activeRun == nil }
+            try await waitUntil { model.photos.count == photoCount && model.libraryRun.activeRun == nil }
             model.applySemanticModelReadiness(.ready)
             model.applyContentSearchModelAvailability(.ready)
             ContentSearchTestSupport.attachDeterministicContentSearch(to: model)

@@ -57,8 +57,8 @@ final class InspectorComparisonBench {
         await model.start()?.value
         await model.add(folder: library.root)
         try await Self.wait("découverte") {
-            self.model.photos.count == files && self.model.activeRun == nil
-                && self.model.keywordIndexing == .idle && self.model.discovery == .idle
+            self.model.photos.count == files && self.model.libraryRun.activeRun == nil
+                && self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle
                 && self.model.browseEntries.contains { $0.kind == .couple }
         }
     }

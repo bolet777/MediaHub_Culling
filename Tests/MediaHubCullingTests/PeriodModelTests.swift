@@ -42,7 +42,7 @@ final class PeriodModelTests: XCTestCase {
     }
 
     private func settled(_ model: AppModel) async {
-        await waitUntil { model.activeRun == nil && model.keywordIndexing == .idle && model.discovery == .idle }
+        await waitUntil { model.libraryRun.activeRun == nil && model.libraryRun.keywordIndexing == .idle && model.libraryRun.discovery == .idle }
     }
 
     struct Rig {
@@ -74,7 +74,7 @@ final class PeriodModelTests: XCTestCase {
         let (model, catalogFile) = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.activeRun == nil }
+        await waitUntil { model.photos.count == PeriodLibraryFixtures.photoCount && model.libraryRun.activeRun == nil }
         await settled(model)
         XCTAssertEqual(model.photos.count, PeriodLibraryFixtures.photoCount)
         return Rig(model: model, library: library, catalogFile: catalogFile)
@@ -306,7 +306,7 @@ final class PeriodModelTests: XCTestCase {
         try other.addImage("2020/05/x.jpg", format: .jpeg, width: 16, height: 12)
         try other.addImage("2020/05/y.jpg", format: .jpeg, width: 16, height: 12)
         await model.add(folder: other.root)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
         await settled(model)
         XCTAssertEqual(model.periodTree.index.years.map(\.year), [2020], "l'arbre de la nouvelle bibliothèque")
         XCTAssertTrue(model.periodTree.expandedYears.isEmpty)
@@ -420,7 +420,7 @@ final class PeriodModelTests: XCTestCase {
         let (model, _) = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == 4 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 4 && model.libraryRun.activeRun == nil }
         await settled(model)
         XCTAssertFalse(model.hasPeriodTree, "aucune année reconnue : aucun arbre")
         XCTAssertEqual(model.periodTree.index.outsideCount, 4)
@@ -436,7 +436,7 @@ final class PeriodModelTests: XCTestCase {
         let (model, _) = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == 4 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 4 && model.libraryRun.activeRun == nil }
         await settled(model)
         XCTAssertFalse(model.hasPeriodTree)
         XCTAssertEqual(model.periodTree.index.outsideCount, 4, "tout est « hors structure » : il faut choisir le dossier parent qui contient les années")
@@ -450,7 +450,7 @@ final class PeriodModelTests: XCTestCase {
         let (model, _) = makeModel()
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { model.photos.count == 2 && model.activeRun == nil }
+        await waitUntil { model.photos.count == 2 && model.libraryRun.activeRun == nil }
         await settled(model)
         XCTAssertEqual(model.periodTree.index.count(of: .month(year: 2024, month: 5)), 2, "une photo illisible compte comme les autres")
         model.selectPeriod(.month(year: 2024, month: 5))

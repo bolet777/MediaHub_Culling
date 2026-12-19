@@ -97,7 +97,7 @@ private final class RobustnessHost {
         try library.addImage("R_\(index).jpg", format: .jpeg, shade: Double(index) / 9)
       }
       await model.add(folder: library.root)
-      try await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
+      try await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
     }
     ContentSearchTestSupport.attachDeterministicContentSearch(to: model)
   }
@@ -109,7 +109,7 @@ private final class RobustnessHost {
       try other.addImage("O_\(index).jpg", format: .jpeg, shade: Double(index) / 8)
     }
     await model.add(folder: other.root)
-    try await waitUntil { self.model.photos.count == photoCount && self.model.activeRun == nil }
+    try await waitUntil { self.model.photos.count == photoCount && self.model.libraryRun.activeRun == nil }
   }
 
   func waitUntil(timeout: TimeInterval = 12, _ condition: @MainActor () -> Bool) async throws {

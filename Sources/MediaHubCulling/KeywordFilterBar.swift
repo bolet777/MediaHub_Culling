@@ -280,7 +280,7 @@ struct KeywordListView: View {
             .background(Theme.background, in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.separator, lineWidth: 1))
 
-            if let progress = KeywordFilterText.listProgress(indexing: model.keywordIndexing, discovery: model.discovery) {
+            if let progress = KeywordFilterText.listProgress(indexing: model.libraryRun.keywordIndexing, discovery: model.libraryRun.discovery) {
                 Text(progress)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
@@ -289,7 +289,7 @@ struct KeywordListView: View {
             if rows.isEmpty {
                 Text(KeywordFilterText.emptyList(
                     searching: searching ? model.keywordList.searchText.trimmingCharacters(in: .whitespaces) : nil,
-                    reading: model.keywordIndexing != .idle || model.discovery != .idle
+                    reading: model.libraryRun.keywordIndexing != .idle || model.libraryRun.discovery != .idle
                 ))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)

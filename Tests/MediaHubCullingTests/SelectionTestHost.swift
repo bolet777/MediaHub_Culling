@@ -50,7 +50,7 @@ final class SelectionTestHost {
         )
         await model.start()?.value
         await model.add(folder: library.root)
-        await waitUntil { self.model.photos.count == Self.paths.count && self.model.activeRun == nil }
+        await waitUntil { self.model.photos.count == Self.paths.count && self.model.libraryRun.activeRun == nil }
         opened = true
     }
 

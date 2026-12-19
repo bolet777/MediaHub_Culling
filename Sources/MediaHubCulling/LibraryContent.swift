@@ -105,7 +105,7 @@ struct LibraryContent: View {
             }
             if hasStatusLine { statusLine }
             if let refresh = KeywordRefreshText.progress(
-                model.activeRun, discovery: model.discovery, indexing: model.keywordIndexing
+                model.libraryRun.activeRun, discovery: model.libraryRun.discovery, indexing: model.libraryRun.keywordIndexing
             ) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     ProgressView()
@@ -144,7 +144,7 @@ struct LibraryContent: View {
 
     /// Le compteur. Pendant une actualisation, la grille et son compte restent : sa progression a sa propre ligne.
     @ViewBuilder private var counter: some View {
-        if case let .running(found) = model.discovery, model.activeRun != .refresh {
+        if case let .running(found) = model.libraryRun.discovery, model.libraryRun.activeRun != .refresh {
             HStack(spacing: 6) {
                 ProgressView()
                     .controlSize(.small)
@@ -167,7 +167,7 @@ struct LibraryContent: View {
     }
 
     private var discoveryRunning: Bool {
-        if case .running = model.discovery, model.activeRun != .refresh { return true }
+        if case .running = model.libraryRun.discovery, model.libraryRun.activeRun != .refresh { return true }
         return false
     }
 
@@ -175,7 +175,7 @@ struct LibraryContent: View {
     private var hasStatusLine: Bool {
         if discoveryRunning { return false }
         if library.state != .online && !model.photos.isEmpty { return true }
-        if case .running = model.keywordIndexing, model.activeRun != .refresh { return true }
+        if case .running = model.libraryRun.keywordIndexing, model.libraryRun.activeRun != .refresh { return true }
         if case .running = model.decisionState.pickSync { return true }
         return model.decisionState.pickAttention.writeFailures > 0
     }
@@ -185,7 +185,7 @@ struct LibraryContent: View {
             if library.state != .online && !model.photos.isEmpty {
                 Text(L10n.text("LibraryContent.unavailablePhotos")).lineLimit(1)
             }
-            if case let .running(done, total) = model.keywordIndexing, model.activeRun != .refresh {
+            if case let .running(done, total) = model.libraryRun.keywordIndexing, model.libraryRun.activeRun != .refresh {
                 HStack(spacing: 6) {
                     ProgressView()
                         .controlSize(.small)
@@ -247,7 +247,7 @@ struct LibraryContent: View {
             Color.clear
         } else if model.photos.isEmpty {
             if library.state == .online {
-                if case .running = model.discovery {
+                if case .running = model.libraryRun.discovery {
                     MessageView(symbol: "magnifyingglass", title: LibraryActivityText.exploringTitle, detail: nil, showsProgress: true)
                 } else {
                     MessageView(

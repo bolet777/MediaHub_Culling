@@ -133,7 +133,7 @@ final class KeywordLayoutTests: XCTestCase {
             model.openKeywordList()
             await waitUntil {
                 self.model.keywordList.keywords.first { $0.pathKey == self.lieuxArchitecture.pathKey }?.photoCount == 8
-                    && self.model.keywordIndexing == .idle && self.model.discovery == .idle
+                    && self.model.libraryRun.keywordIndexing == .idle && self.model.libraryRun.discovery == .idle
             }
             model.closeKeywordList()
         }
@@ -351,23 +351,23 @@ final class KeywordLayoutTests: XCTestCase {
         control.mode = .gated(latch)
 
         model.refresh()
-        await waitUntil { self.model.activeRun == .refresh }
+        await waitUntil { self.model.libraryRun.activeRun == .refresh }
         let running = await settle()
         assertLayoutIsStable(running, against: reference, "actualisation en cours")
-        XCTAssertEqual(model.activeRun, .refresh)
-        XCTAssertEqual(model.keywordFreshness, .current)
+        XCTAssertEqual(model.libraryRun.activeRun, .refresh)
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .current)
         await assertGridScrolls("actualisation en cours")
 
         await latch.open()
-        await waitUntil { self.model.activeRun == nil }
+        await waitUntil { self.model.libraryRun.activeRun == nil }
         let done = await settle()
-        XCTAssertNotNil(model.refreshReport, "le bilan est affiché")
+        XCTAssertNotNil(model.libraryRun.refreshReport, "le bilan est affiché")
         assertLayoutIsStable(done, against: reference, "bilan affiché")
         await assertGridScrolls("bilan affiché")
 
         model.dismissRefreshReport()
         let dismissed = await settle()
-        XCTAssertNil(model.refreshReport)
+        XCTAssertNil(model.libraryRun.refreshReport)
         XCTAssertEqual(dismissed, reference, "bilan fermé : disposition d'origine")
     }
 
@@ -382,18 +382,18 @@ final class KeywordLayoutTests: XCTestCase {
 
         control.mode = .outcome(.completed(read: 3, failedPhotos: 2, notReread: 4))
         model.refresh()
-        await waitUntil { self.model.activeRun == nil }
+        await waitUntil { self.model.libraryRun.activeRun == nil }
         let stale = await settle()
-        XCTAssertEqual(model.keywordFreshness, .stale(.filesNotReread(4)))
-        XCTAssertEqual(model.refreshReport, KeywordRefreshReport(reread: 3, unreadablePhotos: 2, notReread: 4))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.filesNotReread(4)))
+        XCTAssertEqual(model.libraryRun.refreshReport, KeywordRefreshReport(reread: 3, unreadablePhotos: 2, notReread: 4))
         XCTAssertNotNil(model.viewScope.keywordFilter, "le filtre reste actif")
         assertLayoutIsStable(stale, against: reference, "données en partie anciennes et bilan avec filtre actif")
         XCTAssertGreaterThan(stale.grid.height, 100, "la grille garde une hauteur utilisable")
 
         control.mode = .outcome(.catalogFailed(read: 0, message: "écriture refusée"))
         model.refresh()
-        await waitUntil { self.model.activeRun == nil }
+        await waitUntil { self.model.libraryRun.activeRun == nil }
         assertLayoutIsStable(await settle(), against: reference, "lecture arrêtée par une erreur du catalogue")
-        XCTAssertEqual(model.keywordFreshness, .stale(.readStopped(read: 0)))
+        XCTAssertEqual(model.libraryRun.keywordFreshness, .stale(.readStopped(read: 0)))
     }
 }
