@@ -31,11 +31,11 @@ extension AppModel {
     }
 
     private var contentSearchPanelNeedsViewEligibilityCheck: Bool {
-        guard contentSearchModelAvailability == .ready else { return false }
+        guard semanticModel.contentSearchModelAvailability == .ready else { return false }
         if isContentSearchActive { return false }
         if case .preparing = contentSearch { return false }
         if case .searching = contentSearch { return false }
-        if contentSearchImportFailure?.isEmpty == false { return false }
+        if semanticModel.contentSearchImportFailure?.isEmpty == false { return false }
         if selectedLibrary?.state != .online, !contentSearchLibraryHasAnyValidEmbedding { return false }
         if contentSearchCorpusExceedsLimit, !contentSearchBlockingPanelDismissed { return false }
         if semanticIndexingStatus.phase.isRunning, !contentSearchLibraryHasAnyValidEmbedding { return false }
@@ -49,16 +49,16 @@ extension AppModel {
         if isContentSearchActive { return nil }
         if case .preparing = contentSearch { return nil }
         if case .searching = contentSearch { return nil }
-        if let message = contentSearchImportFailure, !message.isEmpty {
+        if let message = semanticModel.contentSearchImportFailure, !message.isEmpty {
             return .importFailed(message)
         }
-        switch contentSearchModelAvailability {
+        switch semanticModel.contentSearchModelAvailability {
         case .absent:
             return .noModel
         case .verifying:
             return .verifying
         case let .importing(step):
-            return .importing(step: step, progress: semanticModelImportProgress)
+            return .importing(step: step, progress: semanticModel.semanticModelImportProgress)
         case .invalid:
             return .damaged
         case .ready:
@@ -162,7 +162,7 @@ extension AppModel {
 
     /// Indicateur discret sur Réglages tant que la migration 045 signale une copie redondante (047).
     var contentSearchShowsRedundantModelIndicator: Bool {
-        contentSearchMigrationNotice == .redundantImport
+        semanticModel.contentSearchMigrationNotice == .redundantImport
     }
 }
 

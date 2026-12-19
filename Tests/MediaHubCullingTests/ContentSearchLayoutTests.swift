@@ -82,7 +82,7 @@ final class ContentSearchLayoutTests: XCTestCase {
         ]
         for (availability, failure, expected) in cases {
             host.model.applyContentSearchModelAvailability(availability)
-            host.model.contentSearchImportFailure = failure
+            host.model.semanticModel.setImportFailure(failure)
             host.model.refreshContentSearchPanelPresentation()
             if let expected {
                 XCTAssertEqual(host.model.contentSearchPanelPresentation, expected)
@@ -123,7 +123,7 @@ final class ContentSearchLayoutTests: XCTestCase {
         defer { host.close() }
         host.model.setFilterSearchMode(.content)
         host.model.applyContentSearchModelAvailability(.absent)
-        host.model.contentSearchImportFailure = ContentSearchText.importRefusalMessage(.pairingMismatch)
+        host.model.semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(.pairingMismatch))
         host.model.refreshContentSearchPanelPresentation()
         XCTAssertEqual(
             host.model.contentSearchPanelPresentation,

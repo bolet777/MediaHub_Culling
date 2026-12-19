@@ -1851,3 +1851,137 @@ d'état : exploration puis lecture des mots-clés) ; ⌘R deux fois de suite (un
 seule relance) et bilan fermé ; changer de bibliothèque pendant une lecture ;
 dossier renommé dans le Finder (mots-clés « anciens ») ; dossier vidé (avis
 « dossier suspect », « Retirer quand même »).
+
+## Plan C9 (type) — état du modèle sémantique (écrit avant la slice)
+
+**Type** : `SemanticModelManager` (`@MainActor final class`,
+`ObservableObject`, **observé** : ligne des réglages, panneau bloquant),
+propriété `semanticModel`.
+
+**Sort** : disponibilité (`contentSearchModelAvailability`, et sa trace de
+test), source, avis de migration, progrès et échec d'import, échec de
+maintenance, les trois confirmations en attente (remplacement, restauration,
+retrait de copie) — tous `@Published private(set)` (ils étaient
+`@Published var`) —, le magasin du modèle, la place de l'import (portée et
+drapeau d'annulation), le travail d'import injectable et les trois réglages
+de test (`testing…`, laissés en `var` : ce sont des points d'accroche).
+Mutateurs nommés pour chaque écriture.
+
+**Reste dans `AppModel+ContentSearchModel.swift`** (extension d'`AppModel`)
+: la logique — lancement, vérification, import, restauration, retrait,
+réinstallation des contrôleurs, services d'indexation, présentation du
+panneau, démarrage automatique —, qui coordonne ces éléments d'`AppModel` ;
+`semanticModelReadiness` (protocole `SemanticSessionHost`).
+
+**Tests** : caractérisation d'abord (confirmations demandées et annulées,
+refus pendant un import, échec d'import fermé, disponibilité publiée et trace,
+comptes de `objectWillChange`). Accès renommés :
+`model.contentSearchModel…`, `semanticModel…`, `pending…`, `testing…Root` →
+`model.semanticModel.…` (les deux écritures directes des tests passent par
+le mutateur).
+
+## C9 (type) — état du modèle sémantique (faite)
+
+**Ce qui a bougé** (plan ci-dessus, suivi tel quel) : disponibilité, source,
+avis de migration, progrès et échec d'import, échec de maintenance, les trois
+confirmations (dix `@Published var` devenus `@Published private(set)`), la
+trace des disponibilités, le magasin (`private(set)`), la place de l'import
+(portée `private(set)`, drapeau d'annulation privé), le travail d'import et
+les trois réglages de test → `SemanticModelManager` (113 lignes, **observé** :
+relais `semanticModelSink`, ajouté après `libraryRunSink`), propriété
+`semanticModel`. Mutateurs : `setStore`, `setAvailability` (trace puis
+valeur, comme avant), `setSource`, `setMigrationNotice`, `setImportProgress`,
+`setImportFailure`, `setMaintenanceFailure`, `requestReplacement` (garde
+« pas pendant un import » déplacée avec lui), `closeReplacement`,
+`requestRestore`, `closeRestore`, `requestRedundantImportRemoval`,
+`closeRedundantImportRemoval`, `startImport`, `isCurrentImport`, `endImport`
+(seul l'import courant libère sa place), `cancelImport`.
+`AppModel+ContentSearchModel.swift` (363 lignes) garde toute la logique et
+passe par ces mutateurs ; quatre extensions et deux vues : accès seulement.
+`semanticModelReadiness` reste dans `AppModel` (protocole de la session).
+Tests : 53 lignes d'accès dans 5 fichiers ; les quatre écritures directes des
+tests (source, échec d'import, avis de migration, dont une dans une
+extension de test) passent par le mutateur. Plafond des textes : le nouveau
+fichier à 0.
+
+**Tailles.** `AppModel.swift` 4 082 → 4 064 ; `SemanticModelManager` 113.
+**Membres non privés d'`AppModel`** : 450 → 434.
+
+**Caractérisation** : `SemanticModelCharacterizationTests` (3 tests ; nom
+vérifié libre). Deux verts avant extraction, stables sur 3 passes :
+confirmations demandées puis fermées, retrait de copie sans copie embarquée
+sans effet, comptes [1, 1, 1, 1, 1] ; disponibilité publiée, tracée, et
+disponibilité du modèle qui suit, échec d'import fermé, comptes [2, 2, 1].
+Le troisième ajouté après le sabotage 2 (non repéré), **vérifié vert sur le
+code d'avant** (`git stash`, test seul lancé deux fois, retiré, changements
+rendus) : pendant un import (travail injecté bloqué), pas de remplacement,
+une restauration demandée se ferme sans rien faire ; à la fin, la place est
+libre. Il a son propre modèle (dossiers temporaires), le helper des tests de
+concurrence d'import étant privé.
+
+**Sabotages** (annulés, `cmp` identique) :
+1. relais absent → caractérisation (2 tests) ;
+2. remplacement accepté pendant un import → d'abord **non repéré**, puis
+   caractérisation (test 3) ;
+3. un import qui n'est plus le courant libère la place → **non repéré, non
+   observable** : un seul import à la fois (le second est refusé tant que la
+   place est prise), la portée ne change donc jamais sous un import en cours ;
+   la garde reste ;
+4. trace non tenue → caractérisation,
+   `ContentSearchModelAvailabilityTests.testFirstIntegrityPassSurfacesVerifyingThenReady` ;
+5. annulation sans le drapeau → `SemanticModelImportRaceTests.testARefusalAfterCancellationShowsNoMessage`.
+
+**Passe complète** : 1er essai **rouge**, 1 échec :
+`ViewerLayoutTests.testOpeningTheViewerRemovesTheLibraryHeaderAndGivesThatSpaceToTheImage`,
+ligne 657, « la grille reprend sa hauteur », 745 au lieu de 722 (± 2) —
+exactement l'échec instable de B4 (mêmes valeurs). Relancé seul juste après :
+un échec puis 5 succès ; la classe : 3 succès ; 3 lancements à froid (juste
+après une compilation) : 3 succès. 2e essai de la passe complète : **vert**,
+2 759 réussis, 90 sautés, 0 échec.
+**Avertissements** : 73 (identiques).
+**Bancs** (la slice touche le panneau de la recherche par contenu) : étoile
+81 102 méd 28, 12 374 méd 21 ; recherche 10 000 : 400, 30 000 : 1 188. Pas
+de régression.
+
+**Contrôles manuels** (modèle et bibliothèque de test seulement). Réglages :
+importer un modèle puis annuler ; « Remplacer » pendant un import (rien) ;
+restaurer le modèle embarqué ; retirer la copie inutile ; panneau bloquant en
+mode Contenu (sans modèle, modèle invalide) et sa fermeture.
+
+## C11 — recherche de photos semblables : non faite, décision
+
+Le type existe déjà : `SimilarPhotoSearchController` (état publié
+`private(set)`, session, classement, génération, couverture). `AppModel` ne
+garde que la référence, l'abonnement et la portée classée (3 membres) ;
+`AppModel+SimilarPhotoSearch.swift` (273 lignes) ne fait que coordonner la
+grille, la portée et le panneau d'analyse. Un `SimilarPhotoSearchModel` de
+plus serait une indirection sans état propre.
+
+## Arrêt (2026-12-19) — test instable de B4 de nouveau en échec
+
+La décision de l'auteur après B4 était : « option 1, on continue sans
+modifier le test, sous surveillance (**arrêt s'il échoue de nouveau**) ». Il
+a échoué de nouveau au 1er essai de la passe C9 (vert au 2e). Arrêt ici,
+arbre propre, C9 commitée.
+
+**Cause probable, maintenant étayée.** La grille restaurée finit 23 pt plus
+bas que la grille de départ (745 contre 722), et `minY` est identique : une
+rangée de 23 pt a disparu entre les deux mesures. C'est la hauteur de la
+ligne d'état de `LibraryContent` (« lecture des mots-clés », synchronisation
+des choix), affichée **seulement pendant la relance d'ouverture**. Le test
+mesure la grille de départ dès que « les trois photos » sont là (ligne 505),
+sans attendre la fin de l'ouverture (`libraryRun.activeRun == nil`, `pickSync`
+au repos). Sous la charge de la passe complète, la lecture dure plus
+longtemps : la ligne d'état est visible à la première mesure et partie à la
+seconde. Seul, le test va trop vite pour la voir. Aucune slice ne touche
+cette ligne ni la grille (B4 : textes ; C9 : état du modèle sémantique).
+
+**Correctif proposé** (commit `test:` séparé, sans affaiblir d'assertion) :
+dans ce test, attendre aussi la fin de l'ouverture avant de mesurer la grille
+de départ (`model.libraryRun.activeRun == nil` et
+`model.decisionState.pickSync == .idle` dans l'attente « les trois photos »).
+À appliquer seulement avec l'accord de l'auteur.
+
+**Reste à faire après la reprise** : C10 (état restant de la recherche par
+contenu, risque élevé, bancs) ; C7 (vue agrandie et comparaison, bancs) ;
+rapport final (§8).

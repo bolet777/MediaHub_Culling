@@ -323,6 +323,7 @@
     "Sources/MediaHubCulling/SemanticIndexingCoordinator.swift": 0,
     "Sources/MediaHubCulling/SemanticModelFolderPicker.swift": 0,
     "Sources/MediaHubCulling/SemanticModelImportRunner.swift": 0,
+    "Sources/MediaHubCulling/SemanticModelManager.swift": 0,
     "Sources/MediaHubCulling/SemanticSearchSession+Policy.swift": 0,
     "Sources/MediaHubCulling/SemanticSearchSession.swift": 0,
     "Sources/MediaHubCulling/SemanticSessionHost.swift": 0,

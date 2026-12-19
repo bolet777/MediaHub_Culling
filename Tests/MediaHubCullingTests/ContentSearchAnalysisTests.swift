@@ -129,7 +129,7 @@ final class ContentSearchAnalysisTests: XCTestCase {
         }
         XCTAssertEqual(model.semanticIndexingStatus.phase, .idle)
         XCTAssertEqual(tracker.encodeCallCount, 0)
-        XCTAssertEqual(model.contentSearchModelAvailability, .ready)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .ready)
         model.setFilterSearchMode(.content)
         model.refreshContentSearchPanelPresentation()
         XCTAssertNotEqual(

@@ -4,7 +4,7 @@ import Foundation
 
 extension AppModel {
     func beginContentSearchLibraryAnalysis() {
-        guard case .ready = contentSearchModelAvailability else {
+        guard case .ready = semanticModel.contentSearchModelAvailability else {
             publishContentSearchAnalysisStartBlocked(ContentSearchText.Analysis.modelUnavailable)
             return
         }

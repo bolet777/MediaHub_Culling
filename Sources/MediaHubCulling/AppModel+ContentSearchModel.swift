@@ -4,18 +4,18 @@ import Foundation
 
 extension AppModel {
     func testingSetSemanticModelStore(_ store: SemanticModelStore) {
-        semanticModelStore = store
+        semanticModel.setStore(store)
     }
 
     func configureSemanticModelStoreIfNeeded(applicationSupport: URL) {
-        guard semanticModelStore == nil else { return }
+        guard semanticModel.semanticModelStore == nil else { return }
         let directory = SemanticModelStore.defaultSemanticModelDirectory(beneath: applicationSupport)
-        semanticModelStore = SemanticModelStore(semanticModelDirectory: directory)
+        semanticModel.setStore(SemanticModelStore(semanticModelDirectory: directory))
     }
 
     /// Relu au lancement et après import ou retrait.
     func reconcileContentSearchModelAfterFailedImport() {
-        guard let store = semanticModelStore else {
+        guard let store = semanticModel.semanticModelStore else {
             applyContentSearchModelAvailability(.absent)
             return
         }
@@ -27,7 +27,7 @@ extension AppModel {
     }
 
     func refreshContentSearchModelAvailability() {
-        guard let store = semanticModelStore else {
+        guard let store = semanticModel.semanticModelStore else {
             applyContentSearchModelAvailability(.absent)
             return
         }
@@ -36,17 +36,17 @@ extension AppModel {
             let outcome = try SemanticModelLaunch.refresh(
                 store: store,
                 applicationSupport: applicationSupport,
-                developmentRoot: testingIgnoreDevelopmentSemanticRoot
+                developmentRoot: semanticModel.testingIgnoreDevelopmentSemanticRoot
                     ? nil
                     : SemanticModelBundleLocator.bundleRootFromEnvironment(),
-                embeddedRootOverride: testingEmbeddedSemanticRoot,
-                trustInjectedEmbeddedRoot: testingTrustInjectedEmbeddedRoot
+                embeddedRootOverride: semanticModel.testingEmbeddedSemanticRoot,
+                trustInjectedEmbeddedRoot: semanticModel.testingTrustInjectedEmbeddedRoot
             )
             applySemanticModelLaunchOutcome(outcome)
         } catch {
             semanticServices = .productionUnconfigured()
-            contentSearchModelSource = .none
-            contentSearchMigrationNotice = nil
+            semanticModel.setSource(.none)
+            semanticModel.setMigrationNotice(nil)
             applyContentSearchModelAvailability(.absent)
             applySemanticModelReadiness(.unconfigured)
         }
@@ -58,13 +58,13 @@ extension AppModel {
             applyContentSearchModelAvailability(.verifying)
             await Task.yield()
         }
-        let store = semanticModelStore
+        let store = semanticModel.semanticModelStore
         let applicationSupport = store?.semanticModelDirectory.deletingLastPathComponent()
-        let developmentRoot: URL? = testingIgnoreDevelopmentSemanticRoot
+        let developmentRoot: URL? = semanticModel.testingIgnoreDevelopmentSemanticRoot
             ? nil
             : SemanticModelBundleLocator.bundleRootFromEnvironment()
-        let embeddedRoot = testingEmbeddedSemanticRoot
-        let trust = testingTrustInjectedEmbeddedRoot
+        let embeddedRoot = semanticModel.testingEmbeddedSemanticRoot
+        let trust = semanticModel.testingTrustInjectedEmbeddedRoot
         let outcome: SemanticModelLaunchOutcome
         do {
             outcome = try await Task.detached(priority: .userInitiated) {
@@ -85,14 +85,14 @@ extension AppModel {
 
     func contentSearchModelNeedsFullEmbeddedVerification() -> Bool {
         guard !semanticServices.configuration.activeVectorSpace.isSimulated else { return false }
-        if !testingIgnoreDevelopmentSemanticRoot,
+        if !semanticModel.testingIgnoreDevelopmentSemanticRoot,
            SemanticModelBundleLocator.bundleRootFromEnvironment() != nil
         {
             return false
         }
-        guard let store = semanticModelStore else { return false }
+        guard let store = semanticModel.semanticModelStore else { return false }
         if (try? store.activeUserReplacementPackage()) != nil { return false }
-        let embedded = testingEmbeddedSemanticRoot ?? SemanticModelBundleLocator.embeddedBundleRootURL()
+        let embedded = semanticModel.testingEmbeddedSemanticRoot ?? SemanticModelBundleLocator.embeddedBundleRootURL()
         guard let embedded else { return false }
         let support = store.semanticModelDirectory.deletingLastPathComponent()
         return EmbeddedSemanticPackageGuard.needsFullEmbeddedVerification(
@@ -106,31 +106,30 @@ extension AppModel {
         switch outcome {
         case .noPackage:
             semanticServices = .productionUnconfigured()
-            contentSearchModelSource = .none
-            contentSearchMigrationNotice = nil
+            semanticModel.setSource(.none)
+            semanticModel.setMigrationNotice(nil)
             applyContentSearchModelAvailability(.absent)
             reinstallRefusedContentSearchController()
         case let .ready(root, source, migration):
-            contentSearchMigrationNotice = migration
+            semanticModel.setMigrationNotice(migration)
             applyReadySemanticPackage(root: root, source: source)
         case let .damaged(notice):
             semanticServices = .productionUnconfigured()
-            contentSearchModelSource = .none
-            contentSearchMigrationNotice = nil
+            semanticModel.setSource(.none)
+            semanticModel.setMigrationNotice(nil)
             applyContentSearchModelAvailability(.invalid(notice: notice))
             reinstallRefusedContentSearchController()
         case .reimportRequired:
             semanticServices = .productionUnconfigured()
-            contentSearchModelSource = .none
-            contentSearchMigrationNotice = .reimportRequired
+            semanticModel.setSource(.none)
+            semanticModel.setMigrationNotice(.reimportRequired)
             applyContentSearchModelAvailability(.invalid(notice: .reimportRequired))
             reinstallRefusedContentSearchController()
         }
     }
 
     func applyContentSearchModelAvailability(_ availability: ContentSearchModelAvailability) {
-        contentSearchAvailabilityTrace.append(availability)
-        contentSearchModelAvailability = availability
+        semanticModel.setAvailability(availability)
         switch availability {
         case .ready:
             applySemanticModelReadiness(.ready)
@@ -147,65 +146,63 @@ extension AppModel {
     }
 
     func beginSemanticModelImport() {
-        semanticModelMaintenanceFailure = nil
-        guard semanticModelImportScope == nil else { return }
-        contentSearchImportFailure = nil
+        semanticModel.setMaintenanceFailure(nil)
+        guard semanticModel.semanticModelImportScope == nil else { return }
+        semanticModel.setImportFailure(nil)
         guard let folder = chooseSemanticModelFolder() else { return }
         runSemanticModelImport(from: folder)
     }
 
     func requestSemanticModelReplacement() {
-        guard semanticModelImportScope == nil else { return }
-        pendingSemanticModelReplacement = true
+        semanticModel.requestReplacement()
     }
 
     func confirmSemanticModelReplacement() {
-        pendingSemanticModelReplacement = false
+        semanticModel.closeReplacement()
         beginSemanticModelImport()
     }
 
     func cancelSemanticModelReplacement() {
-        pendingSemanticModelReplacement = false
+        semanticModel.closeReplacement()
     }
 
     func requestSemanticModelRestore() {
-        pendingSemanticModelRestore = true
+        semanticModel.requestRestore()
     }
 
     func confirmSemanticModelRestore() {
-        pendingSemanticModelRestore = false
+        semanticModel.closeRestore()
         // Slice 093 : un import en cours pourrait reposer le remplacement juste après.
-        guard semanticModelImportScope == nil else { return }
+        guard semanticModel.semanticModelImportScope == nil else { return }
         performSemanticModelRestore()
     }
 
     func cancelSemanticModelRestore() {
-        pendingSemanticModelRestore = false
+        semanticModel.closeRestore()
     }
 
     func requestRedundantImportRemoval() {
-        pendingRedundantImportRemoval = true
+        semanticModel.requestRedundantImportRemoval()
     }
 
     func confirmRedundantImportRemoval() {
-        pendingRedundantImportRemoval = false
-        guard semanticModelImportScope == nil else { return }
+        semanticModel.closeRedundantImportRemoval()
+        guard semanticModel.semanticModelImportScope == nil else { return }
         performRedundantImportRemoval()
     }
 
     func cancelRedundantImportRemoval() {
-        pendingRedundantImportRemoval = false
+        semanticModel.closeRedundantImportRemoval()
     }
 
     /// Slice 093 : l'annulation est demandée, mais la place reste prise jusqu'à la fin de la tâche.
     /// Un nouvel import ne peut pas écrire dans le dossier du modèle en même temps que celui-ci.
     func cancelSemanticModelImport() {
-        semanticModelImportCancelFlag?.cancel()
-        semanticModelImportScope?.cancelAll()
+        semanticModel.cancelImport()
     }
 
     func dismissContentSearchImportFailure() {
-        contentSearchImportFailure = nil
+        semanticModel.setImportFailure(nil)
         refreshContentSearchPanelPresentation()
     }
 
@@ -228,53 +225,50 @@ extension AppModel {
 
     /// Retire le remplacement et repasse sur le modèle embarqué. L'index des photos n'est pas touché.
     private func performSemanticModelRestore() {
-        semanticModelMaintenanceFailure = nil
+        semanticModel.setMaintenanceFailure(nil)
         releaseContentSearchModelResources()
         do {
-            try semanticModelStore?.clearUserReplacementMarker()
-            try semanticModelStore?.removeActivePackage()
+            try semanticModel.semanticModelStore?.clearUserReplacementMarker()
+            try semanticModel.semanticModelStore?.removeActivePackage()
         } catch {
-            semanticModelMaintenanceFailure = ContentSearchText.Settings.restoreFailed
+            semanticModel.setMaintenanceFailure(ContentSearchText.Settings.restoreFailed)
         }
         refreshContentSearchModelAvailability()
     }
 
     /// Retire seulement la copie importée ignorée par le runtime. L'index des photos n'est pas touché.
     private func performRedundantImportRemoval() {
-        guard contentSearchModelSource == .embedded else { return }
-        semanticModelMaintenanceFailure = nil
+        guard semanticModel.contentSearchModelSource == .embedded else { return }
+        semanticModel.setMaintenanceFailure(nil)
         do {
-            try semanticModelStore?.clearUserReplacementMarker()
-            try semanticModelStore?.removeActivePackage()
+            try semanticModel.semanticModelStore?.clearUserReplacementMarker()
+            try semanticModel.semanticModelStore?.removeActivePackage()
         } catch {
-            semanticModelMaintenanceFailure = ContentSearchText.Settings.removeCopyFailed
+            semanticModel.setMaintenanceFailure(ContentSearchText.Settings.removeCopyFailed)
         }
-        contentSearchMigrationNotice = nil
+        semanticModel.setMigrationNotice(nil)
         refreshContentSearchPanelPresentation()
     }
 
     private func runSemanticModelImport(from source: URL) {
-        guard let store = semanticModelStore else { return }
+        guard let store = semanticModel.semanticModelStore else { return }
         let cancelFlag = SemanticModelImportCancelFlag()
-        semanticModelImportCancelFlag = cancelFlag
         let scope = WorkScope()
-        semanticModelImportScope = scope
+        semanticModel.startImport(scope: scope, cancelFlag: cancelFlag)
         applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(.verifying)))
-        semanticModelImportProgress = nil
+        semanticModel.setImportProgress(nil)
 
-        let runner = semanticModelImportRunner
+        let runner = semanticModel.semanticModelImportRunner
         scope.launch(priority: .userInitiated) { [weak self] in
             let result = await runner.run(source, store, { cancelFlag.isCancelled() }, { [weak self] step in
                 Task { @MainActor in
-                    guard let model = self, model.semanticModelImportScope === scope else { return }
+                    guard let model = self, model.semanticModel.isCurrentImport(scope) else { return }
                     model.applyContentSearchModelAvailability(.importing(step: ContentSearchL10n.importStep(step)))
                 }
             })
             await MainActor.run { [weak self] in
                 // Slice 093 : seul l'import courant libère sa place et publie son résultat.
-                guard let model = self, model.semanticModelImportScope === scope else { return }
-                model.semanticModelImportScope = nil
-                model.semanticModelImportCancelFlag = nil
+                guard let model = self, model.semanticModel.endImport(scope) else { return }
                 model.finishSemanticModelImport(result, cancelled: cancelFlag.isCancelled())
             }
         }
@@ -290,12 +284,12 @@ extension AppModel {
             do {
                 try finishSemanticModelReplacement(package)
             } catch {
-                contentSearchImportFailure = ContentSearchText.importRefusalMessage(.manifestInvalid(""))
+                semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(.manifestInvalid("")))
                 reconcileContentSearchModelAfterFailedImport()
             }
         case .failure(let refusal):
             if refusal != .cancelled, !cancelled {
-                contentSearchImportFailure = ContentSearchText.importRefusalMessage(refusal)
+                semanticModel.setImportFailure(ContentSearchText.importRefusalMessage(refusal))
             }
             reconcileContentSearchModelAfterFailedImport()
         }
@@ -303,17 +297,17 @@ extension AppModel {
 
     /// Import réussi : pose le marqueur de remplacement, sans toucher à l'index des photos.
     func finishSemanticModelReplacement(_ package: SemanticModelStoredPackage) throws {
-        try semanticModelStore?.markUserReplacementActive(packageID: package.packageID)
-        contentSearchImportFailure = nil
-        contentSearchMigrationNotice = nil
+        try semanticModel.semanticModelStore?.markUserReplacementActive(packageID: package.packageID)
+        semanticModel.setImportFailure(nil)
+        semanticModel.setMigrationNotice(nil)
         applyReadySemanticPackage(root: package.rootURL, source: .userReplacement)
     }
 
     func applyReadySemanticPackage(root: URL, source: SemanticModelActiveSource) {
         semanticServices = semanticIndexingServicesWithPolicy(.configured(bundleRoot: root))
-        contentSearchModelSource = source
+        semanticModel.setSource(source)
         applyContentSearchModelAvailability(.ready)
-        if testingTrustInjectedEmbeddedRoot { return }
+        if semanticModel.testingTrustInjectedEmbeddedRoot { return }
         let damagedNotice: SemanticModelNotice = source == .embedded ? .embeddedDamaged : .replacementDamaged
         Task { @MainActor in
             do {

@@ -210,32 +210,13 @@ final class AppModel: ObservableObject {
     let libraryRun = LibraryRunModel()
     private var libraryRunSink: AnyCancellable?
     @Published private(set) var semanticModelReadiness: SemanticModelReadiness = .unconfigured
-    @Published var contentSearchModelAvailability: ContentSearchModelAvailability = .absent
-    @Published var contentSearchModelSource: SemanticModelActiveSource = .none
-    @Published var contentSearchMigrationNotice: EmbeddedSemanticMigration.Notice?
-    @Published var semanticModelImportProgress: Double?
-    @Published var contentSearchImportFailure: String?
-    /// Slice 093 : restauration ou retrait de copie du modèle qui n'a pas abouti. Effacé à l'action suivante.
-    @Published var semanticModelMaintenanceFailure: String?
+    /// Chantier C9 : état du modèle sémantique (disponibilité, source, import, maintenance, confirmations).
+    let semanticModel = SemanticModelManager()
+    private var semanticModelSink: AnyCancellable?
     /// Panneau bloquant sous le champ en mode Contenu. Recalculé hors du `body` SwiftUI.
     @Published var contentSearchPanelPresentation: ContentSearchPanelPresentation?
     @Published var contentSearchAnalysisStartBlockedMessage: String?
     var contentSearchPanelRefreshGeneration = 0
-    @Published var pendingSemanticModelReplacement = false
-    @Published var pendingSemanticModelRestore = false
-    @Published var pendingRedundantImportRemoval = false
-    /// Racine embarquée injectée par les tests. Le chemin réel lit le bundle.
-    var testingEmbeddedSemanticRoot: URL?
-    /// Accepte une racine de test sans l'empreinte du modèle de production.
-    var testingTrustInjectedEmbeddedRoot = false
-    /// Ignore `MEDIAHUB_SEMANTIC_MODEL_ROOT` le temps d'un test.
-    var testingIgnoreDevelopmentSemanticRoot = false
-    var contentSearchAvailabilityTrace: [ContentSearchModelAvailability] = []
-    var semanticModelStore: SemanticModelStore?
-    var semanticModelImportScope: WorkScope?
-    var semanticModelImportCancelFlag: SemanticModelImportCancelFlag?
-    /// Travail d'import injectable (slice 093).
-    var semanticModelImportRunner = SemanticModelImportRunner.production
     var contentSearchTextEncoder: (any SemanticTextEncoding)?
     var contentSearchQueryTokenizer: (any ContentQueryTokenizing)?
     var contentSearchBlockingPanelDismissed = false
@@ -493,6 +474,7 @@ final class AppModel: ObservableObject {
             self.relocationModel?.updateCanMutate(self.canRefresh)
         })
         libraryRunSink = libraryRun.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        semanticModelSink = semanticModel.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         semanticSession.host = self
         semanticSessionSink = semanticSession.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         let center = NotificationCenter.default
@@ -822,7 +804,7 @@ final class AppModel: ObservableObject {
             applyContentSearchModelAvailability(.verifying)
         } else {
             refreshContentSearchModelAvailability()
-            if contentSearchModelAvailability != .ready {
+            if semanticModel.contentSearchModelAvailability != .ready {
                 reinstallRefusedContentSearchController()
             }
         }
@@ -4012,7 +3994,7 @@ final class AppModel: ObservableObject {
     var contentSearchReadiness: SemanticModelReadiness {
         ContentSearchRanking.readiness(
             isSimulated: semanticServices.configuration.activeVectorSpace.isSimulated,
-            availability: contentSearchModelAvailability,
+            availability: semanticModel.contentSearchModelAvailability,
             whileImporting: semanticModelReadiness
         )
     }

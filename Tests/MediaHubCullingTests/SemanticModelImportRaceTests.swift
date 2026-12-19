@@ -38,9 +38,9 @@ final class SemanticModelImportRaceTests: XCTestCase {
         XCTAssertTrue(isImporting(model), "l'import annulé est encore affiché tant qu'il tourne")
 
         imports.release(0, with: .failure(.cancelled))
-        try await waitUntil { model.semanticModelImportScope == nil }
-        XCTAssertEqual(model.contentSearchModelAvailability, .absent)
-        XCTAssertNil(model.contentSearchImportFailure)
+        try await waitUntil { model.semanticModel.semanticModelImportScope == nil }
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .absent)
+        XCTAssertNil(model.semanticModel.contentSearchImportFailure)
 
         model.beginSemanticModelImport()
         try await waitUntil { self.imports.calls == 2 }
@@ -56,8 +56,8 @@ final class SemanticModelImportRaceTests: XCTestCase {
         imports.release(0, with: .failure(.manifestMissing))
         try await waitUntil { !self.isImporting(model) }
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertNil(model.contentSearchImportFailure)
-        XCTAssertEqual(model.contentSearchModelAvailability, .absent)
+        XCTAssertNil(model.semanticModel.contentSearchImportFailure)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, .absent)
     }
 
     /// US1.4 : une étape tardive d'un import fini ne change pas l'état de l'import courant.
@@ -68,13 +68,13 @@ final class SemanticModelImportRaceTests: XCTestCase {
         let lateStep = try XCTUnwrap(imports.step(0))
         model.cancelSemanticModelImport()
         imports.release(0, with: .failure(.cancelled))
-        try await waitUntil { model.semanticModelImportScope == nil }
+        try await waitUntil { model.semanticModel.semanticModelImportScope == nil }
         model.beginSemanticModelImport()
         try await waitUntil { self.imports.calls == 2 }
-        let current = model.contentSearchModelAvailability
+        let current = model.semanticModel.contentSearchModelAvailability
         lateStep(.checkingText)
         try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(model.contentSearchModelAvailability, current)
+        XCTAssertEqual(model.semanticModel.contentSearchModelAvailability, current)
     }
 
     /// US1.3 : un succès rendu malgré l'annulation est appliqué ; le disque contient ce modèle.
@@ -86,9 +86,9 @@ final class SemanticModelImportRaceTests: XCTestCase {
         try await waitUntil { self.imports.calls == 1 }
         model.cancelSemanticModelImport()
         imports.release(0, with: .success(package))
-        try await waitUntil { model.semanticModelImportScope == nil }
+        try await waitUntil { model.semanticModel.semanticModelImportScope == nil }
         XCTAssertTrue(hasReplacementMarker())
-        XCTAssertEqual(model.contentSearchModelSource, .userReplacement)
+        XCTAssertEqual(model.semanticModel.contentSearchModelSource, .userReplacement)
     }
 
     /// US2.1 : la restauration est refusée pendant un import ; l'import peut ensuite finir.
@@ -102,7 +102,7 @@ final class SemanticModelImportRaceTests: XCTestCase {
         XCTAssertTrue(hasReplacementMarker(), "le marqueur n'est pas retiré pendant l'import")
         XCTAssertNotNil(try store.activePackage(), "le paquet n'est pas retiré pendant l'import")
         imports.release(0, with: .success(package))
-        try await waitUntil { model.semanticModelImportScope == nil }
+        try await waitUntil { model.semanticModel.semanticModelImportScope == nil }
         XCTAssertTrue(hasReplacementMarker())
     }
 
@@ -110,20 +110,20 @@ final class SemanticModelImportRaceTests: XCTestCase {
     func testAFailedRestoreIsReported() async throws {
         let (store, _) = try storeWithImportedPackage()
         let model = try makeModel(store: store)
-        model.contentSearchModelSource = .userReplacement
+        model.semanticModel.setSource(.userReplacement)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: storeDirectory.path)
         model.confirmSemanticModelRestore()
-        XCTAssertEqual(model.semanticModelMaintenanceFailure, ContentSearchText.Settings.restoreFailed)
+        XCTAssertEqual(model.semanticModel.semanticModelMaintenanceFailure, ContentSearchText.Settings.restoreFailed)
         XCTAssertTrue(hasReplacementMarker())
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: storeDirectory.path)
         model.beginSemanticModelImport()
-        XCTAssertNil(model.semanticModelMaintenanceFailure, "effacé à l'action suivante sur le modèle")
+        XCTAssertNil(model.semanticModel.semanticModelMaintenanceFailure, "effacé à l'action suivante sur le modèle")
     }
 
     // MARK: - Aides
 
     private func isImporting(_ model: AppModel) -> Bool {
-        if case .importing = model.contentSearchModelAvailability { return true }
+        if case .importing = model.semanticModel.contentSearchModelAvailability { return true }
         return false
     }
 
@@ -173,9 +173,9 @@ final class SemanticModelImportRaceTests: XCTestCase {
             chooseSemanticModelRemovalConfirmation: { true }
         )
         model.testingSetSemanticModelStore(store)
-        model.testingTrustInjectedEmbeddedRoot = true
-        model.testingIgnoreDevelopmentSemanticRoot = true
-        model.semanticModelImportRunner = imports.runner
+        model.semanticModel.testingTrustInjectedEmbeddedRoot = true
+        model.semanticModel.testingIgnoreDevelopmentSemanticRoot = true
+        model.semanticModel.semanticModelImportRunner = imports.runner
         return model
     }
 

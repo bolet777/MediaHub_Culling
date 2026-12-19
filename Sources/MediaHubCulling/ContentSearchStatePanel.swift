@@ -152,7 +152,7 @@ struct ContentSearchStatePanel: View {
         case .importing: return ContentSearchText.Panel.importingTitle
         case .importFailed: return ContentSearchText.Panel.importFailedTitle
         case .damaged:
-            if case let .invalid(notice) = model.contentSearchModelAvailability,
+            if case let .invalid(notice) = model.semanticModel.contentSearchModelAvailability,
                notice == .embeddedDamaged
             {
                 return ContentSearchText.Panel.embeddedDamagedTitle
@@ -175,7 +175,7 @@ struct ContentSearchStatePanel: View {
         case .importing: return ""
         case let .importFailed(message): return message
         case .damaged:
-            if case let .invalid(notice) = model.contentSearchModelAvailability {
+            if case let .invalid(notice) = model.semanticModel.contentSearchModelAvailability {
                 return ContentSearchL10n.semanticNotice(notice)
             }
             return ContentSearchText.Panel.damagedBody
