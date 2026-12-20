@@ -17,9 +17,11 @@ struct LibraryToolbarModifier: ViewModifier {
             .toolbar {
                 // Mêmes conditions que ⌘F : une bibliothèque affichée, ni vue agrandie ni comparaison.
                 if model.canFocusSearchField {
-                    ToolbarItemGroup(placement: .primaryAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         FilterSearchField(model: model)
-                        SearchModePicker(model: model)
+                    }
+                    SearchModeToolbarItem(model: model)
+                    ToolbarItemGroup(placement: .primaryAction) {
                         FiltersButton(model: model)
                         ToolbarPresentationMenu(
                             title: LibraryToolbarText.sort, systemImage: "arrow.up.arrow.down", marker: "sort-button",
@@ -69,21 +71,35 @@ enum LibraryToolbarText {
 
 // MARK: - Nom / Contenu
 
-/// Contrôle segmenté natif. Chaque moitié porte le repère de son segment (FR-006) : les repères ne reçoivent pas
-/// les clics, le segment les reçoit.
+/// Nom/Contenu dans son propre élément de barre. Sous macOS 26, le fond de verre partagé est retiré : le contrôle
+/// dessine son rail, et la barre ne le fond pas dans la capsule du champ et de Filtres.
+private struct SearchModeToolbarItem: ToolbarContent {
+    @ObservedObject var model: AppModel
+
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: .primaryAction) { SearchModePicker(model: model) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .primaryAction) { SearchModePicker(model: model) }
+        }
+    }
+}
+
+/// Contrôle segmenté, segment choisi sur fond terracotta comme le contrôle de décision. Chaque moitié porte
+/// le repère de son segment (FR-006) : les repères ne reçoivent pas les clics, le segment les reçoit.
 struct SearchModePicker: View {
     @ObservedObject var model: AppModel
 
+    private static let modes: [ContentSearchFieldMode] = [.name, .content]
+
     var body: some View {
         let mode = model.filterBar.filterSearchMode
-        Picker(selection: Binding(get: { model.filterBar.filterSearchMode }, set: { model.setFilterSearchMode($0) })) {
-            Text(ContentSearchText.Mode.name).tag(ContentSearchFieldMode.name)
-            Text(ContentSearchText.Mode.content).tag(ContentSearchFieldMode.content)
-        } label: {
-            Text(LibraryToolbarText.searchModeLabel)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        ToolbarSegmentedControl(
+            titles: [ContentSearchText.Mode.name, ContentSearchText.Mode.content],
+            selectedIndex: Self.modes.firstIndex(of: mode) ?? 0,
+            onSelect: { index in model.setFilterSearchMode(Self.modes[index]) }
+        )
         .fixedSize()
         .overlay {
             HStack(spacing: 0) {
