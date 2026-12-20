@@ -86,10 +86,10 @@ struct FilterSearchField: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .frame(width: width)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.toolbarControl, in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(model.filterBar.isFilterSearchFocused ? Theme.copper : (fieldActive ? Theme.copper.opacity(0.8) : Theme.separator), lineWidth: 1)
+                .stroke(model.filterBar.isFilterSearchFocused ? Theme.copper : (fieldActive ? Theme.copper.opacity(0.8) : Theme.toolbarControlStroke), lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .background(ToolbarSearchFieldWidthRelay { width = $0 })

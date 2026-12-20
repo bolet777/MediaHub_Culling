@@ -18,6 +18,7 @@ struct LibraryWindow: View {
                 .overlay {
                     if model.isFilterPanelOpen { FilterVeil(model: model, name: "filter-panel-veil-sidebar") }
                 }
+                .modifier(ToolbarSeparatorLine())
                 .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 300)
         } detail: {
             Group {
@@ -65,6 +66,7 @@ struct LibraryWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
+            .modifier(ToolbarSeparatorLine())
             // Slice 096 : barre d'outils native (titre, sous-titre, recherche, Filtres, Trier, Affichage).
             .modifier(LibraryToolbarModifier(model: model))
         }

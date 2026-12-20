@@ -75,8 +75,8 @@ struct FiltersButton: View {
             .foregroundStyle(active ? Theme.peach : Theme.textPrimary)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .background(active ? Theme.copper.opacity(0.18) : Theme.card, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.copper : Theme.separator, lineWidth: 1))
+            .background(active ? Theme.copper.opacity(0.18) : Theme.toolbarControl, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.copper : Theme.toolbarControlStroke, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

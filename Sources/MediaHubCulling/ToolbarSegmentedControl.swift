@@ -32,11 +32,11 @@ struct ToolbarSegmentedControl: View {
         .padding(Self.inset)
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(Theme.toolbarControl)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(contrast == .increased ? Theme.textSecondary : Theme.segmentDivider.opacity(0.6), lineWidth: 1)
+                .strokeBorder(contrast == .increased ? Theme.textSecondary : Theme.toolbarControlStroke, lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
@@ -54,7 +54,7 @@ struct ToolbarSegmentedControl: View {
                     if selected {
                         RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.segmentSelected)
                     } else if hovered == index {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.06))
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.peach.opacity(0.08))
                     }
                 }
                 .contentShape(Rectangle())

@@ -14,6 +14,9 @@ struct LibraryToolbarModifier: ViewModifier {
         content
             .modifier(LibraryWindowTitle(title: model.fatalError == nil ? model.selectedLibrary?.name : nil))
             .navigationSubtitle(subtitle)
+            // Bandeau brun chaud sur toute la largeur de la colonne, à la place du gris du système.
+            .toolbarBackground(Theme.toolbar, for: .windowToolbar)
+            .toolbarBackground(.visible, for: .windowToolbar)
             .toolbar {
                 // Mêmes conditions que ⌘F : une bibliothèque affichée, ni vue agrandie ni comparaison.
                 if model.canFocusSearchField {
@@ -47,6 +50,16 @@ struct LibraryToolbarModifier: ViewModifier {
             return LibraryActivityText.exploring(found: max(found, model.photos.count))
         }
         return model.headerCountText
+    }
+}
+
+/// Liseré chaud sous le bandeau, en haut d'une colonne. Le fond de barre posé retire le trait noir du système ;
+/// celui-ci le remplace sans décaler le contenu ni recevoir les clics.
+struct ToolbarSeparatorLine: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            Rectangle().fill(Theme.toolbarSeparator).frame(height: 1).allowsHitTesting(false)
+        }
     }
 }
 

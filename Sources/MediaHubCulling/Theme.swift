@@ -7,7 +7,15 @@ enum Theme {
     static let background = Color(hex: 0x1C1715)
     static let sidebar = Color(hex: 0x231D1B)
     static let panel = Color(hex: 0x272120)
-    static let toolbar = Color(hex: 0x2A2321)
+    /// Bandeau supérieur (barre d'outils unifiée) : brun sombre chaud, à peine teinté de terracotta.
+    static let toolbar = Color(hex: 0x2E211D)
+    static let nsToolbar = NSColor(hex: 0x2E211D)
+    /// Fond des contrôles posés sur le bandeau (champ, rail Nom/Contenu, Filtres au repos) : un cran plus creux.
+    static let toolbarControl = Color(hex: 0x231915)
+    /// Contour des contrôles du bandeau au repos.
+    static let toolbarControlStroke = Color(hex: 0x4A342C)
+    /// Liseré sous le bandeau, à la place du trait noir du système.
+    static let toolbarSeparator = Color(hex: 0x3E2B25)
     static let card = Color(hex: 0x2F2826)
     static let separator = Color(hex: 0x3A312D)
     static let selectedRow = Color(hex: 0x4D342C)
