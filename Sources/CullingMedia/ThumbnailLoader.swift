@@ -79,28 +79,55 @@ public final class ThumbnailLoader: @unchecked Sendable {
     /// quand `allowDecoding` est faux (photo indisponible).
     /// Une image trop grande pour `MemoryBudget` est rendue et n'est pas retenue.
     public func load(_ request: ThumbnailRequest, allowDecoding: Bool = true) async -> LoadedImage? {
+        GalleryTrace.count(.loadRequest)
         let key = request.cacheKey(maxPixel: maxPixel)
-        if let hit = store.memoryImage(forKey: key) { return hit }
+        if let hit = store.memoryImage(forKey: key) {
+            GalleryTrace.count(.loadMemoryHit)
+            return hit
+        }
 
+        let queued = GalleryTrace.begin(.loadQueueWait)
         await store.acquireDecoder()
+        GalleryTrace.end(queued)
         defer { Task { await store.releaseDecoder() } }
-        if Task.isCancelled { return nil }
-        if let hit = store.memoryImage(forKey: key) { return hit }
+        if Task.isCancelled {
+            GalleryTrace.count(.loadCancelledInQueue)
+            return nil
+        }
+        if let hit = store.memoryImage(forKey: key) {
+            GalleryTrace.count(.loadMemoryHit)
+            return hit
+        }
 
         store.ensureAdopted()
+        let diskRead = GalleryTrace.begin(.loadDiskHit)
         if let image = readCachedJPEG(key: key) {
+            GalleryTrace.end(diskRead)
             _ = store.retain(key: key, image: image)
             return image
         }
-        guard allowDecoding, !Task.isCancelled else { return nil }
-        guard let image = try? ImageDecoder.thumbnail(of: request.fileURL, maxPixel: maxPixel) else {
+        GalleryTrace.discard(diskRead)
+        guard allowDecoding, !Task.isCancelled else {
+            GalleryTrace.count(.loadNoImage)
             return nil
         }
-        if Task.isCancelled { return nil }
+        let decoding = GalleryTrace.begin(.loadOriginalDecode)
+        guard let image = try? ImageDecoder.thumbnail(of: request.fileURL, maxPixel: maxPixel) else {
+            GalleryTrace.discard(decoding)
+            GalleryTrace.count(.loadNoImage)
+            return nil
+        }
+        GalleryTrace.end(decoding)
+        if Task.isCancelled {
+            GalleryTrace.count(.loadNoImage)
+            return nil
+        }
         _ = store.retain(key: key, image: image)
+        let storing = GalleryTrace.begin(.loadStore)
         if let data = Self.jpegData(from: image) {
             store.storeJPEG(key: key, data: data)
         }
+        GalleryTrace.end(storing)
         return image
     }
 

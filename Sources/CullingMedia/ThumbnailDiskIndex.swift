@@ -116,7 +116,9 @@ final class ThumbnailDiskIndex: @unchecked Sendable {
     var observedDidPurge: Bool { withLock { didPurge } }
 
     func memoryImage(forKey key: String) -> LoadedImage? {
-        withLock {
+        let lookup = GalleryTrace.isEnabled && Thread.isMainThread ? GalleryTrace.begin(.cacheMainLookup) : nil
+        defer { GalleryTrace.end(lookup) }
+        return withLock {
             guard var slot = memory[key] else { return nil }
             slot.lastUsed = Date()
             memory[key] = slot
@@ -536,6 +538,8 @@ final class ThumbnailDiskIndex: @unchecked Sendable {
     }
 
     private func persistIndexOnQueue() {
+        let persisting = GalleryTrace.begin(.cachePersistIndex)
+        defer { GalleryTrace.end(persisting) }
         let payload = withLock { indexPayloadLocked() }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard JSONSerialization.isValidJSONObject(payload),

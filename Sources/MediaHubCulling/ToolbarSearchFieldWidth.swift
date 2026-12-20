@@ -1,4 +1,5 @@
 import AppKit
+import CullingMedia
 import SwiftUI
 
 /// Slice 096 : largeur du champ de recherche de la barre d'outils. La barre SwiftUI donne à un élément sa largeur
@@ -129,6 +130,8 @@ struct ToolbarSearchFieldWidthRelay: NSViewRepresentable {
         }
 
         private func measure() {
+            let trace = GalleryTrace.begin(.toolbarRelayMeasure)
+            defer { GalleryTrace.end(trace) }
             guard let window, let frameView = window.contentView?.superview ?? window.contentView else { return }
             let field = convert(bounds, to: nil)
             guard field.width > 0 else { return }

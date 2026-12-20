@@ -123,6 +123,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     /// rechargement, pour qu'une cellule configurée lise déjà les valeurs à jour), données, sélection, focus,
     /// puis ancre de défilement.
     func apply(_ snapshot: PhotoGridSnapshot) {
+        let trace = GalleryTrace.begin(.gridApply)
+        defer { GalleryTrace.end(trace) }
         isApplying = true
         defer { isApplying = false }
         let change = applyPresentation(snapshot)
@@ -213,6 +215,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
+        let trace = GalleryTrace.begin(.gridScroll)
+        defer { GalleryTrace.end(trace) }
         super.reflectScrolledClipView(clipView)
         reportVisiblePhotos()
         scrollKeeper.capture()

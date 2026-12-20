@@ -1024,6 +1024,7 @@ final class AppModel: ObservableObject {
     ///
     /// Slice 063 : le calcul est `LibraryProjection` ; cette fonction est le seul point qui applique sa sortie.
     func recomputeDisplayedPhotos() {
+        let trace = GalleryTrace.begin(.recompute); defer { GalleryTrace.end(trace) }
         reloadCapturePairs()
         syncCaptureDayObservation()
         syncLocationObservation()

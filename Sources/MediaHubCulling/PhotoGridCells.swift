@@ -63,11 +63,17 @@ final class GridCellContent {
     /// Image déjà en mémoire, sinon tuile vide en attendant le chargement.
     func showCachedImage() {
         if let request, let cached = thumbnails?.memoryImage(for: request) {
+            GalleryTrace.count(.cellMemoryHit)
             tile.setImage(cached.cgImage)
         } else {
+            GalleryTrace.count(.cellMemoryMiss)
             tile.setImage(nil)
         }
     }
+
+    /// Banc 099 : photo affichée et présence de l'image, lues sans rien changer.
+    var photoIDForTesting: Int64? { photo?.id }
+    var hasImageForTesting: Bool { tile.hasImage }
 
     func applyChrome(isSelected: Bool) {
         tile.applyChrome(selected: isSelected, role: role, grouped: grouped, fileName: photo?.fileName ?? "")
@@ -216,6 +222,8 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         decision: PhotoDecision? = nil, noteKey: Int = 0,
         role: SelectionRole = .none, grouped: Bool = false
     ) {
+        let trace = GalleryTrace.begin(.cellConfigure)
+        defer { GalleryTrace.end(trace) }
         cancelLoading()
         configurationCount += 1
         content.bind(
@@ -277,8 +285,10 @@ final class PhotoItem: NSCollectionViewItem, GridPhotoCell {
         content.announce(in: view, isSelected: isSelected)
     }
 
-    /// Lecture des tests (voile, cadre).
+    /// Lecture des tests (voile, cadre) et du banc 099 (photo affichée, image présente).
     var photoVeilOpacityForTesting: CGFloat { content.tile.photoVeilOpacityForTesting }
+    var photoIDForTesting: Int64? { content.photoIDForTesting }
+    var hasImageForTesting: Bool { content.hasImageForTesting }
     var selectionBorderWidthForTesting: CGFloat { content.tile.selectionBorderWidthForTesting }
 
     func applyThumbnailForTesting(_ image: CGImage?) {
