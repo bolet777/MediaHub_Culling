@@ -64,7 +64,7 @@
 - Écriture de fichier en cours sur une photo dont on retire l'association : un remplacement déjà engagé se termine ; à la relecture, le mot-clé vient du fichier et la croix devient inactive. Une écriture non engagée ne part pas (le plan relit les associations).
 - Un mot-clé vérifié puis retiré ailleurs (conflit) n'est plus dans le fichier : la croix le retire. L'accord de fichier (`cull_keyword_file`) n'est pas modifié : une réintroduction silencieuse reste impossible (036, FR-023).
 - Photo sortie du catalogue entre le geste et « Rétablir » : ignorée.
-- Menu ouvert : les cibles restent celles figées à l'ouverture (036), pour l'ajout comme pour la croix.
+- Menu ouvert : les cibles restent celles figées à l'ouverture (036), pour l'ajout comme pour la croix. Un changement de sélection ferme le menu (correctif du 2026-12-20) : il ne montre jamais les coches d'une photo qui n'est plus sélectionnée ; « + » le rouvre sur la nouvelle sélection.
 
 ## Hors périmètre
 

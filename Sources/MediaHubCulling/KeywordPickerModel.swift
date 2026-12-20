@@ -20,7 +20,7 @@ final class KeywordPickerModel: ObservableObject {
     /// Champ de recherche, lié à la saisie.
     @Published var query = ""
     @Published private(set) var notice: String?
-    /// Photos visées, figées à l'ouverture : changer de sélection ensuite ne les change pas.
+    /// Photos visées, figées à l'ouverture : changer de sélection ensuite ferme le menu (`AppModel.selection`).
     private(set) var targetIDs: [Int64] = []
     private var targetLibrary: Int64?
 

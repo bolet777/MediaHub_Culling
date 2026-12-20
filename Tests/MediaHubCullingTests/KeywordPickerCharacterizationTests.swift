@@ -19,13 +19,11 @@ final class KeywordPickerCharacterizationTests: XCTestCase {
         try host.select(["2024/03/a.jpg", "2024/03/b.jpg"])
         host.model.toggleKeywordPicker()
         XCTAssertTrue(host.model.keywordPicker.isOpen)
-        try host.select(["vrac/e.jpg"])
         XCTAssertEqual(host.model.sectionPresences().map(\.targetedCount), [], "aucun mot-clé encore")
         host.model.createKeyword(from: "Mer")
         let catalog = try XCTUnwrap(host.model.catalog)
         XCTAssertEqual(try catalog.keywordAssociations(forPhoto: a).map(\.pathKey), ["mer"])
         XCTAssertEqual(try catalog.keywordAssociations(forPhoto: b).map(\.pathKey), ["mer"])
-        XCTAssertEqual(try catalog.keywordAssociations(forPhoto: e).map(\.pathKey), [])
         XCTAssertNil(host.model.keywordPicker.notice)
         XCTAssertEqual(host.model.writeAccess.notice?.kind, .keywords)
         XCTAssertEqual(host.model.sectionPresences().map(\.targetedCount), [2], "les présences suivent les cibles figées")
@@ -34,10 +32,21 @@ final class KeywordPickerCharacterizationTests: XCTestCase {
         XCTAssertEqual(host.model.keywordPickerChoices().map(\.pathKey), ["mer"])
         XCTAssertEqual(host.model.keywordTargetCoverages()["mer"], .partial)
 
-        host.model.keywordPicker.close()
-        XCTAssertFalse(host.model.keywordPicker.isOpen)
+        // Une autre sélection ferme le menu : il ne montre plus les coches de a et b, et rien ne part vers e.
+        try host.select(["vrac/e.jpg"])
+        XCTAssertFalse(host.model.keywordPicker.isOpen, "changer de sélection ferme le menu")
         XCTAssertEqual(host.model.keywordPickerChoices(), [], "fermé : plus de cible")
         XCTAssertEqual(host.model.sectionPresences().map(\.targetedCount), [], "fermé : la sélection reprend la main")
+        XCTAssertNil(host.model.keywordTargetCoverages()["mer"], "e n'a pas « mer »")
+        host.model.createKeyword(from: "Ciel")
+        XCTAssertEqual(try catalog.keywordAssociations(forPhoto: e).map(\.pathKey), [], "menu fermé : aucun ajout")
+
+        // Rouvert sur e : la cible est e seule.
+        host.model.toggleKeywordPicker()
+        XCTAssertEqual(host.model.keywordTargetCoverages()["mer"], nil)
+        host.model.addKnownKeyword(pathKey: "mer", displayPath: "Mer", components: ["Mer"])
+        XCTAssertEqual(try catalog.keywordAssociations(forPhoto: e).map(\.pathKey), ["mer"])
+        XCTAssertEqual(try catalog.keywordAssociations(forPhoto: a).map(\.pathKey), ["mer"])
     }
 
     func testReopeningStartsWithAnEmptyQueryAndTogglingCloses() async throws {

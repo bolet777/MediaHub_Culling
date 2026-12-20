@@ -169,7 +169,14 @@ final class AppModel: ObservableObject {
         }
     }
     /// Photos sélectionnées, dans l'ordre d'ajout. La principale est `selectedPhotoID`.
-    @Published private(set) var selection: SelectionState = .empty { didSet { actionTargetCache = nil } }
+    @Published private(set) var selection: SelectionState = .empty {
+        didSet {
+            actionTargetCache = nil
+            // Le menu d'ajout de mots-clés vise les photos figées à son ouverture : une autre sélection le ferme,
+            // pour qu'il ne montre ni n'ajoute jamais les mots-clés d'une photo qui n'est plus sélectionnée.
+            if selection != oldValue, keywordPicker.isOpen { keywordPicker.close() }
+        }
+    }
     private var isApplyingSelection = false
     /// Distingue un changement de vue (principale seule) d'une actualisation (intersection).
     private var pendingViewChange = false
