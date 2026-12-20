@@ -11,7 +11,10 @@ final class InspectorFocusPolicy {
     private(set) var keepsFocus = false
     /// Un clic de souris rend le clavier à la grille ; Espace, Retour ou VoiceOver laissent le focus sur la commande.
     /// Remplaçable par les tests, qui ne peuvent pas poser `NSApp.currentEvent`.
-    var activationIsPointer: @MainActor () -> Bool = {
+    var activationIsPointer: @MainActor () -> Bool = { InspectorFocusPolicy.currentEventIsPointer() }
+
+    /// Vrai quand l'événement en cours vient de la souris ou du trackpad (clic), faux au clavier ou par VoiceOver.
+    static func currentEventIsPointer() -> Bool {
         switch NSApp.currentEvent?.type {
         case .leftMouseDown?, .leftMouseUp?, .rightMouseDown?, .rightMouseUp?, .otherMouseDown?, .otherMouseUp?:
             return true

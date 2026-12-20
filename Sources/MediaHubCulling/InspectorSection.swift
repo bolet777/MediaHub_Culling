@@ -16,6 +16,9 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     @FocusState private var disclosureFocused: Bool
+    /// Vrai seulement quand le focus est arrivé par le clavier (Tab) : un clic ne dessine aucun cadre.
+    @State private var keyboardFocused = false
+    @State private var hovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -28,13 +31,9 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
                 .layoutPriority(1)
 
                 // Colonne centrale flexible, toujours présente : elle pousse le « + » contre la marge droite même
-                // quand le résumé est vide. Son fond vide déplie aussi la section (comme l'ancienne zone du
-                // titre, large) ; il n'est pas annoncé : la commande accessible reste le bouton du titre.
+                // quand le résumé est vide (le fond clair garde la colonne quand `summary` est un `EmptyView`).
                 ZStack(alignment: .leading) {
                     Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: toggle)
-                        .accessibilityHidden(true)
                     summary()
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32, alignment: .leading)
@@ -44,6 +43,22 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
                     .background(LayoutMarker(name: "inspector-trailing-column-\(marker)", label: ""))
             }
             .frame(maxWidth: .infinity, minHeight: 32)
+            // Toute la ligne déplie ou replie la section ; le bouton du titre et le « + » gardent leur propre geste.
+            // Cette zone n'est pas annoncée : la commande accessible reste le bouton du titre.
+            .contentShape(Rectangle())
+            .onTapGesture(perform: pointerToggle)
+            .onHover { hovered = $0 }
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Theme.textPrimary.opacity(hovered ? 0.04 : 0))
+                    .allowsHitTesting(false)
+            )
+            // Seul indicateur de focus de l'en-tête, visible uniquement pendant la navigation au clavier.
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(Theme.copper, lineWidth: keyboardFocused ? 1.5 : 0)
+                    .allowsHitTesting(false)
+            )
             .background(LayoutMarker(
                 name: "inspector-row-\(marker)",
                 label: title,
@@ -54,8 +69,14 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Un clic de souris bascule la section sans montrer de cadre de focus ; Espace ou Retour le gardent visible.
+    private func pointerToggle() {
+        if InspectorFocusPolicy.currentEventIsPointer() { keyboardFocused = false }
+        toggle()
+    }
+
     private var titleButton: some View {
-        Button(action: toggle) {
+        Button(action: pointerToggle) {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.right")
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -73,19 +94,20 @@ struct InspectorLine<Summary: View, Counter: View, Trailing: View>: View {
         }
         .buttonStyle(.plain)
         .focusable()
+        // Pas d'anneau système bleu : l'indicateur cuivre de la ligne le remplace, au clavier seulement.
+        .focusEffectDisabled()
         .focused($disclosureFocused)
+        .onChange(of: disclosureFocused) { _, focused in
+            keyboardFocused = focused && !InspectorFocusPolicy.currentEventIsPointer()
+        }
         .frame(minHeight: 32, alignment: .leading)
         .accessibilityLabel(title)
         .accessibilityValue(isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme"))
         .accessibilityHint(isOpen ? L10n.text("InspectorLine.replierSection") : L10n.text("InspectorLine.deplierSection"))
-        .overlay(
-            RoundedRectangle(cornerRadius: 4)
-                .stroke(Theme.copper, lineWidth: disclosureFocused ? 1.5 : 0)
-        )
         .background(LayoutMarker(
             name: "inspector-toggle-\(marker)",
             label: title,
-            value: disclosureFocused ? L10n.text("InspectorLine.focused") : (isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme"))
+            value: keyboardFocused ? L10n.text("InspectorLine.focused") : (isOpen ? L10n.text("InspectorLine.ouvert") : L10n.text("InspectorLine.ferme"))
         ))
     }
 }
