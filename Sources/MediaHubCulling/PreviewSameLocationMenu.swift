@@ -16,7 +16,7 @@ struct PreviewSameLocationMenu: View {
         } label: {
             Image(systemName: "scope")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.terracotta)
                 .frame(width: 22, height: 18)
                 .contentShape(Rectangle())
         }

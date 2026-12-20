@@ -13,6 +13,8 @@ enum Theme {
     static let selectedRow = Color(hex: 0x4D342C)
     static let peach = Color(hex: 0xF6AE8F)
     static let copper = Color(hex: 0xC8825F)
+    /// Icônes de la ligne de coordonnées GPS (épingle, cible).
+    static let terracotta = Color(hex: 0xE56F57)
     static let textPrimary = Color(hex: 0xF3ECE8)
     static let textSecondary = Color(hex: 0xA79A93)
     static let textTertiary = Color(hex: 0x7A6E68)

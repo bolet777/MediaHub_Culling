@@ -386,13 +386,14 @@ private struct PreviewLocationButton: View {
             HStack(spacing: 4) {
                 Image(systemName: "mappin")
                     .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Theme.terracotta)
                     .accessibilityHidden(true)
                 Text(line.text)
                     .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            .foregroundStyle(Theme.textTertiary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
