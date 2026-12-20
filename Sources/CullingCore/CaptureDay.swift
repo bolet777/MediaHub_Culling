@@ -11,6 +11,10 @@ public struct CaptureDay: Hashable, Comparable, Sendable, CustomStringConvertibl
 
     public static let years = 1800 ... 2200
 
+    /// Premier et dernier jour représentables : bornes ouvertes de « avant 2022 », « depuis 2023 » (slice 097).
+    public static let earliest = CaptureDay(year: years.lowerBound, month: 1, day: 1)!
+    public static let latest = CaptureDay(year: years.upperBound, month: 12, day: 31)!
+
     public init?(year: Int, month: Int, day: Int) {
         guard Self.years.contains(year), CaptureInstantParser.civilDays(year: year, month: month, day: day) != nil
         else { return nil }

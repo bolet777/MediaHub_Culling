@@ -1841,20 +1841,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func submitContentSearchFromField() {
-        let trimmed = filterBar.contentSearchDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if isSimilarPhotoSearchActive {
-            similarPhotoSearchController?.removeActiveSearch()
-            similarPhotoRankedScope = nil
-        }
-        contentSearchState.setSessionSort(.proximity)
-        validateContentSearch(description: trimmed)
-        filterBar.setDraftText(trimmed)
-        filterBar.unfocus()
-        requestGridFocus()
-    }
-
     func setFilterSearchFocused(_ focused: Bool) {
         guard filterBar.focus(focused) else { return }
         // Entrer dans le champ est un geste hors du panneau : le brouillon des autres critères est abandonné. Une session

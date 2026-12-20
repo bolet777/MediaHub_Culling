@@ -60,9 +60,38 @@ enum FilterDateText {
         CaptureDayCalendar.date(day).formatted(dayStyle)
     }
 
-    /// Un jour, ou un intervalle en forme courte : « 28 juil. – 9 août 2024 ».
+    /// « 2024 », sans séparateur de milliers.
+    static func year(_ day: CaptureDay) -> String {
+        CaptureDayCalendar.date(day).formatted(
+            Date.FormatStyle(locale: AppLocale.formatting, calendar: CaptureDayCalendar.calendar,
+                             timeZone: CaptureDayCalendar.timeZone).year()
+        )
+    }
+
+    /// Un jour, ou un intervalle en forme courte : « 28 juil. – 9 août 2024 ». Slice 097 (décision Q4), quelle
+    /// que soit l'origine de la date : années entières « 2024 », « 2022 – 2025 » ; bornes ouvertes (premier ou
+    /// dernier jour représentable) « jusqu'en 2021 », « depuis 2023 », « jusqu'au 9 août 2024 »,
+    /// « depuis le 28 juil. 2024 ».
     static func title(_ range: CaptureDayRange) -> String {
         if range.isSingleDay { return day(range.from) }
+        let startsYear = range.from.month == 1 && range.from.day == 1
+        let endsYear = range.to.month == 12 && range.to.day == 31
+        switch (range.from == .earliest, range.to == .latest) {
+        case (true, false):
+            return endsYear
+                ? L10n.text("FilterDateText.untilYear", year(range.to))
+                : L10n.text("FilterDateText.untilDay", day(range.to))
+        case (false, true):
+            return startsYear
+                ? L10n.text("FilterDateText.sinceYear", year(range.from))
+                : L10n.text("FilterDateText.sinceDay", day(range.from))
+        default:
+            break
+        }
+        if startsYear, endsYear {
+            if range.from.year == range.to.year { return year(range.from) }
+            return L10n.text("FilterDateText.yearSpan", year(range.from), year(range.to))
+        }
         let style = Date.IntervalFormatStyle(
             date: .abbreviated, time: .omitted, locale: AppLocale.formatting,
             calendar: CaptureDayCalendar.calendar, timeZone: CaptureDayCalendar.timeZone

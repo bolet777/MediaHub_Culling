@@ -175,6 +175,10 @@
       "reason": "Slice 081 : assemblage de deux phrases déjà traduites (exclues, dont non lues)."
     },
     {
+      "value": "%1$@ – %2$@",
+      "reason": "Slice 097 : deux années d'un intervalle (« 2022 – 2025 »), espaces fines autour du tiret comme le formateur du système ; identique par construction."
+    },
+    {
       "value": "%1$@ — %2$@",
       "reason": "Slice 081 : aide de la chip de date, deux textes déjà traduits."
     },

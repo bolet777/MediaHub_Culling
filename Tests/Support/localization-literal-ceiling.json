@@ -210,6 +210,8 @@
     "Sources/MediaHubCulling/FilterDateSection.swift": 0,
     "Sources/MediaHubCulling/FilterNearbyChip.swift": 0,
     "Sources/MediaHubCulling/AppModel+NearbyFilter.swift": 0,
+    "Sources/MediaHubCulling/AppModel+ContentQueryDate.swift": 0,
+    "Sources/CullingCore/ContentQueryDate.swift": 0,
     "Sources/MediaHubCulling/FilterPanelView.swift": 0,
     "Sources/MediaHubCulling/FilterSearchField.swift": 0,
     "Sources/MediaHubCulling/FlowLayout.swift": 0,
