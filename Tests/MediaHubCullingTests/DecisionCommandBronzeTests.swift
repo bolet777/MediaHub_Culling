@@ -12,10 +12,7 @@ final class DecisionCommandBronzeTests: XCTestCase {
         }
         XCTAssertNotEqual(Theme.copper, DecisionMarkStyle.swiftGlyph(.keep))
         XCTAssertNotEqual(Theme.copper, DecisionMarkStyle.swiftGlyph(.reject))
-        XCTAssertEqual(DecisionMarkStyle.inspectorActiveBar(for: .keep), Color(hex: 0x8FAE93))
-        XCTAssertEqual(DecisionMarkStyle.inspectorActiveBar(for: .maybe), Color(hex: 0xE2C060))
-        XCTAssertEqual(DecisionMarkStyle.inspectorActiveBar(for: .reject), Color(hex: 0xD46A5C))
-
+        XCTAssertNotEqual(Theme.segmentSelected, Theme.segmentFill)
         for contrast in [false, true] {
             for differentiate in [false, true] {
                 let idle = DecisionChoiceStyle.resolve(
@@ -24,18 +21,7 @@ final class DecisionCommandBronzeTests: XCTestCase {
                 let active = DecisionChoiceStyle.resolve(
                     isActive: true, increasedContrast: contrast, differentiateWithoutColor: differentiate
                 )
-                let disabled = DecisionChoiceStyle.resolve(
-                    isActive: false, increasedContrast: contrast, differentiateWithoutColor: differentiate
-                )
-                XCTAssertGreaterThan(active.borderWidth, idle.borderWidth)
-                XCTAssertEqual(idle.markHeight, 0)
-                XCTAssertGreaterThan(active.markHeight, 0)
-                XCTAssertFalse(
-                    idle.borderWidth == active.borderWidth
-                        && idle.markHeight == active.markHeight
-                        && idle.emphasizesLabel == active.emphasizesLabel
-                )
-                _ = disabled
+                XCTAssertNotEqual(idle, active)
             }
         }
     }

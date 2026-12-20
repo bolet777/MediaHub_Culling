@@ -22,7 +22,8 @@ enum DecisionCommandID {
     static let advance = "decision-advance"
 
     static func star(_ rank: Int) -> String { "decision-rating-star-\(rank)" }
-    static let activeMark = "decision-active-mark"
+    /// Fond terracotta du segment de la décision courante (un seul à la fois).
+    static let selectedSegment = "decision-selected-segment"
 
     static func choice(_ action: DecisionAction) -> String {
         switch action {
@@ -34,7 +35,7 @@ enum DecisionCommandID {
     }
 }
 
-/// Trois grands boutons de même largeur, « Sans décision », puis les étoiles.
+/// Contrôle segmenté de décision, gomme « Retirer la décision », puis les étoiles.
 /// Aucune de ces vues n'écrit autre chose que l'action de décision qu'on lui donne.
 struct DecisionCommandBar: View {
     /// État visible, construit par `DecisionPanelState.single` ou `.group` (slice 066).
@@ -56,17 +57,11 @@ struct DecisionCommandBar: View {
                     perform: { actions.perform(.clear) }
                 )
             }
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(DecisionAction.primaryChoices, id: \.self) { action in
-                    DecisionChoiceCard(
-                        action: action,
-                        isActive: action.decision == state.active,
-                        isEnabled: state.commandsEnabled,
-                        perform: { actions.perform(action) }
-                    )
-                    .frame(maxWidth: .infinity, alignment: .top)
-                }
-            }
+            DecisionSegmentedControl(
+                active: state.active,
+                isEnabled: state.commandsEnabled,
+                perform: { actions.perform($0) }
+            )
             .accessibilityElement(children: .contain)
             .accessibilityLabel(CompactDecisionState.title)
             .accessibilityValue(state.decisionAccessibleValue)

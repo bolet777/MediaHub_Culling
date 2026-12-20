@@ -17,32 +17,27 @@ final class DecisionChoiceStyleTests: XCTestCase {
                 let active = DecisionChoiceStyle.resolve(
                     isActive: true, increasedContrast: contrast, differentiateWithoutColor: differentiate
                 )
-                XCTAssertGreaterThan(active.borderWidth, idle.borderWidth)
-                XCTAssertEqual(idle.markHeight, 0)
-                XCTAssertGreaterThan(active.markHeight, 0)
+                XCTAssertEqual(idle.selectedInsetWidth, 0)
                 XCTAssertTrue(active.emphasizesLabel)
                 XCTAssertFalse(idle.emphasizesLabel)
+                XCTAssertEqual(active.selectedInsetWidth > 0, contrast || differentiate, "liseré seulement si le réglage le demande")
             }
         }
-        let plain = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: false, differentiateWithoutColor: false)
-        let shaped = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: false, differentiateWithoutColor: true)
-        let contrasted = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: true, differentiateWithoutColor: false)
-        XCTAssertGreaterThan(shaped.markHeight, plain.markHeight)
-        XCTAssertGreaterThan(contrasted.markHeight, plain.markHeight)
+        XCTAssertEqual(DecisionChoiceStyle.outlineWidth(increasedContrast: false), 1, "contour commun fin")
         XCTAssertGreaterThan(
-            DecisionChoiceStyle.resolve(isActive: false, increasedContrast: true, differentiateWithoutColor: false).borderWidth,
-            DecisionChoiceStyle.resolve(isActive: false, increasedContrast: false, differentiateWithoutColor: false).borderWidth
+            DecisionChoiceStyle.outlineWidth(increasedContrast: true),
+            DecisionChoiceStyle.outlineWidth(increasedContrast: false)
         )
     }
 
-    func testBoldTextStrengthensEveryLabelAndTheMarkStillSeparatesTheActiveOne() {
+    func testBoldTextStrengthensEveryLabelAndTheFillStillSeparatesTheActiveOne() {
         XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: false, boldText: false), .medium)
         XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: true, boldText: false), .semibold)
         XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: false, boldText: true), .bold)
         XCTAssertEqual(DecisionChoiceMetrics.labelWeight(active: true, boldText: true), .bold)
         let active = DecisionChoiceStyle.resolve(isActive: true, increasedContrast: true, differentiateWithoutColor: true)
         let idle = DecisionChoiceStyle.resolve(isActive: false, increasedContrast: true, differentiateWithoutColor: true)
-        XCTAssertGreaterThan(active.markHeight, idle.markHeight)
+        XCTAssertGreaterThan(active.selectedInsetWidth, idle.selectedInsetWidth)
     }
 
     func testTypeScaleFollowsTheAccessibilitySizes() {
@@ -270,7 +265,7 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertLessThanOrEqual(view.fittingSize.width, 1200, "le grand texte ne doit pas élargir la fenêtre \(outline(view))")
         assertChoiceRow(
             in: view, marked: .keep, minimumButtonHeight: 44,
-            readableSize: 15, readableWeight: .bold, minimumMarkHeight: 7, maximumMarkHeight: 9
+            readableSize: 15, readableWeight: .bold
         )
         XCTAssertEqual(try host.decisions().map { $0[1] }, ["keep"], "les réglages d'accessibilité n'écrivent rien")
     }
@@ -333,7 +328,6 @@ final class DecisionPresentationTests: XCTestCase {
     private func assertChoiceRow(
         in root: NSView, marked: DecisionAction?, minimumButtonHeight: CGFloat = 36,
         readableSize: CGFloat = 12.5, readableWeight: NSFont.Weight = .semibold,
-        minimumMarkHeight: CGFloat = 3, maximumMarkHeight: CGFloat = 5.5,
         file: StaticString = #filePath, line: UInt = #line
     ) {
         revealDecision(in: root)
@@ -354,8 +348,11 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertLessThan(clear.width, keep.width, "la gomme reste une commande compacte", file: file, line: line)
         XCTAssertLessThanOrEqual(reject.maxX - keep.minX, 320, file: file, line: line)
         XCTAssertGreaterThanOrEqual(reject.maxX - keep.minX, 220, file: file, line: line)
-        XCTAssertLessThanOrEqual(keep.maxX, maybe.minX + 1, file: file, line: line)
-        XCTAssertLessThanOrEqual(maybe.maxX, reject.minX + 1, file: file, line: line)
+        // Segments jointifs : aucun espace entre eux (contrôle segmenté).
+        XCTAssertEqual(keep.maxX, maybe.minX, accuracy: 1, file: file, line: line)
+        XCTAssertEqual(maybe.maxX, reject.minX, accuracy: 1, file: file, line: line)
+        XCTAssertEqual(keep.height, maybe.height, accuracy: 1, file: file, line: line)
+        XCTAssertEqual(maybe.height, reject.height, accuracy: 1, file: file, line: line)
         XCTAssertEqual(keep.midY, maybe.midY, accuracy: 2, file: file, line: line)
         XCTAssertEqual(maybe.midY, reject.midY, accuracy: 2, file: file, line: line)
         XCTAssertTrue(isAbove(clear, keep, flipped: root.isFlipped), "la gomme \(clear) est au-dessus des boutons \(keep)", file: file, line: line)
@@ -387,24 +384,19 @@ final class DecisionPresentationTests: XCTestCase {
         XCTAssertNotEqual(role(DecisionCommandID.rating, in: root), .button, outline(root), file: file, line: line)
         XCTAssertTrue(strings(in: root).contains { $0.contains("Avance automatique") }, outline(root), file: file, line: line)
 
-        let marks = markers(DecisionCommandID.activeMark, in: root).filter { self.frame(of: $0, in: root).height > 1 }
+        let fills = markers(DecisionCommandID.selectedSegment, in: root).filter { self.frame(of: $0, in: root).height > 1 }
         if let marked {
-            guard marks.count == 1, let markView = marks.first else {
-                XCTFail("repère actif \(marks.count) \(outline(root))", file: file, line: line)
+            guard fills.count == 1, let fillView = fills.first else {
+                XCTFail("segment actif \(fills.count) \(outline(root))", file: file, line: line)
                 return
             }
-            let mark = frame(of: markView, in: root)
+            let fill = frame(of: fillView, in: root)
             let button = rect(DecisionCommandID.choice(marked), in: root, file: file, line: line) ?? .zero
-            XCTAssertTrue(
-                button.insetBy(dx: -2, dy: -2).contains(CGPoint(x: mark.midX, y: mark.midY)),
-                "repère \(mark) hors de \(marked) \(button)",
-                file: file, line: line
-            )
-            XCTAssertGreaterThan(mark.width, mark.height, file: file, line: line)
-            XCTAssertGreaterThanOrEqual(mark.height, minimumMarkHeight, file: file, line: line)
-            XCTAssertLessThanOrEqual(mark.height, maximumMarkHeight, file: file, line: line)
+            XCTAssertEqual(fill.minX, button.minX, accuracy: 2, "le fond \(fill) couvre \(marked) \(button)", file: file, line: line)
+            XCTAssertEqual(fill.width, button.width, accuracy: 2, file: file, line: line)
+            XCTAssertEqual(fill.height, button.height, accuracy: 2, file: file, line: line)
         } else {
-            XCTAssertTrue(marks.isEmpty, "un repère actif sans décision uniforme \(outline(root))", file: file, line: line)
+            XCTAssertTrue(fills.isEmpty, "un segment actif sans décision uniforme \(outline(root))", file: file, line: line)
         }
     }
 

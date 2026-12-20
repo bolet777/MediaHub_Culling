@@ -1,30 +1,26 @@
 import CullingCore
 import SwiftUI
 
-/// Ce qui distingue le bouton actif sans s'en remettre à la seule teinte :
-/// un contour plus épais, une barre, un libellé plus fort.
+/// Ce qui distingue le segment actif sans s'en remettre à la seule teinte : un fond plein bien plus clair que
+/// les autres, un libellé plus fort et, en contraste renforcé ou « sans la couleur », un liseré blanc intérieur.
 struct DecisionChoiceStyle: Equatable {
-    var borderWidth: CGFloat
-    var markHeight: CGFloat
+    /// Liseré blanc intérieur du segment actif ; nul pour un segment neutre et dans le réglage par défaut.
+    var selectedInsetWidth: CGFloat
     var emphasizesLabel: Bool
 
     static func resolve(
         isActive: Bool, increasedContrast: Bool, differentiateWithoutColor: Bool
     ) -> DecisionChoiceStyle {
-        let idleBorder: CGFloat = increasedContrast ? 1.5 : 1
         guard isActive else {
-            return DecisionChoiceStyle(borderWidth: idleBorder, markHeight: 0, emphasizesLabel: false)
+            return DecisionChoiceStyle(selectedInsetWidth: 0, emphasizesLabel: false)
         }
-        let mark: CGFloat
-        if differentiateWithoutColor {
-            mark = 8
-        } else if increasedContrast {
-            mark = 6
-        } else {
-            mark = 4
-        }
-        let border: CGFloat = (increasedContrast || differentiateWithoutColor) ? 3 : 2.5
-        return DecisionChoiceStyle(borderWidth: border, markHeight: mark, emphasizesLabel: true)
+        let inset: CGFloat = (increasedContrast || differentiateWithoutColor) ? 1.5 : 0
+        return DecisionChoiceStyle(selectedInsetWidth: inset, emphasizesLabel: true)
+    }
+
+    /// Contour commun du contrôle segmenté : fin, un peu plus marqué en contraste renforcé.
+    static func outlineWidth(increasedContrast: Bool) -> CGFloat {
+        increasedContrast ? 1.5 : 1
     }
 }
 

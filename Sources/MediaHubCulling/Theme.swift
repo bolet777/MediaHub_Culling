@@ -19,6 +19,12 @@ enum Theme {
     static let textSecondary = Color(hex: 0xA79A93)
     static let textTertiary = Color(hex: 0x7A6E68)
 
+    /// Contrôle segmenté de décision : segment choisi (terracotta sourd), fond neutre, contour commun et séparateurs.
+    static let segmentSelected = Color(hex: 0xA9745B)
+    static let segmentFill = Color(hex: 0x292221)
+    static let segmentOutline = Color(hex: 0x786E68)
+    static let segmentDivider = Color(hex: 0x625A55)
+
     static let nsBackground = NSColor(hex: 0x1C1715)
     static let nsCard = NSColor(hex: 0x2F2826)
     static let nsPeach = NSColor(hex: 0xF6AE8F)

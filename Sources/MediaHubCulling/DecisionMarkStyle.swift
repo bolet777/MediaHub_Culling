@@ -35,15 +35,6 @@ enum DecisionMarkStyle {
         Color(nsColor: nsGlyph(decision))
     }
 
-    /// Barre active sous le bouton de l'inspecteur (distincte des icônes cuivre).
-    static func inspectorActiveBar(for decision: PhotoDecision) -> Color {
-        switch decision {
-        case .keep: return Color(hex: 0x8FAE93)
-        case .maybe: return Color(hex: 0xE2C060)
-        case .reject: return Color(hex: 0xD46A5C)
-        }
-    }
-
     static var nsSelectionBorder: NSColor { NSColor(hex: selectionBorderHex) }
 
     /// Opacité de la couche image seulement (`PhotoVeil` du data-model).

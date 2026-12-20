@@ -95,7 +95,7 @@ final class InspectorDecisionTests: XCTestCase {
         XCTAssertEqual(host.value("decision-choice-maybe"), DecisionChoiceCopy.notSelected)
         XCTAssertEqual(host.value("decision-choice-reject"), DecisionChoiceCopy.notSelected)
         XCTAssertEqual(host.label("group-state"), "Décisions variées : conservées 1 · sans décision 1", "l'écart reste dit")
-        XCTAssertNotNil(host.marker("decision-active-mark"), "le repère actif est dessiné")
+        XCTAssertNotNil(host.marker("decision-selected-segment"), "le segment actif est rempli")
 
         try await host.click("decision-choice-keep")
         try await InspectorComparisonBench.wait("les deux fichiers alignés") {
