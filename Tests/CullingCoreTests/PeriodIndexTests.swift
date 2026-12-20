@@ -229,7 +229,7 @@ final class PeriodIndexTests: XCTestCase {
         let store = try TestCatalog()
         defer { store.remove() }
         let identifiers = try store.rawQuery("SELECT identifier FROM grdb_migrations ORDER BY identifier").map(\.[0])
-        XCTAssertEqual(identifiers.count, 26, "v1 à v9, v10 à v26 ; la période n'ajoute rien (v20 = identité catalogue, slice 041 ; v21 = conflits de note, slice 072 ; v22 = retrait du stockage `.xmp`, slice 075 ; v24 = date de prise de vue, slice 080 ; v25 = position GPS, slice 085 ; v23 = texte de recherche d'une collection, slice 079 ; v26 = conflits de décision, slice 092) : \(identifiers)")
+        XCTAssertEqual(identifiers.count, 27, "v1 à v9, v10 à v27 ; la période n'ajoute rien (v20 = identité catalogue, slice 041 ; v21 = conflits de note, slice 072 ; v22 = retrait du stockage `.xmp`, slice 075 ; v24 = date de prise de vue, slice 080 ; v25 = position GPS, slice 085 ; v23 = texte de recherche d'une collection, slice 079 ; v26 = conflits de décision, slice 092 ; v27 = mots-clés connus, slice 098) : \(identifiers)")
         XCTAssertEqual(identifiers.last, "v9-src-root-hidden", "l'ordre lexicographique garde v9 en dernier")
         XCTAssertTrue(identifiers.contains("v10-cull-rating"))
         XCTAssertTrue(identifiers.contains("v11-file-rating"))
@@ -245,7 +245,7 @@ final class PeriodIndexTests: XCTestCase {
         XCTAssertEqual(identifiers.first?.hasPrefix("v1"), true)
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
             .filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted()
-        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
+        XCTAssertEqual(tables, ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_keyword_known", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"],
                        "aucune table de période : elle est dérivée du chemin, jamais stockée")
     }
 }

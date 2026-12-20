@@ -55,6 +55,8 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     private func photoIDAt(_ path: IndexPath) -> Int64? { owner?.photoID(at: path) }
     /// Annulation du modèle. `nil` : le gestionnaire de la fenêtre (tests sans groupe).
     var groupUndoManager: UndoManager?
+    /// Slice 098 : gestionnaire actif, lu à chaque demande du menu Édition (mots-clés ou action groupée).
+    var undoManagerSource: (() -> UndoManager?)?
     /// Dit si la fenêtre est la fenêtre principale de l'application active.
     /// Les tests le remplacent : ils ne rendent pas l'application active.
     var windowIsMainAndActive: (NSWindow) -> Bool = { DecisionShortcut.isMainAndActive($0) }
@@ -63,7 +65,7 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
 
     /// Le menu Édition interroge le premier répondeur, pas `NSWindow.undoManager`.
     /// Un champ de saisie a son propre gestionnaire : ⌘Z n'annule pas le groupe.
-    override var undoManager: UndoManager? { groupUndoManager ?? super.undoManager }
+    override var undoManager: UndoManager? { undoManagerSource?() ?? groupUndoManager ?? super.undoManager }
 
     /// Construit le menu depuis la cellule atteinte et enferme son identité dans
     /// l'élément de menu. La sélection peut changer ensuite sans changer la cible.

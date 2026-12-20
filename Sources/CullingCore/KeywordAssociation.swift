@@ -85,6 +85,24 @@ public enum KeywordSelectionRules {
             return PresenceMotCle(pathKey: key, presentCount: present, targetedCount: targeted)
         }
     }
+
+    /// Slice 098 : par mot-clé, photos de la cible d'où la croix d'une pastille le retire vraiment. Il faut une
+    /// association posée dans Culling et un fichier qui ne le porte pas : le fichier n'est jamais modifié.
+    public static func removableCounts(keywordsByPhoto: [[PhotoKeyword]]) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for keywords in keywordsByPhoto {
+            var seen = Set<String>()
+            for keyword in keywords where seen.insert(keyword.pathKey).inserted {
+                if isRemovable(keyword) { counts[keyword.pathKey, default: 0] += 1 }
+            }
+        }
+        return counts
+    }
+
+    /// Une photo seule : sa pastille se retire-t-elle par la croix ?
+    public static func isRemovable(_ keyword: PhotoKeyword) -> Bool {
+        keyword.addedInCulling && !keyword.sources.contains(.image)
+    }
 }
 
 /// Un nom simple serait absorbé s'il n'existe qu'un chemin hiérarchique qui se termine par lui.

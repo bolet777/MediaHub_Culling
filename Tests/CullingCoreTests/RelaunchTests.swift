@@ -81,9 +81,10 @@ final class RelaunchTests: XCTestCase {
         // trois tables, `src_file_obs`, `cull_relocation` et `cull_relocation_veto` (migration v7) ;
         // la slice 013 une table `ai_technical` (migration v8), lecture recalculable, pas une décision ;
         // la slice 080 une table `src_capture` (migration v24), jour de prise de vue lu, recalculable ; la slice 085
-        // une table `src_location` (migration v25), position GPS lue, recalculable.
+        // une table `src_location` (migration v25), position GPS lue, recalculable ; la slice 098 une table
+        // `cull_keyword_known` (migration v27), mots-clés posés dans Culling, gardés après leur dernier retrait.
         let tables = try SQLiteInspector.tableNames(at: store.catalog.databaseURL)
         XCTAssertEqual(tables.filter { !$0.hasPrefix("sqlite_") && $0 != "grdb_migrations" }.sorted(),
-                       ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"])
+                       ["ai_technical", "cull_capture_pair", "cull_catalog_meta", "cull_collection", "cull_decision", "cull_file_write", "cull_keyword", "cull_keyword_file", "cull_keyword_known", "cull_member", "cull_pick_sync", "cull_rating", "cull_rating_clear", "cull_rating_sync", "cull_relocation", "cull_relocation_veto", "src_asset", "src_capture", "src_file_obs", "src_file_rating", "src_keyword", "src_location", "src_meta", "src_person", "src_person_read", "src_root", "src_tag"])
     }
 }

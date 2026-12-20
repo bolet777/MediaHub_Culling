@@ -358,7 +358,14 @@
     "Sources/MediaHubCulling/WriteAuthorization.swift": 0,
     "Sources/MediaHubCulling/WriteAuthorizationModel.swift": 0,
     "Sources/MediaHubCulling/WriteAuthorizationPanel.swift": 0,
-    "Sources/MediaHubCulling/WriteNoticeView.swift": 0
+    "Sources/MediaHubCulling/WriteNoticeView.swift": 0,
+    "Sources/CullingCore/CatalogKeywordRemoval.swift": 0,
+    "Sources/MediaHubCulling/KeywordEditModel.swift": 0,
+    "Sources/MediaHubCulling/KeywordEditText.swift": 0,
+    "Sources/MediaHubCulling/KeywordChip.swift": 0,
+    "Sources/MediaHubCulling/KeywordPickerList.swift": 0,
+    "Sources/MediaHubCulling/KeywordPickerSearchField.swift": 0,
+    "Sources/MediaHubCulling/AppModel+KeywordEdit.swift": 0
   },
   "exemptions": [
     {

@@ -254,6 +254,11 @@ public final class Catalog: @unchecked Sendable {
         migrator.registerMigration("v26-pick-conflicts-adopt") { db in
             try Self.settlePickConflicts(db)
         }
+        // v27 (slice 098) : un mot-clé posé dans Culling reste proposé quand sa dernière association est retirée.
+        // v27 se trie avant v9, qui reste le dernier identifiant.
+        migrator.registerMigration("v27-cull-keyword-known") { db in
+            try Self.createKnownKeywordTable(in: db)
+        }
         return migrator
     }
 

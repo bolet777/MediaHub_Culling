@@ -47,6 +47,8 @@ struct PhotoGrid: NSViewRepresentable {
     var onPhotoDragBegan: (PhotoDrag.Payload) -> Void = { _ in }
     var onPhotoDragFinished: () -> Void = {}
     var undoManager: UndoManager? = nil
+    /// Slice 098 : quand il est donné, il choisit le gestionnaire à chaque ⌘Z (prioritaire sur `undoManager`).
+    var undoManagerSource: (() -> UndoManager?)? = nil
     /// Entrées groupées : le badge « DNG + JPG » suit l'identité JPEG, pas une vignette du DNG.
     var coupleIdentities: Set<Int64> = []
     /// Photos actuellement à l'écran, pour lire d'abord leur décision de fichier.
@@ -82,6 +84,7 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.findSimilarPhotosMenuTitle = findSimilarPhotosMenuTitle
         nsView.onFindSimilarPhotos = onFindSimilarPhotos
         nsView.collectionView.groupUndoManager = undoManager
+        nsView.collectionView.undoManagerSource = undoManagerSource
         nsView.apply(snapshot)
     }
 

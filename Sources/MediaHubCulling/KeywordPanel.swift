@@ -2,29 +2,31 @@ import AppKit
 import CullingCore
 import SwiftUI
 
-/// Bloc « Mots-clés » de l'inspecteur. Lecture seule : pas de bouton d'ajout.
-/// Une pastille filtre la grille. « +N » déplie, sans filtrer.
+/// Bloc « Mots-clés » de l'inspecteur. Le nom d'une pastille filtre la grille ; sa croix retire l'association des
+/// photos ciblées (slice 098). « + » ouvre le menu d'ajout. « +N » déplie, sans filtrer.
 struct KeywordPanel: View {
     @ObservedObject var model: AppModel
     @Binding var isOpen: Bool
 
-    private var info: PhotoKeywordInfo {
+    private func info(_ section: KeywordSectionState) -> PhotoKeywordInfo {
         if model.actionTargetPhotoIDs().count < 2 { return model.selectedKeywordInfo }
         return PhotoKeywordInfo(
-            state: model.sectionKeywords().isEmpty ? model.selectedKeywordInfo.state : .withKeywords,
-            keywords: model.sectionKeywords(),
+            state: section.keywords.isEmpty ? model.selectedKeywordInfo.state : .withKeywords,
+            keywords: section.keywords,
             notices: model.selectedKeywordInfo.notices,
             anomalies: model.selectedKeywordInfo.anomalies
         )
     }
 
     var body: some View {
+        let section = model.keywordSection()
+        let info = info(section)
         VStack(alignment: .leading, spacing: 0) {
             InspectorLine(title: L10n.text("KeywordPanel.motsCles"), marker: "keywords", isOpen: isOpen, toggle: { isOpen.toggle() }) {
                 if isOpen {
                     EmptyView()
                 } else {
-                    closedSummary
+                    closedSummary(info, section: section)
                 }
             } counter: {
                 EmptyView()
@@ -33,14 +35,20 @@ struct KeywordPanel: View {
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 8) {
-                    content
-                    notices
+                    content(info, section: section)
+                    notices(info)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             }
+            if let notice = model.keywordEdit.notice {
+                noticeRow(notice)
+                    .padding(.top, isOpen ? 0 : 6)
+                    .padding(.bottom, 6)
+                    .background(LayoutMarker(name: "inspector-keyword-edit-notice", label: notice))
+            }
             if model.keywordPicker.isOpen {
-                KeywordAssociationPicker(model: model)
+                KeywordAssociationPicker(model: model, section: section)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
             }
@@ -62,7 +70,7 @@ struct KeywordPanel: View {
     }
 
     @ViewBuilder
-    private var closedSummary: some View {
+    private func closedSummary(_ info: PhotoKeywordInfo, section: KeywordSectionState) -> some View {
         switch InspectorHeaderRules.keywords(
             state: info.state, incomplete: info.isPotentiallyIncomplete, count: info.keywords.count
         ) {
@@ -70,14 +78,14 @@ struct KeywordPanel: View {
             HStack(spacing: 6) {
                 KeywordSummaryLine(
                     keywords: info.keywords,
-                    partialKeys: Set(model.sectionPresences().filter { $0.coverage == .partial }.map(\.pathKey))
+                    partialKeys: Set(section.presences.filter { $0.coverage == .partial }.map(\.pathKey))
                 ) { keyword in
                     model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
                 } onOverflow: {
                     isOpen = true
                 }
-                if warning.visible {
-                    warningMark
+                if warning(info).visible {
+                    warningMark(info)
                 }
             }
         case .empty:
@@ -93,13 +101,13 @@ struct KeywordPanel: View {
         }
     }
 
-    private var warning: MarqueAvertissement {
+    private func warning(_ info: PhotoKeywordInfo) -> MarqueAvertissement {
         MarqueAvertissement.make(
             showingSummary: true, notices: info.notices.count, anomalies: info.anomalies
         )
     }
 
-    private var warningMark: some View {
+    private func warningMark(_ info: PhotoKeywordInfo) -> some View {
         let text = info.notices.first.map(Self.noticeText)
             ?? (info.anomalies > 0 ? Self.anomalyText(info.anomalies) : "")
         return Image(systemName: info.isPotentiallyIncomplete || info.anomalies > 0 ? "exclamationmark.triangle" : "info.circle")
@@ -111,7 +119,7 @@ struct KeywordPanel: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(_ info: PhotoKeywordInfo, section: KeywordSectionState) -> some View {
         switch info.state {
         case .pending, .noKeyword, .unread:
             let text = Self.statusText(info, indexing: model.libraryRun.keywordIndexing, discovering: model.libraryRun.discovery)
@@ -123,14 +131,20 @@ struct KeywordPanel: View {
         case .withKeywords:
             ChipFlow(spacing: 6) {
                 ForEach(info.keywords) { keyword in
-                    keywordChip(keyword)
+                    KeywordChip(
+                        keyword: keyword,
+                        presence: section.presence(of: keyword.pathKey),
+                        removableCount: removableCount(keyword, section: section),
+                        onFilter: { model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components) },
+                        onRemove: { model.removeKeywordFromTargets(pathKey: keyword.pathKey, displayText: keyword.displayText) }
+                    )
                 }
             }
         }
     }
 
     @ViewBuilder
-    private var notices: some View {
+    private func notices(_ info: PhotoKeywordInfo) -> some View {
         ForEach(Array(info.notices.enumerated()), id: \.offset) { _, notice in
             if notice == .iptcNotRead {
                 limitRow(Self.noticeText(notice))
@@ -143,30 +157,12 @@ struct KeywordPanel: View {
         }
     }
 
-    private func keywordChip(_ keyword: PhotoKeyword) -> some View {
-        Button {
-            model.applyKeywordFilter(pathKey: keyword.pathKey, components: keyword.components)
-        } label: {
-            Text(keyword.displayText)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(partial(keyword) ? Color.clear : Theme.card, in: Capsule())
-                .overlay(Capsule().stroke(partial(keyword) ? Theme.copper : Theme.separator, lineWidth: 1))
+    /// Une photo seule : sa pastille vient de l'observation, la croix suit la même source. Plusieurs : le décompte lu.
+    private func removableCount(_ keyword: PhotoKeyword, section: KeywordSectionState) -> Int {
+        if section.targetCount < 2 {
+            return KeywordSelectionRules.isRemovable(keyword) ? 1 : 0
         }
-        .buttonStyle(.plain)
-        .help(L10n.text("KeywordPanel.chipHelp", keyword.displayText, KeywordFilterText.sourceLabel(keyword.sources)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(partial(keyword) ? L10n.text("KeywordPanel.partialCoverage", KeywordFilterText.panelRowLabel(keyword)) : KeywordFilterText.panelRowLabel(keyword))
-        .accessibilityHint(L10n.text("KeywordPanel.filterHint"))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private func partial(_ keyword: PhotoKeyword) -> Bool {
-        model.sectionPresences().first { $0.pathKey == keyword.pathKey }?.coverage == .partial
+        return section.removableCount(keyword.pathKey)
     }
 
     private func noticeRow(_ text: String) -> some View {

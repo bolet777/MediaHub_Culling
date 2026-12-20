@@ -8937,22 +8937,6 @@
         }
       }
     },
-    "KeywordAssociationPicker.ajoutEstEnregistreDansCullingN": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'ajout est enregistré dans Culling et n'est pas déjà inscrit dans les fichiers."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The addition is saved in Culling and is not yet recorded in the files."
-          }
-        }
-      }
-    },
     "KeywordAssociationPicker.ajouterMotCle": {
       "localizations": {
         "fr": {
@@ -9017,22 +9001,6 @@
         }
       }
     },
-    "KeywordAssociationPicker.partie": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "une partie"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Part"
-          }
-        }
-      }
-    },
     "KeywordAssociationPicker.rechercherMotCle": {
       "localizations": {
         "fr": {
@@ -9045,22 +9013,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a keyword"
-          }
-        }
-      }
-    },
-    "KeywordAssociationPicker.touteSelection": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "toute la sélection"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Whole selection"
           }
         }
       }
@@ -22625,6 +22577,302 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search mode"
+          }
+        }
+      }
+    },
+    "KeywordEditText.addActionName": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout du mot-clé « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Keyword \"%@\""
+          }
+        }
+      }
+    },
+    "KeywordEditText.addHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter aux photos sélectionnées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to the selected photos"
+          }
+        }
+      }
+    },
+    "KeywordEditText.commonHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur toute la sélection. La croix de sa pastille le retire"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the whole selection. Use the cross on its tag to remove it"
+          }
+        }
+      }
+    },
+    "KeywordEditText.emptyLibrary": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot-clé dans cette bibliothèque. Tapez un nom pour le créer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No keywords in this library yet. Type a name to create one."
+          }
+        }
+      }
+    },
+    "KeywordEditText.keptInFile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Le mot-clé reste sur une photo : il est inscrit dans son fichier, qui n’est pas modifié."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Le mot-clé reste sur %2$@ photos : il est inscrit dans leurs fichiers, qui ne sont pas modifiés."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "The keyword stays on one photo: it is written in its file, which is left unchanged."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "The keyword stays on %2$@ photos: it is written in their files, which are left unchanged."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "KeywordEditText.noMatch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot-clé ne correspond."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching keyword."
+          }
+        }
+      }
+    },
+    "KeywordEditText.partialChipHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@. Sur %3$@ des %4$@ photos sélectionnées. Filtrer la grille sur ce mot-clé"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@. On %3$@ of the %4$@ selected photos. Filter the grid by this keyword"
+          }
+        }
+      }
+    },
+    "KeywordEditText.partialHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur une partie de la sélection. Ajouter aux autres photos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On part of the selection. Add to the other photos"
+          }
+        }
+      }
+    },
+    "KeywordEditText.removeActionName": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrait du mot-clé « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Keyword \"%@\""
+          }
+        }
+      }
+    },
+    "KeywordEditText.removeHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Retirer de la photo qui l’a reçu dans Culling. Le mot-clé reste dans la bibliothèque."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Retirer des %2$@ photos qui l’ont reçu dans Culling. Le mot-clé reste dans la bibliothèque."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Remove from the photo that received it in Culling. The keyword stays in the library."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Remove from the %2$@ photos that received it in Culling. The keyword stays in the library."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "KeywordEditText.removeLabel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer « %@ » des photos sélectionnées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove \"%@\" from the selected photos"
+          }
+        }
+      }
+    },
+    "KeywordEditText.removeUnavailable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inscrit dans le fichier de l’image : il ne peut pas être retiré ici."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written in the image file: it cannot be removed here."
+          }
+        }
+      }
+    },
+    "KeywordEditText.searchHelp": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↑ ↓ pour choisir, Entrée pour ajouter, Échap pour fermer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↑ ↓ to choose, Return to add, Esc to close"
           }
         }
       }

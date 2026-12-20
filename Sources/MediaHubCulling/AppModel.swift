@@ -188,6 +188,10 @@ final class AppModel: ObservableObject {
     /// Chantier W1 : sélecteur d'ajout de mots-clés (requête, cibles figées, avis).
     let keywordPicker = KeywordPickerModel()
     private var keywordPickerSink: AnyCancellable?
+    /// Slice 098 : retrait des associations de mots-clés et historique ⌘Z / ⇧⌘Z de leurs ajouts et retraits.
+    /// Type à part : `AppModel` ne fait que fournir la cible et l'écriture des fichiers.
+    private(set) lazy var keywordEdit = KeywordEditModel(catalog: { [weak self] in self?.catalog })
+    private var keywordEditSink: AnyCancellable?
     /// Chantier C13 : couples enregistrés et fichier consulté par entrée.
     let capturePairBrowsing = CapturePairBrowsing()
     private var capturePairBrowsingSink: AnyCancellable?
@@ -432,12 +436,22 @@ final class AppModel: ObservableObject {
         technicalSink = technical.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         writeAccessSink = writeAccess.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         keywordPickerSink = keywordPicker.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordEditSink = keywordEdit.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        keywordEdit.connect(
+            onRecorded: { [weak self] in self?.groupActions.expireUndo() },
+            onRestored: { [weak self] libraryID, pathKey, components, photoIDs in
+                self?.considerKeywordWrite(libraryID: libraryID, photoIDs: photoIDs, components: components, pathKey: pathKey)
+            }
+        )
         capturePairBrowsingSink = capturePairBrowsing.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         viewScopeSink = viewScope.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         filterBarSink = filterBar.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         notesSink = notes.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         decisionStateSink = decisionState.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
-        groupActions.connect(performUndo: { [weak self] in self?.performGroupUndo() })
+        groupActions.connect(
+            performUndo: { [weak self] in self?.performGroupUndo() },
+            onRegister: { [weak self] in self?.keywordEdit.clearHistory() }
+        )
         groupActionsSink = groupActions.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         libraryRun.connect(activeRunChanged: { [weak self] in
             guard let self else { return }
@@ -671,6 +685,7 @@ final class AppModel: ObservableObject {
     var selectedPeopleInfo: PhotoPeopleInfo { selectedPhotoInfo.people(of: selectedPhotoID) }
 
     private func selectionChangedForKeywords() {
+        keywordEdit.clearNotice()
         selectedPhotoInfo.follow(selectedPhotoID, in: catalog) { [weak self] id in self?.selectedPhotoID == id }
     }
 
@@ -693,52 +708,35 @@ final class AppModel: ObservableObject {
     }
 
     func sectionKeywords() -> [PhotoKeyword] {
-        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
-        guard let catalog, !ids.isEmpty else { return selectedKeywordInfo.keywords }
-        if ids.count < 2 { return selectedKeywordInfo.keywords }
-        var byKey: [String: PhotoKeyword] = [:]
-        for id in ids {
-            for keyword in ((try? catalog.keywordInfo(forPhoto: id)) ?? .pending).keywords {
-                if var existing = byKey[keyword.pathKey] {
-                    existing.writeRelation = SuiviRelation.plusGrave(existing.writeRelation, keyword.writeRelation)
-                    if keyword.addedInCulling { existing.addedInCulling = true }
-                    byKey[keyword.pathKey] = existing
-                } else {
-                    byKey[keyword.pathKey] = keyword
-                }
-            }
-        }
-        return byKey.values.sorted { $0.pathKey < $1.pathKey }
+        keywordSection().keywords
     }
 
     func sectionPresences() -> [PresenceMotCle] {
-        let ids = keywordPicker.isOpen ? keywordPicker.targetIDs : actionTargetPhotoIDs()
-        guard let catalog, !ids.isEmpty else { return [] }
-        let infos = ids.map { (try? catalog.keywordInfo(forPhoto: $0)) ?? .pending }
-        let pending = infos.contains { $0.state == .pending || $0.state == .unread }
-        return KeywordSelectionRules.presences(
-            keywordsByPhoto: infos.map(\.keywords), pendingBlocksCommon: pending && ids.count > 1
-        )
+        keywordSection().presences
     }
 
     func addKnownKeyword(pathKey: String, displayPath: String, components: [String], askWrite: Bool = true) {
         guard let added = keywordPicker.addKnown(
             pathKey: pathKey, displayPath: displayPath, components: components, in: catalog
-        ), askWrite else { return }
+        ) else { return }
+        recordKeywordAddition(added)
+        guard askWrite else { return }
         considerKeywordWrite(
             libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
         )
     }
 
     func createKeyword(from raw: String, askWrite: Bool = true) {
-        guard let added = keywordPicker.create(from: raw, in: catalog), askWrite else { return }
+        guard let added = keywordPicker.create(from: raw, in: catalog) else { return }
+        recordKeywordAddition(added)
+        guard askWrite else { return }
         considerKeywordWrite(
             libraryID: added.libraryID, photoIDs: added.photoIDs, components: added.components, pathKey: added.pathKey
         )
     }
 
     /// Slice 091 : aucune fenêtre. Sans accord ou sans signet utilisable, l'association reste dans Culling.
-    private func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
+    func considerKeywordWrite(libraryID: Int64, photoIDs: [Int64], components: [String], pathKey: String) {
         guard let library = libraryList.libraries.first(where: { $0.id == libraryID }) else { return }
         guard library.keywordsWriteEnabled == true, writeAccess.bookmarkUsable(library) else {
             writeAccess.raise(.keywords, library: library)
@@ -1367,6 +1365,7 @@ final class AppModel: ObservableObject {
         peopleList.reset()
         keywordReadLimits = KeywordReadLimits()
         keywordList.reset()
+        keywordEdit.reset()
         resetCollectionState()
     }
 

@@ -12,6 +12,8 @@ final class KeywordPickerModel: ObservableObject {
         let photoIDs: [Int64]
         let components: [String]
         let pathKey: String
+        /// Photos qui n'avaient pas encore ce mot-clé dans Culling : ce qu'« Annuler » retire.
+        var inserted: [Int64] = []
     }
 
     @Published private(set) var isOpen = false
@@ -43,7 +45,8 @@ final class KeywordPickerModel: ObservableObject {
 
     func choices(in catalog: Catalog?) -> [LibraryKeyword] {
         guard let catalog, let library = targetLibrary else { return [] }
-        let all = (try? catalog.keywords(inLibrary: library)) ?? []
+        // Slice 098 : un mot-clé posé dans Culling reste proposé après le retrait de sa dernière association.
+        let all = (try? catalog.assignableKeywords(inLibrary: library)) ?? []
         return KeywordListSearch.filter(all, by: query)
     }
 
@@ -55,7 +58,10 @@ final class KeywordPickerModel: ObservableObject {
                 pathKey: pathKey, displayPath: displayPath, photoIDs: ids, libraryID: library
             )
             notice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
-            return Association(libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey)
+            return Association(
+                libraryID: library, photoIDs: outcome.associated, components: components, pathKey: pathKey,
+                inserted: outcome.inserted
+            )
         } catch {
             notice = AppShellText.keywordAssociationNotSaved
             return nil
@@ -69,7 +75,8 @@ final class KeywordPickerModel: ObservableObject {
             let components = outcome.displayPath.components(separatedBy: KeywordNormalization.componentSeparator)
             notice = outcome.missing.isEmpty ? nil : AppShellText.keywordTargetMissing
             return Association(
-                libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey
+                libraryID: library, photoIDs: outcome.associated, components: components, pathKey: outcome.pathKey,
+                inserted: outcome.inserted
             )
         } catch KeywordAssociationError.emptyName {
             notice = nil

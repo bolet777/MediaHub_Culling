@@ -20,9 +20,12 @@ final class GroupActionModel: ObservableObject {
     private var pendingGroupUndo: PendingGroupUndo?
     /// Restauration faite par `AppModel`, posée une fois dans son `init`.
     private var performUndo: (() -> Void)?
+    /// Slice 098 : une nouvelle annulation groupée prend ⌘Z ; l'historique des mots-clés s'efface.
+    private var onRegister: (() -> Void)?
 
-    func connect(performUndo: @escaping () -> Void) {
+    func connect(performUndo: @escaping () -> Void, onRegister: @escaping () -> Void = {}) {
         self.performUndo = performUndo
+        self.onRegister = onRegister
     }
 
     func show(_ result: GroupResult?) {
@@ -66,6 +69,7 @@ final class GroupActionModel: ObservableObject {
             model.performUndo?()
         }
         undoManager.setActionName(GroupActionText.undoActionName(action: action, count: previous.count))
+        onRegister?()
     }
 
     func registerRatingUndo(
@@ -79,5 +83,6 @@ final class GroupActionModel: ObservableObject {
         }
         let count = Set(previous.map(\.photoID)).union(decisions.map(\.photoID)).count
         undoManager.setActionName(RatingText.undoActionName(stars: stars, count: count))
+        onRegister?()
     }
 }

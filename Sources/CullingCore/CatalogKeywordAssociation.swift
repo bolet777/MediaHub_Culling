@@ -5,6 +5,8 @@ public struct KeywordAssociationOutcome: Equatable, Sendable {
     public var pathKey: String
     public var displayPath: String
     public var associated: [Int64]
+    /// Photos qui n'avaient pas encore cette association : ce qu'un « Annuler » retire. Sous-ensemble d'`associated`.
+    public var inserted: [Int64] = []
     public var missing: [Int64]
     public var created: Bool
 }
@@ -161,6 +163,7 @@ extension Catalog {
         created: Bool, at date: Date, db: Database
     ) throws -> KeywordAssociationOutcome {
         var associated: [Int64] = []
+        var inserted: [Int64] = []
         var missing: [Int64] = []
         var seen = Set<Int64>()
         for id in photoIDs where seen.insert(id).inserted {
@@ -175,10 +178,15 @@ extension Catalog {
                 INSERT OR IGNORE INTO cull_keyword (asset_id, path_key, display_path, added_at, relation, failure_reason)
                 VALUES (?, ?, ?, ?, 'local', NULL)
                 """, arguments: [id, pathKey, displayPath, date.timeIntervalSince1970])
+            if db.changesCount > 0 { inserted.append(id) }
             associated.append(id)
         }
+        if !associated.isEmpty {
+            try Self.rememberKnownKeyword(pathKey: pathKey, displayPath: displayPath, libraryID: libraryID, db: db)
+        }
         return KeywordAssociationOutcome(
-            pathKey: pathKey, displayPath: displayPath, associated: associated, missing: missing, created: created
+            pathKey: pathKey, displayPath: displayPath, associated: associated, inserted: inserted,
+            missing: missing, created: created
         )
     }
 
@@ -198,6 +206,12 @@ extension Catalog {
             FROM cull_keyword k JOIN src_asset a ON a.id = k.asset_id
             WHERE a.root_id = ? AND k.path_key = ?
             ORDER BY k.added_at LIMIT 1
+            """, arguments: [libraryID, pathKey]) {
+            return (row["key"], row["display"])
+        }
+        if let row = try Row.fetchOne(db, sql: """
+            SELECT path_key AS key, display_path AS display FROM cull_keyword_known
+            WHERE root_id = ? AND path_key = ?
             """, arguments: [libraryID, pathKey]) {
             return (row["key"], row["display"])
         }
