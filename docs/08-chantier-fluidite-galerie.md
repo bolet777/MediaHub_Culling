@@ -758,6 +758,12 @@ les couvre en partie.
      hertz, état final garanti, un seul statut par photo) : traite les deux
      modes à la fois, à toutes les tailles, sans toucher aux vues. Critère :
      `content-analysis` et `name-analysis` au niveau de `*-warm` sur le banc.
+     *Close comme slice
+     [100](../specs/100-cadence-avancement-analyse/spec.md) : 0,5 s ;
+     intervalles longs du pilote pendant l'analyse ÷ 2 à 6, encore 2 à 3 fois
+     le repos ; sans défilement, retards de reprise de 17 à 21 ms plus
+     fréquents (une par mise à jour) ; pas d'essai manuel avec une vraie
+     analyse ([mesures](../specs/100-cadence-avancement-analyse/measures.md)).*
    - **G2 — Coût d'une réévaluation en « Contenu »** : modèle de ligne d'état
      calculé une fois par changement, libellé accessible de l'en-tête idem,
      relais de la barre d'outils mesuré seulement quand sa géométrie change

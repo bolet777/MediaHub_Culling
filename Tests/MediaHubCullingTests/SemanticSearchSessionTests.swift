@@ -189,7 +189,7 @@ final class SemanticSearchSessionTests: XCTestCase {
 }
 
 @MainActor
-private final class FakeSemanticSessionHost: SemanticSessionHost {
+final class FakeSemanticSessionHost: SemanticSessionHost {
     var semanticHostCatalog: Catalog?
     var semanticHostAccess: LibraryAccess?
     var semanticHostIsUsable = true

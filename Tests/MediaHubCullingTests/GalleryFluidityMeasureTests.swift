@@ -96,6 +96,7 @@ final class GalleryFluidityMeasureTests: XCTestCase {
             "run": settings.runLabel, "entries": entries, "realPerRegion": settings.realPhotosPerRegion,
             "gridWidth": fixture.grid.bounds.width, "gridHeight": visible, "columns": columns,
             "rowStride": stride, "distance": distance, "speed": settings.speed,
+            "progressInterval": fixture.model.semanticSession.progressThrottle.interval,
             "trace": GalleryTrace.isEnabled,
         ]
         output.append(context.merging([
@@ -297,6 +298,9 @@ final class GalleryFluidityMeasureTests: XCTestCase {
         )
         // L'analyse automatique lirait les originaux et réchaufferait le cache du système : jamais pendant le banc.
         model.semanticSession.testingAutoStartDelay = 86_400 * 365
+        if let interval = settings.progressInterval {
+            model.semanticSession.progressThrottle.interval = interval
+        }
         await model.start()?.value
         await model.add(folder: root)
         try await waitFor(seconds: 120) { model.photos.count == 2 * perRegion && model.libraryRun.activeRun == nil }

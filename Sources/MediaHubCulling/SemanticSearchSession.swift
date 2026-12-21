@@ -22,12 +22,13 @@ final class SemanticSearchSession: ObservableObject {
     private(set) var runToken: UUID?
     private(set) var runLibraryID: Int64?
     private(set) var progressSnapshot: (done: Int, total: Int)?
+    let progressThrottle = SemanticProgressThrottle()  // slice 100
     var isRunning: Bool { runToken != nil }
     /// Vrai tant qu'une tâche de la session existe (run, démarrage automatique, compte à rebours, reprise, surveillance,
     /// débit). Faux après `shutDown()`.
     var hasLiveTasks: Bool {
         runScope != nil || autoStartTask != nil || countdown.isTicking || systemAutoResumeTask != nil
-            || systemMonitorTask != nil || throughput.isTracking
+            || systemMonitorTask != nil || throughput.isTracking || progressThrottle.hasLiveTask
     }
 
     // MARK: Démarrage automatique
@@ -142,17 +143,27 @@ final class SemanticSearchSession: ObservableObject {
         }
     }
 
-    /// Nouvel état : enregistré ici, puis les effets d'affichage de l'hôte.
+    /// Nouvel état, publié tout de suite (abandonne l'avancement en attente), puis effets d'affichage de l'hôte.
     func publish(_ newStatus: SemanticIndexingStatus) {
+        progressThrottle.didPublish()
         status = newStatus
-        switch newStatus.phase {
-        case let .running(done, total), let .encoding(_, done, total):
-            progressSnapshot = (done, total)
-        case .idle:
-            break
-        }
+        recordProgressSnapshot(newStatus)
         host?.semanticSessionDidRecord(newStatus)
     }
+
+    /// Avancement de l'indexeur (slice 100) : compte interne à chaque rappel, publication intermédiaire bornée.
+    func publishProgress(_ newStatus: SemanticIndexingStatus) {
+        guard SemanticProgressThrottle.isIntermediate(newStatus, after: status) else {
+            publish(newStatus)
+            return
+        }
+        recordProgressSnapshot(newStatus)
+        progressThrottle.offer(newStatus) { [weak self] waiting in
+            self?.publish(waiting)
+        }
+    }
+
+    private func recordProgressSnapshot(_ new: SemanticIndexingStatus) { progressSnapshot = new.phase.progressCounts ?? progressSnapshot }
 
     func displayedLibraryWillChange() {
         cancelAutoStartSchedule()
@@ -189,13 +200,13 @@ final class SemanticSearchSession: ObservableObject {
             applyStatus: { [weak self] status in
                 await MainActor.run { [weak self] in
                     guard let self, self.applies(libraryID: libraryID, token: token, scope: scope) else { return }
-                    self.publish(status)
+                    self.publishProgress(status)
                 }
             },
             applyProgress: { [weak self] done, total in
                 await MainActor.run { [weak self] in
                     guard let self, self.applies(libraryID: libraryID, token: token, scope: scope) else { return }
-                    self.publish(SemanticIndexingStatus(phase: .running(completed: done, total: total)))
+                    self.publishProgress(SemanticIndexingStatus(phase: .running(completed: done, total: total)))
                     self.throughput.note(done: done, total: total)
                 }
             },

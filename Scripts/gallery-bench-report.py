@@ -66,7 +66,7 @@ def main():
     for r in records:
         if r["kind"] == "pass":
             traced = bool(r.get("trace"))
-            passes[(r["entries"], r["phase"], traced)].append(r)
+            passes[(r["entries"], r["phase"], (traced, r.get("progressInterval")))].append(r)
         elif r["kind"] in ("setup", "end", "fs", "content", "idle"):
             setups[(r["entries"], r["kind"])].append(r)
 
@@ -91,17 +91,22 @@ def main():
             print(f"- fin {end['run']} : mémoire {end['memoryAtEndMB']:.0f} Mio, "
                   f"images décodées comptées {end['accountedDecodedMB']:.0f} Mio")
         print()
-        for traced in (False, True):
-            phases = [p for p in PHASES if (size, p, traced) in passes]
+        variants = sorted({key[2] for key in passes if key[0] == size}, key=lambda v: (v[0], v[1] or -1))
+        for variant in variants:
+            traced, interval = variant
+            phases = [p for p in PHASES if (size, p, variant) in passes]
             if not phases:
                 continue
-            print(f"### Instrumentation {'active' if traced else 'inactive'}\n")
+            title = f"Instrumentation {'active' if traced else 'inactive'}"
+            if interval is not None:
+                title += f", intervalle d'avancement {interval} s"
+            print(f"### {title}\n")
             print("| indicateur | " + " | ".join(phases) + " |")
             print("|---|" + "---|" * len(phases))
             for name, getter, fmt in METRICS:
-                cells = [summary([getter(r) for r in passes[(size, p, traced)]], fmt) for p in phases]
+                cells = [summary([getter(r) for r in passes[(size, p, variant)]], fmt) for p in phases]
                 print(f"| {name} | " + " | ".join(cells) + " |")
-            print("| passages | " + " | ".join(str(len(passes[(size, p, traced)])) for p in phases) + " |")
+            print("| passages | " + " | ".join(str(len(passes[(size, p, variant)])) for p in phases) + " |")
             print()
             if traced:
                 print("Compteurs (médiane du nombre / du total ms par passage) :\n")
@@ -110,7 +115,7 @@ def main():
                 for key in TRACE_KEYS:
                     cells = []
                     for p in phases:
-                        stats = [r["trace"].get(key, {}) for r in passes[(size, p, traced)]]
+                        stats = [r["trace"].get(key, {}) for r in passes[(size, p, variant)]]
                         counts = [s.get("n", 0) for s in stats]
                         totals = [s.get("totalMs", 0) for s in stats]
                         cells.append(f"{statistics.median(counts):.0f} / {statistics.median(totals):.0f}")

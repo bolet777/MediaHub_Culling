@@ -22,6 +22,8 @@ struct GalleryBenchSettings {
     let marker: URL?
     let realPhotosPerRegion: Int
     let analysisPhotosPerSecond: Double
+    /// Intervalle de l'avancement publié (slice 100) ; défaut de l'application si absent.
+    let progressInterval: TimeInterval?
 
     static func fromEnvironment() -> GalleryBenchSettings {
         let env = ProcessInfo.processInfo.environment
@@ -40,7 +42,8 @@ struct GalleryBenchSettings {
             marker: env["MEDIAHUB_BENCH_MARKER"].map { URL(fileURLWithPath: $0) },
             realPhotosPerRegion: env["MEDIAHUB_BENCH_REAL"].flatMap(Int.init) ?? 240,
             // Débit de l'indexeur de production mesuré par la 044 (M6/M8 : 17,7 à 19,5 photos/s).
-            analysisPhotosPerSecond: env["MEDIAHUB_BENCH_ANALYSIS_RATE"].flatMap(Double.init) ?? 20
+            analysisPhotosPerSecond: env["MEDIAHUB_BENCH_ANALYSIS_RATE"].flatMap(Double.init) ?? 20,
+            progressInterval: env["MEDIAHUB_BENCH_PROGRESS_INTERVAL"].flatMap(Double.init)
         )
     }
 
@@ -371,8 +374,9 @@ final class AnalysisPublisher {
                 guard let model else { return }
                 done += 1
                 let shown = frozenProgress ? total / 2 : done
-                model.semanticSession.publish(SemanticIndexingStatus(phase: .encoding(assetID: Int64(done), completed: shown, total: total)))
-                model.semanticSession.publish(SemanticIndexingStatus(phase: .running(completed: shown, total: total)))
+                // Même entrée que les rappels de l'indexeur (slice 100 : cadence bornée de l'avancement intermédiaire).
+                model.semanticSession.publishProgress(SemanticIndexingStatus(phase: .encoding(assetID: Int64(done), completed: shown, total: total)))
+                model.semanticSession.publishProgress(SemanticIndexingStatus(phase: .running(completed: shown, total: total)))
                 try? await Task.sleep(nanoseconds: interval)
             }
         }
