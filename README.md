@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Resources/AppIcon/MediaHubCulling-diaphragme.png" width="112" alt="MediaHub Culling icon">
+  <img src="Maquette/snapshot.png" width="100%" alt="MediaHub Culling main window">
 </p>
 
 <h1 align="center">MediaHub Culling</h1>
