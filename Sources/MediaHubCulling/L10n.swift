@@ -59,14 +59,23 @@ enum L10n {
         return String(format: format, locale: locale, count, number)
     }
 
+    /// Bundle de la langue courante. La recherche du `.lproj` (chemin, puis `Bundle(path:)`) est gardée pour une
+    /// langue et un `bundle` donnés (H15, slice 101) : un changement de langue (`AppLanguage.apply`) ou de `bundle`
+    /// (tests) la refait au prochain texte. Sans `.lproj` pour la langue, repli sur `bundle`, comme avant.
     private static var localeBundle: Bundle {
-        let code = locale.language.languageCode?.identifier ?? "fr"
-        if let path = bundle.path(forResource: code, ofType: "lproj"),
-           let nested = Bundle(path: path) {
-            return nested
-        }
-        return bundle
+        let code = AppLanguage.current.languageCode
+        let base = bundle
+        localeBundleLock.lock()
+        defer { localeBundleLock.unlock() }
+        if let cached = localeBundleCache, cached.base === base, cached.code == code { return cached.resolved }
+        let resolved = base.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? base
+        localeBundleCache = (base, code, resolved)
+        return resolved
     }
+
+    /// `L10n` est lu hors du fil principal : la garde est protégée par un verrou.
+    private static let localeBundleLock = NSLock()
+    private static var localeBundleCache: (base: Bundle, code: String, resolved: Bundle)?
 
     private static let auxiliaryBundleNames = ["MediaHubCulling_MediaHubCulling", "MediaHubCulling"]
 

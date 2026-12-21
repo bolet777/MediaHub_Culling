@@ -20,6 +20,13 @@ Scripts/gallery-bench.sh profile --phase content-analysis --size 10000 --seconds
 
 # Rapport d'un dossier existant
 Scripts/gallery-bench.sh report .build/gallery-bench/<dossier>
+
+# Slice 101 : comparer des versions de l'application dans la même session
+swift build --build-tests -c release -Xswiftc -enable-testing && Scripts/gallery-bench.sh save-build base
+# … modifier le code, reconstruire, puis :
+Scripts/gallery-bench.sh save-build essai
+Scripts/gallery-bench.sh run --skip-build --builds base,essai --trace off --runs 3 --sizes 10000 \
+  --only name-warm,content-warm,idle,content-idle,name-analysis,content-analysis
 ```
 
 Les résultats sont dans `.build/gallery-bench/<date>-<étiquette>/` : un fichier JSONL par exécution, `console.log`, `conditions.txt`, `report.md`.
@@ -37,6 +44,8 @@ Variables utiles (lancement direct par `swift test -c release -Xswiftc -enable-t
 | `MEDIAHUB_BENCH_REAL` | photos réelles par zone | 240 |
 | `MEDIAHUB_BENCH_ANALYSIS_RATE` | cadence simulée de l'analyse (photos/s) | 20 |
 | `MEDIAHUB_BENCH_OUTPUT` | fichier JSONL | fichier temporaire (chemin affiché au début) |
+| `MEDIAHUB_BENCH_PROGRESS_INTERVAL` | intervalle de l'avancement publié (100) ; 0 = chaque avancement | 0,5 s |
+| `MEDIAHUB_BENCH_VARIANT` | étiquette de version dans le JSONL (101) | vide |
 
 ## Relevé sur la vraie bibliothèque (gestes de l'auteur, 5 minutes)
 

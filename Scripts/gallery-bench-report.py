@@ -23,6 +23,8 @@ METRICS = [
     ("pilote p95 ms", lambda r: r["frames"]["gapP95ms"], "{:.1f}"),
     ("pilote max ms", lambda r: r["frames"]["gapMaxms"], "{:.1f}"),
     ("reprise max ms", lambda r: r["main"]["longestStallMs"], "{:.0f}"),
+    ("reprise >17 ms", lambda r: r["main"].get("over17ms", 0), "{:.0f}"),
+    ("occupé ms", lambda r: r["main"].get("busyMs", 0), "{:.0f}"),
     ("hôte ms", lambda r: r["hosting"]["totalMs"], "{:.0f}"),
     ("hôte n", lambda r: r["hosting"]["layouts"], "{:.0f}"),
     ("publications", lambda r: r["publishes"], "{:.0f}"),
@@ -59,15 +61,46 @@ def summary(values, fmt):
     return f"{fmt.format(med)} [{fmt.format(min(values))}–{fmt.format(max(values))}]"
 
 
+IDLE_PHASES = ["idle", "idle-analysis", "content-idle", "content-idle-analysis"]
+
+IDLE_METRICS = [
+    ("reprise max ms", lambda r: r["main"]["longestStallMs"], "{:.0f}"),
+    ("reprise >17 ms", lambda r: r["main"].get("over17ms", 0), "{:.0f}"),
+    ("reprise >32 ms", lambda r: r["main"].get("over32ms", 0), "{:.0f}"),
+    ("occupé ms", lambda r: r["main"].get("busyMs", 0), "{:.0f}"),
+    ("hôte ms", lambda r: r.get("hosting", {}).get("totalMs", 0), "{:.0f}"),
+    ("publications", lambda r: r["publishes"], "{:.0f}"),
+]
+
+
+def variant_of(r):
+    """Instrumentation, intervalle d'avancement (100) et variante de code (101)."""
+    return (bool(r.get("trace")), r.get("progressInterval"), r.get("variant") or "")
+
+
+def variant_title(variant):
+    traced, interval, code = variant
+    title = f"Instrumentation {'active' if traced else 'inactive'}"
+    if interval is not None:
+        title += f", intervalle d'avancement {interval} s"
+    if code:
+        title += f", variante « {code} »"
+    return title
+
+
 def main():
     records = load(sys.argv[1:] or ["."])
     passes = defaultdict(list)
+    idles = defaultdict(list)
     setups = defaultdict(list)
     for r in records:
         if r["kind"] == "pass":
             traced = bool(r.get("trace"))
-            passes[(r["entries"], r["phase"], (traced, r.get("progressInterval")))].append(r)
-        elif r["kind"] in ("setup", "end", "fs", "content", "idle"):
+            passes[(r["entries"], r["phase"], variant_of(r))].append(r)
+        elif r["kind"] == "idle":
+            idles[(r["entries"], r["phase"], variant_of(r))].append(r)
+            setups[(r["entries"], r["kind"])].append(r)
+        elif r["kind"] in ("setup", "end", "fs", "content"):
             setups[(r["entries"], r["kind"])].append(r)
 
     conditions = next((r.get("conditions") for r in records if r.get("conditions")), None)
@@ -84,23 +117,30 @@ def main():
                   f"{setup['memoryAfterSetupMB']:.0f} Mio, cache système {setup.get('fsResidency')}")
         for fs in setups.get((size, "fs"), []):
             print(f"- {fs['run']} {fs['phase']} : originaux en cache système {fs['fsResident'] * 100:.0f} %")
-        for idle in setups.get((size, "idle"), []):
-            print(f"- {idle['run']} {idle['phase']} (sans défilement) : reprise max "
-                  f"{idle['main']['longestStallMs']:.0f} ms, publications {idle['publishes']}")
         for end in setups.get((size, "end"), []):
             print(f"- fin {end['run']} : mémoire {end['memoryAtEndMB']:.0f} Mio, "
                   f"images décodées comptées {end['accountedDecodedMB']:.0f} Mio")
         print()
-        variants = sorted({key[2] for key in passes if key[0] == size}, key=lambda v: (v[0], v[1] or -1))
+        variants = sorted({key[2] for key in list(passes) + list(idles) if key[0] == size},
+                          key=lambda v: (v[0], v[1] or -1, v[2]))
         for variant in variants:
-            traced, interval = variant
+            traced = variant[0]
             phases = [p for p in PHASES if (size, p, variant) in passes]
+            idle_phases = [p for p in IDLE_PHASES if (size, p, variant) in idles]
+            if not phases and not idle_phases:
+                continue
+            print(f"### {variant_title(variant)}\n")
+            if idle_phases:
+                print("Sans défilement (fenêtre de 11 s) :\n")
+                print("| indicateur | " + " | ".join(idle_phases) + " |")
+                print("|---|" + "---|" * len(idle_phases))
+                for name, getter, fmt in IDLE_METRICS:
+                    cells = [summary([getter(r) for r in idles[(size, p, variant)]], fmt) for p in idle_phases]
+                    print(f"| {name} | " + " | ".join(cells) + " |")
+                print("| relevés | " + " | ".join(str(len(idles[(size, p, variant)])) for p in idle_phases) + " |")
+                print()
             if not phases:
                 continue
-            title = f"Instrumentation {'active' if traced else 'inactive'}"
-            if interval is not None:
-                title += f", intervalle d'avancement {interval} s"
-            print(f"### {title}\n")
             print("| indicateur | " + " | ".join(phases) + " |")
             print("|---|" + "---|" * len(phases))
             for name, getter, fmt in METRICS:

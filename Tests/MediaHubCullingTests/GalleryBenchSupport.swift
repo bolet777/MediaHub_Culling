@@ -24,6 +24,8 @@ struct GalleryBenchSettings {
     let analysisPhotosPerSecond: Double
     /// Intervalle de l'avancement publié (slice 100) ; défaut de l'application si absent.
     let progressInterval: TimeInterval?
+    /// Étiquette de la variante de code mesurée (slice 101 : versions de l'application alternées par le script).
+    let variant: String?
 
     static func fromEnvironment() -> GalleryBenchSettings {
         let env = ProcessInfo.processInfo.environment
@@ -43,7 +45,8 @@ struct GalleryBenchSettings {
             realPhotosPerRegion: env["MEDIAHUB_BENCH_REAL"].flatMap(Int.init) ?? 240,
             // Débit de l'indexeur de production mesuré par la 044 (M6/M8 : 17,7 à 19,5 photos/s).
             analysisPhotosPerSecond: env["MEDIAHUB_BENCH_ANALYSIS_RATE"].flatMap(Double.init) ?? 20,
-            progressInterval: env["MEDIAHUB_BENCH_PROGRESS_INTERVAL"].flatMap(Double.init)
+            progressInterval: env["MEDIAHUB_BENCH_PROGRESS_INTERVAL"].flatMap(Double.init),
+            variant: env["MEDIAHUB_BENCH_VARIANT"]
         )
     }
 

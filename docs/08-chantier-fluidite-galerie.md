@@ -769,6 +769,15 @@ les couvre en partie.
      relais de la barre d'outils mesuré seulement quand sa géométrie change
      (H2), cache du bundle de `L10n` (H15). Utile même avec G7a, car toute
      autre publication (décision, note, sélection) paie ce coût.
+     *Slice
+     [101](../specs/101-cout-reevaluation-contenu/spec.md), close le 2026-12-21 : seul le cache
+     du bundle de `L10n` est retenu (intervalles longs du pilote ÷ 2,4 sous
+     publications rapprochées, gain dans le bruit à 0,5 s, aucune
+     régression). Modèle de ligne d'état gardé : sans gain, retiré. Relais de
+     la barre : mesure relancée par le titre réaffecté à chaque réévaluation ;
+     la garde sur sa valeur dégrade les retards de reprise, retirée et
+     renvoyée à G7b, avec le coût résiduel de 17 à 25 ms par mise à jour
+     ([mesures](../specs/101-cout-reevaluation-contenu/measures.md), §4).*
    - **G7b — `coupleIdentities` et grille isolée des publications sans
      rapport** (H12) : nécessaire pour « Nom » à 500 000.
 2. **G4 — Index du cache réécrit par vignette** : confirmé en nombre (2,3

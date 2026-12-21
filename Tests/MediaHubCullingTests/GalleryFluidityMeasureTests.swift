@@ -97,6 +97,7 @@ final class GalleryFluidityMeasureTests: XCTestCase {
             "gridWidth": fixture.grid.bounds.width, "gridHeight": visible, "columns": columns,
             "rowStride": stride, "distance": distance, "speed": settings.speed,
             "progressInterval": fixture.model.semanticSession.progressThrottle.interval,
+            "variant": settings.variant ?? "",
             "trace": GalleryTrace.isEnabled,
         ]
         output.append(context.merging([
@@ -146,6 +147,14 @@ final class GalleryFluidityMeasureTests: XCTestCase {
         }
         if settings.runs("content-warm") {
             for _ in 0..<3 { try await pass("content-warm", mode: "content", cache: "memory") }
+        }
+        // 2 bis. Sans défilement en « Contenu », sans puis avec publications de l'analyse (101).
+        if settings.runs("content-idle") {
+            output.append(context.merging(try await measureIdle(phase: "content-idle")) { $1 })
+            let idleAnalysis = AnalysisPublisher()
+            idleAnalysis.start(model: model, total: entries, photosPerSecond: settings.analysisPhotosPerSecond)
+            output.append(context.merging(try await measureIdle(phase: "content-idle-analysis")) { $1 })
+            idleAnalysis.stop(model: model)
         }
         // 3. Mémoire de l'application vidée, vignettes sur disque gardées.
         if settings.runs("content-disk") {
@@ -207,6 +216,7 @@ final class GalleryFluidityMeasureTests: XCTestCase {
     private func measureIdle(phase: String) async throws -> [String: Any] {
         try await Task.sleep(nanoseconds: 800_000_000)
         publishes = 0
+        CountingHostingView.reset()
         let ticker = BenchStallTicker()
         ticker.start()
         try await Task.sleep(nanoseconds: 11_000_000_000)
@@ -215,6 +225,8 @@ final class GalleryFluidityMeasureTests: XCTestCase {
             "kind": "idle", "phase": phase, "publishes": publishes,
             "main": ["longestStallMs": ticker.longest, "busyMs": ticker.busy,
                      "over17ms": ticker.over17, "over32ms": ticker.over32],
+            "hosting": ["layouts": CountingHostingView.layouts,
+                        "totalMs": Double(CountingHostingView.layoutNanoseconds) / 1e6],
         ]
         print("[099-bench] \(phase) : reprise max \(Int(ticker.longest)) ms, > 32 ms \(ticker.over32) ; publications \(publishes)")
         return record
