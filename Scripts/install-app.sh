@@ -186,29 +186,6 @@ team_of() {
     codesign -dvv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p' | head -n 1 || true
 }
 
-build_reference() {
-    local rev dirty
-    rev=$(git rev-parse --short HEAD 2>/dev/null || true)
-    if [ -z "$rev" ]; then
-        printf '%s\n' "indisponible"
-        return
-    fi
-    dirty=$(git status --porcelain 2>/dev/null || true)
-    if [ -n "$dirty" ]; then
-        printf '%s\n' "$rev (modifications non commitées)"
-    else
-        printf '%s\n' "$rev"
-    fi
-}
-
-xml_text() {
-    local value="$1"
-    value=${value//&/&amp;}
-    value=${value//</&lt;}
-    value=${value//>/&gt;}
-    printf '%s\n' "$value"
-}
-
 # Copie le bundle assemblé à la place de l'ancien. Ne supprime que
 # MediaHubCulling.app, MediaHubCulling.app.incoming et
 # MediaHubCulling.app.previous dans le dossier de destination.
@@ -328,7 +305,7 @@ quit_running_copy() {
 main() {
     local root destination="" seen_destination=0 arg
     local dest_app reference_app identity old_team new_team reference
-    local binary stage_root stage_app catalog dev_app xml_reference config_dir
+    local stage_root stage_app catalog dev_app
     root="$(cd "$(dirname "$0")/.." && pwd -P)"
 
     while [ "$#" -gt 0 ]; do
@@ -377,98 +354,19 @@ main() {
         exit 1
     fi
 
-    if ! command -v swift >/dev/null 2>&1; then
-        echo "install-app.sh : swift est introuvable. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    if ! command -v ditto >/dev/null 2>&1; then
-        echo "install-app.sh : ditto est introuvable. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-
     cd "$root"
-    if ! swift build -c release --product "$APP_NAME"; then
-        echo "install-app.sh : la compilation Release a échoué. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    build_bin="$(swift build -c release --show-bin-path)"
-    binary="$build_bin/$APP_NAME"
-    config_dir="$(basename "$(dirname "$binary")" | tr '[:upper:]' '[:lower:]')"
-    if [ "$config_dir" != "release" ]; then
-        echo "install-app.sh : le binaire n'est pas celui de la configuration Release : $binary" >&2
-        echo "Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    if [ ! -x "$binary" ]; then
-        echo "install-app.sh : le binaire Release est absent. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    if ! "$root/Scripts/build-icon.sh"; then
-        echo "install-app.sh : l'icône n'a pas pu être construite. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    if [ ! -f "$root/Resources/AppIcon/MediaHubCulling.icns" ]; then
-        echo "install-app.sh : l'icône assemblée est absente. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-    reference="$(build_reference)"
-    xml_reference="$(xml_text "$reference")"
-
     if ! stage_root="$(mktemp -d "${TMPDIR:-/tmp}/culling-install.XXXXXX")"; then
         echo "install-app.sh : le dossier temporaire n'a pas pu être créé. Rien n'a été quitté ni remplacé." >&2
         exit 1
     fi
     trap 'if [ -n "${stage_root:-}" ] && [ -d "$stage_root" ]; then rm -rf "$stage_root"; fi' EXIT
     stage_app="$stage_root/$APP_NAME.app"
-    mkdir -p "$stage_app/Contents/MacOS" "$stage_app/Contents/Resources"
-    cp "$binary" "$stage_app/Contents/MacOS/$APP_NAME"
-    chmod +x "$stage_app/Contents/MacOS/$APP_NAME"
-    if ! cmp -s "$binary" "$stage_app/Contents/MacOS/$APP_NAME"; then
-        echo "install-app.sh : la copie assemblée n'est pas le binaire Release. Rien n'a été quitté ni remplacé." >&2
+    # Compilation Release, Info.plist, localisation, modèle et licences.
+    if ! "$root/Scripts/assemble-app.sh" --output "$stage_root" --reuse-from "$dest_app"; then
+        echo "install-app.sh : l'assemblage Release a échoué. Rien n'a été quitté ni remplacé." >&2
         exit 1
     fi
-    cp "$root/Resources/AppIcon/MediaHubCulling.icns" "$stage_app/Contents/Resources/MediaHubCulling.icns"
-    cat > "$stage_app/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleName</key><string>$APP_NAME</string>
-    <key>CFBundleDisplayName</key><string>$APP_NAME</string>
-    <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-    <key>CFBundleExecutable</key><string>$APP_NAME</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleIconFile</key><string>MediaHubCulling</string>
-    <key>CFBundleDevelopmentRegion</key><string>fr</string>
-    <key>CFBundleLocalizations</key>
-    <array>
-        <string>fr</string>
-        <string>en</string>
-    </array>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
-    <key>CullingBuildReference</key><string>$xml_reference</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSHighResolutionCapable</key><true/>
-    <key>NSRequiresAquaSystemAppearance</key><true/>
-</dict>
-</plist>
-PLIST
-    if ! plutil -lint "$stage_app/Contents/Info.plist" >/dev/null; then
-        echo "install-app.sh : Info.plist est illisible. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-
-    if ! CULLING_BUILD_BIN="$build_bin" "$root/Scripts/embed-localization-bundle.sh" "$stage_app"; then
-        echo "install-app.sh : la copie du catalogue de localisation a échoué. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
-
-    if ! "$root/Scripts/embed-semantic-model.sh" "$stage_app" "$reference" "$dest_app"; then
-        echo "install-app.sh : l'embarquement du modèle sémantique a échoué. Rien n'a été quitté ni remplacé." >&2
-        exit 1
-    fi
+    reference="$(plutil -extract CullingBuildReference raw -o - "$stage_app/Contents/Info.plist" 2>/dev/null || echo indisponible)"
 
     dev_app="$root/.build/app/$APP_NAME.app"
     if [ -d "$dest_app" ]; then

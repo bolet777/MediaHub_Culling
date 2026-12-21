@@ -1,0 +1,43 @@
+MediaHub Culling — licenses and notices
+
+This folder ships inside MediaHubCulling.app (Contents/Resources/Licenses/).
+
+1. MediaHub Culling
+   Source code: MIT License, see MediaHubCulling-LICENSE.txt.
+   Source: https://github.com/bolet777/MediaHub_Culling
+
+2. Multilingual SigLIP model (mSigLIP) — Apache License 2.0
+   Original work: google/siglip-base-patch16-256-multilingual, by Google,
+   revision 8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6,
+   https://huggingface.co/google/siglip-base-patch16-256-multilingual
+   The model card of that revision declares the Apache License 2.0.
+   Full license text: Apache-2.0.txt.
+
+   Modification notice (Apache License 2.0, section 4(b)):
+   the files in Contents/Resources/SemanticModelBundle/ are a modified form
+   of that checkpoint. The image encoder and the text encoder were converted
+   to Core ML with FP16 weights (image-fp16.mlmodelc, texte-fp16.mlmodelc).
+   The tokenizer files (tokenizer.json, tokenizer_config.json) come from the
+   same revision. The manifests and the integrity marker were written for
+   MediaHub Culling. The weights were not retrained.
+   This conversion is not endorsed by Google.
+
+3. Pillow — MIT-CMU (HPND) license
+   The bicubic resize used by the image recipe is a port of Pillow code.
+   See Pillow-LICENSE.txt and NOTICE-SemanticIndexing.txt.
+
+4. Swift packages linked into the application
+   Each license (and NOTICE file, where the project ships one) is in ThirdParty/.
+   - EventSource (MIT)                 https://github.com/mattt/EventSource
+   - GRDB.swift (MIT)                  https://github.com/groue/GRDB.swift
+   - swift-asn1 (Apache 2.0)           https://github.com/apple/swift-asn1
+   - swift-collections (Apache 2.0)    https://github.com/apple/swift-collections
+   - swift-crypto (Apache 2.0)         https://github.com/apple/swift-crypto
+   - swift-huggingface (Apache 2.0)    https://github.com/huggingface/swift-huggingface
+   - swift-jinja (Apache 2.0)          https://github.com/huggingface/swift-jinja
+   - swift-transformers (Apache 2.0)   https://github.com/huggingface/swift-transformers
+   - yyjson (MIT)                      https://github.com/ibireme/yyjson
+   Versions: see Package.resolved in the source repository for this release.
+
+Core ML and the other system frameworks are part of macOS and are not
+redistributed.

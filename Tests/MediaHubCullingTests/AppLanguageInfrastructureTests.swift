@@ -136,7 +136,7 @@ final class AppLanguageInfrastructureTests: XCTestCase {
         XCTAssertTrue(shipped.isSubset(of: catalog), "shipped \(shipped) ⊄ catalogue \(catalog)")
 
         let root = repositoryRoot()
-        for script in ["Scripts/run-app.sh", "Scripts/install-app.sh"] {
+        for script in ["Scripts/run-app.sh", "Scripts/assemble-app.sh"] {
             let source = try String(contentsOf: root.appendingPathComponent(script), encoding: .utf8)
             let declared = bundleLocalizationsDeclared(in: source)
             XCTAssertTrue(shipped.isSubset(of: declared), "\(script) : shipped \(shipped) ⊄ plist \(declared)")

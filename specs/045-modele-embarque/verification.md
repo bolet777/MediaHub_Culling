@@ -1,6 +1,6 @@
 # Vérification slice 045 — modèle embarqué
 
-**Statut** : **faite avec réserves le 2026-12-10**. Le build embarque le modèle, les tests automatisés passent, les mesures Release sont dans [measures.md](measures.md). L'essai dans la bibliothèque de test reste **à faire par l'utilisateur**. **BLOQUANT-L1** et **BLOQUANT-L2** ne sont pas clos : pas de diffusion publique.
+**Statut** : **faite avec réserves le 2026-12-10**. Le build embarque le modèle, les tests automatisés passent, les mesures Release sont dans [measures.md](measures.md). L'essai dans la bibliothèque de test reste **à faire par l'utilisateur**. **BLOQUANT-L1** et **BLOQUANT-L2** : levés par l'auteur le 2026-12-21 (slice [103](../103-distribution-dmg/spec.md)), diffusion publique décidée.
 
 **Commit** : `6cb8009`
 
@@ -84,10 +84,10 @@ Pas de `SemanticModel/` à cet endroit. L'import 042 est le voisin, là où l'ap
 
 | ID | État |
 |---|---|
-| BLOQUANT-L1 | Ouvert. La fiche du checkpoint `8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6` est marquée Apache-2.0 ; aucun avis juridique n'a validé la redistribution dans un produit. |
-| BLOQUANT-L2 | Ouvert. NOTICE décrit l'embarquement et cette réserve. Aucun texte de licence complet n'a été rédigé pour le bundle. |
+| BLOQUANT-L1 | Levé par l'auteur le 2026-12-21 (slice 103). La fiche du checkpoint `8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6` déclare Apache-2.0, licence qui permet la redistribution, y compris commerciale, sous les conditions de sa section 4. Pas d'avis juridique extérieur. |
+| BLOQUANT-L2 | Levé (slice 103). Le bundle contient `Contents/Resources/Licenses/` : texte Apache-2.0, avis de modification (conversion Core ML FP16), attribution, licences de l'app, de Pillow et des dépendances Swift. |
 
-Usage local de ce build : oui. Diffusion publique ou commerciale : non.
+Usage local de ce build : oui. Diffusion publique : oui, par le DMG de la slice 103.
 
 ## Limites
 
@@ -96,7 +96,7 @@ Usage local de ce build : oui. Diffusion publique ou commerciale : non.
 | VoiceOver | Non exercé dans une fenêtre réelle. |
 | Première vérification | Mesurée sur une copie au bundle distinct (0,556 s jusqu'au cache, conteneur de mesure déjà créé). Pas dans la fenêtre de l'application habituelle, et pas sur le catalogue de l'utilisateur. |
 | Fenêtre « prête à chercher » | Le lancement suivant de cette copie affiche une fenêtre en 0,838 s. Ce n'est pas l'essai « chien ». |
-| Diffusion publique | Bloquée par L1/L2. |
+| Diffusion publique | Décidée le 2026-12-21 (slice 103). |
 | Mémoire | 1 592 Mio est le processus de test avec le modèle texte chargé. L'application, fenêtre ouverte et modèle texte non chargé, était à 938 Mio. Pas de mesure pendant une analyse. |
 | Mac 8 Gio | Non mesuré. |
 

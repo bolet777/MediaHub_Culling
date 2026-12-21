@@ -246,6 +246,12 @@ main() {
         exit 1
     fi
     reference="$(build_reference)"
+    # shellcheck source=Scripts/app-version.sh
+    source "$root/Scripts/app-version.sh"
+    if ! read_app_version "$root"; then
+        echo "run-app.sh : version illisible. Rien n'a été quitté ni remplacé." >&2
+        exit 1
+    fi
 
     STAGE_ROOT=$(mktemp -d "$root/.build/stage.XXXXXX")
     trap 'if [ -n "${STAGE_ROOT:-}" ] && [ -d "$STAGE_ROOT" ]; then rm -rf "$STAGE_ROOT"; fi' EXIT
@@ -271,8 +277,8 @@ main() {
         <string>fr</string>
         <string>en</string>
     </array>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$APP_MARKETING_VERSION</string>
+    <key>CFBundleVersion</key><string>$APP_BUILD_NUMBER</string>
     <key>CullingBuildReference</key><string>$reference</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>

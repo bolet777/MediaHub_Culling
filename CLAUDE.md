@@ -10,6 +10,9 @@ swift build
 ./Scripts/run-app.sh --build  # build only, no launch
 ./Scripts/run-app.sh --isolated  # isolated bundle for verification (.build/app-test/)
 ./Scripts/install-app.sh      # release build → /Applications
+./Scripts/assemble-app.sh     # release build → dist/MediaHubCulling.app (unsigned, no install)
+./publish.sh --dry-run        # release rehearsal: sign + DMG in dist/, no notarization/push/release
+./publish.sh                  # notarized DMG + GitHub Release (version: Config/version.env)
 ```
 
 ## Tests

@@ -13,6 +13,12 @@
   macOS 14+ · Swift · SwiftUI &amp; AppKit · French &amp; English
 </p>
 
+<p align="center">
+  <a href="https://github.com/bolet777/MediaHub_Culling/releases/latest/download/MediaHubCulling-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-macOS%20Apple%20Silicon-2ea44f?style=for-the-badge&labelColor=2ea44f&logo=apple&logoColor=white" alt="Download MediaHub Culling for Mac"></a>
+  <br>
+  <a href="https://github.com/bolet777/MediaHub_Culling/releases/latest">All releases</a>
+</p>
+
 ---
 
 MediaHub Culling helps you browse photo folders, compare shots, and decide which ones to keep. Ratings, keywords, collections, and filters help you organize your selection. Content search lets you find photos by describing what they show, without tagging them first.
@@ -20,6 +26,10 @@ MediaHub Culling helps you browse photo folders, compare shots, and decide which
 The interface features a dark theme with terracotta accents. Your photos stay in their folders, and the application stores its catalog locally.
 
 **Actively developed.** Features and validation limitations are documented in the [specifications](specs/README.md). Building the application with content search requires a model package prepared separately from the repository.
+
+## Download
+
+[Download the disk image](https://github.com/bolet777/MediaHub_Culling/releases/latest/download/MediaHubCulling-macos-arm64.dmg) for a Mac with Apple silicon and macOS 14 or later. Open it, drag MediaHubCulling to Applications, then open it from Applications. The application is signed and notarized by Apple. The content search model is included: nothing else to download.
 
 ## Features
 
@@ -143,6 +153,36 @@ The `--isolated` mode produces `.build/app-test/MediaHubCulling.app`, without an
 
 The script assembles and signs `MediaHubCulling.app`, then installs it in `/Applications` by default. It preserves the existing catalog, folder permissions, and preferences.
 
+`./Scripts/assemble-app.sh` performs the same Release build and writes an unsigned `dist/MediaHubCulling.app` without installing anything.
+
+### Publish a release
+
+Releases are built and published by hand from the maintainer's Mac (Apple silicon only). The version lives in `Config/version.env`: `MARKETING_VERSION` (X.Y.Z, tag `vX.Y.Z`) and `BUILD_NUMBER` (raised for every release).
+
+One-time setup:
+
+- [GitHub CLI](https://cli.github.com), logged in: `gh auth login`.
+- A **Developer ID Application** certificate in the login keychain (an Apple Development certificate cannot be notarized).
+- A notarization profile stored in the keychain. Create an app-specific password at [appleid.apple.com](https://appleid.apple.com), then run the command below; it asks for the password. The team ID is the 10-character code in parentheses in the certificate name. Another profile name can be given with `MEDIAHUB_NOTARY_PROFILE`.
+
+  ```bash
+  xcrun notarytool store-credentials mediahub-notary --apple-id <Apple ID> --team-id <team ID>
+  ```
+
+- The v2 semantic model package (see [Prepare the local model](#prepare-the-local-model)).
+
+Then, for each release:
+
+```bash
+# 1. Raise MARKETING_VERSION and BUILD_NUMBER in Config/version.env, then commit on main.
+# 2. Rehearse: build, sign and package into dist/, no notarization, no push, no release.
+./publish.sh --dry-run          # add --skip-tests to skip ./Scripts/test.sh full
+# 3. Publish.
+./publish.sh
+```
+
+`./publish.sh` refuses to run outside a clean `main`, with an existing tag, or with a version or build number that was not raised. It runs `./Scripts/test.sh full`, assembles the app, signs it with the Developer ID certificate (hardened runtime, timestamp), notarizes and staples it, then builds `dist/MediaHubCulling-<version>-macos-arm64.dmg` (the app and a shortcut to Applications), signs, notarizes and staples it. It asks for confirmation before `git push` and again before `gh release create`. The release carries the versioned disk image and a copy named `MediaHubCulling-macos-arm64.dmg`, the file behind the download link. Disk images and `dist/` are never committed. No credential is printed or stored outside the keychain.
+
 ## Keyboard shortcuts
 
 These shortcuts apply when the grid or photo viewer has focus, outside text fields.
@@ -202,4 +242,4 @@ To report a problem, open an [issue](https://github.com/bolet777/MediaHub_Cullin
 
 The project's source code is distributed under the [MIT License](LICENSE).
 
-Dependencies and the semantic model have their own terms. The repository records unresolved requirements for redistributing the embedded model: an application containing it is not presented as cleared for public or commercial distribution. See the [third-party notices](Resources/NOTICE-SemanticIndexing.txt) and [embedded model verification report](specs/045-modele-embarque/verification.md).
+Dependencies and the semantic model have their own terms. The application embeds the multilingual SigLIP model (`google/siglip-base-patch16-256-multilingual`, Apache License 2.0), converted to Core ML with FP16 weights; that conversion is a modification of the original checkpoint. The license texts, the modification notice, the attribution and the licenses of the Swift dependencies ship inside the application, in `Contents/Resources/Licenses/`. See [Resources/Licenses](Resources/Licenses/NOTICE.txt) and the [third-party notices](Resources/NOTICE-SemanticIndexing.txt).

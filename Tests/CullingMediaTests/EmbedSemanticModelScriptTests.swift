@@ -29,20 +29,24 @@ final class EmbedSemanticModelScriptTests: XCTestCase {
     func testRunAndInstallScriptsInvokeEmbedBeforeCodesign() throws {
         let run = try String(contentsOf: root.appendingPathComponent("Scripts/run-app.sh"), encoding: .utf8)
         let install = try String(contentsOf: root.appendingPathComponent("Scripts/install-app.sh"), encoding: .utf8)
+        let assemble = try String(
+            contentsOf: root.appendingPathComponent("Scripts/assemble-app.sh"), encoding: .utf8
+        )
+        // run-app.sh embarque lui-même ; install-app.sh passe par assemble-app.sh,
+        // qui embarque et ne signe pas (slice 103).
         XCTAssertTrue(run.contains("embed-semantic-model.sh"))
-        XCTAssertTrue(install.contains("embed-semantic-model.sh"))
-        for source in [run, install] {
-            let embedLine = source.split(separator: "\n").first { $0.contains("embed-semantic-model.sh") }
-            XCTAssertNotNil(embedLine)
-            let embedIndex = source.distance(
+        XCTAssertTrue(assemble.contains("embed-semantic-model.sh"))
+        XCTAssertFalse(assemble.contains("codesign"))
+        for (source, step) in [(run, "embed-semantic-model.sh"), (install, "Scripts/assemble-app.sh")] {
+            let stepIndex = source.distance(
                 from: source.startIndex,
-                to: source.range(of: "embed-semantic-model.sh")!.lowerBound
+                to: source.range(of: step)!.lowerBound
             )
             let signIndex = source.distance(
                 from: source.startIndex,
                 to: source.range(of: "codesign --force")!.lowerBound
             )
-            XCTAssertLessThan(embedIndex, signIndex)
+            XCTAssertLessThan(stepIndex, signIndex)
         }
         XCTAssertTrue(run.contains("CULLING_SKIP_EMBED_SEMANTIC_MODEL"))
     }

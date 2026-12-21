@@ -86,3 +86,7 @@ DerivedData/
 *.mobileprovision
 *.log
 *.tmp
+
+# Distribution (slice 103) : app, image disque et notes de version
+dist/
+*.dmg

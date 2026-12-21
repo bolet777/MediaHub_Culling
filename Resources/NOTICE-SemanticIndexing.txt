@@ -20,14 +20,15 @@ mSigLIP — model weights (slice 045 embeds them in the built application)
 - Conversion to Core ML FP16 is a modification of the original checkpoint.
   Tokenizer artefacts travel inside the embedded package, not in Git.
 
-Licence — BLOQUANT-L1 / BLOQUANT-L2 (not legally cleared)
-- The Hugging Face model card for this revision is labeled Apache-2.0.
-  This repository does not contain a copy of that license text: the study
-  records the label, and notes that the card does not ship a LICENSE file
-  whose wording was reviewed here.
-- No legal review has validated redistribution of these weights in a
-  distributable product. Do not describe a build that embeds the model as
-  cleared for public or commercial distribution.
+Licence — Apache License 2.0 (BLOQUANT-L1 / BLOQUANT-L2 lifted by the author
+on 2026-12-21, slice 103)
+- The Hugging Face model card for this revision declares the Apache License 2.0.
+  The Hugging Face repository has no LICENSE file; the full Apache 2.0 text is
+  in Resources/Licenses/Apache-2.0.txt and ships in the application.
+- Redistribution follows section 4 of that license: copy of the license,
+  modification notice (Core ML FP16 conversion) and attribution, in
+  Resources/Licenses/NOTICE.txt, copied to Contents/Resources/Licenses/.
+- No outside legal review was made. The author decided to distribute.
 - Slice 042 expected a user-imported package and did not itself redistribute
   weights. That statement no longer applies to a build that embeds the package.
 

@@ -15,11 +15,18 @@ final class InstallAppScriptTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let script = root.appendingPathComponent("Scripts/install-app.sh")
         let source = try String(contentsOf: script, encoding: .utf8)
-        XCTAssertTrue(source.contains("swift build -c release --product"))
+        // Compilation et assemblage : Scripts/assemble-app.sh (slice 103).
+        let assemble = try String(
+            contentsOf: root.appendingPathComponent("Scripts/assemble-app.sh"), encoding: .utf8
+        )
+        XCTAssertTrue(assemble.contains("swift build -c release --product"))
+        XCTAssertTrue(assemble.contains("BUNDLE_ID=\"com.mediahub.MediaHubCulling\""))
+        XCTAssertTrue(assemble.contains("CFBundleDevelopmentRegion"))
+        XCTAssertTrue(assemble.contains("CULLING_BUILD_BIN=\"$build_bin\""))
+        XCTAssertFalse(assemble.contains("codesign"))
+        XCTAssertTrue(source.contains("Scripts/assemble-app.sh\" --output \"$stage_root\""))
         XCTAssertTrue(source.contains("DEFAULT_DESTINATION=\"/Applications\""))
         XCTAssertTrue(source.contains("BUNDLE_ID=\"com.mediahub.MediaHubCulling\""))
-        XCTAssertTrue(source.contains("CFBundleDevelopmentRegion"))
-        XCTAssertTrue(source.contains("CULLING_BUILD_BIN=\"$build_bin\""))
         XCTAssertFalse(source.contains("run-app.sh :"))
         let code = source.split(separator: "\n").map(String.init).filter { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
