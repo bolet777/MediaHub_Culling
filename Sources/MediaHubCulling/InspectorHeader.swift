@@ -128,6 +128,8 @@ struct InspectorHeader<Preview: View>: View {
     var showSameLocation: (NearbyRadius) -> Void = { _ in }
     let contentSearchSupplement: String?
     let isGroup: Bool
+    /// Ouvre le fichier montré dans l'application par défaut de macOS. `nil` : original hors d'atteinte, pas d'icône.
+    var openOriginal: (() -> Void)? = nil
     @Binding var fileDetailsOpen: Bool
     @ViewBuilder var preview: () -> Preview
 
@@ -288,8 +290,25 @@ struct InspectorHeader<Preview: View>: View {
                 infoText
             }
             Spacer(minLength: 0)
+            if let openOriginal { openOriginalButton(openOriginal) }
             enlargeButton
         }
+    }
+
+    private func openOriginalButton(_ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            Image(systemName: "arrow.up.forward.app")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .inspectorFocusRing(radius: 6, marker: "preview-open-original")
+        .accessibilityLabel(OriginalFileText.open)
+        .help(OriginalFileText.open)
+        .background(LayoutMarker(name: "preview-open-original", label: OriginalFileText.open))
+        .accessibilityIdentifier("preview-open-original")
     }
 
     private var infoText: some View {

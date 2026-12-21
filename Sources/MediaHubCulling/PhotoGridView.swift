@@ -27,6 +27,8 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     var onVisiblePhotos: (([Int64]) -> Void)?
     var findSimilarPhotosMenuTitle: () -> String? = { nil }
     var onFindSimilarPhotos: ((Int64) -> Void)?
+    var revealInFinderMenuTitleSource: () -> String? = { nil }
+    var onRevealInFinder: ((Int64) -> Void)?
     private(set) var appliedState = SelectionState.empty
     private(set) var primaryID: Int64?
 

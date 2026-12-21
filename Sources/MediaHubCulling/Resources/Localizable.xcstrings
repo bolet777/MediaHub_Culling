@@ -22077,6 +22077,38 @@
         }
       }
     },
+    "OriginalFile.revealInFinder": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans le Finder"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "OriginalFile.open": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir l'image"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Image"
+          }
+        }
+      }
+    },
     "PreviewLocation.openInMaps": {
       "localizations": {
         "fr": {

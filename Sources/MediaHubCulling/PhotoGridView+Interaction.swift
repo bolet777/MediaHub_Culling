@@ -97,6 +97,7 @@ extension PhotoGridView: GridInteractionOwner {
     }
 
     var similarPhotosMenuTitle: String? { findSimilarPhotosMenuTitle() }
+    var revealInFinderMenuTitle: String? { revealInFinderMenuTitleSource() }
     var handlesCompare: Bool { onCompare != nil }
     func cancelCompareMark() -> Bool? { onCancelMark?() }
     func dragOffer(for photoID: Int64) -> PhotoDrag.Payload? { makeDragOffer(for: photoID) }
@@ -114,6 +115,7 @@ extension PhotoGridView: GridInteractionOwner {
         case .selectAll: reflectModelSelection(onSelectAll?())
         case .reduceSelection: reflectModelSelection(onReduceSelection?())
         case let .findSimilar(id): onFindSimilarPhotos?(id)
+        case let .revealInFinder(id): onRevealInFinder?(id)
         case let .dragBegan(payload): onPhotoDragBegan?(payload)
         case .dragFinished: onPhotoDragFinished?()
         }

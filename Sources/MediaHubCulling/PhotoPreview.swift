@@ -140,6 +140,7 @@ private struct PreviewBody: View {
                     selectedPhotoID: photo.id
                 ),
                 isGroup: context == .group,
+                openOriginal: model.originalFileURL(of: shown) == nil ? nil : { model.openOriginal(shown) },
                 fileDetailsOpen: $fold.fileDetailsOpen
             ) {
                 imageArea

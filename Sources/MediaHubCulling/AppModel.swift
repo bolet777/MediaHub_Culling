@@ -208,6 +208,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var isRestoring = true
     @Published private(set) var fatalError: String?
     @Published var sessions: [Int64: FolderSession] = [:]
+    /// Finder et application par défaut pour l'original (OriginalFileAccess.swift) ; point d'injection des tests.
+    var originalFileWorkspace = OriginalFileWorkspace()
     @Published var notice: String?
     /// Chantier C15 : état de la découverte et de la lecture (avancement, relance, fraîcheur, bilan).
     let libraryRun = LibraryRunModel()

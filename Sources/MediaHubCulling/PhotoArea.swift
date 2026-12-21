@@ -62,7 +62,9 @@ struct PhotoArea: View {
                 findSimilarPhotosMenuTitle: {
                     SimilarPhotoSearchText.contextMenuTitle
                 },
-                onFindSimilarPhotos: { model.beginSimilarPhotoSearch(entryIdentity: $0) }
+                onFindSimilarPhotos: { model.beginSimilarPhotoSearch(entryIdentity: $0) },
+                revealInFinderMenuTitle: { OriginalFileText.revealInFinder },
+                onRevealInFinder: { model.revealOriginalInFinder(entryIdentity: $0) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

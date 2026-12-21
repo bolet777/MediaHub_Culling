@@ -19,6 +19,8 @@ enum GridIntent {
     case reduceSelection
     /// Menu contextuel : identité de la cellule sous le clic droit.
     case findSimilar(Int64)
+    /// Menu contextuel : « Afficher dans le Finder » pour la cellule sous le clic droit.
+    case revealInFinder(Int64)
     case dragBegan(PhotoDrag.Payload)
     case dragFinished
 }
@@ -32,6 +34,8 @@ protocol GridInteractionOwner: AnyObject {
     func photoID(at path: IndexPath) -> Int64?
     /// Libellé du menu « Semblables », fourni par le pont via L10n ; `nil` ou vide : pas de menu.
     var similarPhotosMenuTitle: String? { get }
+    /// Libellé « Afficher dans le Finder », fourni par le pont via L10n ; `nil` ou vide : pas d'élément.
+    var revealInFinderMenuTitle: String? { get }
     /// `false` : `C` n'est pas prise par la grille.
     var handlesCompare: Bool { get }
     /// Échap avec une marque à comparer. `nil` : la comparaison ne prend pas Échap ; sinon, la touche est prise
@@ -71,24 +75,33 @@ final class GridCollectionView: NSCollectionView, NSUserInterfaceValidations {
     /// l'élément de menu. La sélection peut changer ensuite sans changer la cible.
     override func menu(for event: NSEvent) -> NSMenu? {
         let point = convert(event.locationInWindow, from: nil)
-        guard let path = indexPathForItem(at: point),
-              let photoID = photoIDAt(path),
-              let title = owner?.similarPhotosMenuTitle,
-              !title.isEmpty
-        else { return nil }
+        guard let path = indexPathForItem(at: point), let photoID = photoIDAt(path) else { return nil }
         let menu = NSMenu()
-        let item = NSMenuItem(
-            title: title, action: #selector(findSimilarPhotosFromContextMenu(_:)), keyEquivalent: ""
-        )
+        if let title = owner?.similarPhotosMenuTitle, !title.isEmpty {
+            menu.addItem(contextItem(title, #selector(findSimilarPhotosFromContextMenu(_:)), photoID))
+        }
+        if let title = owner?.revealInFinderMenuTitle, !title.isEmpty {
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            menu.addItem(contextItem(title, #selector(revealInFinderFromContextMenu(_:)), photoID))
+        }
+        return menu.items.isEmpty ? nil : menu
+    }
+
+    private func contextItem(_ title: String, _ action: Selector, _ photoID: Int64) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
         item.representedObject = NSNumber(value: photoID)
-        menu.addItem(item)
-        return menu
+        return item
     }
 
     @objc private func findSimilarPhotosFromContextMenu(_ sender: NSMenuItem) {
         guard let photoID = (sender.representedObject as? NSNumber)?.int64Value else { return }
         owner?.perform(.findSimilar(photoID))
+    }
+
+    @objc private func revealInFinderFromContextMenu(_ sender: NSMenuItem) {
+        guard let photoID = (sender.representedObject as? NSNumber)?.int64Value else { return }
+        owner?.perform(.revealInFinder(photoID))
     }
 
     /// ⌘A arrive ici avant le menu quand la grille est le premier répondeur.

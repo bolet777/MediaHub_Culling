@@ -80,6 +80,26 @@ final class PhotoGridContextMenuTests: XCTestCase {
         XCTAssertNil(grid.collectionView.menu(for: rightClick(on: 2)))
     }
 
+    func testRevealInFinderFollowsASeparatorAndTargetsTheRightClickedCell() throws {
+        state = .single(photos[0].id)
+        show()
+        var revealed: Int64?
+        grid.revealInFinderMenuTitleSource = { "Show in Finder" }
+        grid.onRevealInFinder = { revealed = $0 }
+
+        let menu = try XCTUnwrap(grid.collectionView.menu(for: rightClick(on: 4)))
+        XCTAssertEqual(menu.items.map(\.title), ["Find Similar Photos", "", "Show in Finder"])
+        XCTAssertTrue(menu.items[1].isSeparatorItem)
+        let item = menu.items[2]
+        XCTAssertTrue(NSApp.sendAction(item.action!, to: item.target, from: item))
+        XCTAssertEqual(revealed, photos[4].id, "la cible est la cellule du clic droit")
+        XCTAssertEqual(state, .single(photos[0].id), "la commande ne modifie pas la sélection")
+
+        grid.findSimilarPhotosMenuTitle = { nil }
+        let alone = try XCTUnwrap(grid.collectionView.menu(for: rightClick(on: 4)))
+        XCTAssertEqual(alone.items.map(\.title), ["Show in Finder"], "sans « Semblables », pas de séparateur")
+    }
+
     private func show() {
         window.contentView = grid
         window.makeKeyAndOrderFront(nil)

@@ -339,6 +339,7 @@
     "Sources/MediaHubCulling/SemanticSessionMeters.swift": 0,
     "Sources/MediaHubCulling/SimilarPhotoSearchController.swift": 0,
     "Sources/MediaHubCulling/SimilarPhotoSearchStatusLine.swift": 0,
+    "Sources/MediaHubCulling/OriginalFileAccess.swift": 0,
     "Sources/MediaHubCulling/SimilarPhotoSearchText.swift": 0,
     "Sources/MediaHubCulling/SimilarPhotoSearchTypes.swift": 0,
     "Sources/MediaHubCulling/SidebarChrome.swift": 0,

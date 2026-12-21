@@ -57,6 +57,9 @@ struct PhotoGrid: NSViewRepresentable {
     var findSimilarPhotosMenuTitle: () -> String? = { nil }
     /// Menu contextuel : l'identité est celle de la cellule sous le clic droit.
     var onFindSimilarPhotos: (Int64) -> Void = { _ in }
+    /// « Afficher dans le Finder » : libellé du bridge (L10n) et identité de la cellule du clic droit.
+    var revealInFinderMenuTitle: () -> String? = { nil }
+    var onRevealInFinder: (Int64) -> Void = { _ in }
 
     func makeNSView(context: Context) -> PhotoGridView {
         PhotoGridView()
@@ -83,6 +86,8 @@ struct PhotoGrid: NSViewRepresentable {
         nsView.onVisiblePhotos = onVisiblePhotos
         nsView.findSimilarPhotosMenuTitle = findSimilarPhotosMenuTitle
         nsView.onFindSimilarPhotos = onFindSimilarPhotos
+        nsView.revealInFinderMenuTitleSource = revealInFinderMenuTitle
+        nsView.onRevealInFinder = onRevealInFinder
         nsView.collectionView.groupUndoManager = undoManager
         nsView.collectionView.undoManagerSource = undoManagerSource
         nsView.apply(snapshot)
