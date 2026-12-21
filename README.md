@@ -15,8 +15,11 @@
 
 <p align="center">
   <a href="https://github.com/bolet777/MediaHub_Culling/releases/latest/download/MediaHubCulling-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-macOS%20Apple%20Silicon-2ea44f?style=for-the-badge&labelColor=2ea44f&logo=apple&logoColor=white" alt="Download MediaHub Culling for Mac"></a>
-  <br>
+</p>
+
+<p align="center">
   <a href="https://github.com/bolet777/MediaHub_Culling/releases/latest">All releases</a>
+  · Apple Silicon · open the disk image and drag MediaHub Culling to Applications
 </p>
 
 ---
