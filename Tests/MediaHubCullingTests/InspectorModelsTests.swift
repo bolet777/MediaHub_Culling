@@ -21,6 +21,15 @@ final class InspectorModelsTests: XCTestCase {
         XCTAssertTrue(InspectorContext.group.usesGroupRules(targetCount: 5))
     }
 
+    /// Section « Collections » : seule la sélection multiple passe en mode groupe (specs/040, C-53, E09). Un couple
+    /// groupé garde la section d'une photo seule (C-52, E04), bien qu'il suive les règles de groupe pour la décision.
+    func testOnlyAMultipleSelectionUsesGroupCollections() {
+        XCTAssertTrue(InspectorContext.group.usesGroupCollections)
+        XCTAssertFalse(InspectorContext.couple.usesGroupCollections)
+        XCTAssertFalse(InspectorContext.single.usesGroupCollections)
+        XCTAssertFalse(InspectorContext.separatedMember.usesGroupCollections)
+    }
+
     func testDecisionStateActiveOnlyWhenAllAgree() {
         let same = CompactDecisionState.make(ids: [1, 2], decisions: [1: .keep, 2: .keep])
         XCTAssertEqual(same.active, .keep)

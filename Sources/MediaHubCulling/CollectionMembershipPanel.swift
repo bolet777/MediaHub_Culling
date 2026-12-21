@@ -6,7 +6,10 @@ import SwiftUI
 struct CollectionMembershipPanel: View {
     @ObservedObject var model: AppModel
     @Binding var isOpen: Bool
-    /// Deux fichiers cibles ou plus (sélection multiple, couple) : « + » d'ajout de la sélection, sans compteur ni retrait.
+    /// Sélection multiple (`InspectorContext.usesGroupCollections`) : « + » d'ajout de la sélection, sans compteur ni
+    /// retrait. Un couple groupé n'est pas un groupe ici : il montre les collections de la photo (identité JPEG).
+    /// Limite connue : une collection qui ne contient que le DNG du couple n'y figure pas
+    /// (`specs/040-inspecteur-droit-simplifie/contracts/organisation.md`, « Couple groupé »).
     var isGroup = false
 
     private var count: CompteurCollections {
@@ -82,6 +85,7 @@ struct CollectionMembershipPanel: View {
             .help(ManualCollectionText.removeAccessibility(name))
             .accessibilityLabel(ManualCollectionText.removeAccessibility(name))
         }
+        .background(LayoutMarker(name: "inspector-collection-row", label: name))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(ManualCollectionText.membershipRowLabel(name))
     }

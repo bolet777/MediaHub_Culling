@@ -169,7 +169,7 @@ private struct PreviewBody: View {
             // Ordre : Mots-clés, Collections, Personnes, Détails techniques.
             VStack(alignment: .leading, spacing: 0) {
                 KeywordPanel(model: model, isOpen: $fold.keywordsOpen)
-                CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen, isGroup: usesGroupRules)
+                CollectionMembershipPanel(model: model, isOpen: $fold.collectionsOpen, isGroup: context.usesGroupCollections)
                 PersonPanel(model: model, isOpen: $fold.peopleOpen)
                 TechnicalReadingPanel(
                     model: model, photo: photo,

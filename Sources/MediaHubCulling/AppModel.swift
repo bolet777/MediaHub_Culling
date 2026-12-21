@@ -3498,6 +3498,8 @@ final class AppModel: ObservableObject {
         do {
             let result = try catalog.addPhotos(ids, toCollection: collectionID)
             refreshCollectionsNow()
+            // Un couple garde la section d'une photo seule : son compteur suit l'ajout sans attendre l'observation.
+            refreshMembershipNow()
             groupActions.show(GroupResult(
                 text: GroupActionText.addResult(
                     name: name, total: ids.count, added: result.added.count,

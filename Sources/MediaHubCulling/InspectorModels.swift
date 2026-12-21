@@ -20,6 +20,11 @@ enum InspectorContext: Equatable {
 
     /// Un couple groupé a deux fichiers cibles et suit les règles de groupe pour la décision et la note.
     func usesGroupRules(targetCount: Int) -> Bool { targetCount >= 2 }
+
+    /// Section « Collections » en mode groupe (« + » de la sélection, sans compteur ni liste) : sélection multiple
+    /// seulement (specs/040, C-53, E09). Un couple groupé garde la section d'une photo seule (C-52, E04) : compteur,
+    /// collections de la photo et retrait, qui vise ses deux fichiers.
+    var usesGroupCollections: Bool { self == .group }
 }
 
 /// Décision affichée : un bouton n'est actif que si toutes les décisions de la cible sont identiques.
