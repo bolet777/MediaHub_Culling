@@ -57,6 +57,9 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
     private(set) var coupleIdentities: Set<Int64> = []
     private(set) var displayMode: LibraryDisplayMode = .thumbnails
     private(set) var showThumbnailFileNames = true
+    /// Slice 102 : colonnes de la liste et lecteur de leurs détails (date, réglages), gardé le temps de la grille.
+    private(set) var listColumns = LibraryListColumns.all
+    let listDetails = ShootingDetailsLoader()
     private var lastRevealToken = 0
     /// État de l'ancre de défilement ; la grille n'en exécute que les opérations AppKit.
     let scrollKeeper = GridScrollKeeper()
@@ -160,6 +163,10 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         let modeChanged = displayMode != snapshot.displayMode
         displayMode = snapshot.displayMode
         showThumbnailFileNames = snapshot.showThumbnailFileNames
+        if listColumns != snapshot.listColumns {
+            listColumns = snapshot.listColumns
+            refreshVisibleListColumns()
+        }
         let namesLayoutChanged = showedNames != layoutShowsFileNames
         if namesLayoutChanged { scrollKeeper.beginWidthTransition() }
         return PresentationChange(
@@ -435,6 +442,7 @@ final class PhotoGridView: NSScrollView, NSCollectionViewDataSource, NSCollectio
         )
         cell.setCoupleBadge(coupleIdentities.contains(photo.id))
         (cell as? PhotoItem)?.syncFileNameVisibility(showThumbnailFileNames)
+        (cell as? PhotoListItem)?.attachDetails(listDetails, columns: listColumns)
         cell.onStarClick = { [weak self] rank in
             self?.applyStarClick(photoID: photo.id, rank: rank)
         }

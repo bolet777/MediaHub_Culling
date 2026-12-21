@@ -64,6 +64,19 @@ extension AppModel {
         ]
     }
 
+    /// Slice 102 : colonnes de la liste, dans le menu Affichage, seulement en mode liste.
+    var listColumnToggles: [PresentationToggle] {
+        guard presentation.displayMode == .list else { return [] }
+        return LibraryListColumn.allCases.map { column in
+            PresentationToggle(
+                id: column, title: ListColumnText.title(column), isOn: presentation.listColumns.contains(column)
+            ) { visible in
+                self.abandonFilterDraftForPresentationChoice()
+                self.presentation.setListColumn(column, visible: visible)
+            }
+        }
+    }
+
     /// Valeur accessible du menu Affichage.
     var displayMenuAccessibilityValue: String {
         presentation.displayMode == .list ? L10n.text("FilterSearchRow.liste") : L10n.text("FilterSearchRow.vignettes")

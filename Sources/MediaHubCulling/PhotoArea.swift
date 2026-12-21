@@ -35,6 +35,7 @@ struct PhotoArea: View {
                 displayMode: model.presentation.displayMode,
                 showThumbnailFileNames: model.presentation.showThumbnailFileNames,
                 revealToken: model.presentation.revealToken,
+                listColumns: model.presentation.listColumns,
                 selectedID: $model.selectedPhotoID,
                 onDecision: { model.decide($0) },
                 onRate: { model.rate($0) },

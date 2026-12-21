@@ -3,6 +3,13 @@ import CullingCore
 import CullingMedia
 
 extension PhotoGridView {
+    /// Slice 102 : les lignes affichées suivent les colonnes choisies, sans rechargement.
+    func refreshVisibleListColumns() {
+        for path in collectionView.indexPathsForVisibleItems() {
+            (collectionView.item(at: path) as? PhotoListItem)?.setColumns(listColumns)
+        }
+    }
+
     private var layoutWidth: CGFloat {
         let width = bounds.width
         return width > 0 ? width : collectionView.bounds.width

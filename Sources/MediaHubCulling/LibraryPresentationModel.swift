@@ -26,6 +26,8 @@ final class LibraryPresentationModel: ObservableObject {
     @Published private(set) var showThumbnailFileNames: Bool
     /// Inverse du menu « Cacher l'inspecteur sans sélection » : la colonne droite reste à 340 pt même sans sélection. Absent = vrai.
     @Published private(set) var keepInspectorVisible: Bool
+    /// Colonnes facultatives visibles dans la liste (slice 102). Absent : toutes.
+    @Published private(set) var listColumns: Set<LibraryListColumn>
     /// Incrémenté seulement quand le sens ou le mode change vraiment, pour révéler la photo principale.
     @Published private(set) var revealToken = 0
 
@@ -49,6 +51,9 @@ final class LibraryPresentationModel: ObservableObject {
         displayMode = presentation.displayMode
         showThumbnailFileNames = presentation.showsThumbnailFileNames
         keepInspectorVisible = presentation.keepInspectorVisible
+        listColumns = LibraryListColumns.visible(
+            hiddenStored: preferences.object(forKey: LibraryListColumns.hiddenDefaultsKey)
+        )
     }
 
     // MARK: Préférences
@@ -87,6 +92,15 @@ final class LibraryPresentationModel: ObservableObject {
         guard visible != keepInspectorVisible else { return }
         keepInspectorVisible = visible
         preferences.set(visible, forKey: LibraryPresentationPreference.inspectorDefaultsKey)
+    }
+
+    /// Montre ou masque une colonne de la liste. Rien n'est écrit si la valeur ne change pas.
+    func setListColumn(_ column: LibraryListColumn, visible: Bool) {
+        guard visible != listColumns.contains(column) else { return }
+        if visible { listColumns.insert(column) } else { listColumns.remove(column) }
+        preferences.set(
+            LibraryListColumns.hiddenStoredValue(visible: listColumns), forKey: LibraryListColumns.hiddenDefaultsKey
+        )
     }
 
     func setAdvanceAfterDecision(_ value: Bool) {

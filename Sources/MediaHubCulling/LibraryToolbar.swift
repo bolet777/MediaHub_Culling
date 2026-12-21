@@ -35,7 +35,8 @@ struct LibraryToolbarModifier: ViewModifier {
                             title: LibraryToolbarText.display,
                             systemImage: model.presentation.displayMode == .list ? "list.bullet" : "square.grid.2x2",
                             marker: "display-button", value: model.displayMenuAccessibilityValue,
-                            help: L10n.text("HeaderMenuButton.displayHelp"), choices: model.displayMenuChoices
+                            help: L10n.text("HeaderMenuButton.displayHelp"), choices: model.displayMenuChoices,
+                            togglesTitle: ListColumnText.menuSection, toggles: model.listColumnToggles
                         )
                     }
                 }
@@ -72,6 +73,20 @@ private struct LibraryWindowTitle: ViewModifier {
             content.navigationTitle(title)
         } else {
             content
+        }
+    }
+}
+
+/// Slice 102 : libellés des colonnes de la liste.
+enum ListColumnText {
+    static var menuSection: String { L10n.text("ListColumn.menuSection") }
+
+    static func title(_ column: LibraryListColumn) -> String {
+        switch column {
+        case .captureDate: L10n.text("ListColumn.captureDate")
+        case .settings: L10n.text("ListColumn.settings")
+        case .formatSize: L10n.text("ListColumn.formatSize")
+        case .stars: L10n.text("ListColumn.stars")
         }
     }
 }
@@ -144,6 +159,9 @@ struct ToolbarPresentationMenu: View {
     let value: String
     let help: String
     let choices: [PresentationChoice]
+    /// Cases à cocher sous les choix exclusifs (slice 102). Vides : le menu n'a que ses choix.
+    var togglesTitle: String = ""
+    var toggles: [PresentationToggle] = []
 
     var body: some View {
         Menu {
@@ -159,6 +177,13 @@ struct ToolbarPresentationMenu: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            if !toggles.isEmpty {
+                Section(togglesTitle) {
+                    ForEach(toggles) { toggle in
+                        Toggle(toggle.title, isOn: Binding(get: { toggle.isOn }, set: toggle.set))
+                    }
+                }
+            }
         } label: {
             Label(title, systemImage: systemImage)
         }

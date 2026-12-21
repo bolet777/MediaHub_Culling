@@ -38,6 +38,8 @@ enum Theme {
     static let nsPeach = NSColor(hex: 0xF6AE8F)
     static let nsCopper = NSColor(hex: 0xC8825F)
     static let nsTextSecondary = NSColor(hex: 0xA79A93)
+    /// Métadonnées atténuées des lignes de la liste (slice 102), même teinte que `textTertiary`.
+    static let nsTextTertiary = NSColor(hex: 0x7A6E68)
 
     /// Fond de la pastille de décision : sombre, un peu translucide, pour rester
     /// lisible sur toute vignette sans cacher la photo.

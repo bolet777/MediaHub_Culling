@@ -14,14 +14,15 @@ extension PhotoGridView {
         displayMode: LibraryDisplayMode = .thumbnails,
         showThumbnailFileNames: Bool = true,
         revealToken: Int = 0,
-        coupleIdentities: Set<Int64> = []
+        coupleIdentities: Set<Int64> = [],
+        listColumns: Set<LibraryListColumn> = LibraryListColumns.all
     ) {
         apply(PhotoGridSnapshot(
             photos: photos, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
             selectedID: selectedID, selection: selection, focusToken: focusToken,
             decisions: decisions, noteKeys: noteKeys, displayMode: displayMode,
             showThumbnailFileNames: showThumbnailFileNames, revealToken: revealToken,
-            coupleIdentities: coupleIdentities
+            coupleIdentities: coupleIdentities, listColumns: listColumns
         ))
     }
 }

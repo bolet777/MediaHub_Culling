@@ -25,6 +25,33 @@ public enum LibraryDisplayMode: String, Equatable, Sendable {
     }
 }
 
+/// Slice 102 : colonnes facultatives de la liste, dans leur ordre d'affichage. La miniature, le nom et la décision
+/// restent toujours visibles.
+public enum LibraryListColumn: String, CaseIterable, Sendable {
+    case captureDate
+    case settings
+    case formatSize
+    case stars
+}
+
+/// Colonnes visibles de la liste. Préférence d'application : on mémorise les colonnes **masquées**, pour qu'une
+/// colonne ajoutée plus tard soit visible sans geste.
+public enum LibraryListColumns {
+    public static let hiddenDefaultsKey = "libraryListHiddenColumns"
+    public static let all = Set(LibraryListColumn.allCases)
+
+    /// Absent ou d'un autre type : toutes visibles. Une valeur inconnue est ignorée. Cette lecture n'écrit rien.
+    public static func visible(hiddenStored: Any?) -> Set<LibraryListColumn> {
+        guard let raw = hiddenStored as? [String] else { return all }
+        return all.subtracting(raw.compactMap(LibraryListColumn.init(rawValue:)))
+    }
+
+    /// Valeur à écrire : les colonnes masquées, dans l'ordre d'affichage.
+    public static func hiddenStoredValue(visible: Set<LibraryListColumn>) -> [String] {
+        LibraryListColumn.allCases.filter { !visible.contains($0) }.map(\.rawValue)
+    }
+}
+
 /// Préférence d'interface de l'application entière (`LibraryPresentationPreference.scope`) :
 /// toutes les bibliothèques, hors catalogue, hors photo. L'écriture reste le geste de la personne.
 public struct LibraryPresentationPreference: Equatable, Sendable {

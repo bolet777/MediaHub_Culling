@@ -26,6 +26,8 @@ struct PhotoGridSnapshot {
     let showThumbnailFileNames: Bool
     /// Change quand la photo principale doit être ramenée à l'écran.
     let revealToken: Int
+    /// Colonnes facultatives de la liste (slice 102). Les vignettes l'ignorent.
+    let listColumns: Set<LibraryListColumn>
 
     /// Mêmes étiquettes et mêmes valeurs par défaut que l'ancien `apply`. Sans sélection complète, la sélection
     /// est la seule photo principale.
@@ -37,7 +39,8 @@ struct PhotoGridSnapshot {
         displayMode: LibraryDisplayMode = .thumbnails,
         showThumbnailFileNames: Bool = true,
         revealToken: Int = 0,
-        coupleIdentities: Set<Int64> = []
+        coupleIdentities: Set<Int64> = [],
+        listColumns: Set<LibraryListColumn> = LibraryListColumns.all
     ) {
         self.photos = photos
         self.libraryID = libraryID
@@ -51,6 +54,7 @@ struct PhotoGridSnapshot {
         self.displayMode = displayMode
         self.showThumbnailFileNames = showThumbnailFileNames
         self.revealToken = revealToken
+        self.listColumns = listColumns
     }
 
     /// Effet réel des noms sur la disposition : vignettes seulement.

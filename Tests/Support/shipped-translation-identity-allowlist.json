@@ -201,6 +201,26 @@
     {
       "value": "%@ km",
       "reason": "Slice 087 : rayon en kilomètres, unité identique en français et en anglais (pas de miles, décision de la spec)."
+    },
+    {
+      "value": "%@ mm",
+      "reason": "Slice 102 : focale en millimètres, unité identique en français et en anglais."
+    },
+    {
+      "value": "ƒ/%@",
+      "reason": "Slice 102 : notation photographique de l'ouverture, identique."
+    },
+    {
+      "value": "1/%@ s",
+      "reason": "Slice 102 : vitesse d'obturation en fraction de seconde, notation identique."
+    },
+    {
+      "value": "%@ s",
+      "reason": "Slice 102 : vitesse en secondes, symbole SI identique."
+    },
+    {
+      "value": "ISO %@",
+      "reason": "Slice 102 : sensibilité ISO, sigle identique."
     }
   ]
 }

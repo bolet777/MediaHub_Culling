@@ -40,6 +40,14 @@ struct PresentationChoice: Identifiable {
     let action: () -> Void
 }
 
+/// Case à cocher d'un menu de la barre (slice 102 : colonnes de la liste).
+struct PresentationToggle: Identifiable {
+    let id: LibraryListColumn
+    let title: String
+    let isOn: Bool
+    let set: (Bool) -> Void
+}
+
 /// « Filtres » : ouvre le panneau, avec un badge qui compte les conditions **appliquées** (les pastilles), masqué à zéro.
 struct FiltersButton: View {
     @ObservedObject var model: AppModel

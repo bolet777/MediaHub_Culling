@@ -147,10 +147,14 @@ final class GridCellContent {
         tile.setRejectCross(visible: DecisionMarkStyle.showsRejectCross(decision: mark.decision))
     }
 
-    /// Un seul élément accessible par cellule : nom, couple, note, décision, sélection.
-    func announce(in view: NSView, isSelected: Bool) {
+    /// Le fichier peut être ouvert : dossier accessible et photo présente.
+    var canReadFile: Bool { canDecode }
+
+    /// Un seul élément accessible par cellule : nom, détails de la ligne (slice 102), couple, note, décision,
+    /// sélection.
+    func announce(in view: NSView, isSelected: Bool, details: [String] = []) {
         guard let photo else { return }
-        var parts = [photo.fileName]
+        var parts = [photo.fileName] + details
         if coupleBadge { parts.append(CoreModelL10n.capturePair(.badge)) }
         parts.append(contentsOf: [
             band.shown.accessibilityLabel,
@@ -352,144 +356,6 @@ final class NoteCellView: NSView {
         let side = DecisionMarkView.side
         mark.frame = NSRect(
             x: bounds.width - side, y: (bandHeight - side) / 2, width: side, height: side
-        )
-    }
-}
-
-/// Ligne compacte : miniature petite, nom tronqué en fin, étoiles et décision. Une seule ligne de texte.
-final class PhotoListItem: NSCollectionViewItem, GridPhotoCell {
-    static let identifier = NSUserInterfaceItemIdentifier("PhotoListItem")
-    static let rowHeight: CGFloat = 44
-    /// Demandes réellement lancées, y compris celles qui ne décodent pas. Les tests bornent ce compte.
-    static var startedLoads = 0
-    /// Annulations d'une demande encore en cours, quand la ligne quitte l'écran.
-    static var cancelledLoads = 0
-
-    private let content = GridCellContent()
-
-    var thumbnailRequest: ThumbnailRequest? { content.request }
-    var fileNameText: String { content.caption.stringValue }
-    var fileNameLineBreakMode: NSLineBreakMode { content.caption.lineBreakMode }
-    var noteBand: NoteBand { content.band.shown }
-    var decisionIndicator: DecisionIndicator? { content.mark.indicator }
-    var onStarClick: ((Int) -> Void)? {
-        get { content.band.onStar }
-        set { content.band.onStar = newValue }
-    }
-
-    override func loadView() {
-        content.caption.lineBreakMode = .byTruncatingTail
-        if let cell = content.caption.cell as? NSTextFieldCell {
-            cell.lineBreakMode = .byTruncatingTail
-        }
-        view = ListRowView(tile: content.tile, caption: content.caption, band: content.band, mark: content.mark)
-    }
-
-    func configure(
-        photo: Photo, libraryID: Int64, rootURL: URL?, thumbnails: ThumbnailLoader?,
-        decision: PhotoDecision?, noteKey: Int, role: SelectionRole = .none, grouped: Bool = false
-    ) {
-        cancelLoading()
-        content.bind(
-            photo: photo, libraryID: libraryID, rootURL: rootURL, thumbnails: thumbnails,
-            decision: decision, noteKey: noteKey, in: view
-        )
-        setSelectionRole(role, grouped: grouped)
-        announce()
-        content.showCachedImage()
-        content.applyDecisionPresentation()
-        announce()
-    }
-
-    func setSelectionRole(_ role: SelectionRole, grouped: Bool) {
-        content.role = role
-        content.grouped = grouped
-        content.applyChrome(isSelected: isSelected)
-        content.tile.setAccessibilityElement(false)
-        announce()
-    }
-
-    func updateDecision(_ decision: PhotoDecision?) {
-        content.mark.setDecision(decision)
-        content.applyDecisionPresentation()
-        announce()
-    }
-
-    func setCoupleBadge(_ visible: Bool) {
-        content.setCoupleBadge(visible)
-        announce()
-    }
-
-    func updateNote(_ key: Int) {
-        content.band.show(NoteBand(key: key))
-        announce()
-    }
-
-    func startLoading() {
-        if content.startLoading(marksUndecodable: false) { PhotoListItem.startedLoads += 1 }
-    }
-
-    func cancelLoading() {
-        if content.cancelLoading() { PhotoListItem.cancelledLoads += 1 }
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        cancelLoading()
-        content.reset(in: view)
-    }
-
-    private func announce() {
-        content.announce(in: view, isSelected: isSelected)
-    }
-
-    var photoVeilOpacityForTesting: CGFloat { content.tile.photoVeilOpacityForTesting }
-    var selectionBorderWidthForTesting: CGFloat { content.tile.selectionBorderWidthForTesting }
-
-    func applyThumbnailForTesting(_ image: CGImage?) {
-        content.tile.setImage(image)
-        content.applyDecisionPresentation()
-    }
-}
-
-/// Une ligne : la miniature cède la place au nom, qui cède la sienne aux étoiles et à la décision.
-final class ListRowView: NSView {
-    let tile: TileView
-    let caption: FileNameLabel
-    let band: NoteBandView
-    let mark: DecisionMarkView
-
-    init(tile: TileView, caption: FileNameLabel, band: NoteBandView, mark: DecisionMarkView) {
-        self.tile = tile
-        self.caption = caption
-        self.band = band
-        self.mark = mark
-        super.init(frame: .zero)
-        addSubview(tile)
-        addSubview(caption)
-        addSubview(band)
-        addSubview(mark)
-    }
-
-    required init?(coder: NSCoder) { fatalError(PhotoGridChrome.fatalInitCoder) }
-
-    override func layout() {
-        super.layout()
-        let pad: CGFloat = 8
-        let gap: CGFloat = 8
-        let thumb: CGFloat = 32
-        let bandWidth: CGFloat = 72
-        let markSide = DecisionMarkView.side
-        let midY = bounds.midY
-        tile.frame = NSRect(x: pad, y: midY - thumb / 2, width: thumb, height: thumb)
-        let markX = bounds.width - pad - markSide
-        mark.frame = NSRect(x: markX, y: midY - markSide / 2, width: markSide, height: markSide)
-        let bandX = markX - gap - bandWidth
-        band.frame = NSRect(x: bandX, y: midY - GridMetrics.noteBandHeight / 2, width: bandWidth, height: GridMetrics.noteBandHeight)
-        let captionX = pad + thumb + gap
-        caption.frame = NSRect(
-            x: captionX, y: midY - GridMetrics.fileNameHeight / 2,
-            width: max(0, bandX - gap - captionX), height: GridMetrics.fileNameHeight
         )
     }
 }

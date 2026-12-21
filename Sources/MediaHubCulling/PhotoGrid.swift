@@ -29,6 +29,8 @@ struct PhotoGrid: NSViewRepresentable {
     var showThumbnailFileNames: Bool = true
     /// Change quand le sens ou le mode change, pour ramener la photo principale à l'écran.
     var revealToken: Int = 0
+    /// Colonnes facultatives de la liste (slice 102).
+    var listColumns: Set<LibraryListColumn> = LibraryListColumns.all
     @Binding var selectedID: Int64?
     /// Livre une action de décision au modèle ; la photo concernée est celle
     /// qui est sélectionnée au moment de la frappe.
@@ -100,7 +102,7 @@ struct PhotoGrid: NSViewRepresentable {
             thumbnails: thumbnails, selectedID: selectedID, selection: selection, focusToken: focusToken,
             decisions: decisions, noteKeys: noteKeys, displayMode: displayMode,
             showThumbnailFileNames: showThumbnailFileNames, revealToken: revealToken,
-            coupleIdentities: coupleIdentities
+            coupleIdentities: coupleIdentities, listColumns: listColumns
         )
     }
 }
